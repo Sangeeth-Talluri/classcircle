@@ -8,3 +8,6 @@ __pycache__/
 .env.*
 !.env.example
 .vercel
+
+# osf factory state
+.osf/

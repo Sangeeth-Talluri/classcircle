@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.0 — 2026-12-10
+
+Design theme v2 (specs/design-theme-v2.md): premium product feel.
+Richer confident palette (deep plum/ink, coral primary, amber/teal
+with discipline), glass/glow/mesh design tokens in both themes,
+ambient mesh background, elevated glass cards. Landing rebuilt:
+hero with CSS product-preview mock (buddy match, tutor card, deadline
+countdown), trust row, feature bento grid, earn section with 90/10
+split visual vs marketplace 18–33%, student voices labeled
+illustrative (not testimonials), 5-question FAQ (native details),
+final CTA, polished footer grid. Micro-interactions, reveal
+animations, avatar rings, gradient match ring; dark mode equally
+polished; AA contrast, focus rings, reduced motion. CSS-first
+visuals, no image payload growth (100k rules).
+
+Testbed honesty: the bounded FAQ/voices factory item passed the osf
+spec gate (factory.yaml + rules now in repo) but the live build hit
+Gemini free-tier quota (429) on the first model call, so that item
+stays pending for the next quota window and this release's design
+work was hand-built, labeled as such in TESTBED.md. The quota death
+exposed an osf bug (run left dangling in `running`), fixed in
+OpenSoftwareFactory v0.5.5. 81 tests (58 Node + 23 Python).
+
 ## 1.0.2 — 2026-12-10
 
 Owner/admin email switched to tallurisangeeth38@gmail.com (owner's

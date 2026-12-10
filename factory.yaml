@@ -1,0 +1,42 @@
+# OpenSoftwareFactory config for ClassCircle (testbed loop, TESTBED.md).
+# Build + critic both on Gemini flash-lite (free tier); same-family is
+# allowed explicitly because only one provider key is connected here.
+# The key arrives via GEMINI_API_KEY in the environment (surrogate
+# bridge) — never committed.
+repo: .
+workspace_root: .osf/workspaces
+state_db: .osf/state.db
+reports_dir: .osf/reports
+rules_dir: rules
+
+models:
+  build:
+    provider: gemini
+    model: gemini-3.5-flash-lite
+    family: google
+    api_key_env: GEMINI_API_KEY
+  critic:
+    provider: gemini
+    model: gemini-3.5-flash-lite
+    family: google
+    api_key_env: GEMINI_API_KEY
+
+harness:
+  name: builtin
+  max_steps: 25
+
+limits:
+  max_attempts: 2
+  same_failure_limit: 2
+  max_workers: 1
+
+timeouts:
+  check: 300
+  harness: 900
+  model: 180
+
+budgets:
+  max_tokens_per_run: 300000
+
+human_only: [deploy, change-config]
+allow_same_family: true

@@ -120,11 +120,49 @@
   </nav>
 
   <footer class="footer">
-    <p>
-      <strong>ClassCircle</strong> v1.0.2 · Free and open source (MIT) ·
+    <div class="footer-grid">
+      <div class="footer-col footer-brand">
+        <a class="brand" href="#/home" data-route="home" aria-label="ClassCircle home">
+          <span class="logo-mark" aria-hidden="true"></span>
+          <span class="brand-name">ClassCircle</span>
+        </a>
+        <p>Your circle for college life — study buddies, tutors, deadlines
+           and earning, in one warm, trusted place.</p>
+        <p class="small muted"><span id="cc-mode"></span></p>
+      </div>
+
+      <nav class="footer-col" aria-label="Product">
+        <h3>Product</h3>
+        <a href="#/colleges" data-route="colleges">Colleges</a>
+        <a href="#/buddies" data-route="buddies">Study buddies</a>
+        <a href="#/tutors" data-route="tutors">Tutors</a>
+        <a href="#/applications" data-route="applications">Applications</a>
+        <a href="#/exams" data-route="exams">Exams</a>
+        <a href="#/majors" data-route="majors">Majors</a>
+        <a href="#/lecturers" data-route="lecturers">Lecturers</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Trust">
+        <h3>Trust</h3>
+        <a href="#/pilot" data-route="pilot">Campus pilot</a>
+        <a href="#/earn" data-route="earn">Earn as a tutor</a>
+        <a href="#/signup" data-route="signup">Join free</a>
+        <p class="small muted">Feedback button on every page — pilot
+           feedback decides the roadmap.</p>
+      </nav>
+
+      <div class="footer-col">
+        <h3>Safety</h3>
+        <p class="small muted">Under-18 profiles are never public, and contact
+           needs guardian consent — enforced in the database.</p>
+        <p class="small muted">No ads, no lead-selling. Sample data is
+           labeled wherever it appears.</p>
+      </div>
+    </div>
+    <p class="footer-note">
+      <strong>ClassCircle</strong> v1.1.0 · Free and open source (MIT) ·
       Sample data is labeled wherever it appears.
     </p>
-    <p><span id="cc-mode"></span></p>
   </footer>
 
   <button id="feedback-btn" class="btn btn--soft feedback-fab" type="button">💬 Feedback</button>

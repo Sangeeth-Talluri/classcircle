@@ -62,3 +62,21 @@ filters, no per-row function calls in public SELECT policies,
 cacheable-by-default, and minors-safety gates never traded for
 performance. Every spec in `specs/` carries a scale note (rows per
 user, queries per screen, realtime cost, cost at 100k).
+
+## Friction log
+
+- **2026-12-10, design-theme-v2:** spec written in `specs/` and the
+  bounded FAQ/voices item passed the osf spec gate (`osf validate` +
+  `osf add` with factory.yaml now in this repo), but the live factory
+  build hit Gemini free-tier quota (HTTP 429, per-minute limit) on
+  the first model call. Per quota rules the stack-built portion is
+  held — item `design-theme-v2-faq-voices` stays pending in the
+  factory for the next quota window; the design elevation itself was
+  hand-built and is labeled as such, not claimed as factory output.
+- **Friction found in osf:** that 429 propagated out of `run_item`
+  and left the run row dangling in `state='running'` (only
+  `osf resume` interruption-marking would close it; error detail lost
+  from the run record). Fixed in OpenSoftwareFactory v0.5.5: model
+  errors in any stage finish terminally — quota/rate-limit as
+  `needs-human`, others `failed` — with factory-problem event and
+  error detail recorded. 370 tests.
