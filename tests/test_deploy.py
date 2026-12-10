@@ -56,6 +56,28 @@ class TestSupabaseSchema(unittest.TestCase):
             "public.buddy_requests", self.sql)
         self.assertEqual(self.sql.count("alter publication"), 1)
 
+    def test_profile_flags_execute_for_anon_via_private_schema(self):
+        # Regression (v0.2.3): migration 1 granted EXECUTE on
+        # public.profile_flags to authenticated only, but the
+        # tutor_listings public-read policy applies to anon too, so
+        # anonymous reads failed 401/42501. The fix moves the helper
+        # to a private schema (not PostgREST-exposed, so anon cannot
+        # RPC-probe is_minor/guardian_consent) and grants EXECUTE
+        # there to anon + authenticated for policy evaluation.
+        fix = (ROOT / "supabase" / "migrations" /
+               "20261210000002_profile_flags_execute.sql")
+        sql = fix.read_text(encoding="utf-8").lower()
+        self.assertIn("create schema if not exists private", sql)
+        self.assertIn(
+            "grant execute on function private.profile_flags(uuid)",
+            sql)
+        self.assertIn("to anon, authenticated", sql)
+        self.assertIn("private.profile_flags(profile_id)", sql)
+        self.assertIn("drop function public.profile_flags(uuid)", sql)
+        # The unsafe shortcut must not creep back in.
+        self.assertNotIn(
+            "grant execute on function public.profile_flags", sql)
+
     def test_seed_is_labeled_sample(self):
         seed = (ROOT / "supabase" / "seed.sql").read_text(encoding="utf-8")
         self.assertIn("is_sample", seed)

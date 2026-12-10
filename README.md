@@ -71,7 +71,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 ## Tests
 
 ```bash
-python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (21)
+python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (23)
 node --test tests/test_logic.mjs tests/test_backend.mjs  # logic + backend fallback (17)
 ```
 

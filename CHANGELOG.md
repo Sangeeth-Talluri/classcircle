@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.3 — 2026-12-10
+
+Backend bug fix, found by the first live anon read: `tutor_listings`
+returned 401 `permission denied for function profile_flags`, because
+migration 1 granted EXECUTE on the policy helper to `authenticated`
+only while the public-read policy also applies to `anon`. Migration 2
+moves `profile_flags` to a `private` schema (not exposed by PostgREST,
+so nobody can RPC-probe `is_minor`/`guardian_consent`) and grants
+EXECUTE there to `anon, authenticated`; both policies recreated
+unchanged otherwise. Applied live and verified: anon read of
+`tutor_listings` returns the labeled sample rows (200), anon read of
+`profiles` returns no rows, and `/rest/v1/rpc/profile_flags` is 404.
+
 ## 0.2.2 — 2026-12-10
 
 Backend live: the Layer 3 schema and labeled sample seed are applied to
