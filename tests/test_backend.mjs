@@ -45,3 +45,36 @@ test("design system tokens present", () => {
                    ".skeleton", ".empty-state", "prefers-reduced-motion"])
     assert.ok(css.includes(s), s);
 });
+
+const mig4 = read("supabase/migrations/20261210000004_scale_readiness.sql");
+
+test("migration 4: scale indexes + feedback cap", () => {
+  for (const s of ["buddy_requests_to_status_idx",
+                   "applications_profile_deadline_idx",
+                   "exam_plans_profile_date_idx",
+                   "session_requests_tutor_status_idx",
+                   "tutor_listings_public_idx",
+                   "profiles_subjects_gin_idx",
+                   "feedback_rate_guard"])
+    assert.ok(mig4.includes(s), s);
+});
+
+test("migration 4: minors gate preserved without per-row function", () => {
+  assert.ok(mig4.includes("owner_adult boolean not null default false"),
+    "fail-safe default: listings hidden until proven adult");
+  assert.ok(mig4.includes("using (active and owner_adult)"));
+  assert.ok(mig4.includes("propagate_minor_flag"),
+    "minor-flag changes must propagate to listings");
+  assert.ok(!/grant (insert|update) \([^)]*owner_adult/.test(mig4),
+    "clients must never write owner_adult");
+  assert.ok(mig4.includes("(select auth.uid())"),
+    "RLS initplan form");
+});
+
+test("frontend: bounded queries + per-user realtime filters", () => {
+  for (const s of ['filter: "to_profile=eq."', 'filter: "tutor_id=eq."',
+                   ".range(", ".overlaps("])
+    assert.ok(api.includes(s), s);
+  assert.ok(!api.includes('table: "buddy_requests" }, cb)'),
+    "no table-wide realtime subscription");
+});

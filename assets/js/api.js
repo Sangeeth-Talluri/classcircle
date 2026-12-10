@@ -85,10 +85,13 @@
       if (!client) return Promise.resolve(off());
       var q = client.from("profiles")
         .select("id,display_name,role,level,subjects,languages,headline,bio,verified_student,created_at")
-        .order("created_at", { ascending: false })
-        .limit(opts.limit || 60);
+        .order("created_at", { ascending: false });
       if (opts.role) q = q.eq("role", opts.role);
-      return wrap(q);
+      if (opts.level) q = q.eq("level", opts.level);
+      if (opts.subjects && opts.subjects.length) q = q.overlaps("subjects", opts.subjects);
+      var lim = Math.min(opts.limit || 60, 100);
+      var off = opts.offset || 0;
+      return wrap(q.range(off, off + lim - 1));
     },
     resolveInvite: function (code) {
       if (!client) return Promise.resolve(off());
@@ -126,21 +129,34 @@
     subscribeRequests: function (uid, cb) {
       if (!client) return null;
       return client.channel("cc-requests-" + uid)
-        .on("postgres_changes", { event: "*", schema: "public", table: "buddy_requests" }, cb)
-        .on("postgres_changes", { event: "*", schema: "public", table: "session_requests" }, cb)
+        .on("postgres_changes", { event: "*", schema: "public", table: "buddy_requests",
+            filter: "to_profile=eq." + uid }, cb)
+        .on("postgres_changes", { event: "*", schema: "public", table: "buddy_requests",
+            filter: "from_profile=eq." + uid }, cb)
+        .on("postgres_changes", { event: "*", schema: "public", table: "session_requests",
+            filter: "tutor_id=eq." + uid }, cb)
+        .on("postgres_changes", { event: "*", schema: "public", table: "session_requests",
+            filter: "student_id=eq." + uid }, cb)
         .subscribe();
     },
 
     /* ---- tutors & sessions ---- */
-    listTutorListings: function () {
+    listTutorListings: function (opts) {
+      opts = opts || {};
       if (!client) return Promise.resolve(off());
-      return wrap(client.from("tutor_listings").select("*")
-        .eq("active", true).order("created_at", { ascending: false }).limit(80));
+      var q = client.from("tutor_listings")
+        .select("id,profile_id,display_name,subject,level,rate_band,rate_cents,headline,about,languages,is_sample,created_at")
+        .eq("active", true).order("created_at", { ascending: false });
+      if (opts.subject) q = q.eq("subject", opts.subject);
+      if (opts.level) q = q.in("level", [opts.level, "both"]);
+      var lim = Math.min(opts.limit || 80, 100);
+      var off2 = opts.offset || 0;
+      return wrap(q.range(off2, off2 + lim - 1));
     },
     myListings: function (uid) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("tutor_listings").select("*")
-        .eq("profile_id", uid).order("created_at", { ascending: false }));
+        .eq("profile_id", uid).order("created_at", { ascending: false }).limit(50));
     },
     createListing: function (row) {
       if (!client) return Promise.resolve(off());
@@ -176,14 +192,14 @@
     tutorRatings: function (tutorId) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("session_ratings").select("stars,review,created_at")
-        .eq("tutor_id", tutorId).limit(50));
+        .eq("tutor_id", tutorId).order("created_at", { ascending: false }).limit(50));
     },
 
     /* ---- applications & exams ---- */
     myApplications: function (uid) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("applications").select("*")
-        .eq("profile_id", uid).order("deadline", { ascending: true, nullsFirst: false }));
+        .eq("profile_id", uid).order("deadline", { ascending: true, nullsFirst: false }).limit(200));
     },
     saveApplication: function (row) {
       if (!client) return Promise.resolve(off());
@@ -197,7 +213,7 @@
     myExams: function (uid) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("exam_plans").select("*")
-        .eq("profile_id", uid).order("exam_date", { ascending: true }));
+        .eq("profile_id", uid).order("exam_date", { ascending: true }).limit(200));
     },
     saveExam: function (row) {
       if (!client) return Promise.resolve(off());

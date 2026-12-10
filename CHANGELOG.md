@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.1 — 2026-12-10
+
+Scale readiness for 100,000 users (owner directive). Migration 4
+applied live: indexes on every FK/policy/list column, public tutor
+policy reads a trigger-maintained client-unwritable owner_adult flag
+instead of a per-row function call (minors gate identical, fail-safe
+default), RLS policies in (select auth.uid()) initplan form, feedback
+rate cap trigger. Frontend: every list query bounded and paginated,
+server-side subject/school filters, realtime subscriptions filtered
+per user (were table-wide). docs/SCALE.md maps what breaks at
+1k/10k/100k and upgrade triggers; TESTBED.md formalizes the
+build-with-our-stack loop (oah/osf/eval) and the 100k design
+constraint; four new specs queued with scale notes.
+
 ## 1.0.0 — 2026-12-10
 
 Full product rebuild after the owner rejected the v0.2 UI. New design

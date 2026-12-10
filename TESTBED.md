@@ -7,6 +7,9 @@ two open-source agent projects:
   lessons, outcome-fed routing, and honest checks.
 - **OpenSoftwareFactory (`osf`)** — a spec-gated software factory:
   markdown spec in, verified code change out.
+- **OpenAgentEval** — labelled eval claims (read-from-source vs
+  inferred, complete vs partial) for agent runs; used where a
+  feature's quality claim needs evidence, not adjectives.
 
 ## The loop
 
@@ -17,7 +20,9 @@ two open-source agent projects:
 2. **The product tests the projects.** Every feature exercises planning,
    tool use, cost metering, and verification on a real codebase with real
    users' needs. Friction found while building — a missing usage field, a
-   bad plan, a swallowed error — becomes a fix in oah/osf, with tests.
+   bad plan, a swallowed error — becomes a fix in oah/osf/eval, with
+   tests. Using our own stack to build our pet project improves both
+   sides: the product gets real features, the tools get real friction.
 3. **Honesty rules apply to both sides.** No fake functionality in the
    product; no unproven "done" from the agents. A feature ships only with
    its tests passing and its checks proven.
@@ -47,3 +52,13 @@ little guidance. A product that must be trustworthy, cheap to run,
 mobile-first, and safe for minors is a demanding, honest testbed. If the
 agents can build this well, feature by feature, in public, they can build
 a lot of things well.
+
+## Scale constraint (owner directive, Dec 10, 2026)
+
+ClassCircle is designed for **100,000 users**. Every feature and
+design decision passes the 100k test in `docs/SCALE.md`: bounded
+paginated queries, indexes with every table, per-user realtime
+filters, no per-row function calls in public SELECT policies,
+cacheable-by-default, and minors-safety gates never traded for
+performance. Every spec in `specs/` carries a scale note (rows per
+user, queries per screen, realtime cost, cost at 100k).
