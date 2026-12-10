@@ -1,3 +1,9 @@
 __pycache__/
 *.pyc
 .DS_Store
+# Deploy secrets / local config - never commit real keys
+assets/js/config.js
+.env
+.env.*
+!.env.example
+.vercel

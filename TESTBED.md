@@ -31,6 +31,11 @@ two open-source agent projects:
   `assets/js/logic.js`, data in `data/*.json`).
 - Full test suite passes (`python3 -m unittest discover tests` and
   `node --test tests/`), version bump, CHANGELOG, commit, push.
+- Deploy stack (decided 2026-12-10): Vercel frontend + Supabase
+  backend, free tiers — see `DEPLOY.md`. Schema changes land as
+  migrations in `supabase/migrations/` with RLS and the minors-safety
+  gates intact; the app must keep working in local mode (no backend)
+  on GitHub Pages and `file://`.
 - Record friction: what the harness/factory got wrong becomes an issue or
   fix in that project, not a silent workaround here.
 

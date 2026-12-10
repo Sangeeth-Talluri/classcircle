@@ -103,6 +103,16 @@ AI study guidance that teaches (Socratic help, integrity-first) rather
 than doing homework.
 
 ### Layer 3 — accounts & matching at scale
+Stack decision (2026-12-10): **Vercel** (frontend hosting, preview
+deployments per push) + **Supabase** (Postgres/Auth/Realtime, free
+tiers) — see `DEPLOY.md`. The schema foundation shipped in v0.2.0
+(`supabase/migrations/`): profiles, buddy_requests (request-only
+contact; deliberately no messages table), tutor_listings,
+applications, exam_plans — RLS on every table, minors' profiles never
+publicly readable, minors unreachable by unverified adults, safety
+flags settable only by the service role after verification. App-layer
+gates SQL cannot encode — identity verification, reporting/blocking,
+moderation queues — remain launch blockers below.
 Verified student accounts (school email), real buddy profiles and safe
 in-app contact, circles/groups per course, tutor booking with calendars.
 Safety gates before launch: identity verification, reporting/blocking,

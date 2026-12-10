@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.2.0 — 2026-12-10
+
+Deploy stack chosen and prepared: **Vercel + Supabase, free tiers**
+(runbook in `DEPLOY.md`). No account was created by an agent; the two
+one-time sign-in steps are the owner's, and until then the app runs
+exactly as v0.1 in honest local mode.
+
+- `vercel.json`: clean URLs, cache + security headers. Additive —
+  GitHub Pages and `file://` keep working, no build step.
+- `supabase/`: config plus the Layer 3 foundation migration —
+  profiles, buddy_requests (request-only contact, no messages table),
+  tutor_listings, applications, exam_plans. RLS on every table;
+  minors' profiles never publicly readable; a minor cannot receive a
+  request from an unverified adult or send one without guardian
+  consent; safety flags are service-role-only. Realtime enabled for
+  buddy-request status only. Sample seed labeled `is_sample`.
+- Frontend wiring with graceful fallback (`assets/js/supabase-client.js`):
+  config from gitignored `assets/js/config.js` (example committed);
+  absent config = local mode, stated in the footer; Supabase client
+  loads from CDN only when configured. No accounts UI pretending to
+  work — that is Layer 3, behind its verification/moderation gates.
+- Secret hygiene: `.gitignore` covers config/`.env`/`.vercel`;
+  `.env.example` placeholders only.
+- README committed (it was missing from the v0.1.0 commit) with deploy
+  section; stack decision recorded in docs/PRODUCT.md and TESTBED.md.
+- 15 new tests (38 total): deploy config, schema safety invariants,
+  secret hygiene, backend-mode fallback.
+
 ## 0.1.0 — 2026-12-10
 
 First release. A free, no-accounts, mobile-first static web app for
