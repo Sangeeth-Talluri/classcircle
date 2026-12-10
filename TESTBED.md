@@ -1,0 +1,44 @@
+# ClassCircle is a testbed product
+
+ClassCircle is a real product for students **and** the standing testbed for
+two open-source agent projects:
+
+- **OpenAgentHarness (`oah`)** — an agent harness with memory, confirmed
+  lessons, outcome-fed routing, and honest checks.
+- **OpenSoftwareFactory (`osf`)** — a spec-gated software factory:
+  markdown spec in, verified code change out.
+
+## The loop
+
+1. **The projects build the product.** Features land one at a time from
+   specs in [`specs/`](specs/), built through `osf` (spec gate, mechanical
+   checks, critic) or `oah auto` (planned tracks, completion proven by a
+   check command) — the same daily cadence that improves oah/osf themselves.
+2. **The product tests the projects.** Every feature exercises planning,
+   tool use, cost metering, and verification on a real codebase with real
+   users' needs. Friction found while building — a missing usage field, a
+   bad plan, a swallowed error — becomes a fix in oah/osf, with tests.
+3. **Honesty rules apply to both sides.** No fake functionality in the
+   product; no unproven "done" from the agents. A feature ships only with
+   its tests passing and its checks proven.
+
+## How a feature lands
+
+- Pick a spec from `specs/` (osf format: frontmatter id/title/areas/
+  acceptance, then what/why/how-we-know).
+- Build it through osf or oah auto; keep changes modular — one feature
+  module at a time (`assets/js/<feature>.js`, pure logic in
+  `assets/js/logic.js`, data in `data/*.json`).
+- Full test suite passes (`python3 -m unittest discover tests` and
+  `node --test tests/`), version bump, CHANGELOG, commit, push.
+- Record friction: what the harness/factory got wrong becomes an issue or
+  fix in that project, not a silent workaround here.
+
+## Why a student product?
+
+Students face the whole stack of problems at once — money, belonging,
+choices with lifelong consequences, exams, and now AI everywhere with
+little guidance. A product that must be trustworthy, cheap to run,
+mobile-first, and safe for minors is a demanding, honest testbed. If the
+agents can build this well, feature by feature, in public, they can build
+a lot of things well.
