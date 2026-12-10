@@ -132,7 +132,9 @@ students on free tiers.
 ### Owner accounts pre-claimed (security)
 
 Because pilot autoconfirm is on and `admin_stats()` trusts the JWT
-email, both owner emails were pre-registered with random passwords so
-nobody else can claim them. Owner: use "Forgot password" on the login
-page to set your real password, then complete onboarding. When custom
-SMTP + email confirmation return, this concern disappears.
+email, the owner email (tallurisangeeth38@gmail.com, migration 5) was
+pre-registered with a random password so nobody else can claim it.
+Owner: use "Forgot password" on the login page with
+tallurisangeeth38@gmail.com to set your real password, then complete
+onboarding; `#/admin` then opens for you. When custom SMTP + email
+confirmation return, this concern disappears.

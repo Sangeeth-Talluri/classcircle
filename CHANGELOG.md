@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2 — 2026-12-10
+
+Owner/admin email switched to tallurisangeeth38@gmail.com (owner's
+Vercel email) as the single owner. Migration 5 applied live:
+private.is_owner() (gates admin_stats) now matches only that address,
+replacing the two earlier owner emails; UI admin gate updated to
+match. The new owner account is pre-claimed in Supabase Auth with a
+random password against autoconfirm impersonation; owner claims it
+via "Forgot password".
+
 ## 1.0.1 — 2026-12-10
 
 Scale readiness for 100,000 users (owner directive). Migration 4

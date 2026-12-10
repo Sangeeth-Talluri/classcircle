@@ -80,7 +80,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (23)
-node --test tests/test_logic.mjs tests/test_backend.mjs  # logic + backend fallback (17)
+node --test tests/*.mjs  # logic + backend + product (51)
 ```
 
 ## Data products

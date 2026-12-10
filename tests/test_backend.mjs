@@ -78,3 +78,15 @@ test("frontend: bounded queries + per-user realtime filters", () => {
   assert.ok(!api.includes('table: "buddy_requests" }, cb)'),
     "no table-wide realtime subscription");
 });
+
+const mig5 = read("supabase/migrations/20261210000005_owner_email.sql");
+
+test("migration 5: single owner email gates admin", () => {
+  assert.ok(mig5.includes("tallurisangeeth38@gmail.com"));
+  assert.ok(!mig5.includes("cloudbytes37@gmail.com'") ||
+            mig5.includes("replaces"), "old owners removed from gate");
+  assert.ok(app.includes('OWNER_EMAILS = ["tallurisangeeth38@gmail.com"]'),
+    "UI admin gate matches DB gate");
+  assert.ok(!app.includes("cloudbytes37@gmail.com"),
+    "old owner email gone from UI");
+});

@@ -1,4 +1,4 @@
-/* ClassCircle v1.0.1 — real product app.
+/* ClassCircle v1.0.2 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -10,7 +10,7 @@
     "Spanish","Hindi","Art","Music","Engineering","Pre-med","Nursing","Law"];
   var STYLES = ["Quiet focus, then discuss","Group problem-solving","Teach-back / explain aloud",
     "Flashcards & spaced repetition","Past papers first","Early-morning sessions","Late-night sessions"];
-  var OWNER_EMAILS = ["cloudbytes37@gmail.com", "sangeeth.talluri@gmail.com"];
+  var OWNER_EMAILS = ["tallurisangeeth38@gmail.com"];
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
     return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]; }); }
