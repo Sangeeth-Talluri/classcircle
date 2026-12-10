@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.1 — 2026-12-10
+
+Option A wiring fix (owner-approved): the publishable Supabase config
+is committed, not gitignored. Vercel deploys from GitHub, so the
+v0.2.0 gitignored `assets/js/config.js` could never reach the site and
+the footer could never flip to "Connected mode".
+
+- `.gitignore` no longer lists `assets/js/config.js` (`.env`/`.vercel`
+  stay ignored). `config.js` will hold only the Project URL + anon
+  (publishable) key — public by design, with Row Level Security on
+  every table protecting the data. It is not committed yet: until the
+  owner supplies the real values, missing/placeholder config keeps
+  the honest local-mode footer.
+- Secret-hygiene tests rewritten for the split: a committed config
+  may contain only an `anon`-role key (JWT role claim checked);
+  `service_role` keys, `sb_secret_` keys, and private-key blocks are
+  banned anywhere in the repo. Verified both ways with crafted keys.
+- DEPLOY.md, `config.example.js`, `.env.example`, and client comments
+  corrected to match; runbook notes the owner has created both
+  projects.
+- 39 tests (22 Python incl. 1 skip until config lands, 17 Node).
+
 ## 0.2.0 — 2026-12-10
 
 Deploy stack chosen and prepared: **Vercel + Supabase, free tiers**

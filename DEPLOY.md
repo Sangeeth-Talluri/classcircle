@@ -6,12 +6,11 @@ matching. GitHub Pages keeps working as a mirror; the app also runs
 from `file://` with no backend at all ("local mode", shown in the
 footer). Nothing here needs a build step.
 
-Current state: everything in this repo is prepared. Two one-time
-account steps remain, and only the project owner can do them (sign-in
-is never done by an agent, and no passwords are shared):
-
-1. Connect Vercel and import this repo (below).
-2. Create the Supabase project and paste its URL + anon key (below).
+Current state: the owner has created the Vercel and Supabase projects.
+What remains is wiring: commit the publishable Supabase config
+(step 2.4 below) so Vercel and the Pages mirror both serve it, and
+confirm the production URL. Sign-in is never done by an agent, and no
+passwords are shared.
 
 ## 1. Vercel (frontend)
 
@@ -48,14 +47,23 @@ Free-tier limits that matter (Hobby plan, check current numbers):
 3. Project Settings → API: copy the **Project URL** and **anon
    (publishable) key**. Never copy the `service_role` key anywhere
    near the browser or this repo.
-4. Wire the frontend: copy `assets/js/config.example.js` to
-   `assets/js/config.js` (gitignored) and fill in the two values, or
-   set `SUPABASE_URL` / `SUPABASE_ANON_KEY` as Vercel environment
-   variables for a future build step. The anon key is browser-safe
-   **only** because Row Level Security is on for every table.
-5. Reload the site: the footer switches from "Local mode" to
-   "Connected mode". Accounts UI itself is Layer 3 work and arrives
-   only with its verification/moderation gates (docs/PRODUCT.md).
+4. Wire the frontend (option A, chosen 2026-12-10): copy
+   `assets/js/config.example.js` to `assets/js/config.js`, fill in the
+   Project URL + anon key, and **commit `config.js`**. It must be
+   committed — Vercel deploys from GitHub, so a gitignored config
+   would never reach the site (that was the original v0.2.0 setup
+   error). Committing is safe: the anon key is *publishable* — every
+   visitor's browser receives it by design — and Row Level Security
+   on every table is what actually protects the data. The
+   `service_role` key is the opposite: a real secret that bypasses
+   RLS; it never goes in this repo or the browser. Secret-hygiene
+   tests enforce exactly this split.
+5. Push; Vercel redeploys and the Pages mirror updates. Reload the
+   site: the footer switches from "Local mode" to "Connected mode".
+   Until real values are committed, missing/placeholder config keeps
+   the honest local-mode footer. Accounts UI itself is Layer 3 work
+   and arrives only with its verification/moderation gates
+   (docs/PRODUCT.md).
 
 Free-tier limits that matter (check current numbers):
 - 500 MB database, 50,000 monthly active auth users, 200 concurrent

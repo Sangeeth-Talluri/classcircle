@@ -5,7 +5,8 @@
  *    runs exactly as v0.1 - everything in localStorage, nothing leaves
  *    the device. The footer says so.
  *  - "supabase": window.CLASSCIRCLE_CONFIG holds a project URL + anon
- *    key (assets/js/config.js, gitignored; see config.example.js and
+ *    key (assets/js/config.js, committed on purpose - the anon key is
+ *    publishable and RLS protects the data; see config.example.js and
  *    DEPLOY.md). Only then is the Supabase JS client loaded from CDN.
  *
  * Accounts UI is Layer 3 and does not exist yet; this module exposes
@@ -49,8 +50,10 @@
     });
   }
 
-  /* Try to load the deployer's config.js (absent on Pages/file:// -
-     that failure is expected and means local mode). */
+  /* Try to load config.js (absent until the owner commits real values,
+     and unreachable from file:// - that failure means local mode).
+     Placeholder values also resolve to local mode, never a fake
+     "Connected" footer. */
   function loadConfig() {
     if (global.CLASSCIRCLE_CONFIG) return Promise.resolve(global.CLASSCIRCLE_CONFIG);
     if (!global.document || !global.location ||

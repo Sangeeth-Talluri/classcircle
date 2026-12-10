@@ -63,19 +63,76 @@ class TestSupabaseSchema(unittest.TestCase):
 
 
 class TestSecretHygiene(unittest.TestCase):
-    def test_gitignore_covers_secrets(self):
-        ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
-        for entry in ("assets/js/config.js", ".env", ".vercel"):
-            self.assertIn(entry, ignore)
+    """Option A (2026-12-10): the publishable Supabase config is committed.
 
-    def test_only_placeholders_committed(self):
+    assets/js/config.js may hold the Project URL + anon (publishable) key:
+    the anon key is public by design (every visitor's browser receives it)
+    and Row Level Security on every table protects the data. Real secrets
+    - service_role keys, private keys - remain banned anywhere in the repo.
+    """
+
+    JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
+
+    def _repo_text_files(self):
+        for path in ROOT.rglob("*"):
+            if not path.is_file():
+                continue
+            parts = set(path.relative_to(ROOT).parts)
+            if parts & {".git", "__pycache__", ".vercel"}:
+                continue
+            if path == pathlib.Path(__file__).resolve():
+                continue  # this file names the banned patterns themselves
+            if path.suffix in (".png", ".jpg", ".jpeg", ".gif", ".ico",
+                               ".pyc", ".woff", ".woff2"):
+                continue
+            yield path
+
+    def _jwt_role(self, token):
+        import base64
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        try:
+            claims = json.loads(base64.urlsafe_b64decode(payload))
+        except Exception:
+            return None
+        return claims.get("role")
+
+    def test_gitignore_covers_real_secrets_not_publishable_config(self):
+        lines = [ln.strip() for ln in
+                 (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()]
+        for entry in (".env", ".vercel"):
+            self.assertIn(entry, lines)
+        # config.js must be committable, or Vercel (deploys from GitHub)
+        # never receives it and the footer can never flip.
+        self.assertNotIn("assets/js/config.js", lines)
+
+    def test_example_files_are_placeholders_only(self):
         for name in ("assets/js/config.example.js", ".env.example"):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn("YOUR-", text, name)
-            self.assertNotRegex(text, r"eyJ[A-Za-z0-9_-]{20,}")  # JWT shape
+            self.assertNotRegex(text, self.JWT_RE, name)
 
-    def test_no_real_config_committed(self):
-        self.assertFalse((ROOT / "assets/js/config.js").exists())
+    def test_committed_config_is_publishable_only(self):
+        config = ROOT / "assets/js/config.js"
+        if not config.exists():
+            self.skipTest("config.js not committed yet - local mode is honest")
+        text = config.read_text(encoding="utf-8")
+        self.assertRegex(text, r"https://[a-z0-9-]+\.supabase\.co")
+        for token in self.JWT_RE.findall(text):
+            self.assertEqual(self._jwt_role(token), "anon",
+                             "only the anon (publishable) key may be committed")
+        self.assertNotIn("sb_secret_", text)
+
+    def test_no_real_secrets_anywhere_in_repo(self):
+        for path in self._repo_text_files():
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            rel = path.relative_to(ROOT)
+            self.assertNotIn("-----BEGIN", text, f"private key block in {rel}")
+            self.assertNotIn("sb_secret_", text, f"Supabase secret key in {rel}")
+            for token in self.JWT_RE.findall(text):
+                self.assertNotEqual(
+                    self._jwt_role(token), "service_role",
+                    f"service_role key committed in {rel}")
 
     def test_frontend_wiring_present(self):
         index = (ROOT / "index.html").read_text(encoding="utf-8")

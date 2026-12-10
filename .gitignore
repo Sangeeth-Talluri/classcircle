@@ -1,8 +1,9 @@
 __pycache__/
 *.pyc
 .DS_Store
-# Deploy secrets / local config - never commit real keys
-assets/js/config.js
+# Real secrets - never commit. NOTE: assets/js/config.js is committed on
+# purpose: it holds only the publishable Supabase URL + anon key (public
+# by design; RLS protects the data). service_role keys never go in git.
 .env
 .env.*
 !.env.example
