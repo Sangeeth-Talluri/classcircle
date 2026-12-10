@@ -166,11 +166,13 @@ class TestSecretHygiene(unittest.TestCase):
 
     def test_frontend_wiring_present(self):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIn("assets/js/supabase-client.js", index)
+        self.assertIn("assets/js/api.js", index)
+        self.assertIn("assets/css/app.css", index)
         self.assertIn('id="cc-mode"', index)
-        client = (ROOT / "assets/js/supabase-client.js").read_text(
-            encoding="utf-8")
-        self.assertIn("Local mode", client)
+        client = (ROOT / "assets/js/api.js").read_text(encoding="utf-8")
+        self.assertIn("signInWithOAuth", client)
+        app = (ROOT / "assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn("Local mode", app)
         self.assertTrue((ROOT / "DEPLOY.md").exists())
 
 

@@ -80,3 +80,51 @@ Free-tier limits that matter (check current numbers):
 - `verified_student` / `guardian_consent` / `is_minor` are settable
   only by the service role after real verification — never by users.
 - Sample data stays labeled (`is_sample`) and deletable in one query.
+
+## 3. v1.0.0 product state (Dec 10, 2026)
+
+- Auth config set via Management API: `site_url` =
+  https://classcircle-ten.vercel.app, redirect allow-list includes
+  Vercel + GitHub Pages + localhost, `mailer_autoconfirm = true`.
+  **Why autoconfirm:** Supabase built-in SMTP allows only a few
+  confirmation emails/hour — a 100-student pilot signup wave would be
+  rate-limited (observed live: HTTP 429). Before public launch, add
+  custom SMTP (Resend/Postmark) and turn confirmation back on.
+- Migration 3 (`20261210000003_product_flows.sql`) applied live:
+  session_requests, session_ratings, feedback, invite codes,
+  admin_stats, DOB minor trigger, my_profile/resolve_invite/
+  invite_count RPCs.
+
+### Owner step: enable Google sign-in (~5 minutes)
+
+The Google button is wired; the provider needs your credentials:
+
+1. Google Cloud Console → APIs & Services → Credentials → Create
+   OAuth client ID (Web application).
+2. Authorized redirect URI:
+   `https://hvcshqgivjaggzatzpxe.supabase.co/auth/v1/callback`
+3. Supabase dashboard → Authentication → Providers → Google → paste
+   Client ID + Client Secret → enable.
+4. Done — the button works immediately, no redeploy.
+
+### Owner step: Vercel git link
+
+Vercel → Account Settings → Login Connections → connect GitHub, then
+link the `classcircle` project to `Sangeeth-Talluri/classcircle`.
+Until then deploys are file-uploads via the connector, whose argument
+limit (~128 KB) the v1.0.0 app exceeds — GitHub Pages mirror carries
+v1.0.0 first.
+
+### Payments gate (earning)
+
+Charging requires, in order: Stripe account + Stripe Connect (tutor
+payouts, identity/tax), Vercel Pro (Hobby is non-commercial), student
+verification + moderation. Until then earnings are tracked and shown,
+never charged. Published fee: 10% (tutors keep 90%).
+
+### Free-tier keep-alive
+
+Supabase free projects pause after ~1 week without activity. Pilot
+traffic prevents it; if quiet, wake it in the dashboard or add a
+weekly ping. Queries are limited/paginated for 100 concurrent
+students on free tiers.

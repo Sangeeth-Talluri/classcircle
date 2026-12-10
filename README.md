@@ -8,20 +8,28 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-38%20passing-brightgreen.svg" alt="Tests: 38 passing">
+  <img src="https://img.shields.io/badge/tests-70%20passing-brightgreen.svg" alt="Tests: 70 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
 
-**Live demo:** https://sangeeth-talluri.github.io/classcircle/ — works on
-your phone, no sign-up, your data stays on your device.
+**Live:** https://classcircle-ten.vercel.app (Vercel) ·
+mirror https://sangeeth-talluri.github.io/classcircle/
+
+**v1.0.0 — a real product:** accounts (email + Google-ready), onboarding,
+dashboard, real study-buddy matching and requests, tutor listings with
+session booking and an earnings dashboard (tutors keep 90%; payments
+launch with Stripe Connect), synced application tracker and exam
+planner, campus pilot invites, feedback, and an owner admin view.
+Design system: Fraunces + Plus Jakarta Sans, ink-plum/coral/teal,
+dark mode, mobile bottom-nav + desktop sidebar.
 
 ClassCircle brings the whole student journey into one place: choosing a
 college, applying without panic, finding study buddies and tutors, picking
 lecturers and majors wisely, and surviving exams. It is built for students,
 not advertisers — no lead-selling, no pay-to-rank, no fake precision.
 
-## What's inside (v0.1)
+## What's inside (v1.0.0)
 
 - 🎓 **College explorer** — search/filter 33 seed colleges by major, cost
   band, region, size, selectivity. Open dataset in `data/colleges.json`.

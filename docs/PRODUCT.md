@@ -136,3 +136,16 @@ background checks where required by law.
 - No anonymous unverified ratings of real people.
 - No fake precision: bands and "unknown" beat invented numbers.
 - Student data is not the product: no selling leads, no ad targeting.
+
+## v1.0.0 — real product (Dec 10, 2026)
+
+Layers 1–3 collapsed into one shipped product after owner review:
+design system + landing/pilot pages, real auth (email live, Google
+wired pending owner credentials), onboarding with DOB minor gate,
+dashboard, live buddy matching/requests (realtime), tutor listings +
+session booking lifecycle + post-completion ratings, synced tracker/
+exams, invites, feedback, owner admin stats. Earning model: tutors
+set hourly rates, keep 90%, platform fee 10% published in UI;
+booking/accept/complete/rate works today, money movement waits for
+Stripe Connect + Vercel Pro + verification (no fake checkout).
+Pilot: 100 users from one college — see docs/PILOT.md.

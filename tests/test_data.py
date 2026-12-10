@@ -88,8 +88,13 @@ class TestSyncAndSpecs(unittest.TestCase):
                 self.assertIn(key, text.split("---")[1], spec.name)
 
     def test_no_fake_backend_claims_in_html(self):
+        # v1.0.0: accounts are real; honesty = sample data labeled and
+        # no claim that payments have launched.
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIn("no accounts, messaging, or payments yet", html)
+        app = (ROOT / "assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn("Sample data is labeled", html)
+        self.assertIn("no money has moved yet", app)
+        self.assertIn("Verification pending", app)
 
 
 if __name__ == "__main__":

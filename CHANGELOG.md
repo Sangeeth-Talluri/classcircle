@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.0 — 2026-12-10
+
+Full product rebuild after the owner rejected the v0.2 UI. New design
+system (Fraunces + Plus Jakarta Sans, ink-plum/coral/teal/amber tokens,
+dark mode, app shell with sidebar/bottom-nav, landing + pilot pages,
+skeletons, empty states, toasts, modals). Real authentication on
+Supabase Auth: email sign-up/sign-in (autoconfirm enabled for the pilot
+because built-in SMTP rate limits would block 100 signups; custom SMTP
+is the production step), password reset, Google OAuth wired in UI
+(provider needs owner credentials — see DEPLOY.md). Onboarding with
+role/level/college/subjects and DOB-driven minor flag (DB trigger).
+Real flows: dashboard (deadlines, requests, sessions, earnings,
+invites, profile completeness), buddy matching on live profiles with
+realtime, tutor listings + session requests/accept/complete + ratings
+after completion, synced applications/exams, invite links with
+tracking, feedback table, owner-gated admin stats. Earning: 10%
+published platform fee, earnings tracked, no payment moves until
+Stripe Connect + Vercel Pro. Migration 3 applied live; end-to-end live
+verification with test accounts (signup → profile → listing → buddy +
+session lifecycle → rating → feedback), minors gates re-proven
+(private profile, blocked contact both directions, no minor listings),
+test data cleaned up. 70 tests.
+
 ## 0.2.3 — 2026-12-10
 
 Backend bug fix, found by the first live anon read: `tutor_listings`

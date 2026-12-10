@@ -1,34 +1,47 @@
-// Backend-mode fallback tests. Run: node --test tests/test_backend.mjs
+// v1.0.0 backend wiring tests. Run: node --test tests/test_backend.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import fs from "node:fs";
 
-const require = createRequire(import.meta.url);
-const { resolveMode } = require("../assets/js/supabase-client.js");
+const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const api = read("assets/js/api.js");
+const app = read("assets/js/app.js");
+const mig3 = read("supabase/migrations/20261210000003_product_flows.sql");
 
-test("no config means local mode", () => {
-  assert.equal(resolveMode(null), "local");
-  assert.equal(resolveMode(undefined), "local");
-  assert.equal(resolveMode({}), "local");
+test("auth wired: email, google, reset, session persistence", () => {
+  for (const s of ["signUp", "signInWithPassword", "signInWithOAuth",
+                   "resetPasswordForEmail", "persistSession", "onAuthStateChange"])
+    assert.ok(api.includes(s), s);
+  assert.ok(api.includes('provider: "google"'));
 });
 
-test("placeholder config means local mode", () => {
-  assert.equal(resolveMode({
-    supabaseUrl: "https://YOUR-PROJECT-REF.supabase.co",
-    supabaseAnonKey: "YOUR-ANON-KEY",
-  }), "local");
+test("real flows wired to tables", () => {
+  for (const t of ["profiles", "buddy_requests", "tutor_listings",
+                   "session_requests", "session_ratings", "applications",
+                   "exam_plans", "feedback"])
+    assert.ok(api.includes(`"${t}"`), t);
+  for (const rpc of ["my_profile", "resolve_invite", "invite_count", "admin_stats"])
+    assert.ok(api.includes(rpc), rpc);
 });
 
-test("real-looking config means supabase mode", () => {
-  assert.equal(resolveMode({
-    supabaseUrl: "https://abcdefghijkl.supabase.co",
-    supabaseAnonKey: "anon-key-value",
-  }), "supabase");
+test("migration 3: RLS + minors gates + pilot tables", () => {
+  for (const s of ["session_requests", "session_ratings", "feedback",
+                   "enable row level security", "private.profile_flags",
+                   "invite_code", "admin_stats", "is_minor"])
+    assert.ok(mig3.includes(s), s);
+  assert.ok(!/grant select on public\.feedback/.test(mig3),
+    "feedback must not be publicly readable");
 });
 
-test("non-supabase URL is rejected to local mode", () => {
-  assert.equal(resolveMode({
-    supabaseUrl: "https://example.com",
-    supabaseAnonKey: "anon-key-value",
-  }), "local");
+test("no fake payment claims in UI", () => {
+  assert.ok(app.includes("no money has moved yet"));
+  assert.ok(app.includes("keep 90%") || app.includes("Keep 90%"));
+  assert.ok(!app.includes("Pay now"));
+});
+
+test("design system tokens present", () => {
+  const css = read("assets/css/app.css");
+  for (const s of ["--", '[data-theme="dark"]', ".hero", ".bottom-nav",
+                   ".skeleton", ".empty-state", "prefers-reduced-motion"])
+    assert.ok(css.includes(s), s);
 });
