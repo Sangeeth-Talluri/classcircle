@@ -72,6 +72,8 @@ class TestSecretHygiene(unittest.TestCase):
     """
 
     JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
+    # A real secret key, not the bare prefix named in docs/changelog.
+    SECRET_KEY_RE = re.compile(r"sb_secret_[A-Za-z0-9_-]{10,}")
 
     def _repo_text_files(self):
         for path in ROOT.rglob("*"):
@@ -118,17 +120,23 @@ class TestSecretHygiene(unittest.TestCase):
             self.skipTest("config.js not committed yet - local mode is honest")
         text = config.read_text(encoding="utf-8")
         self.assertRegex(text, r"https://[a-z0-9-]+\.supabase\.co")
+        # A real publishable key must be present: the new sb_publishable_
+        # format, or a legacy anon-role JWT (checked below).
+        self.assertTrue(
+            "sb_publishable_" in text or self.JWT_RE.search(text),
+            "config.js holds no publishable key")
         for token in self.JWT_RE.findall(text):
             self.assertEqual(self._jwt_role(token), "anon",
                              "only the anon (publishable) key may be committed")
-        self.assertNotIn("sb_secret_", text)
+        self.assertNotRegex(text, self.SECRET_KEY_RE)
 
     def test_no_real_secrets_anywhere_in_repo(self):
         for path in self._repo_text_files():
             text = path.read_text(encoding="utf-8", errors="ignore")
             rel = path.relative_to(ROOT)
             self.assertNotIn("-----BEGIN", text, f"private key block in {rel}")
-            self.assertNotIn("sb_secret_", text, f"Supabase secret key in {rel}")
+            self.assertNotRegex(text, self.SECRET_KEY_RE,
+                                f"Supabase secret key in {rel}")
             for token in self.JWT_RE.findall(text):
                 self.assertNotEqual(
                     self._jwt_role(token), "service_role",

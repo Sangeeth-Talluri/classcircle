@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2 — 2026-12-10
+
+Backend live: the Layer 3 schema and labeled sample seed are applied to
+the owner's Supabase project (us-east-1; Row Level Security verified on
+all five tables), and `assets/js/config.js` now carries the real Project
+URL + publishable key, so the deployed site runs in Connected mode.
+Hygiene test strengthened for the `sb_publishable_` key format; secret
+keys remain banned repo-wide.
+
 ## 0.2.1 — 2026-12-10
 
 Option A wiring fix (owner-approved): the publishable Supabase config
