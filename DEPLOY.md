@@ -128,3 +128,11 @@ Supabase free projects pause after ~1 week without activity. Pilot
 traffic prevents it; if quiet, wake it in the dashboard or add a
 weekly ping. Queries are limited/paginated for 100 concurrent
 students on free tiers.
+
+### Owner accounts pre-claimed (security)
+
+Because pilot autoconfirm is on and `admin_stats()` trusts the JWT
+email, both owner emails were pre-registered with random passwords so
+nobody else can claim them. Owner: use "Forgot password" on the login
+page to set your real password, then complete onboarding. When custom
+SMTP + email confirmation return, this concern disappears.
