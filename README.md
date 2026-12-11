@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-104%20passing-brightgreen.svg" alt="Tests: 104 passing">
+  <img src="https://img.shields.io/badge/tests-112%20passing-brightgreen.svg" alt="Tests: 112 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -16,7 +16,7 @@
 **Live:** https://classcircle-ten.vercel.app (Vercel) ·
 mirror https://sangeeth-talluri.github.io/classcircle/
 
-**v1.0.1 — a real product:** accounts (email + Google-ready), onboarding,
+**v1.4.0 — a real product:** accounts (email + Google-ready), onboarding,
 dashboard, real study-buddy matching and requests, tutor listings with
 session booking and an earnings dashboard (tutors keep 90%; payments
 launch with Stripe Connect), synced application tracker and exam
@@ -30,12 +30,17 @@ college, applying without panic, finding study buddies and tutors, picking
 lecturers and majors wisely, and surviving exams. It is built for students,
 not advertisers — no lead-selling, no pay-to-rank, no fake precision.
 
-## What's inside (v1.0.0)
+## What's inside
 
-- 🎓 **College explorer** — search/filter 33 seed colleges by major, cost
-  band, region, size, selectivity. Open dataset in `data/colleges.json`.
-- 🗂 **Application tracker** — deadlines, countdowns, and checklists
-  (essays, recommendations, scores, aid forms), saved on your device.
+- 🎓 **College inventory** — search/filter 160 colleges by major, cost,
+  region, size and selectivity, with approximate acceptance, tuition,
+  net-price, test-score, deadline, supplement and fee bands.
+- 🗂 **Application command center** (`#/apply`) — one-shot reach/match/
+  safety curation, per-college workspaces, generated component
+  checklists, deadline calendar, fee/net-price snapshot and a private
+  document vault. Students submit on official portals.
+- 📚 **Course inventory** (`#/courses`) — 101 searchable courses and
+  typical eight-semester maps for 10 majors.
 - 👥 **Study buddy finder** — profile quiz matched against sample buddies
   with explainable scores and reasons; copyable intro messages.
 - 🧑‍🏫 **Tutors & mentors** — directory by subject, level, and rate band.
@@ -58,10 +63,10 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
 - 🗓 **Semester journey** (v1.3) — courses, credits, GPA goal and
   milestones with a progress ring on the dashboard.
 
-**Honest scope:** v0.1 has no accounts, no messaging, and no payments.
-Sample profiles are labeled as samples. Everything you enter stays in your
-browser. The full roadmap — real data, accounts with safety for minors,
-and student earning — is in [`docs/PRODUCT.md`](docs/PRODUCT.md).
+**Honest scope:** college/course figures are approximate bands to verify
+officially; sample profiles are labeled; payments are not live yet.
+Application documents are private to the signed-in owner. Roadmap:
+[`docs/PRODUCT.md`](docs/PRODUCT.md).
 
 ## Run it anywhere
 
@@ -91,7 +96,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design + v1.3 (75)
+node --test tests/*.mjs  # logic + backend + product + design + v1.3/v1.4 (83)
 ```
 
 ## Data products

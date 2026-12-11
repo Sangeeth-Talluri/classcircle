@@ -84,7 +84,7 @@ is the point, not the product.
 | Feature | Student problem it solves |
 |---|---|
 | College explorer (open seed dataset, filters) | "Which colleges fit my major, budget, region?" without lead-gen ads |
-| Application tracker (deadlines, countdowns, checklist) | Deadline anxiety; nothing slips |
+| Application command center (curation, components, documents, calendar, costs) | Deadline anxiety; nothing slips |
 | Study buddy finder (explainable matching, sample profiles) | Loneliness; "nobody to study with" |
 | Tutor & mentor directory (sample profiles, filters) | Finding affordable help; seeing the earning path |
 | Lecturer insights (guidance + fictional examples) | Choosing courses without biased anonymous ratings |

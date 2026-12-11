@@ -1,0 +1,2256 @@
+{
+ "catalog": [
+  {
+   "credits": 3,
+   "description": "First programming course: variables, control flow, functions, and small projects in a language such as Python or Java.",
+   "id": "intro-programming",
+   "level": 100,
+   "majorIds": [
+    "computer-science",
+    "data-statistics",
+    "engineering"
+   ],
+   "prerequisites": [],
+   "subject": "Computer Science",
+   "title": "Introduction to Programming"
+  },
+  {
+   "credits": 3,
+   "description": "Lists, stacks, queues, trees, hash tables, and choosing the right structure for a problem.",
+   "id": "data-structures",
+   "level": 200,
+   "majorIds": [
+    "computer-science",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "intro-programming"
+   ],
+   "subject": "Computer Science",
+   "title": "Data Structures"
+  },
+  {
+   "credits": 3,
+   "description": "Sorting, searching, graphs, dynamic programming, and analysing running time.",
+   "id": "algorithms",
+   "level": 300,
+   "majorIds": [
+    "computer-science",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "data-structures",
+    "discrete-math"
+   ],
+   "subject": "Computer Science",
+   "title": "Algorithms"
+  },
+  {
+   "credits": 3,
+   "description": "Logic, sets, combinatorics, graphs, and proof techniques used across computing.",
+   "id": "discrete-math",
+   "level": 200,
+   "majorIds": [
+    "computer-science",
+    "data-statistics",
+    "engineering"
+   ],
+   "prerequisites": [
+    "calculus-1"
+   ],
+   "subject": "Mathematics",
+   "title": "Discrete Mathematics"
+  },
+  {
+   "credits": 3,
+   "description": "Processes, memory, files, and how an operating system shares one machine among many programs.",
+   "id": "operating-systems",
+   "level": 300,
+   "majorIds": [
+    "computer-science"
+   ],
+   "prerequisites": [
+    "data-structures",
+    "computer-organization"
+   ],
+   "subject": "Computer Science",
+   "title": "Operating Systems"
+  },
+  {
+   "credits": 3,
+   "description": "How hardware executes programs: binary, circuits, assembly, and memory hierarchy.",
+   "id": "computer-organization",
+   "level": 200,
+   "majorIds": [
+    "computer-science",
+    "engineering"
+   ],
+   "prerequisites": [
+    "intro-programming"
+   ],
+   "subject": "Computer Science",
+   "title": "Computer Organization"
+  },
+  {
+   "credits": 3,
+   "description": "Relational design, SQL, transactions, and building data-backed applications.",
+   "id": "databases",
+   "level": 300,
+   "majorIds": [
+    "computer-science",
+    "business",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "data-structures"
+   ],
+   "subject": "Computer Science",
+   "title": "Database Systems"
+  },
+  {
+   "credits": 3,
+   "description": "Team software projects: requirements, testing, version control, and shipping working code.",
+   "id": "software-engineering",
+   "level": 300,
+   "majorIds": [
+    "computer-science"
+   ],
+   "prerequisites": [
+    "data-structures"
+   ],
+   "subject": "Computer Science",
+   "title": "Software Engineering"
+  },
+  {
+   "credits": 3,
+   "description": "How the internet moves data: protocols, routing, and network security basics.",
+   "id": "computer-networks",
+   "level": 300,
+   "majorIds": [
+    "computer-science"
+   ],
+   "prerequisites": [
+    "operating-systems"
+   ],
+   "subject": "Computer Science",
+   "title": "Computer Networks"
+  },
+  {
+   "credits": 3,
+   "description": "Supervised and unsupervised learning, model evaluation, and responsible use of data.",
+   "id": "machine-learning",
+   "level": 400,
+   "majorIds": [
+    "computer-science",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "linear-algebra",
+    "probability-statistics",
+    "data-structures"
+   ],
+   "subject": "Computer Science",
+   "title": "Machine Learning"
+  },
+  {
+   "credits": 3,
+   "description": "Search, reasoning, and learning agents; what AI can and cannot do.",
+   "id": "artificial-intelligence",
+   "level": 400,
+   "majorIds": [
+    "computer-science",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "algorithms",
+    "probability-statistics"
+   ],
+   "subject": "Computer Science",
+   "title": "Artificial Intelligence"
+  },
+  {
+   "credits": 3,
+   "description": "Building accessible websites and web apps with HTML, CSS, and JavaScript.",
+   "id": "web-development",
+   "level": 200,
+   "majorIds": [
+    "computer-science",
+    "arts-design"
+   ],
+   "prerequisites": [
+    "intro-programming"
+   ],
+   "subject": "Computer Science",
+   "title": "Web Development"
+  },
+  {
+   "credits": 3,
+   "description": "Threats, encryption basics, secure design, and defensive practice.",
+   "id": "cybersecurity",
+   "level": 300,
+   "majorIds": [
+    "computer-science"
+   ],
+   "prerequisites": [
+    "computer-networks"
+   ],
+   "subject": "Computer Science",
+   "title": "Introduction to Cybersecurity"
+  },
+  {
+   "credits": 4,
+   "description": "Limits, derivatives, and applications to change and optimisation.",
+   "id": "calculus-1",
+   "level": 100,
+   "majorIds": [
+    "computer-science",
+    "engineering",
+    "data-statistics",
+    "business",
+    "medicine-health"
+   ],
+   "prerequisites": [],
+   "subject": "Mathematics",
+   "title": "Calculus I"
+  },
+  {
+   "credits": 4,
+   "description": "Integrals, series, and applications to area, volume, and growth.",
+   "id": "calculus-2",
+   "level": 100,
+   "majorIds": [
+    "engineering",
+    "computer-science",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "calculus-1"
+   ],
+   "subject": "Mathematics",
+   "title": "Calculus II"
+  },
+  {
+   "credits": 4,
+   "description": "Functions of several variables, partial derivatives, and multiple integrals.",
+   "id": "calculus-3",
+   "level": 200,
+   "majorIds": [
+    "engineering",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "calculus-2"
+   ],
+   "subject": "Mathematics",
+   "title": "Multivariable Calculus"
+  },
+  {
+   "credits": 3,
+   "description": "Vectors, matrices, and linear systems - the maths behind graphics, data, and engineering.",
+   "id": "linear-algebra",
+   "level": 200,
+   "majorIds": [
+    "computer-science",
+    "engineering",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "calculus-2"
+   ],
+   "subject": "Mathematics",
+   "title": "Linear Algebra"
+  },
+  {
+   "credits": 3,
+   "description": "Modelling change over time in physical and biological systems.",
+   "id": "differential-equations",
+   "level": 200,
+   "majorIds": [
+    "engineering"
+   ],
+   "prerequisites": [
+    "calculus-2"
+   ],
+   "subject": "Mathematics",
+   "title": "Differential Equations"
+  },
+  {
+   "credits": 3,
+   "description": "Randomness, distributions, estimation, and testing claims with data.",
+   "id": "probability-statistics",
+   "level": 200,
+   "majorIds": [
+    "data-statistics",
+    "computer-science",
+    "business",
+    "psychology"
+   ],
+   "prerequisites": [
+    "calculus-2"
+   ],
+   "subject": "Mathematics",
+   "title": "Probability & Statistics"
+  },
+  {
+   "credits": 3,
+   "description": "Describing data, sampling, correlation, and reading studies critically.",
+   "id": "intro-statistics",
+   "level": 100,
+   "majorIds": [
+    "psychology",
+    "business",
+    "education",
+    "medicine-health",
+    "data-statistics",
+    "environment"
+   ],
+   "prerequisites": [],
+   "subject": "Mathematics",
+   "title": "Introduction to Statistics"
+  },
+  {
+   "credits": 3,
+   "description": "Functions, equations, and modelling for everyday and business problems.",
+   "id": "college-algebra",
+   "level": 100,
+   "majorIds": [
+    "business",
+    "education",
+    "medicine-health"
+   ],
+   "prerequisites": [],
+   "subject": "Mathematics",
+   "title": "College Algebra"
+  },
+  {
+   "credits": 4,
+   "description": "Motion, forces, energy, and momentum, with lab.",
+   "id": "physics-1",
+   "level": 100,
+   "majorIds": [
+    "engineering",
+    "computer-science"
+   ],
+   "prerequisites": [
+    "calculus-1"
+   ],
+   "subject": "Physics",
+   "title": "Physics I (Mechanics)"
+  },
+  {
+   "credits": 4,
+   "description": "Electric and magnetic fields, circuits, and waves, with lab.",
+   "id": "physics-2",
+   "level": 100,
+   "majorIds": [
+    "engineering"
+   ],
+   "prerequisites": [
+    "physics-1",
+    "calculus-2"
+   ],
+   "subject": "Physics",
+   "title": "Physics II (Electricity & Magnetism)"
+  },
+  {
+   "credits": 3,
+   "description": "Forces in balance: the first step in designing structures and machines.",
+   "id": "statics",
+   "level": 200,
+   "majorIds": [
+    "engineering"
+   ],
+   "prerequisites": [
+    "physics-1"
+   ],
+   "subject": "Engineering",
+   "title": "Statics"
+  },
+  {
+   "credits": 3,
+   "description": "Motion of bodies under forces, for mechanical and civil design.",
+   "id": "dynamics",
+   "level": 200,
+   "majorIds": [
+    "engineering"
+   ],
+   "prerequisites": [
+    "statics"
+   ],
+   "subject": "Engineering",
+   "title": "Dynamics"
+  },
+  {
+   "credits": 3,
+   "description": "Heat, energy conversion, and efficiency in engines and systems.",
+   "id": "thermodynamics",
+   "level": 200,
+   "majorIds": [
+    "engineering",
+    "environment"
+   ],
+   "prerequisites": [
+    "physics-2",
+    "calculus-2"
+   ],
+   "subject": "Engineering",
+   "title": "Thermodynamics"
+  },
+  {
+   "credits": 3,
+   "description": "Voltage, current, and circuit analysis for electrical engineering.",
+   "id": "circuits",
+   "level": 200,
+   "majorIds": [
+    "engineering"
+   ],
+   "prerequisites": [
+    "physics-2"
+   ],
+   "subject": "Engineering",
+   "title": "Electric Circuits"
+  },
+  {
+   "credits": 3,
+   "description": "How metals, polymers, and ceramics behave and fail.",
+   "id": "materials-science",
+   "level": 200,
+   "majorIds": [
+    "engineering"
+   ],
+   "prerequisites": [
+    "general-chemistry-1",
+    "physics-1"
+   ],
+   "subject": "Engineering",
+   "title": "Materials Science"
+  },
+  {
+   "credits": 3,
+   "description": "Sketching, CAD, and a first team design project.",
+   "id": "engineering-design",
+   "level": 100,
+   "majorIds": [
+    "engineering"
+   ],
+   "prerequisites": [],
+   "subject": "Engineering",
+   "title": "Engineering Design & Graphics"
+  },
+  {
+   "credits": 3,
+   "description": "Flow of liquids and gases in pipes, rivers, and aircraft.",
+   "id": "fluid-mechanics",
+   "level": 300,
+   "majorIds": [
+    "engineering",
+    "environment"
+   ],
+   "prerequisites": [
+    "dynamics",
+    "differential-equations"
+   ],
+   "subject": "Engineering",
+   "title": "Fluid Mechanics"
+  },
+  {
+   "credits": 3,
+   "description": "Feedback systems that keep machines stable and accurate.",
+   "id": "control-systems",
+   "level": 300,
+   "majorIds": [
+    "engineering"
+   ],
+   "prerequisites": [
+    "differential-equations",
+    "circuits"
+   ],
+   "subject": "Engineering",
+   "title": "Control Systems"
+  },
+  {
+   "credits": 3,
+   "description": "Year-long team project solving a real client or community problem.",
+   "id": "senior-design",
+   "level": 400,
+   "majorIds": [
+    "engineering",
+    "computer-science"
+   ],
+   "prerequisites": [
+    "engineering-design"
+   ],
+   "subject": "Engineering",
+   "title": "Senior Design Capstone"
+  },
+  {
+   "credits": 4,
+   "description": "Atoms, bonding, reactions, and lab technique.",
+   "id": "general-chemistry-1",
+   "level": 100,
+   "majorIds": [
+    "medicine-health",
+    "engineering",
+    "environment"
+   ],
+   "prerequisites": [],
+   "subject": "Chemistry",
+   "title": "General Chemistry I"
+  },
+  {
+   "credits": 4,
+   "description": "Equilibrium, acids and bases, and electrochemistry, with lab.",
+   "id": "general-chemistry-2",
+   "level": 100,
+   "majorIds": [
+    "medicine-health",
+    "environment"
+   ],
+   "prerequisites": [
+    "general-chemistry-1"
+   ],
+   "subject": "Chemistry",
+   "title": "General Chemistry II"
+  },
+  {
+   "credits": 4,
+   "description": "Carbon compounds, structure, and reaction mechanisms - a key pre-med course.",
+   "id": "organic-chemistry-1",
+   "level": 200,
+   "majorIds": [
+    "medicine-health"
+   ],
+   "prerequisites": [
+    "general-chemistry-2"
+   ],
+   "subject": "Chemistry",
+   "title": "Organic Chemistry I"
+  },
+  {
+   "credits": 4,
+   "description": "Synthesis and spectroscopy of organic molecules.",
+   "id": "organic-chemistry-2",
+   "level": 200,
+   "majorIds": [
+    "medicine-health"
+   ],
+   "prerequisites": [
+    "organic-chemistry-1"
+   ],
+   "subject": "Chemistry",
+   "title": "Organic Chemistry II"
+  },
+  {
+   "credits": 3,
+   "description": "Proteins, enzymes, and metabolism: chemistry inside living cells.",
+   "id": "biochemistry",
+   "level": 300,
+   "majorIds": [
+    "medicine-health"
+   ],
+   "prerequisites": [
+    "organic-chemistry-1"
+   ],
+   "subject": "Biology",
+   "title": "Biochemistry"
+  },
+  {
+   "credits": 4,
+   "description": "Cells, genetics, and molecular biology, with lab.",
+   "id": "biology-1",
+   "level": 100,
+   "majorIds": [
+    "medicine-health",
+    "environment",
+    "psychology"
+   ],
+   "prerequisites": [],
+   "subject": "Biology",
+   "title": "General Biology I"
+  },
+  {
+   "credits": 4,
+   "description": "Evolution, ecology, and organism diversity, with lab.",
+   "id": "biology-2",
+   "level": 100,
+   "majorIds": [
+    "medicine-health",
+    "environment"
+   ],
+   "prerequisites": [
+    "biology-1"
+   ],
+   "subject": "Biology",
+   "title": "General Biology II"
+  },
+  {
+   "credits": 4,
+   "description": "Structure and function of the human body, with lab.",
+   "id": "anatomy-physiology",
+   "level": 200,
+   "majorIds": [
+    "medicine-health"
+   ],
+   "prerequisites": [
+    "biology-1"
+   ],
+   "subject": "Biology",
+   "title": "Anatomy & Physiology"
+  },
+  {
+   "credits": 4,
+   "description": "Bacteria, viruses, and the immune response.",
+   "id": "microbiology",
+   "level": 200,
+   "majorIds": [
+    "medicine-health",
+    "environment"
+   ],
+   "prerequisites": [
+    "biology-1",
+    "general-chemistry-1"
+   ],
+   "subject": "Biology",
+   "title": "Microbiology"
+  },
+  {
+   "credits": 3,
+   "description": "Inheritance, gene expression, and modern genomic tools.",
+   "id": "genetics",
+   "level": 300,
+   "majorIds": [
+    "medicine-health",
+    "environment"
+   ],
+   "prerequisites": [
+    "biology-1"
+   ],
+   "subject": "Biology",
+   "title": "Genetics"
+  },
+  {
+   "credits": 3,
+   "description": "How communities stay healthy: prevention, policy, and health equity.",
+   "id": "public-health-intro",
+   "level": 100,
+   "majorIds": [
+    "medicine-health",
+    "environment"
+   ],
+   "prerequisites": [],
+   "subject": "Public Health",
+   "title": "Introduction to Public Health"
+  },
+  {
+   "credits": 3,
+   "description": "Tracking disease patterns and judging evidence about causes.",
+   "id": "epidemiology",
+   "level": 300,
+   "majorIds": [
+    "medicine-health",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "intro-statistics"
+   ],
+   "subject": "Public Health",
+   "title": "Epidemiology"
+  },
+  {
+   "credits": 3,
+   "description": "Food, nutrients, and evidence-based healthy eating.",
+   "id": "nutrition",
+   "level": 100,
+   "majorIds": [
+    "medicine-health",
+    "education"
+   ],
+   "prerequisites": [],
+   "subject": "Health Sciences",
+   "title": "Nutrition"
+  },
+  {
+   "credits": 3,
+   "description": "Consent, fairness, and hard choices in health care.",
+   "id": "medical-ethics",
+   "level": 300,
+   "majorIds": [
+    "medicine-health",
+    "law-policy"
+   ],
+   "prerequisites": [],
+   "subject": "Philosophy",
+   "title": "Medical Ethics"
+  },
+  {
+   "credits": 3,
+   "description": "Supply, demand, markets, and how firms and households decide.",
+   "id": "microeconomics",
+   "level": 100,
+   "majorIds": [
+    "business",
+    "law-policy",
+    "environment"
+   ],
+   "prerequisites": [],
+   "subject": "Economics",
+   "title": "Principles of Microeconomics"
+  },
+  {
+   "credits": 3,
+   "description": "Growth, inflation, unemployment, and government policy.",
+   "id": "macroeconomics",
+   "level": 100,
+   "majorIds": [
+    "business",
+    "law-policy"
+   ],
+   "prerequisites": [
+    "microeconomics"
+   ],
+   "subject": "Economics",
+   "title": "Principles of Macroeconomics"
+  },
+  {
+   "credits": 3,
+   "description": "Reading financial statements and recording business transactions.",
+   "id": "financial-accounting",
+   "level": 200,
+   "majorIds": [
+    "business"
+   ],
+   "prerequisites": [],
+   "subject": "Business",
+   "title": "Financial Accounting"
+  },
+  {
+   "credits": 3,
+   "description": "Costs, budgets, and decisions inside a firm.",
+   "id": "managerial-accounting",
+   "level": 200,
+   "majorIds": [
+    "business"
+   ],
+   "prerequisites": [
+    "financial-accounting"
+   ],
+   "subject": "Business",
+   "title": "Managerial Accounting"
+  },
+  {
+   "credits": 3,
+   "description": "Customers, products, pricing, and honest promotion.",
+   "id": "principles-marketing",
+   "level": 200,
+   "majorIds": [
+    "business",
+    "arts-design"
+   ],
+   "prerequisites": [
+    "microeconomics"
+   ],
+   "subject": "Business",
+   "title": "Principles of Marketing"
+  },
+  {
+   "credits": 3,
+   "description": "Planning, organising, and leading teams ethically.",
+   "id": "principles-management",
+   "level": 200,
+   "majorIds": [
+    "business",
+    "education"
+   ],
+   "prerequisites": [],
+   "subject": "Business",
+   "title": "Principles of Management"
+  },
+  {
+   "credits": 3,
+   "description": "Value of money over time, investment, and risk.",
+   "id": "business-finance",
+   "level": 300,
+   "majorIds": [
+    "business"
+   ],
+   "prerequisites": [
+    "financial-accounting",
+    "intro-statistics"
+   ],
+   "subject": "Business",
+   "title": "Business Finance"
+  },
+  {
+   "credits": 3,
+   "description": "Contracts, liability, and the legal rules businesses live by.",
+   "id": "business-law",
+   "level": 300,
+   "majorIds": [
+    "business",
+    "law-policy"
+   ],
+   "prerequisites": [],
+   "subject": "Business",
+   "title": "Business Law"
+  },
+  {
+   "credits": 3,
+   "description": "Testing a business idea with real customers on a small budget.",
+   "id": "entrepreneurship",
+   "level": 300,
+   "majorIds": [
+    "business"
+   ],
+   "prerequisites": [
+    "principles-marketing"
+   ],
+   "subject": "Business",
+   "title": "Entrepreneurship"
+  },
+  {
+   "credits": 3,
+   "description": "How goods and services are made and delivered reliably.",
+   "id": "operations-management",
+   "level": 300,
+   "majorIds": [
+    "business",
+    "engineering"
+   ],
+   "prerequisites": [
+    "intro-statistics"
+   ],
+   "subject": "Business",
+   "title": "Operations & Supply Chain"
+  },
+  {
+   "credits": 3,
+   "description": "Using data and dashboards to make business decisions.",
+   "id": "business-analytics",
+   "level": 300,
+   "majorIds": [
+    "business",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "intro-statistics",
+    "databases"
+   ],
+   "subject": "Business",
+   "title": "Business Analytics"
+  },
+  {
+   "credits": 3,
+   "description": "Mind, behaviour, learning, and how psychologists test ideas.",
+   "id": "intro-psychology",
+   "level": 100,
+   "majorIds": [
+    "psychology",
+    "education",
+    "medicine-health"
+   ],
+   "prerequisites": [],
+   "subject": "Psychology",
+   "title": "Introduction to Psychology"
+  },
+  {
+   "credits": 3,
+   "description": "How children and adults grow, learn, and change across life.",
+   "id": "developmental-psychology",
+   "level": 200,
+   "majorIds": [
+    "psychology",
+    "education"
+   ],
+   "prerequisites": [
+    "intro-psychology"
+   ],
+   "subject": "Psychology",
+   "title": "Developmental Psychology"
+  },
+  {
+   "credits": 3,
+   "description": "Mental health conditions, evidence-based treatments, and stigma.",
+   "id": "abnormal-psychology",
+   "level": 300,
+   "majorIds": [
+    "psychology",
+    "medicine-health"
+   ],
+   "prerequisites": [
+    "intro-psychology"
+   ],
+   "subject": "Psychology",
+   "title": "Abnormal Psychology"
+  },
+  {
+   "credits": 3,
+   "description": "Memory, attention, language, and decision-making.",
+   "id": "cognitive-psychology",
+   "level": 300,
+   "majorIds": [
+    "psychology",
+    "computer-science"
+   ],
+   "prerequisites": [
+    "intro-psychology"
+   ],
+   "subject": "Psychology",
+   "title": "Cognitive Psychology"
+  },
+  {
+   "credits": 3,
+   "description": "Designing studies, ethics with human participants, and analysing results.",
+   "id": "research-methods-psych",
+   "level": 200,
+   "majorIds": [
+    "psychology",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "intro-psychology",
+    "intro-statistics"
+   ],
+   "subject": "Psychology",
+   "title": "Research Methods in Psychology"
+  },
+  {
+   "credits": 3,
+   "description": "How groups, norms, and identity shape behaviour.",
+   "id": "social-psychology",
+   "level": 200,
+   "majorIds": [
+    "psychology",
+    "law-policy"
+   ],
+   "prerequisites": [
+    "intro-psychology"
+   ],
+   "subject": "Psychology",
+   "title": "Social Psychology"
+  },
+  {
+   "credits": 3,
+   "description": "Listening, empathy, and boundaries in helping roles.",
+   "id": "counselling-skills",
+   "level": 300,
+   "majorIds": [
+    "psychology",
+    "education",
+    "medicine-health"
+   ],
+   "prerequisites": [
+    "intro-psychology"
+   ],
+   "subject": "Psychology",
+   "title": "Counselling & Helping Skills"
+  },
+  {
+   "credits": 3,
+   "description": "History, purpose, and equity in schooling.",
+   "id": "intro-education",
+   "level": 100,
+   "majorIds": [
+    "education"
+   ],
+   "prerequisites": [],
+   "subject": "Education",
+   "title": "Foundations of Education"
+  },
+  {
+   "credits": 3,
+   "description": "Growth and learning from infancy through adolescence.",
+   "id": "child-development",
+   "level": 200,
+   "majorIds": [
+    "education",
+    "psychology"
+   ],
+   "prerequisites": [
+    "intro-psychology"
+   ],
+   "subject": "Education",
+   "title": "Child Development"
+  },
+  {
+   "credits": 3,
+   "description": "Routines, relationships, and calm, fair discipline.",
+   "id": "classroom-management",
+   "level": 300,
+   "majorIds": [
+    "education"
+   ],
+   "prerequisites": [
+    "intro-education"
+   ],
+   "subject": "Education",
+   "title": "Classroom Management"
+  },
+  {
+   "credits": 3,
+   "description": "Planning lessons and units that students actually learn from.",
+   "id": "curriculum-design",
+   "level": 300,
+   "majorIds": [
+    "education"
+   ],
+   "prerequisites": [
+    "intro-education"
+   ],
+   "subject": "Education",
+   "title": "Curriculum & Instruction"
+  },
+  {
+   "credits": 3,
+   "description": "Tests, rubrics, and feedback that help rather than harm.",
+   "id": "assessment-learning",
+   "level": 300,
+   "majorIds": [
+    "education"
+   ],
+   "prerequisites": [
+    "intro-statistics"
+   ],
+   "subject": "Education",
+   "title": "Assessment of Learning"
+  },
+  {
+   "credits": 3,
+   "description": "Inclusive teaching for students with disabilities.",
+   "id": "special-education",
+   "level": 200,
+   "majorIds": [
+    "education",
+    "psychology"
+   ],
+   "prerequisites": [
+    "intro-education"
+   ],
+   "subject": "Education",
+   "title": "Introduction to Special Education"
+  },
+  {
+   "credits": 6,
+   "description": "Supervised full-time teaching in a real classroom.",
+   "id": "student-teaching",
+   "level": 400,
+   "majorIds": [
+    "education"
+   ],
+   "prerequisites": [
+    "classroom-management",
+    "curriculum-design"
+   ],
+   "subject": "Education",
+   "title": "Student Teaching Practicum"
+  },
+  {
+   "credits": 3,
+   "description": "Power, governments, elections, and political behaviour.",
+   "id": "intro-political-science",
+   "level": 100,
+   "majorIds": [
+    "law-policy",
+    "business"
+   ],
+   "prerequisites": [],
+   "subject": "Political Science",
+   "title": "Introduction to Political Science"
+  },
+  {
+   "credits": 3,
+   "description": "Constitution, Congress, courts, and federalism.",
+   "id": "american-government",
+   "level": 100,
+   "majorIds": [
+    "law-policy",
+    "education"
+   ],
+   "prerequisites": [],
+   "subject": "Political Science",
+   "title": "American Government"
+  },
+  {
+   "credits": 3,
+   "description": "How different countries govern, and why outcomes differ.",
+   "id": "comparative-politics",
+   "level": 200,
+   "majorIds": [
+    "law-policy"
+   ],
+   "prerequisites": [
+    "intro-political-science"
+   ],
+   "subject": "Political Science",
+   "title": "Comparative Politics"
+  },
+  {
+   "credits": 3,
+   "description": "Diplomacy, trade, war, and global institutions.",
+   "id": "international-relations",
+   "level": 200,
+   "majorIds": [
+    "law-policy",
+    "environment"
+   ],
+   "prerequisites": [
+    "intro-political-science"
+   ],
+   "subject": "Political Science",
+   "title": "International Relations"
+  },
+  {
+   "credits": 3,
+   "description": "Rights, powers, and landmark court decisions.",
+   "id": "constitutional-law",
+   "level": 300,
+   "majorIds": [
+    "law-policy"
+   ],
+   "prerequisites": [
+    "american-government"
+   ],
+   "subject": "Law",
+   "title": "Constitutional Law"
+  },
+  {
+   "credits": 3,
+   "description": "Designing and evaluating policies with evidence and budgets.",
+   "id": "public-policy",
+   "level": 300,
+   "majorIds": [
+    "law-policy",
+    "environment",
+    "business"
+   ],
+   "prerequisites": [
+    "microeconomics",
+    "intro-statistics"
+   ],
+   "subject": "Public Policy",
+   "title": "Public Policy Analysis"
+  },
+  {
+   "credits": 3,
+   "description": "Policing, courts, corrections, and reform debates.",
+   "id": "criminal-justice-intro",
+   "level": 100,
+   "majorIds": [
+    "law-policy",
+    "psychology"
+   ],
+   "prerequisites": [],
+   "subject": "Criminal Justice",
+   "title": "Introduction to Criminal Justice"
+  },
+  {
+   "credits": 3,
+   "description": "Finding law, citing it correctly, and writing clear legal memos.",
+   "id": "legal-writing",
+   "level": 300,
+   "majorIds": [
+    "law-policy"
+   ],
+   "prerequisites": [
+    "college-composition"
+   ],
+   "subject": "Law",
+   "title": "Legal Research & Writing"
+  },
+  {
+   "credits": 3,
+   "description": "Academic writing: argument, evidence, and revision.",
+   "id": "college-composition",
+   "level": 100,
+   "majorIds": [
+    "law-policy",
+    "education",
+    "business",
+    "arts-design"
+   ],
+   "prerequisites": [],
+   "subject": "English",
+   "title": "College Composition"
+  },
+  {
+   "credits": 3,
+   "description": "Preparing and delivering clear, honest presentations.",
+   "id": "public-speaking",
+   "level": 100,
+   "majorIds": [
+    "business",
+    "law-policy",
+    "education"
+   ],
+   "prerequisites": [],
+   "subject": "Communication",
+   "title": "Public Speaking"
+  },
+  {
+   "credits": 3,
+   "description": "Observation, line, value, and composition.",
+   "id": "drawing-foundations",
+   "level": 100,
+   "majorIds": [
+    "arts-design"
+   ],
+   "prerequisites": [],
+   "subject": "Art",
+   "title": "Drawing Foundations"
+  },
+  {
+   "credits": 3,
+   "description": "Typography, colour, layout, and visual hierarchy.",
+   "id": "design-fundamentals",
+   "level": 100,
+   "majorIds": [
+    "arts-design"
+   ],
+   "prerequisites": [],
+   "subject": "Design",
+   "title": "Design Fundamentals"
+  },
+  {
+   "credits": 3,
+   "description": "Photo, video, and motion tools for storytelling.",
+   "id": "digital-media",
+   "level": 200,
+   "majorIds": [
+    "arts-design",
+    "computer-science"
+   ],
+   "prerequisites": [
+    "design-fundamentals"
+   ],
+   "subject": "Design",
+   "title": "Digital Media Production"
+  },
+  {
+   "credits": 3,
+   "description": "Researching users and designing interfaces people can actually use.",
+   "id": "ux-design",
+   "level": 300,
+   "majorIds": [
+    "arts-design",
+    "computer-science"
+   ],
+   "prerequisites": [
+    "design-fundamentals",
+    "intro-psychology"
+   ],
+   "subject": "Design",
+   "title": "User Experience (UX) Design"
+  },
+  {
+   "credits": 3,
+   "description": "Major art movements and what they reveal about their times.",
+   "id": "art-history-survey",
+   "level": 100,
+   "majorIds": [
+    "arts-design",
+    "education"
+   ],
+   "prerequisites": [],
+   "subject": "Art History",
+   "title": "Art History Survey"
+  },
+  {
+   "credits": 3,
+   "description": "Building a professional portfolio with critique and iteration.",
+   "id": "portfolio-studio",
+   "level": 400,
+   "majorIds": [
+    "arts-design"
+   ],
+   "prerequisites": [
+    "ux-design"
+   ],
+   "subject": "Design",
+   "title": "Portfolio Studio"
+  },
+  {
+   "credits": 3,
+   "description": "Ecosystems, pollution, climate, and solutions.",
+   "id": "environmental-science",
+   "level": 100,
+   "majorIds": [
+    "environment",
+    "education"
+   ],
+   "prerequisites": [],
+   "subject": "Environmental Science",
+   "title": "Introduction to Environmental Science"
+  },
+  {
+   "credits": 3,
+   "description": "Populations, communities, and ecosystem energy flow.",
+   "id": "ecology",
+   "level": 300,
+   "majorIds": [
+    "environment"
+   ],
+   "prerequisites": [
+    "biology-2"
+   ],
+   "subject": "Biology",
+   "title": "Ecology"
+  },
+  {
+   "credits": 3,
+   "description": "Greenhouse effect, climate models, and impacts.",
+   "id": "climate-science",
+   "level": 200,
+   "majorIds": [
+    "environment",
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "environmental-science"
+   ],
+   "subject": "Environmental Science",
+   "title": "Climate Science"
+  },
+  {
+   "credits": 3,
+   "description": "Mapping and spatial analysis for planning and conservation.",
+   "id": "gis",
+   "level": 200,
+   "majorIds": [
+    "environment",
+    "data-statistics",
+    "engineering"
+   ],
+   "prerequisites": [],
+   "subject": "Geography",
+   "title": "Geographic Information Systems (GIS)"
+  },
+  {
+   "credits": 3,
+   "description": "How environmental rules are made, enforced, and contested.",
+   "id": "environmental-policy",
+   "level": 300,
+   "majorIds": [
+    "environment",
+    "law-policy"
+   ],
+   "prerequisites": [
+    "environmental-science",
+    "intro-political-science"
+   ],
+   "subject": "Environmental Science",
+   "title": "Environmental Policy & Law"
+  },
+  {
+   "credits": 3,
+   "description": "Solar, wind, storage, and grid basics.",
+   "id": "sustainable-energy",
+   "level": 300,
+   "majorIds": [
+    "environment",
+    "engineering"
+   ],
+   "prerequisites": [
+    "physics-1"
+   ],
+   "subject": "Engineering",
+   "title": "Sustainable Energy Systems"
+  },
+  {
+   "credits": 3,
+   "description": "Charts that tell the truth clearly.",
+   "id": "data-visualization",
+   "level": 200,
+   "majorIds": [
+    "data-statistics",
+    "arts-design",
+    "business"
+   ],
+   "prerequisites": [
+    "intro-statistics"
+   ],
+   "subject": "Data Science",
+   "title": "Data Visualization"
+  },
+  {
+   "credits": 3,
+   "description": "Regression and model checking for real datasets.",
+   "id": "statistical-modeling",
+   "level": 300,
+   "majorIds": [
+    "data-statistics",
+    "psychology",
+    "business"
+   ],
+   "prerequisites": [
+    "probability-statistics"
+   ],
+   "subject": "Statistics",
+   "title": "Statistical Modeling"
+  },
+  {
+   "credits": 3,
+   "description": "Cleaning messy data and querying databases.",
+   "id": "data-wrangling",
+   "level": 200,
+   "majorIds": [
+    "data-statistics",
+    "computer-science",
+    "business"
+   ],
+   "prerequisites": [
+    "intro-programming"
+   ],
+   "subject": "Data Science",
+   "title": "Data Wrangling & SQL"
+  },
+  {
+   "credits": 3,
+   "description": "Randomisation, controls, and avoiding false conclusions.",
+   "id": "experimental-design",
+   "level": 300,
+   "majorIds": [
+    "data-statistics",
+    "psychology",
+    "medicine-health"
+   ],
+   "prerequisites": [
+    "probability-statistics"
+   ],
+   "subject": "Statistics",
+   "title": "Experimental Design"
+  },
+  {
+   "credits": 3,
+   "description": "Forecasting trends and seasonal patterns.",
+   "id": "time-series",
+   "level": 400,
+   "majorIds": [
+    "data-statistics",
+    "business"
+   ],
+   "prerequisites": [
+    "statistical-modeling"
+   ],
+   "subject": "Statistics",
+   "title": "Time Series Analysis"
+  },
+  {
+   "credits": 3,
+   "description": "End-to-end project: question, data, model, and honest report.",
+   "id": "capstone-data",
+   "level": 400,
+   "majorIds": [
+    "data-statistics"
+   ],
+   "prerequisites": [
+    "machine-learning",
+    "data-visualization"
+   ],
+   "subject": "Data Science",
+   "title": "Data Science Capstone"
+  },
+  {
+   "credits": 3,
+   "description": "Privacy, bias, and responsibility in building technology.",
+   "id": "ethics-technology",
+   "level": 300,
+   "majorIds": [
+    "computer-science",
+    "data-statistics",
+    "law-policy",
+    "business"
+   ],
+   "prerequisites": [],
+   "subject": "Philosophy",
+   "title": "Ethics of Technology & Data"
+  },
+  {
+   "credits": 3,
+   "description": "Global history themes for teaching and citizenship.",
+   "id": "world-history",
+   "level": 100,
+   "majorIds": [
+    "education",
+    "law-policy"
+   ],
+   "prerequisites": [],
+   "subject": "History",
+   "title": "World History Survey"
+  }
+ ],
+ "dataset": "courses",
+ "majorMaps": [
+  {
+   "majorId": "computer-science",
+   "semesters": [
+    {
+     "courses": [
+      "Introduction to Programming",
+      "Calculus I",
+      "College Composition",
+      "General Education Elective"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "Data Structures",
+      "Calculus II",
+      "Discrete Mathematics",
+      "General Education Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "Computer Organization",
+      "Linear Algebra",
+      "Probability & Statistics",
+      "Web Development"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Algorithms",
+      "Operating Systems",
+      "Database Systems",
+      "General Education Elective"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Software Engineering",
+      "Computer Networks",
+      "Elective in Major",
+      "General Education Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Machine Learning",
+      "Artificial Intelligence",
+      "Elective in Major",
+      "Free Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Cybersecurity",
+      "Ethics of Technology & Data",
+      "Elective in Major",
+      "Internship / Research"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Senior Design Capstone",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "engineering",
+   "semesters": [
+    {
+     "courses": [
+      "Calculus I",
+      "Physics I (Mechanics)",
+      "General Chemistry I",
+      "Engineering Design & Graphics"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "Calculus II",
+      "Physics II (Electricity & Magnetism)",
+      "College Composition",
+      "General Education Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "Multivariable Calculus",
+      "Statics",
+      "Materials Science",
+      "Introduction to Programming"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Differential Equations",
+      "Dynamics",
+      "Thermodynamics",
+      "Electric Circuits"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Fluid Mechanics",
+      "Elective in Major",
+      "Probability & Statistics",
+      "General Education Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Control Systems",
+      "Elective in Major",
+      "Elective in Major",
+      "Free Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Elective in Major",
+      "Elective in Major",
+      "Engineering Economics / Ethics",
+      "Internship / Co-op"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Senior Design Capstone",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "medicine-health",
+   "semesters": [
+    {
+     "courses": [
+      "General Biology I",
+      "General Chemistry I",
+      "College Algebra / Calculus I",
+      "College Composition"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "General Biology II",
+      "General Chemistry II",
+      "Introduction to Psychology",
+      "General Education Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "Organic Chemistry I",
+      "Anatomy & Physiology",
+      "Introduction to Statistics",
+      "Introduction to Public Health"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Organic Chemistry II",
+      "Microbiology",
+      "Physics I (Mechanics)",
+      "Nutrition"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Biochemistry",
+      "Genetics",
+      "Epidemiology",
+      "General Education Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Medical Ethics",
+      "Elective in Major",
+      "Research / Clinical Experience",
+      "Free Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Elective in Major",
+      "Elective in Major",
+      "Internship / Shadowing",
+      "Free Elective"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Capstone / Advanced Elective",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "business",
+   "semesters": [
+    {
+     "courses": [
+      "College Algebra / Calculus I",
+      "Principles of Microeconomics",
+      "College Composition",
+      "Introduction to Psychology"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "Principles of Macroeconomics",
+      "Financial Accounting",
+      "Introduction to Statistics",
+      "General Education Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "Managerial Accounting",
+      "Principles of Marketing",
+      "Principles of Management",
+      "Business Law"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Business Finance",
+      "Operations & Supply Chain",
+      "Database Systems",
+      "General Education Elective"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Business Analytics",
+      "Elective in Major",
+      "Elective in Major",
+      "Free Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Entrepreneurship",
+      "Elective in Major",
+      "Internship",
+      "General Education Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Elective in Major",
+      "Elective in Major",
+      "Ethics of Technology & Data",
+      "Free Elective"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Business Capstone / Strategy",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "psychology",
+   "semesters": [
+    {
+     "courses": [
+      "Introduction to Psychology",
+      "College Composition",
+      "Introduction to Statistics",
+      "General Biology I"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "Developmental Psychology",
+      "Social Psychology",
+      "General Education Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "Research Methods in Psychology",
+      "Cognitive Psychology",
+      "Elective in Major",
+      "General Education Elective"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Abnormal Psychology",
+      "Probability & Statistics",
+      "Elective in Major",
+      "Free Elective"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Counselling & Helping Skills",
+      "Elective in Major",
+      "Research Lab Experience",
+      "General Education Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Elective in Major",
+      "Elective in Major",
+      "Internship / Field Experience",
+      "Free Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Advanced Elective in Major",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Psychology Capstone",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "education",
+   "semesters": [
+    {
+     "courses": [
+      "Foundations of Education",
+      "College Composition",
+      "College Algebra",
+      "World History Survey"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "Child Development",
+      "Introduction to Psychology",
+      "General Education Elective",
+      "Subject-Area Course"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "Introduction to Special Education",
+      "Curriculum & Instruction",
+      "Subject-Area Course",
+      "General Education Elective"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Classroom Management",
+      "Assessment of Learning",
+      "Subject-Area Course",
+      "Field Observation"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Curriculum & Instruction (Advanced)",
+      "Subject-Area Course",
+      "Introduction to Statistics",
+      "Free Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Methods Course in Subject Area",
+      "Classroom Practicum",
+      "Elective",
+      "General Education Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Methods Course in Subject Area",
+      "Classroom Practicum",
+      "Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Student Teaching Practicum",
+      "Education Capstone Seminar"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "law-policy",
+   "semesters": [
+    {
+     "courses": [
+      "Introduction to Political Science",
+      "American Government",
+      "College Composition",
+      "World History Survey"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "Comparative Politics",
+      "Principles of Microeconomics",
+      "Public Speaking",
+      "General Education Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "International Relations",
+      "Introduction to Statistics",
+      "Elective in Major",
+      "Free Elective"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Constitutional Law",
+      "Public Policy Analysis",
+      "Legal Research & Writing",
+      "General Education Elective"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Elective in Major",
+      "Introduction to Criminal Justice",
+      "Internship / Field Experience",
+      "Free Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Elective in Major",
+      "Elective in Major",
+      "General Education Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Advanced Elective in Major",
+      "Research Seminar",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Policy / Law Capstone",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "arts-design",
+   "semesters": [
+    {
+     "courses": [
+      "Drawing Foundations",
+      "Design Fundamentals",
+      "College Composition",
+      "Art History Survey"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "Digital Media Production",
+      "Introduction to Psychology",
+      "General Education Elective",
+      "Studio Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "User Experience (UX) Design",
+      "Web Development",
+      "Studio Elective",
+      "General Education Elective"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Studio Elective",
+      "Principles of Marketing",
+      "Elective in Major",
+      "Free Elective"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Advanced Studio",
+      "Data Visualization",
+      "Internship / Client Project",
+      "General Education Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Elective in Major",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Portfolio Studio",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Design Capstone / Exhibition",
+      "Portfolio Studio (Final)",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "environment",
+   "semesters": [
+    {
+     "courses": [
+      "Introduction to Environmental Science",
+      "General Biology I",
+      "College Algebra / Calculus I",
+      "College Composition"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "General Biology II",
+      "General Chemistry I",
+      "Introduction to Statistics",
+      "General Education Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "Climate Science",
+      "Geographic Information Systems (GIS)",
+      "Principles of Microeconomics",
+      "General Education Elective"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Ecology",
+      "Environmental Policy & Law",
+      "Elective in Major",
+      "Free Elective"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Sustainable Energy Systems",
+      "Public Policy Analysis",
+      "Field / Lab Experience",
+      "General Education Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Elective in Major",
+      "Elective in Major",
+      "Internship / Research",
+      "Free Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Advanced Elective in Major",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Environmental Capstone",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  },
+  {
+   "majorId": "data-statistics",
+   "semesters": [
+    {
+     "courses": [
+      "Introduction to Programming",
+      "Calculus I",
+      "Introduction to Statistics",
+      "College Composition"
+     ],
+     "term": "Semester 1"
+    },
+    {
+     "courses": [
+      "Calculus II",
+      "Data Wrangling & SQL",
+      "General Education Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 2"
+    },
+    {
+     "courses": [
+      "Linear Algebra",
+      "Probability & Statistics",
+      "Data Structures",
+      "Data Visualization"
+     ],
+     "term": "Semester 3"
+    },
+    {
+     "courses": [
+      "Statistical Modeling",
+      "Database Systems",
+      "Elective in Major",
+      "General Education Elective"
+     ],
+     "term": "Semester 4"
+    },
+    {
+     "courses": [
+      "Machine Learning",
+      "Experimental Design",
+      "Elective in Major",
+      "Free Elective"
+     ],
+     "term": "Semester 5"
+    },
+    {
+     "courses": [
+      "Time Series Analysis",
+      "Business Analytics",
+      "Internship / Research",
+      "General Education Elective"
+     ],
+     "term": "Semester 6"
+    },
+    {
+     "courses": [
+      "Advanced Elective in Major",
+      "Ethics of Technology & Data",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 7"
+    },
+    {
+     "courses": [
+      "Data Science Capstone",
+      "Elective in Major",
+      "Free Elective",
+      "Free Elective"
+     ],
+     "term": "Semester 8"
+    }
+   ]
+  }
+ ],
+ "note": "TYPICAL curriculum guidance only: course titles, order, credits and prerequisites vary by college, major, transfer credits and catalog year. This is a planning map to discuss with an advisor, not a degree audit and not a promise that any college offers a course with this exact title. General-education and elective slots are placeholders. Pre-medicine, teaching licensure, engineering accreditation and similar paths have extra requirements - verify with the college and the relevant licensing/accrediting body.",
+ "sources": [
+  "Typical US undergraduate curriculum patterns summarized editorially for ClassCircle (2025-26 guidance); verify against each college catalog."
+ ],
+ "version": "0.1.0"
+}

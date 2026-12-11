@@ -7,7 +7,7 @@ ClassCircle's wedge (see [RESEARCH-GAPS.md](RESEARCH-GAPS.md)): one trusted circ
 | Stage | Problems students actually face | ClassCircle answer | State |
 |---|---|---|---|
 | **HS explore** (grades 9–11) | No idea what majors/professions exist; advice is generic; college feels abstract and expensive | Majors guide, **Professions explorer** (day-in-life, skills, approximate salary bands), college explorer with honest cost framing | Existing + v1.3 |
-| **Apply** (grade 12) | Deadline chaos, essay panic, aid forms, 73% high application stress | Application tracker with countdowns/checklists, essay/deadline reminders, scholarship finder | Existing; reminders + scholarships roadmap |
+| **Apply** (grade 12) | Deadline chaos, essay panic, aid forms, 73% high application stress | Application command center: 160-college inventory, balanced curation, component workspaces, private documents, deadline calendar, cost snapshot | v1.4; reminders + scholarships roadmap |
 | **Decide** | Comparing offers on sticker price, debt fear (#1 worry), lead-gen "matches" | Saved-college compare, net-cost honesty, no lead-gen ever (renunciation) | Existing; net-cost calculator roadmap |
 | **Enroll / transition** | Summer melt, belonging anxiety, finding people before day one | College circle: same-college buddies first, invite links, pilot landing per college | Existing |
 | **Each semester — courses & lecturers** | Choosing lecturers blind or via toxic anonymous ratings; workload surprises | Lecturer guides + **structured verified-student ratings** (clarity/fairness/support/workload, ≥3 threshold, no anonymous free-text) | v1.3 |

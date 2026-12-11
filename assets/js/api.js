@@ -15,6 +15,45 @@
     return p.then(function (r) { return { data: r.data, error: r.error }; })
             .catch(function (e) { return { data: null, error: e }; });
   }
+  function fail(message) {
+    return Promise.resolve({ data: null, error: { message: message } });
+  }
+
+  /* v1.4 application documents: private bucket, owner-folder paths.
+     Limits mirror migration 7 (bucket + metadata checks enforce
+     them server-side; these give the UI a fast, friendly error). */
+  var APP_DOC_BUCKET = "application-documents";
+  var APP_DOC_MAX_BYTES = 10485760; /* 10 MiB */
+  var APP_DOC_MIME_TYPES = [
+    "application/pdf", "image/png", "image/jpeg", "image/webp",
+    "text/plain",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ];
+  var APP_DOC_EXT_MIME = {
+    pdf: "application/pdf", png: "image/png", jpg: "image/jpeg",
+    jpeg: "image/jpeg", webp: "image/webp", txt: "text/plain",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  };
+  function appDocMime(file) {
+    if (file && APP_DOC_MIME_TYPES.indexOf(file.type) !== -1) return file.type;
+    var ext = String((file && file.name) || "").split(".").pop().toLowerCase();
+    return APP_DOC_EXT_MIME[ext] || null;
+  }
+  function appDocSafeName(name) {
+    var safe = String(name || "document")
+      .replace(/[^A-Za-z0-9._-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^[.-]+/, "")
+      .slice(0, 120);
+    return safe || "document";
+  }
+  function appDocUuid() {
+    if (global.crypto && global.crypto.randomUUID) return global.crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  }
 
   var api = {
     connected: !!client,
@@ -223,6 +262,121 @@
     deleteExam: function (id) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("exam_plans").delete().eq("id", id));
+    },
+
+    /* ---- v1.4: application components & documents ----
+       Owner-only rows (RLS) + private storage bucket; documents are
+       read through 5-minute signed URLs, never public links.
+       Bounded pages per docs/SCALE.md (<=100 rows/page). */
+    myApplicationComponents: function (uid, opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("application_components").select("*")
+        .eq("profile_id", uid)
+        .order("due_date", { ascending: true, nullsFirst: false })
+        .order("sort_order", { ascending: true });
+      if (opts.applicationId) q = q.eq("application_id", opts.applicationId);
+      if (opts.status) q = q.eq("status", opts.status);
+      var lim = Math.min(opts.limit || 100, 100);
+      var off4 = opts.offset || 0;
+      return wrap(q.range(off4, off4 + lim - 1));
+    },
+    saveApplicationComponent: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = row || {};
+      if (row.id) {
+        var patch = Object.assign({}, row, { updated_at: new Date().toISOString() });
+        delete patch.id; delete patch.profile_id; delete patch.application_id;
+        return wrap(client.from("application_components").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("application_components").insert(row).select().single());
+    },
+    deleteApplicationComponent: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("application_components").delete().eq("id", id));
+    },
+    myApplicationDocuments: function (uid, opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("application_documents").select("*")
+        .eq("profile_id", uid)
+        .order("created_at", { ascending: false });
+      if (opts.applicationId) q = q.eq("application_id", opts.applicationId);
+      var lim = Math.min(opts.limit || 100, 100);
+      var off5 = opts.offset || 0;
+      return wrap(q.range(off5, off5 + lim - 1));
+    },
+    createApplicationDocument: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("application_documents").insert(row).select().single());
+    },
+    /* Metadata row only; use deleteApplicationDocumentFile to also
+       remove the stored file. */
+    deleteApplicationDocument: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("application_documents").delete().eq("id", id));
+    },
+    /* Upload bytes to <uid>/<uuid>-<name> in the private bucket,
+       then record metadata. If the metadata insert fails, the
+       uploaded object is removed again (no orphan files). meta:
+       {application_id?, document_kind?}. Resolves to the metadata
+       row. Never throws. */
+    uploadApplicationDocument: function (uid, file, meta) {
+      if (!client) return Promise.resolve(off());
+      meta = meta || {};
+      if (!uid) return fail("Sign in to upload documents");
+      if (!file) return fail("Choose a file to upload");
+      if (file.size > APP_DOC_MAX_BYTES) {
+        return fail("File is too large (max 10 MB)");
+      }
+      var mime = appDocMime(file);
+      if (!mime) {
+        return fail("Unsupported file type (PDF, PNG, JPEG, WebP, text or Word .docx)");
+      }
+      var path = uid + "/" + appDocUuid() + "-" + appDocSafeName(file.name);
+      var row = {
+        application_id: meta.application_id || null,
+        profile_id: uid,
+        storage_path: path,
+        file_name: String(file.name || "document").slice(0, 255),
+        mime_type: mime,
+        size_bytes: file.size,
+        document_kind: meta.document_kind || "other"
+      };
+      return wrap(client.storage.from(APP_DOC_BUCKET)
+        .upload(path, file, { contentType: mime, upsert: false })
+      ).then(function (up) {
+        if (up.error) return { data: null, error: up.error };
+        return api.createApplicationDocument(row).then(function (ins) {
+          if (!ins.error) return ins;
+          return wrap(client.storage.from(APP_DOC_BUCKET).remove([path]))
+            .then(function () { return { data: null, error: ins.error }; });
+        });
+      }).catch(function (e) { return { data: null, error: e }; });
+    },
+    /* Short-lived signed URL (300s) for a metadata row (or a raw
+       storage_path string). data.signedUrl is the link. */
+    downloadApplicationDocument: function (doc) {
+      if (!client) return Promise.resolve(off());
+      var path = typeof doc === "string" ? doc : doc && doc.storage_path;
+      if (!path) return fail("Document has no stored file");
+      return wrap(client.storage.from(APP_DOC_BUCKET).createSignedUrl(path, 300));
+    },
+    /* Remove the stored file first, then the metadata row; if the
+       file removal fails the row is kept so the delete can retry. */
+    deleteApplicationDocumentFile: function (doc) {
+      if (!client) return Promise.resolve(off());
+      doc = doc || {};
+      if (!doc.storage_path) {
+        return doc.id ? api.deleteApplicationDocument(doc.id)
+                      : fail("Document has no stored file");
+      }
+      return wrap(client.storage.from(APP_DOC_BUCKET).remove([doc.storage_path]))
+        .then(function (rm) {
+          if (rm.error) return { data: null, error: rm.error };
+          return doc.id ? api.deleteApplicationDocument(doc.id) : rm;
+        }).catch(function (e) { return { data: null, error: e }; });
     },
 
     /* ---- v1.3: past questions ----

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.4.0 — 2026-12-10
+
+College Application Command Center (`#/apply`, `#/applications`
+alias). Research in `docs/APPLICATIONS.md`: Common App, Coalition/
+Scoir, UC, ApplyTexas, Cal State Apply, SUNY/CUNY and direct systems;
+components, rounds, aid forms and the cross-system tracking gap.
+College inventory expanded 33 → 160 with approximate sourced bands
+(acceptance, tuition, net price, SAT/ACT, systems, typical deadlines,
+supplements, fees/waivers, notable programs). Course inventory
+(`#/courses`): 101 searchable courses plus typical eight-semester
+maps for 10 majors. Profile-driven one-shot reach/match/safety
+curation with fit reasons and one-tap add; per-college workspaces
+with generated component checklists, status pipeline, notes,
+deadline calendar, fee/net-price snapshot and private document
+vault. Migration 7 extends applications and adds owner-only
+`application_components`, `application_documents` and a private
+`application-documents` Storage bucket (10 MiB, mime allowlist,
+owner-folder policies, no anon access), applied and verified live
+including authenticated upload/signed-download/delete with a
+disposable test user (cleaned up). UI states students submit on
+official portals. 112 tests green (83 Node + 29 Python).
+
 ## 1.3.0 — 2026-12-10
 
 Four features, decluttered design kept. **Past questions bank**

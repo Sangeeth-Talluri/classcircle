@@ -5,7 +5,8 @@ keep the honesty notes attached.
 
 | File | Contents | Status |
 |---|---|---|
-| `colleges.json` | Colleges with region, type, size, cost band, acceptance band, strengths | Seed (33 colleges); bands are approximate - verify before applying |
+| `colleges.json` | 160 colleges: region/state, type, size, cost + acceptance bands, acceptance-rate / tuition / net-price / SAT / ACT bands, application systems, typical deadlines by round, supplement + fee bands, fee waiver, notable programs | Bands are **approximate 2024-25 / 2025-26 guidance** summarized from IPEDS / College Scorecard patterns and Common App / Coalition / UC / state-system member patterns - verify on the college's own site before applying; see `../docs/APPLICATIONS.md` |
+| `courses.json` | Course inventory: searchable catalog (101 courses with subject, level, credits, prerequisites, major links) + typical 8-semester major maps for the 10 majors | **Typical curriculum only** - titles, order, credits and prerequisites vary by college/catalog year; a planning map for advisor conversations, not a degree audit |
 | `buddies.json` | Study-buddy profiles for matching | **Sample/fictional** - shows the schema |
 | `tutors.json` | Tutor & mentor profiles | **Sample/fictional** - shows the schema |
 | `lecturers.json` | How-to-choose guidance + example lecturer cards | Examples are **fictional** |

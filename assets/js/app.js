@@ -1,4 +1,4 @@
-/* ClassCircle v1.3.0 — real product app.
+/* ClassCircle v1.4.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -574,6 +574,7 @@
     var bands = (DATA.colleges && DATA.colleges.acceptanceBands) || {};
     var saved = localGet("cc-saved-colleges", []);
     var compare = [];
+    var shownLimit = 60;
     view.innerHTML = '<div class="page">' +
       pageHead("College explorer", "Find a college that fits your life",
         "Honest bands, real strengths, no recruiter spam. Save favorites, compare side by side, then track applications.") +
@@ -589,26 +590,28 @@
       '<option value="">Any</option>' + Object.keys(bands).map(function (b) {
         return '<option value="' + b + '">' + b + "</option>"; }).join("") + "</select></div>" +
       "</div></div>" +
-      '<div id="compare-bar"></div><div class="grid grid--3" id="college-grid"></div>' +
+      '<p class="small muted" id="college-count"></p><div id="compare-bar"></div><div class="grid grid--3" id="college-grid"></div><div class="row" id="college-more"></div>' +
       '<p class="small muted">Bands are approximate guidance, not admissions promises. ' +
-      'Dataset is a curated seed — a sourced national dataset is on the roadmap.</p></div>';
+      'Curated inventory with approximate public-data bands — verify official figures before applying.</p></div>';
     function render() {
       var list = L.filterColleges(all, {
         query: $("#f-q").value, region: $("#f-region").value,
         costBand: $("#f-cost").value, acceptanceBand: $("#f-band").value
       });
-      $("#college-grid").innerHTML = list.length ? list.map(function (c) {
+      $("#college-count").textContent = list.length + " colleges · showing " + Math.min(list.length, shownLimit);
+      $("#college-grid").innerHTML = list.length ? list.slice(0, shownLimit).map(function (c) {
         var isSaved = saved.indexOf(c.id) !== -1;
         return '<article class="card card--hover college-card">' +
           '<div class="row row--between"><span class="badge">' + esc(c.acceptanceBand) + "</span>" +
           '<span class="price">' + esc(c.costBand) + "</span></div>" +
           '<h3 class="card-title">' + esc(c.name) + "</h3>" +
-          '<p class="muted small">' + esc(c.city) + " · " + esc(c.region) + " · " + esc(c.type) + " · " + esc(c.size) + "</p>" +
+          '<p class="muted small">' + esc(c.city) + (c.state ? ", " + esc(c.state) : "") + " · " + esc(c.type) + " · " + esc(c.size) + "</p>" +
+          '<p class="small"><strong>Acceptance:</strong> ' + esc(c.acceptanceRateBand || c.acceptanceBand || "verify") + '<br><strong>Net price:</strong> ' + esc(c.netPriceBand || c.costBand || "verify") + '<br><strong>Apply:</strong> ' + esc((c.applicationSystems || ["Direct"]).join(", ")) + '</p>' +
           "<p>" + esc(c.vibe || "") + "</p>" + chips(c.strengths) +
           '<div class="row"><button class="btn btn--soft btn--sm" data-save="' + c.id + '">' +
           (isSaved ? "♥ Saved" : "♡ Save") + "</button>" +
           '<button class="btn btn--ghost btn--sm" data-compare="' + c.id + '">Compare</button>' +
-          '<button class="btn btn--ghost btn--sm" data-track="' + esc(c.name) + '">Track application</button></div></article>';
+          '<button class="btn btn--ghost btn--sm" data-track="' + esc(c.id) + '">Track application</button></div></article>';
       }).join("") : emptyState("No colleges match", "Loosen a filter or two — your fit is in here somewhere.");
       $all("[data-save]").forEach(function (b) { b.addEventListener("click", function () {
         var id = b.dataset.save;
@@ -622,8 +625,13 @@
         renderCompare();
       }); });
       $all("[data-track]").forEach(function (b) { b.addEventListener("click", function () {
-        localSet("cc-track-college", b.dataset.track); go("applications");
+        localSet("cc-track-college-id", b.dataset.track); go("apply");
       }); });
+      var more = $("#college-more");
+      more.innerHTML = list.length > shownLimit
+        ? '<button class="btn btn--soft" id="college-show-more">Show more colleges</button>' : "";
+      var moreBtn = $("#college-show-more");
+      if (moreBtn) moreBtn.addEventListener("click", function () { shownLimit += 60; render(); });
     }
     function renderCompare() {
       var bar = $("#compare-bar");
@@ -639,7 +647,7 @@
         }).join("") + "</div></div>";
     }
     ["f-q","f-region","f-cost","f-band"].forEach(function (id) {
-      document.getElementById(id).addEventListener("input", render);
+      document.getElementById(id).addEventListener("input", function () { shownLimit = 60; render(); });
     });
     render();
   }
@@ -811,96 +819,483 @@
     });
   }
 
-  /* ---------- applications ---------- */
-  function appSteps(app) {
-    var c = app.checklist || app.steps || {};
-    return L.APP_STEPS.map(function (s) { return !!c[s]; });
+  /* ---------- application command center ---------- */
+  function collegeById(id) {
+    return ((DATA.colleges && DATA.colleges.colleges) || [])
+      .filter(function (c) { return c.id === id; })[0] || null;
+  }
+  function collegeByName(name) {
+    return ((DATA.colleges && DATA.colleges.colleges) || [])
+      .filter(function (c) { return c.name.toLowerCase() === String(name || "").toLowerCase(); })[0] || null;
+  }
+  function money(cents) {
+    return cents == null ? "—" : L.formatMoney(cents);
+  }
+  function feeEstimateCents(college) {
+    var n = L.moneyBandMidpoint(college && (college.applicationFeeBand || college.feeBand));
+    return n == null ? null : Math.round(n * 100);
+  }
+  function netEstimateCents(college) {
+    var n = L.moneyBandMidpoint(college && college.netPriceBand);
+    return n == null ? null : Math.round(n * 100);
+  }
+  function typicalDeadline(college) {
+    var d = (college && college.deadlines) || {};
+    return d.regular || d.rd || d.rolling || d.early || d.ea || d.ed || "";
   }
   function vApplications() {
     view.innerHTML = skeleton(3);
-    var load = state.profile
-      ? API.myApplications(state.profile.id)
+    var colleges = (DATA.colleges && DATA.colleges.colleges) || [];
+    var majors = (DATA.majors && DATA.majors.majors) || [];
+    var savedProfile = localGet("cc-apply-profile", {});
+    if (!savedProfile.majors && state.profile && state.profile.subjects) {
+      savedProfile.majors = state.profile.subjects;
+    }
+    var loadApps = state.profile ? API.myApplications(state.profile.id)
       : Promise.resolve({ data: localGet("cc-apps", []), error: null });
-    load.then(function (r) {
-      var apps = L.sortApplications(r.data || []);
+    function loadAllComponents(offset, acc) {
+      return API.myApplicationComponents(state.profile.id,
+        { limit: 100, offset: offset }).then(function (r) {
+          if (r.error) return r;
+          var rows = acc.concat(r.data || []);
+          return (r.data || []).length === 100 && rows.length < 500
+            ? loadAllComponents(offset + 100, rows)
+            : { data: rows, error: null };
+        });
+    }
+    var loadComponents = state.profile && API.myApplicationComponents
+      ? loadAllComponents(0, [])
+      : Promise.resolve({ data: [], error: null });
+    var loadDocs = state.profile && API.myApplicationDocuments
+      ? API.myApplicationDocuments(state.profile.id, { limit: 100, offset: 0 })
+      : Promise.resolve({ data: [], error: null });
+    Promise.all([loadApps, loadComponents, loadDocs]).then(function (results) {
+      var apps = L.sortApplications(results[0].data || []);
+      var components = results[1].data || [];
+      var documents = results[2].data || [];
+      if (state.profile && results[1].error) components = [];
+      if (state.profile && results[2].error) documents = [];
+      var trackId = localGet("cc-track-college-id", null);
       var trackName = localGet("cc-track-college", null);
-      view.innerHTML = '<div class="page">' +
-        pageHead("Application tracker", "Deadlines, handled calmly",
-          state.profile ? "Synced to your account. Countdowns update daily."
-                        : "Saved on this device. Join free to sync everywhere.") +
+      var trackCollege = collegeById(trackId) || collegeByName(trackName);
+      var summary = L.applicationCostSummary(apps);
+      var calendar = L.deadlineCalendar(apps, components.concat(
+        apps.reduce(function (all, a) {
+          return all.concat((a.components || []).map(function (c) {
+            return Object.assign({}, c, { application_id: a.id || a.college_name });
+          }));
+        }, [])));
+      var upcoming = calendar.filter(function (e) { return L.daysUntil(e.date) >= -7; }).slice(0, 12);
+
+      function componentsFor(app) {
+        if (app.components && app.components.length) return app.components;
+        return components.filter(function (c) { return c.application_id === app.id; });
+      }
+      function docsFor(app) {
+        return documents.filter(function (d) { return d.application_id === app.id; });
+      }
+      function statusOptions(current) {
+        return ["researching", "drafting", "ready", "submitted", "decision"].map(function (s) {
+          return '<option value="' + s + '"' + (s === current ? " selected" : "") + ">" +
+            s.charAt(0).toUpperCase() + s.slice(1) + "</option>";
+        }).join("");
+      }
+      function componentStatusOptions(current) {
+        return ["todo", "drafting", "ready", "submitted", "waived"].map(function (s) {
+          return '<option value="' + s + '"' + (s === current ? " selected" : "") + ">" + s + "</option>";
+        }).join("");
+      }
+      function curatedCard(item) {
+        var c = item.college;
+        var already = apps.some(function (a) {
+          return a.college_id === c.id || a.college_name === c.name;
+        });
+        return '<article class="card card--hover apply-fit-card">' +
+          '<div class="row row--between"><span class="badge badge--' + item.category + '">' +
+          item.category + '</span><span class="match-score-sm">' + item.score + ' fit</span></div>' +
+          '<h3 class="card-title">' + esc(c.name) + '</h3>' +
+          '<p class="small muted">' + esc(c.city) + (c.state ? ", " + esc(c.state) : "") +
+          " · " + esc(c.type) + " · " + esc(c.size) + "</p>" +
+          '<p class="small"><strong>Acceptance:</strong> ' + esc(c.acceptanceRateBand || c.acceptanceBand || "verify") +
+          '<br><strong>Net price:</strong> ' + esc(c.netPriceBand || c.costBand || "verify") +
+          '<br><strong>Apply via:</strong> ' + esc((c.applicationSystems || ["Direct"]).join(", ")) + "</p>" +
+          '<ul class="reason-list">' + item.reasons.slice(0, 4).map(function (r) {
+            return "<li>" + esc(r) + "</li>";
+          }).join("") + "</ul>" + chips(c.strengths) +
+          '<button class="btn ' + (already ? "btn--soft" : "btn--primary") +
+          ' btn--sm btn--block" data-add-curated="' + esc(c.id) + '"' +
+          (already ? " disabled" : "") + ">" +
+          (already ? "In your tracker ✓" : "Add to tracker") + "</button></article>";
+      }
+
+      view.innerHTML = '<div class="page apply-page">' +
+        pageHead("Application command center", "Every application. One calm place.",
+          "Build a balanced college list, see every essay and deadline, keep documents private, and know the cost before panic season.") +
+        '<div class="banner banner--info"><strong>ClassCircle tracks and prepares — you submit on the official portal.</strong> ' +
+        'Always confirm deadlines, fees and requirements on each college’s official site.</div>' +
+
+        '<section class="apply-hero card"><div><h2>One-shot balanced list</h2>' +
+        '<p class="muted">Tell us the basics once. We curate reach, match and safety options with reasons — no recruiter spam, no fake admissions promises.</p></div>' +
+        '<form id="curate-form" class="apply-profile-form">' +
+        '<div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="ap-gpa">GPA (optional)</label><input class="input" id="ap-gpa" type="number" min="0" max="4.5" step="0.01" placeholder="3.6" value="' + esc(savedProfile.gpa || "") + '"></div>' +
+        '<div class="field"><label class="label" for="ap-sat">SAT (optional)</label><input class="input" id="ap-sat" type="number" min="400" max="1600" step="10" placeholder="1320" value="' + esc(savedProfile.sat || "") + '"></div>' +
+        '<div class="field"><label class="label" for="ap-budget">Yearly budget $</label><input class="input" id="ap-budget" type="number" min="0" step="1000" placeholder="25000" value="' + esc(savedProfile.budget || "") + '"></div>' +
+        '<div class="field"><label class="label" for="ap-major">Major interest</label><select class="select" id="ap-major"><option value="">Any major</option>' +
+        majors.map(function (m) {
+          return '<option value="' + esc(m.name) + '"' +
+            ((savedProfile.majors || []).indexOf(m.name) !== -1 ? " selected" : "") + ">" + esc(m.name) + "</option>";
+        }).join("") + '</select></div>' +
+        '<div class="field"><label class="label" for="ap-region">Preferred region</label><select class="select" id="ap-region"><option value="">Anywhere</option>' +
+        ["South", "Northeast", "Midwest", "West"].map(function (r) {
+          return '<option' + ((savedProfile.regions || []).indexOf(r) !== -1 ? " selected" : "") + ">" + r + "</option>";
+        }).join("") + '</select></div>' +
+        '<div class="field"><label class="label" for="ap-size">Campus size</label><select class="select" id="ap-size"><option value="">Any size</option>' +
+        ["small", "medium", "large"].map(function (s) {
+          return '<option value="' + s + '"' + (savedProfile.size === s ? " selected" : "") + ">" + s + "</option>";
+        }).join("") + '</select></div>' +
+        '<div class="field"><label class="label" for="ap-type">College type</label><select class="select" id="ap-type"><option value="">Any type</option>' +
+        ["Public", "Private", "Community", "Liberal arts", "HBCU"].map(function (t) {
+          return '<option' + (savedProfile.type === t ? " selected" : "") + ">" + t + "</option>";
+        }).join("") + '</select></div>' +
+        '<label class="check-row apply-check"><input type="checkbox" id="ap-firstgen"' +
+        (savedProfile.firstGen ? " checked" : "") + "> First-generation student</label>" +
+        '</div><button class="btn btn--primary btn--lg btn--glow" type="submit">Curate my balanced list</button>' +
+        '<p class="small muted">Bands are approximate guidance from public datasets — verify official figures before applying.</p></form>' +
+        '<div id="curated-results"></div></section>' +
+
+        '<section class="apply-summary grid grid--4">' +
+        '<div class="card stat-card"><strong>' + apps.length + '</strong><span>applications tracked</span></div>' +
+        '<div class="card stat-card"><strong>' + money(summary.feeTotalCents) + '</strong><span>estimated fees' +
+        (summary.waivedCount ? " · " + summary.waivedCount + " waived" : "") + '</span></div>' +
+        '<div class="card stat-card"><strong>' + money(summary.averageNetPriceCents) + '</strong><span>average est. net price / yr</span></div>' +
+        '<div class="card stat-card"><strong>' + upcoming.length + '</strong><span>upcoming deadline items</span></div></section>' +
+
+        '<section class="section apply-section"><div class="section-head"><div><h2>Your application workspaces</h2>' +
+        '<p class="muted">' + (state.profile ? "Synced to your account. Documents are private to you." :
+          "Saved on this device. Join free to sync and use the private document vault.") + '</p></div>' +
+        '<a class="btn btn--soft" href="#/colleges">Browse ' + colleges.length + ' colleges</a></div>' +
         '<form class="card form-card" id="app-form"><div class="grid grid--4">' +
         '<div class="field"><label class="label" for="a-name">College</label>' +
-        '<input class="input" id="a-name" list="college-list" required value="' + esc(trackName || "") + '">' +
+        '<input class="input" id="a-name" list="college-list" required value="' + esc(trackCollege ? trackCollege.name : "") + '">' +
         '<datalist id="college-list">' + collegeNames().map(function (n) {
-          return '<option value="' + esc(n) + '">'; }).join("") + "</datalist></div>" +
-        '<div class="field"><label class="label" for="a-deadline">Deadline</label>' +
-        '<input class="input" id="a-deadline" type="date"></div>' +
-        '<div class="field"><label class="label" for="a-round">Round</label>' +
-        '<select class="select" id="a-round"><option value="regular">Regular</option>' +
-        '<option value="early">Early</option><option value="rolling">Rolling</option></select></div>' +
-        '<div class="field"><label class="label">&nbsp;</label>' +
-        '<button class="btn btn--primary btn--block" type="submit">Add application</button></div>' +
-        "</div></form>" +
-        '<div class="stack" id="app-list">' +
+          return '<option value="' + esc(n) + '">';
+        }).join("") + '</datalist></div>' +
+        '<div class="field"><label class="label" for="a-deadline">Deadline</label><input class="input" id="a-deadline" type="date"></div>' +
+        '<div class="field"><label class="label" for="a-round">Round</label><select class="select" id="a-round">' +
+        '<option value="regular">Regular</option><option value="early">Early</option><option value="ea">Early Action</option>' +
+        '<option value="ed">Early Decision</option><option value="rea">Restrictive Early</option><option value="rolling">Rolling</option><option value="transfer">Transfer</option></select></div>' +
+        '<div class="field"><label class="label">&nbsp;</label><button class="btn btn--primary btn--block" type="submit">Add workspace</button></div>' +
+        '</div></form><div class="stack" id="app-list">' +
         (apps.length ? apps.map(function (a, i) {
+          var college = collegeById(a.college_id) || collegeByName(a.college_name);
+          var comps = componentsFor(a);
+          var pct = comps.length ? L.componentProgress(comps) :
+            Math.round(appSteps(a).filter(Boolean).length / L.APP_STEPS.length * 100);
           var days = a.deadline ? L.daysUntil(a.deadline) : null;
           var urg = L.deadlineUrgency(days);
-          var steps = appSteps(a);
-          var pct = Math.round(steps.filter(Boolean).length / L.APP_STEPS.length * 100);
-          return '<article class="card"><div class="row row--between"><div>' +
-            '<h3 class="card-title">' + esc(a.college_name) + '</h3>' +
-            '<p class="small muted">' + esc(a.round || "regular") +
-            (a.deadline ? " · due " + esc(a.deadline) : " · no deadline set") + "</p></div>" +
-            (days != null ? '<span class="countdown' + (urg === "soon" || urg === "today" || urg === "overdue" ? " countdown--soon" : "") + '">' +
+          return '<article class="card application-workspace" data-app-card="' + i + '">' +
+            '<div class="row row--between row--top"><div><h3 class="card-title">' + esc(a.college_name) + '</h3>' +
+            '<p class="small muted">' + esc(a.application_system || (college && (college.applicationSystems || []).join(", ")) || "Official portal") +
+            " · " + esc(a.round || "regular") +
+            (a.deadline ? " · due " + esc(a.deadline) : typicalDeadline(college) ? " · typical deadline " + esc(typicalDeadline(college)) + " (verify)" : " · set your deadline") +
+            '</p></div>' +
+            (days != null ? '<span class="countdown' + (["soon", "today", "overdue"].indexOf(urg) !== -1 ? " countdown--soon" : "") + '">' +
               (days < 0 ? Math.abs(days) + "d overdue" : days === 0 ? "Due today" : days + " days left") + "</span>" : "") +
-            "</div>" +
-            '<div class="progress"><div class="progress-bar" style="--w:' + pct + '%"></div></div>' +
-            '<div class="checklist">' + L.APP_STEPS.map(function (s, j) {
-              return '<label class="check-row"><input type="checkbox" data-app="' + i +
-                '" data-step="' + s + '"' + (steps[j] ? " checked" : "") + "> " +
-                s.replace(/([A-Z])/g, " $1").toLowerCase() + "</label>";
-            }).join("") + "</div>" +
-            '<button class="btn btn--ghost btn--sm" data-del-app="' + i + '">Remove</button></article>';
-        }).join("")
-        : emptyState("No applications yet", "Add your first college above — future you says thanks.")) +
-        "</div></div>";
+            '</div><div class="progress"><div class="progress-bar" style="--w:' + pct + '%"></div></div>' +
+            '<p class="small muted">' + pct + '% of components ready/submitted</p>' +
+            '<div class="grid grid--4 apply-controls">' +
+            '<div class="field"><label class="label">Status</label><select class="select" data-app-status="' + i + '">' + statusOptions(a.status || "researching") + '</select></div>' +
+            '<div class="field"><label class="label">Deadline</label><input class="input" type="date" data-app-deadline="' + i + '" value="' + esc(a.deadline || "") + '"></div>' +
+            '<div class="field"><label class="label">Fee $</label><input class="input" type="number" min="0" step="1" data-app-fee="' + i + '" value="' + esc(a.fee_cents != null ? a.fee_cents / 100 : "") + '"></div>' +
+            '<label class="check-row apply-check"><input type="checkbox" data-app-waiver="' + i + '"' + (a.fee_waiver ? " checked" : "") + "> Fee waiver</label>" +
+            '</div>' +
+            '<div class="field"><label class="label">Notes</label><textarea class="textarea apply-notes" data-app-notes="' + i + '" placeholder="Essay angle, recommender names, portal login reminder (never passwords)…">' + esc(a.notes || "") + '</textarea></div>' +
+            '<details class="apply-details" open><summary>Components checklist (' + comps.length + ')</summary>' +
+            (comps.length ? '<div class="component-list">' + comps.map(function (c, j) {
+              return '<div class="component-row"><div><strong>' + esc(c.title) + '</strong>' +
+                '<p class="small muted">' + esc(c.kind.replace(/_/g, " ")) +
+                (c.due_date ? " · due " + esc(c.due_date) : "") + '</p></div>' +
+                '<select class="select component-status" data-component-status="' + i + ':' + j + '" aria-label="Status for ' + esc(c.title) + '">' +
+                componentStatusOptions(c.status || "todo") + '</select></div>';
+            }).join("") + '</div>' :
+              '<p class="muted">No components yet.</p><button class="btn btn--soft btn--sm" data-generate-components="' + i + '">Generate checklist</button>') +
+            '<form class="row apply-add-component" data-add-component="' + i + '">' +
+            '<input class="input" name="title" placeholder="Add component — e.g. Interview prep" required>' +
+            '<button class="btn btn--ghost btn--sm" type="submit">Add</button></form></details>' +
+            '<details class="apply-details"><summary>Private documents (' + docsFor(a).length + ')</summary>' +
+            (state.profile ? '<div class="stack stack--sm">' +
+              (docsFor(a).length ? docsFor(a).map(function (d) {
+                return '<div class="row row--between document-row"><span>📄 ' + esc(d.file_name) +
+                  ' <span class="small muted">' + esc(d.document_kind || "document") + '</span></span>' +
+                  '<span class="row"><button class="btn btn--ghost btn--sm" data-download-doc="' + esc(d.id) + '">Download</button>' +
+                  '<button class="btn btn--ghost btn--sm" data-delete-doc="' + esc(d.id) + '">Delete</button></span></div>';
+              }).join("") : '<p class="muted">No documents yet. Essay drafts, resume and transcript copies stay private.</p>') +
+              '<form class="row" data-upload-doc="' + i + '"><select class="select" name="kind">' +
+              '<option value="essay">Essay draft</option><option value="resume">Resume</option>' +
+              '<option value="transcript">Transcript copy</option><option value="recommendation">Recommendation</option>' +
+              '<option value="other">Other</option></select>' +
+              '<input class="input" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx" required>' +
+              '<button class="btn btn--soft btn--sm" type="submit">Upload privately</button></form>' +
+              '<p class="small muted">PDF/image/text/Word · max 10 MB · only your account can access these files.</p></div>'
+              : '<p class="muted">Join free to upload documents into your private vault. Guests never upload files.</p>') +
+            '</details>' +
+            '<div class="row"><button class="btn btn--soft btn--sm" data-save-app="' + i + '">Save workspace</button>' +
+            '<button class="btn btn--ghost btn--sm" data-del-app="' + i + '">Remove</button></div></article>';
+        }).join("") : emptyState("No applications yet", "Curate a balanced list above, or add your first college — future you says thanks.")) +
+        '</div></section>' +
+
+        '<section class="section apply-section"><div class="section-head"><div><h2>Deadline calendar</h2>' +
+        '<p class="muted">Every application and component due date in one list. In-app reminders only for now.</p></div></div>' +
+        (upcoming.length ? '<div class="stack stack--sm">' + upcoming.map(function (e) {
+          var d = L.daysUntil(e.date);
+          return '<div class="deadline-item"><span class="date-chip">' + esc(e.date.slice(5)) + '</span>' +
+            '<div style="flex:1"><strong>' + esc(e.title) + '</strong><p class="small muted">' +
+            esc(e.kind.replace(/_/g, " ")) + " · " + esc(e.status) + '</p></div>' +
+            '<span class="countdown' + (d <= 7 ? " countdown--soon" : "") + '">' +
+            (d < 0 ? Math.abs(d) + "d overdue" : d === 0 ? "Today" : d + " days") + '</span></div>';
+        }).join("") + '</div>' : emptyState("No deadlines yet", "Add deadlines to workspaces and they will line up here.")) +
+        '</section>' +
+
+        '<section class="section apply-section"><div class="section-head"><div><h2>Course inventory</h2>' +
+        '<p class="muted">See what you will actually study — typical major maps and searchable courses.</p></div>' +
+        '<a class="btn btn--soft" href="#/courses">Explore courses</a></div></section>' +
+        '</div>';
+
       localSet("cc-track-college", null);
-      function persist(app) {
-        if (state.profile) {
-          return API.saveApplication({
-            id: app.id || undefined, profile_id: state.profile.id,
-            college_name: app.college_name, deadline: app.deadline || null,
-            round: app.round || "regular", checklist: app.checklist || {},
-            status: app.status || "planning"
-          });
-        }
-        localSet("cc-apps", apps);
-        return Promise.resolve({ error: null });
+      localSet("cc-track-college-id", null);
+
+      function persistLocal() { localSet("cc-apps", apps); }
+      function appPayload(app) {
+        return { id: app.id || undefined, profile_id: state.profile.id,
+          college_id: app.college_id || null, college_name: app.college_name,
+          deadline: app.deadline || null, round: app.round || "regular",
+          checklist: app.checklist || {}, status: app.status || "researching",
+          application_system: app.application_system || null, notes: app.notes || null,
+          fee_cents: app.fee_cents == null ? null : app.fee_cents,
+          fee_waiver: !!app.fee_waiver,
+          estimated_net_price_cents: app.estimated_net_price_cents == null ? null : app.estimated_net_price_cents };
       }
+      function persistApp(app) {
+        if (!state.profile) { persistLocal(); return Promise.resolve({ data: app, error: null }); }
+        return API.saveApplication(appPayload(app));
+      }
+      function createComponents(app, college) {
+        var generated = L.applicationComponentsFor(college || {}, { deadline: app.deadline || null });
+        if (!state.profile) {
+          app.components = generated;
+          persistLocal();
+          return Promise.resolve({ error: null });
+        }
+        return generated.reduce(function (chain, c) {
+          return chain.then(function () {
+            return API.saveApplicationComponent(Object.assign({}, c, {
+              application_id: app.id, profile_id: state.profile.id
+            }));
+          });
+        }, Promise.resolve());
+      }
+      function addCollege(college, round) {
+        if (!college) return;
+        if (apps.some(function (a) { return a.college_id === college.id || a.college_name === college.name; })) {
+          toast(college.name + " is already in your tracker."); return;
+        }
+        var app = { college_id: college.id, college_name: college.name, deadline: null,
+          round: round || "regular", checklist: {}, status: "researching",
+          application_system: (college.applicationSystems || [])[0] || null,
+          notes: typicalDeadline(college) ? "Typical deadline: " + typicalDeadline(college) + " — verify official date." : null,
+          fee_cents: feeEstimateCents(college), fee_waiver: false,
+          estimated_net_price_cents: netEstimateCents(college), components: [] };
+        persistApp(app).then(function (r) {
+          if (r.error) { toast(L.authErrorMessage(r.error), "error"); return; }
+          var saved = state.profile ? r.data : app;
+          if (!state.profile) apps.push(app);
+          return createComponents(saved, college).then(function () {
+            toast(college.name + " added with its checklist.", "success");
+            vApplications();
+          });
+        });
+      }
+      function renderCurated(profile) {
+        var curated = L.curateCollegeList(profile, colleges, 4);
+        $("#curated-results").innerHTML = ["reach", "match", "safety"].map(function (cat) {
+          return '<div class="curated-group"><h3>' + cat.charAt(0).toUpperCase() + cat.slice(1) +
+            ' <span class="small muted">(' + curated[cat].length + ')</span></h3>' +
+            (curated[cat].length ? '<div class="grid grid--2">' + curated[cat].map(curatedCard).join("") + "</div>"
+              : '<p class="muted">No strong ' + cat + ' fits with these preferences — loosen budget or region.</p>') + "</div>";
+        }).join("");
+        $all("[data-add-curated]").forEach(function (b) {
+          b.addEventListener("click", function () { addCollege(collegeById(b.dataset.addCurated)); });
+        });
+      }
+      if (Object.keys(savedProfile).length) renderCurated(savedProfile);
+      $("#curate-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var major = $("#ap-major").value;
+        var profile = { gpa: Number($("#ap-gpa").value) || null,
+          sat: Number($("#ap-sat").value) || null,
+          budget: Number($("#ap-budget").value) || null,
+          majors: major ? [major] : [], regions: $("#ap-region").value ? [$("#ap-region").value] : [],
+          size: $("#ap-size").value || null, type: $("#ap-type").value || null,
+          firstGen: $("#ap-firstgen").checked };
+        localSet("cc-apply-profile", profile);
+        renderCurated(profile);
+        $("#curated-results").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       $("#app-form").addEventListener("submit", function (e) {
         e.preventDefault();
-        var app = { college_name: $("#a-name").value.trim(),
+        var name = $("#a-name").value.trim();
+        var college = collegeByName(name) || { id: null, name: name, applicationSystems: [] };
+        var app = { college_id: college.id, college_name: name,
           deadline: $("#a-deadline").value || null, round: $("#a-round").value,
-          checklist: {}, status: "planning" };
-        if (!app.college_name) return;
-        persist(app).then(function (r2) {
-          if (r2.error) toast(L.authErrorMessage(r2.error), "error");
-          else { toast("Application added.", "success"); vApplications(); }
+          checklist: {}, status: "researching",
+          application_system: (college.applicationSystems || [])[0] || null,
+          fee_cents: feeEstimateCents(college), fee_waiver: false,
+          estimated_net_price_cents: netEstimateCents(college), components: [] };
+        persistApp(app).then(function (r) {
+          if (r.error) { toast(L.authErrorMessage(r.error), "error"); return; }
+          var saved = state.profile ? r.data : app;
+          if (!state.profile) apps.push(app);
+          return createComponents(saved, college).then(function () {
+            toast("Workspace added with checklist.", "success"); vApplications();
+          });
         });
-        if (!state.profile) { apps.push(app); localSet("cc-apps", apps); vApplications(); }
       });
-      $all("[data-step]").forEach(function (cb) { cb.addEventListener("change", function () {
-        var app = apps[Number(cb.dataset.app)];
-        app.checklist = app.checklist || {};
-        app.checklist[cb.dataset.step] = cb.checked;
-        persist(app).then(function () { vApplications(); });
+      function readWorkspace(i) {
+        var app = apps[i];
+        app.status = $("[data-app-status='" + i + "']").value;
+        app.deadline = $("[data-app-deadline='" + i + "']").value || null;
+        var fee = $("[data-app-fee='" + i + "']").value;
+        app.fee_cents = fee === "" ? null : Math.round(Number(fee) * 100);
+        app.fee_waiver = $("[data-app-waiver='" + i + "']").checked;
+        app.notes = $("[data-app-notes='" + i + "']").value || null;
+        return app;
+      }
+      $all("[data-save-app]").forEach(function (b) { b.addEventListener("click", function () {
+        var app = readWorkspace(Number(b.dataset.saveApp));
+        persistApp(app).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error");
+          else { toast("Workspace saved.", "success"); vApplications(); }
+        });
       }); });
       $all("[data-del-app]").forEach(function (b) { b.addEventListener("click", function () {
         var app = apps[Number(b.dataset.delApp)];
-        if (state.profile && app.id) API.deleteApplication(app.id).then(vApplications);
-        else { apps.splice(Number(b.dataset.delApp), 1); localSet("cc-apps", apps); vApplications(); }
+        if (state.profile && app.id) {
+          docsFor(app).reduce(function (chain, doc) {
+            return chain.then(function () { return API.deleteApplicationDocumentFile(doc); });
+          }, Promise.resolve()).then(function () {
+            return API.deleteApplication(app.id);
+          }).then(vApplications);
+        }
+        else { apps.splice(Number(b.dataset.delApp), 1); persistLocal(); vApplications(); }
+      }); });
+      $all("[data-generate-components]").forEach(function (b) { b.addEventListener("click", function () {
+        var app = apps[Number(b.dataset.generateComponents)];
+        createComponents(app, collegeById(app.college_id) || collegeByName(app.college_name))
+          .then(vApplications);
+      }); });
+      $all("[data-component-status]").forEach(function (sel) { sel.addEventListener("change", function () {
+        var parts = sel.dataset.componentStatus.split(":");
+        var app = apps[Number(parts[0])];
+        var comps = componentsFor(app);
+        var comp = comps[Number(parts[1])];
+        comp.status = sel.value;
+        if (!state.profile) { app.components = comps; persistLocal(); vApplications(); return; }
+        API.saveApplicationComponent(comp).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error"); else vApplications();
+        });
+      }); });
+      $all("[data-add-component]").forEach(function (form) { form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var app = apps[Number(form.dataset.addComponent)];
+        var comp = { kind: "other", title: form.title.value.trim(), status: "todo",
+          due_date: app.deadline || null, sort_order: 90 };
+        if (!comp.title) return;
+        if (!state.profile) {
+          app.components = componentsFor(app).concat(comp); persistLocal(); vApplications(); return;
+        }
+        API.saveApplicationComponent(Object.assign({}, comp, {
+          application_id: app.id, profile_id: state.profile.id
+        })).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error"); else vApplications();
+        });
+      }); });
+      $all("[data-upload-doc]").forEach(function (form) { form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var app = apps[Number(form.dataset.uploadDoc)];
+        var file = form.file.files[0];
+        if (!file) return;
+        API.uploadApplicationDocument(state.profile.id, file, {
+          application_id: app.id, document_kind: form.kind.value
+        }).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error");
+          else { toast("Document saved privately.", "success"); vApplications(); }
+        });
+      }); });
+      $all("[data-download-doc]").forEach(function (b) { b.addEventListener("click", function () {
+        var doc = documents.filter(function (d) { return String(d.id) === b.dataset.downloadDoc; })[0];
+        API.downloadApplicationDocument(doc).then(function (r) {
+          var url = r.data && (r.data.signedUrl || r.data.signedURL || r.data.url);
+          if (r.error || !url) toast(L.authErrorMessage(r.error || "Download unavailable"), "error");
+          else window.open(url, "_blank", "noopener");
+        });
+      }); });
+      $all("[data-delete-doc]").forEach(function (b) { b.addEventListener("click", function () {
+        var doc = documents.filter(function (d) { return String(d.id) === b.dataset.deleteDoc; })[0];
+        API.deleteApplicationDocumentFile(doc).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error"); else vApplications();
+        });
       }); });
     });
+  }
+
+  function vCourses(params) {
+    var catalog = (DATA.courses && (DATA.courses.catalog || DATA.courses.courses)) || [];
+    var maps = (DATA.courses && DATA.courses.majorMaps) || [];
+    var majors = (DATA.majors && DATA.majors.majors) || [];
+    var subjects = Array.from(new Set(catalog.map(function (c) { return c.subject; }))).sort();
+    view.innerHTML = '<div class="page">' +
+      pageHead("Course inventory", "What you will actually study",
+        "Typical semester-by-semester major maps and a searchable course catalog. Every college differs — use this to ask better questions.") +
+      '<div class="card filter-bar"><div class="grid grid--4">' +
+      '<div class="field"><label class="label" for="course-q">Search courses</label><input class="input" id="course-q" placeholder="Calculus, anatomy, writing…"></div>' +
+      '<div class="field"><label class="label" for="course-subject">Subject</label><select class="select" id="course-subject"><option value="">Any subject</option>' +
+      subjects.map(function (s) { return "<option>" + esc(s) + "</option>"; }).join("") + '</select></div>' +
+      '<div class="field"><label class="label" for="course-level">Level</label><select class="select" id="course-level"><option value="">Any level</option>' +
+      ["100", "200", "300", "400"].map(function (s) { return '<option value="' + s + '">' + s + "-level</option>"; }).join("") + '</select></div>' +
+      '<div class="field"><label class="label" for="course-major">Major</label><select class="select" id="course-major"><option value="">Any major</option>' +
+      majors.map(function (m) {
+        return '<option value="' + esc(m.id) + '"' + (params && params.major === m.id ? " selected" : "") + ">" + esc(m.name) + "</option>";
+      }).join("") + '</select></div></div></div>' +
+      '<p class="small muted" id="course-count"></p><div class="grid grid--3" id="course-grid"></div>' +
+      '<section class="section"><div class="section-head"><div><h2>Typical major maps</h2>' +
+      '<p class="muted">Eight-semester sketches, not a degree audit. Confirm requirements with each college.</p></div></div>' +
+      '<div class="stack">' + maps.map(function (m) {
+        return '<details class="card apply-details"><summary><strong>' + esc(m.majorName || (majors.filter(function (x) { return x.id === m.majorId; })[0] || {}).name || m.majorId) +
+          '</strong></summary><div class="grid grid--4 course-map">' +
+          (m.semesters || []).map(function (sem, i) {
+            return '<div><h3>Semester ' + (i + 1) + '</h3><ul class="reason-list">' +
+              (sem.courses || sem || []).map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") +
+              "</ul></div>";
+          }).join("") + "</div></details>";
+      }).join("") + '</div></section></div>';
+    function render() {
+      var list = L.filterCourses(catalog, { query: $("#course-q").value,
+        subject: $("#course-subject").value, level: $("#course-level").value,
+        majorId: $("#course-major").value });
+      $("#course-count").textContent = list.length + " courses · showing first " + Math.min(list.length, 60);
+      $("#course-grid").innerHTML = list.slice(0, 60).map(function (c) {
+        return '<article class="card card--hover"><div class="row row--between"><span class="badge">' +
+          esc(c.subject) + '</span><span class="small muted">' + esc(c.level) + " · " + esc(c.credits) + ' credits</span></div>' +
+          '<h3 class="card-title">' + esc(c.title) + '</h3><p class="muted">' + esc(c.description || "") + '</p>' +
+          ((c.prerequisites || []).length ? '<p class="small"><strong>Before this:</strong> ' +
+            esc(c.prerequisites.join(", ")) + "</p>" : "") + "</article>";
+      }).join("") || emptyState("No courses match", "Loosen a filter — the catalog is broad.");
+    }
+    ["course-q", "course-subject", "course-level", "course-major"].forEach(function (id) {
+      document.getElementById(id).addEventListener("input", render);
+    });
+    render();
   }
 
   /* ---------- exams ---------- */
@@ -1729,7 +2124,7 @@
           "Requests need guardian consent on record.</div>" : "") +
         '<div class="dash-grid">' +
         '<section class="widget"><div class="row row--between"><h2 class="widget-title">Next deadline</h2>' +
-        '<a class="small" href="#/applications">All applications</a></div>' +
+        '<a class="small" href="#/apply">All applications</a></div>' +
         (nextDeadline
           ? '<div class="deadline-item"><strong>' + esc(nextDeadline.college_name) + "</strong>" +
             '<span class="countdown' + (L.daysUntil(nextDeadline.deadline) <= 7 ? " countdown--soon" : "") + '">' +
@@ -2051,7 +2446,7 @@
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, applications: vApplications,
+    exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
     dashboard: vDashboard, earn: vEarn, profile: vProfile,
     signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset,
     onboarding: vOnboarding, admin: vAdmin

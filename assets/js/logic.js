@@ -827,6 +827,191 @@
     };
   }
 
+  /* ---- v1.4 application command center ---- */
+
+  function bandNumbers(value) {
+    var nums = String(value || "").match(/\d+(?:\.\d+)?/g);
+    return nums ? nums.map(Number) : [];
+  }
+  function bandMidpoint(value, fallback) {
+    var nums = bandNumbers(value);
+    if (!nums.length) return fallback == null ? null : fallback;
+    if (/under|less|below|</i.test(String(value))) return nums[0] * 0.75;
+    if (/\+|over|more|>/i.test(String(value)) && nums.length === 1) return nums[0] * 1.15;
+    return nums.reduce(function (a, b) { return a + b; }, 0) / nums.length;
+  }
+  function moneyBandMidpoint(value) {
+    var nums = bandNumbers(value);
+    if (!nums.length) return null;
+    var scaled = nums.map(function (n) {
+      return /k/i.test(String(value)) && n < 1000 ? n * 1000 : n;
+    });
+    if (/under|less|below|</i.test(String(value))) return scaled[0] * 0.75;
+    if (/\+|over|more|>/i.test(String(value)) && scaled.length === 1) return scaled[0] * 1.1;
+    return scaled.reduce(function (a, b) { return a + b; }, 0) / scaled.length;
+  }
+  function acceptanceMidpoint(college) {
+    var n = bandMidpoint(college && (college.acceptanceRateBand || college.acceptance_rate_band), null);
+    if (n != null) return n;
+    return { reach: 8, selective: 25, match: 55, safety: 82, open: 95 }[
+      norm(college && college.acceptanceBand)] || 50;
+  }
+  function studentStrength(profile) {
+    profile = profile || {};
+    var parts = [];
+    var gpa = Number(profile.gpa);
+    if (gpa > 0) parts.push(Math.max(0, Math.min(100, (gpa - 2.0) / 2.0 * 100)));
+    var sat = Number(profile.sat);
+    if (sat >= 400) parts.push(Math.max(0, Math.min(100, (sat - 800) / 800 * 100)));
+    var act = Number(profile.act);
+    if (act >= 1) parts.push(Math.max(0, Math.min(100, (act - 16) / 20 * 100)));
+    if (!parts.length) return null;
+    return parts.reduce(function (a, b) { return a + b; }, 0) / parts.length;
+  }
+  function collegeFit(profile, college) {
+    profile = profile || {}; college = college || {};
+    var reasons = [], score = 45;
+    var majors = profile.majors || profile.majorInterests || profile.subjects || [];
+    var strengths = (college.strengths || []).concat(college.notablePrograms || []);
+    var shared = overlap(majors, strengths);
+    if (shared.length) { score += Math.min(24, shared.length * 12); reasons.push("Strong for " + shared.join(", ")); }
+    var budget = Number(profile.budget || profile.annualBudget);
+    var net = moneyBandMidpoint(college.netPriceBand || college.net_price_band);
+    if (budget > 0 && net != null) {
+      if (net <= budget) { score += 16; reasons.push("Estimated net price fits your budget band"); }
+      else if (net <= budget * 1.25) { score += 6; reasons.push("Close to budget — aid could close the gap"); }
+      else { score -= 10; reasons.push("Above budget before aid"); }
+    }
+    var places = profile.regions || profile.states || profile.locations || [];
+    if (places.length && overlap(places, [college.region, college.state]).length) {
+      score += 8; reasons.push("In your preferred area");
+    }
+    if (profile.size && norm(profile.size) === norm(college.size)) {
+      score += 6; reasons.push("Campus size matches your preference");
+    }
+    if (profile.type && norm(college.type).indexOf(norm(profile.type)) !== -1) {
+      score += 5; reasons.push("College type matches your preference");
+    }
+    if (profile.firstGen || profile.first_gen) {
+      reasons.push("Ask about first-generation support and fee waivers");
+      score += 2;
+    }
+    var accept = acceptanceMidpoint(college);
+    var strength = studentStrength(profile);
+    var category;
+    if (strength == null) {
+      category = accept < 20 ? "reach" : accept < 65 ? "match" : "safety";
+    } else {
+      var gap = strength - (100 - accept);
+      category = (accept < 10 && strength < 94) || gap < -18 ? "reach" : gap > 28 ? "safety" : "match";
+    }
+    reasons.push(category === "reach" ? "Reach based on selectivity band" :
+      category === "safety" ? "Safer admit band — still confirm fit and cost" :
+      "Match based on selectivity band");
+    return { college: college, category: category,
+      score: Math.max(0, Math.min(100, Math.round(score))), reasons: reasons,
+      acceptanceMidpoint: accept, estimatedNetPrice: net };
+  }
+  function curateCollegeList(profile, colleges, perCategory) {
+    var limit = Math.max(1, Math.min(8, Number(perCategory) || 4));
+    var ranked = (colleges || []).map(function (c) { return collegeFit(profile, c); })
+      .sort(function (a, b) { return b.score - a.score; });
+    var out = { reach: [], match: [], safety: [], all: [] };
+    ["reach", "match", "safety"].forEach(function (cat) {
+      out[cat] = ranked.filter(function (x) { return x.category === cat; }).slice(0, limit);
+    });
+    // Backfill from best remaining so one-shot list is useful even if a
+    // category is thin; labels stay honest.
+    var chosen = {};
+    out.reach.concat(out.match, out.safety).forEach(function (x) { chosen[x.college.id || x.college.name] = true; });
+    ranked.forEach(function (x) {
+      if (out.reach.length + out.match.length + out.safety.length >= limit * 3) return;
+      var key = x.college.id || x.college.name;
+      if (!chosen[key]) { out[x.category].push(x); chosen[key] = true; }
+    });
+    out.all = out.reach.concat(out.match, out.safety);
+    return out;
+  }
+  function supplementCount(college) {
+    var raw = norm(college && (college.supplementBand || college.supplements));
+    if (!raw || raw === "none" || raw === "0") return 0;
+    if (raw.indexOf("many") !== -1) return 4;
+    if (raw.indexOf("several") !== -1) return 3;
+    if (raw.indexOf("few") !== -1) return 1;
+    var n = bandMidpoint(raw, 1);
+    return Math.max(0, Math.min(8, Math.round(n)));
+  }
+  function applicationComponentsFor(college, opts) {
+    college = college || {}; opts = opts || {};
+    var systems = college.applicationSystems || college.application_systems || [];
+    var system = opts.system || systems[0] || "Direct / college portal";
+    var deadline = opts.deadline || null;
+    var items = [
+      { kind: "essay", title: system.indexOf("UC") !== -1 ? "UC Personal Insight Questions" : "Main personal essay", status: "todo", due_date: deadline, sort_order: 10 },
+      { kind: "recommendation", title: "Teacher / counselor recommendations", status: "todo", due_date: deadline, sort_order: 30 },
+      { kind: "transcript", title: "Official transcript sent by school", status: "todo", due_date: deadline, sort_order: 40 },
+      { kind: "test_scores", title: "Test scores (only if required or you choose to send)", status: "todo", due_date: deadline, sort_order: 50 },
+      { kind: "fee", title: "Application fee or fee waiver", status: "todo", due_date: deadline, sort_order: 60 },
+      { kind: "financial_aid", title: "FAFSA / CSS Profile / aid forms if applying for aid", status: "todo", due_date: deadline, sort_order: 70 }
+    ];
+    var n = supplementCount(college);
+    for (var i = 1; i <= n; i++) {
+      items.splice(i, 0, { kind: "supplement", title: "Supplemental essay " + i,
+        status: "todo", due_date: deadline, sort_order: 10 + i });
+    }
+    if (/art|music|theatre|theater|design/i.test((college.strengths || []).join(" "))) {
+      items.push({ kind: "portfolio", title: "Portfolio / audition if your program requires it",
+        status: "todo", due_date: deadline, sort_order: 55 });
+    }
+    return items.sort(function (a, b) { return a.sort_order - b.sort_order; });
+  }
+  function componentProgress(components) {
+    var list = components || [];
+    if (!list.length) return 0;
+    var done = list.filter(function (c) {
+      return ["ready", "submitted", "waived"].indexOf(norm(c.status)) !== -1;
+    }).length;
+    return Math.round(done / list.length * 100);
+  }
+  function applicationCostSummary(apps) {
+    var fees = 0, waived = 0, net = 0, netCount = 0;
+    (apps || []).forEach(function (a) {
+      if (a.fee_waiver || a.feeWaiver) waived += 1;
+      else fees += Number(a.fee_cents || a.feeCents || 0);
+      var n = Number(a.estimated_net_price_cents || a.estimatedNetPriceCents || 0);
+      if (n > 0) { net += n; netCount += 1; }
+    });
+    return { feeTotalCents: fees, waivedCount: waived,
+      averageNetPriceCents: netCount ? Math.round(net / netCount) : null,
+      netPriceCount: netCount };
+  }
+  function deadlineCalendar(apps, components) {
+    var events = [];
+    (apps || []).forEach(function (a) {
+      if (a.deadline) events.push({ date: a.deadline, title: a.college_name + " application deadline",
+        kind: "application", applicationId: a.id || null, status: a.status || "researching" });
+    });
+    (components || []).forEach(function (c) {
+      if (c.due_date && ["submitted", "waived"].indexOf(norm(c.status)) === -1) {
+        events.push({ date: c.due_date, title: c.title, kind: c.kind,
+          applicationId: c.application_id || null, status: c.status || "todo" });
+      }
+    });
+    return events.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  }
+  function filterCourses(courses, filters) {
+    filters = filters || {};
+    var q = norm(filters.query);
+    return (courses || []).filter(function (c) {
+      if (q && norm([c.title, c.subject, c.description]
+        .concat(c.prerequisites || []).join(" ")).indexOf(q) === -1) return false;
+      if (filters.subject && norm(c.subject) !== norm(filters.subject)) return false;
+      if (filters.level && norm(c.level) !== norm(filters.level)) return false;
+      if (filters.majorId && (c.majorIds || []).indexOf(filters.majorId) === -1) return false;
+      return true;
+    });
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -870,7 +1055,18 @@
     defaultMilestones: defaultMilestones,
     validateSemesterPlan: validateSemesterPlan,
     projectedGpa: projectedGpa,
-    semesterProgress: semesterProgress
+    semesterProgress: semesterProgress,
+    bandMidpoint: bandMidpoint,
+    moneyBandMidpoint: moneyBandMidpoint,
+    acceptanceMidpoint: acceptanceMidpoint,
+    studentStrength: studentStrength,
+    collegeFit: collegeFit,
+    curateCollegeList: curateCollegeList,
+    applicationComponentsFor: applicationComponentsFor,
+    componentProgress: componentProgress,
+    applicationCostSummary: applicationCostSummary,
+    deadlineCalendar: deadlineCalendar,
+    filterCourses: filterCourses
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
