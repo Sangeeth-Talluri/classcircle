@@ -1,4 +1,4 @@
-// v1.28.0 Marketplace extras (pillar 11 complete): rentals,
+// v1.29.0 Marketplace extras (pillar 11 complete): rentals,
 // adults-only roommate discovery, curated student deals,
 // adults-only accommodation, Pro seller analytics + points-based
 // featured listings. Honesty: no money moves, deposits are
@@ -25,12 +25,12 @@ const COLLEGE = { role: "student", level: "college",
   school: "Georgia State University", verified_student: true };
 const MINOR = { role: "student", level: "college", is_minor: true };
 
-test("version 1.28.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
+test("version 1.29.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.29.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.28.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.29.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.28.0"));
+  assert.ok(app.includes("v1.29.0"));
   assert.ok(index.includes('data-route="marketplace-extras"'));
 });
 
@@ -43,7 +43,7 @@ test("pillar 11 shipped honestly, payments gap named", () => {
   assert.match(p11.shipped, /Pro seller analytics/);
   assert.match(p11.missing, /no money moves today/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 11, partial: 1, missing: 0 });
+    { shipped: 12, partial: 0, missing: 0 });
   const row = L.FEATURE_MATRIX.find(
     (r) => /Seller analytics/.test(r.feature));
   assert.ok(row && /my_seller_analytics/.test(row.gate));

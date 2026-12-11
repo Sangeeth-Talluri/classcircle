@@ -1,4 +1,4 @@
-/* ClassCircle v1.28.0 — real product app.
+/* ClassCircle v1.29.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -322,11 +322,38 @@
       '<button class="btn btn--primary" type="submit">Ask</button></form>' +
       '<p class="small muted ask-hint">One entry for everything: search colleges, ' +
       'courses, listings and people — or ask Circle AI. It remembers your journey, ' +
-      'with your consent, and you can turn context off anytime.</p>';
+      'with your consent, and you can turn context off anytime.</p>' +
+      '<div class="row ask-suggestions" id="ask-suggestions"></div>';
   }
   function wireAskBar() {
     var form = $("#ask-form");
     if (!form) return;
+    /* Context-aware suggestions from the journey profile, only
+       when the student consented (v1.29). */
+    var sugBox = $("#ask-suggestions");
+    if (sugBox && state.profile) {
+      API.myJourneyProfile(state.profile.id).then(function (r) {
+        if (!document.body.contains(sugBox)) return;
+        var journey = r.data || null;
+        var suggestions = L.askSuggestions(journey,
+          consentOf(journey), state.profile);
+        sugBox.innerHTML = suggestions.map(function (q) {
+          return '<button type="button" class="btn btn--ghost btn--sm" ' +
+            'data-ask-suggestion="' + esc(q) + '">' + esc(q) +
+            "</button>";
+        }).join("");
+        $all("[data-ask-suggestion]", sugBox).forEach(function (b) {
+          b.addEventListener("click", function () {
+            var target = L.askRoute(b.dataset.askSuggestion,
+              state.profile);
+            var qs = Object.keys(target.params).map(function (k) {
+              return k + "=" + encodeURIComponent(target.params[k]);
+            }).join("&");
+            go(target.route + (qs ? "?" + qs : ""));
+          });
+        });
+      });
+    }
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var q = $("#ask-input").value.trim();
@@ -393,8 +420,27 @@
       '<button class="btn btn--ghost btn--sm" type="button" id="focus-stop">Stop</button></div>' +
       '<p class="small muted" id="focus-note">Pomodoro: focus, then a real break. ' +
       'Pair it with a study room to stay accountable. Completed sessions log to your focus analytics.</p></section>' +
+      myDayRecommendationsHtml(day) +
       myDayFocusHtml(day) +
       '</div></section>';
+  }
+  function myDayRecommendationsHtml(day) {
+    var recs = day.recommendations;
+    if (!recs) return "";
+    return '<section class="widget"><h3 class="widget-title">' +
+      icon("compass", 18) + ' Recommended for you</h3>' +
+      (recs.consentOff
+        ? '<p class="muted">Recommendations are off — you ' +
+          'control them.</p><a class="btn btn--soft btn--sm" ' +
+          'href="#/journey">Set up my journey &amp; consent</a>'
+        : recs.items.length
+          ? recs.items.slice(0, 3).map(recommendationHtml).join("") +
+            '<p class="small muted">Simple rules over your own ' +
+            'data — every suggestion shows why. ' +
+            '<a href="#/journey">Weekly coach</a></p>'
+          : '<p class="muted">Nothing to suggest right now — ' +
+            'a calm day.</p>') +
+      "</section>";
   }
   function myDayFocusHtml(day) {
     var f = day.focus;
@@ -516,6 +562,9 @@
       });
     }
     renderGoals();
+    wireRecommendationFeedback(document, uid, function () {
+      loadMyDay();
+    });
     var gf = $("#goal-form");
     if (gf) gf.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -611,7 +660,9 @@
       API.myChallenges(uid), API.myChallengeParticipations(uid),
       API.myChallengeCheckins(uid), API.myDailyAnswers(uid),
       API.myReminderPrefs(uid), API.myReminderStates(uid),
-      API.myStudySessionsAll(uid)
+      API.myStudySessionsAll(uid),
+      API.myJourneyProfile(uid), API.myRecommendationFeedback(uid),
+      API.myAttempts(uid), API.myCareerAssessments(uid)
     ]).then(function (res) {
       if (!document.body.contains(slot)) return;
       var dailyGoals = res[7].data || [];
@@ -664,6 +715,18 @@
         streak: L.studyStreak(res[4].data || []),
         focus: focus
       }, today);
+      var journeyRow = res[20].data || null;
+      day.recommendations = L.buildRecommendations({
+        profile: state.profile, journey: journeyRow || {},
+        consent: consentOf(journeyRow),
+        weakTopics: L.weakTopics(res[22].data || [], []),
+        assignments: res[5].data || [], exams: res[1].data || [],
+        apps: res[0].data || [], habits: res[8].data || [],
+        habitCheckins: res[9].data || [],
+        assessment: (res[23].data || [])[0] || null,
+        savedColleges: localGet("cc-saved-colleges", []),
+        feedback: res[21].data || [], today: today
+      });
       slot.innerHTML = myDayHtml(day);
       wireMyDay(day, { goalRows: goalRows });
     }).catch(function () {
@@ -1441,6 +1504,8 @@
       Object.keys(bands).map(function (b) {
         return '<option value="' + b + '">' + b + "</option>"; }).join("") +
       "</select></div></div></div>" +
+      '<div id="college-intelligence"></div>' +
+      '<div id="college-detail"></div>' +
       '<p class="small muted" id="college-count" aria-live="polite"></p>' +
       '<div id="college-note"></div><div id="compare-bar"></div>' +
       '<div class="grid grid--3" id="college-grid"></div>' +
@@ -1481,6 +1546,8 @@
           : "") +
         '<button class="btn btn--ghost btn--sm" data-compare="' + esc(c.id) + '">' +
         (comparing ? iconLabel("check", "Comparing") : "Compare") + "</button>" +
+        '<button class="btn btn--soft btn--sm" data-detail="' + esc(c.id) +
+        '">Details, tours &amp; reviews</button>' +
         (isSaved && L.showsApply(state.profile)
           ? '<button class="btn btn--primary btn--sm" data-start="' + esc(c.id) +
             '">Start application</button>'
@@ -1591,6 +1658,11 @@
           render(); renderCompare();
         });
       });
+      $all("[data-detail]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          openCollegeDetail(b.dataset.detail);
+        });
+      });
       $all("[data-start]").forEach(function (b) {
         b.addEventListener("click", function () {
           localSet("cc-track-college-id", b.dataset.start); go("apply");
@@ -1603,6 +1675,353 @@
       var moreBtn = $("#college-show-more");
       if (moreBtn) moreBtn.addEventListener("click", function () {
         shownLimit += 60; render();
+      });
+    }
+
+
+    /* ---- v1.29 college discovery completion: eligibility,
+       journey recommendations, official/tour link-outs,
+       verified-enrolled reviews, moderated campus info ---- */
+    var journeyRow = null, approvedLinks = [];
+    function eligibilityInputs() {
+      function num(id) {
+        var el = document.getElementById(id);
+        var v = el ? Number(el.value) : NaN;
+        return isFinite(v) && v > 0 ? v : null;
+      }
+      var j = journeyRow || {};
+      return { gpa: num("elig-gpa") || j.gpa || null,
+        sat: num("elig-sat") || j.sat || null,
+        act: num("elig-act") || j.act || null };
+    }
+    function renderIntelligence() {
+      var box = $("#college-intelligence");
+      if (!box) return;
+      var j = journeyRow || {};
+      var consent = consentOf(journeyRow);
+      var recHtml = "";
+      if (state.profile && L.consentAllows(consent, "college")) {
+        var recs = L.collegeRecommendations(j,
+          all.filter(L.isUSCollege),
+          { savedIds: saved, excludeSaved: true, limit: 6 });
+        recHtml = "<h3>Recommended from your journey profile</h3>" +
+          '<p class="small muted">Rule-based from your interests, ' +
+          "budget, regions and targets — no college can buy a " +
+          "place here. Each pick shows why.</p>" +
+          '<div class="grid grid--3">' + recs.map(function (r) {
+            return '<article class="card"><span class="badge">' +
+              esc(r.eligibility.label) + "</span><h4>" +
+              esc(r.college.name) + '</h4><p class="small muted">' +
+              esc(r.reasons.join(" · ")) + '</p>' +
+              '<button type="button" class="btn btn--soft btn--sm" ' +
+              'data-detail="' + esc(r.college.id) +
+              '">Details, tours &amp; reviews</button></article>';
+          }).join("") + "</div>";
+      } else if (state.profile) {
+        recHtml = '<p class="small muted">Turn on ' +
+          "<strong>College signals</strong> in your " +
+          '<a href="#/journey">journey profile</a> to get ' +
+          "college recommendations with reasons.</p>";
+      }
+      box.innerHTML = '<section class="card"><h2 class="card-title">' +
+        icon("compass", 18) +
+        ' Eligibility check — reach, target or likely?</h2>' +
+        '<p class="small muted">Your GPA and scores against each ' +
+        "college's typical admitted bands. Bands are approximate; " +
+        "this is planning guidance, never a promise.</p>" +
+        '<div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="elig-gpa">' +
+        'GPA (0–4.0)</label><input class="input" id="elig-gpa" ' +
+        'value="' + esc(j.gpa || "") + '"></div>' +
+        '<div class="field"><label class="label" for="elig-sat">' +
+        'SAT total</label><input class="input" id="elig-sat" ' +
+        'value="' + esc(j.sat || "") + '"></div>' +
+        '<div class="field"><label class="label" for="elig-act">' +
+        'ACT composite</label><input class="input" id="elig-act" ' +
+        'value="' + esc(j.act || "") + '"></div></div>' +
+        '<div class="row"><button type="button" ' +
+        'class="btn btn--primary btn--sm" id="elig-check">' +
+        "Check my saved colleges</button>" +
+        (state.profile
+          ? '<a class="btn btn--ghost btn--sm" href="#/journey">' +
+            "Save these in my journey profile</a>" : "") +
+        '</div><div id="elig-results"></div>' + recHtml + "</section>";
+      $all("[data-detail]", box).forEach(function (b) {
+        b.addEventListener("click", function () {
+          openCollegeDetail(b.dataset.detail);
+        });
+      });
+      $("#elig-check").addEventListener("click", function () {
+        var inputs = eligibilityInputs();
+        var picks = all.filter(function (c) {
+          return saved.indexOf(c.id) !== -1;
+        });
+        if (!picks.length)
+          picks = L.collegeRecommendations(
+            Object.assign({}, j, inputs),
+            all.filter(L.isUSCollege), { limit: 6 })
+            .map(function (r) { return r.college; });
+        $("#elig-results").innerHTML = picks.map(function (c) {
+          var e = L.eligibilityAssessment(inputs, c);
+          return '<div class="list-item"><span><strong>' +
+            esc(c.name) + '</strong> <span class="badge">' +
+            esc(e.label) + '</span><br><span class="small muted">' +
+            esc(e.reasons.join(" ")) + " " + esc(e.uncertainty) +
+            "</span></span></div>";
+        }).join("") ||
+          '<p class="small muted">Save a college first.</p>';
+      });
+    }
+    function openCollegeDetail(id) {
+      var c = all.filter(function (x) { return x.id === id; })[0];
+      var box = $("#college-detail");
+      if (!c || !box) return;
+      box.innerHTML = '<section class="card"><p class="small muted">' +
+        "Loading " + esc(c.name) + " details…</p></section>";
+      box.scrollIntoView({ behavior: "smooth" });
+      Promise.all([
+        API.listCollegeReviews({ collegeSlug: c.id, limit: 100 }),
+        API.listCollegeCampusInfo({ collegeSlug: c.id, limit: 100 }),
+        API.listCollegeLinks({ collegeSlug: c.id, limit: 100 })
+      ]).then(function (res) {
+        var reviews = res[0].data || [];
+        var campusInfo = res[1].data || [];
+        var links = res[2].data || [];
+        var summary = L.collegeReviewSummary(reviews);
+        var elig = L.eligibilityAssessment(
+          Object.assign({}, journeyRow || {}, eligibilityInputs()), c);
+        var canReview = L.canReviewCollege(state.profile, c);
+        var uid = state.profile && state.profile.id;
+        function ratingSelect(id, label) {
+          return '<div class="field"><label class="label" for="' +
+            id + '">' + label + '</label><select class="select" id="' +
+            id + '">' + [1, 2, 3, 4, 5].map(function (n) {
+              return '<option value="' + n + '"' +
+                (n === 4 ? " selected" : "") + ">" + n + " / 5</option>";
+            }).join("") + "</select></div>";
+        }
+        box.innerHTML = '<section class="card college-detail">' +
+          '<div class="row row--between"><h2 class="card-title">' +
+          esc(c.name) + '</h2><button type="button" ' +
+          'class="btn btn--ghost btn--sm" id="detail-close">Close' +
+          "</button></div>" +
+          '<p class="small"><span class="badge">' + esc(elig.label) +
+          "</span> " + esc(elig.reasons.join(" ")) + "</p>" +
+          '<p class="small muted">' + esc(elig.uncertainty) + "</p>" +
+          "<h3>Official links &amp; virtual tour</h3>" +
+          L.collegeLinksFor(c, links).map(function (l) {
+            return '<div class="list-item"><span><a href="' +
+              esc(l.url) + '" target="_blank" rel="noopener">' +
+              esc(l.label) + '</a>' +
+              (l.verified
+                ? ' <span class="badge badge--verified">Moderated</span>'
+                : ' <span class="badge">Link-out</span>') +
+              '<br><span class="small muted">' + esc(l.note) +
+              "</span></span></div>";
+          }).join("") +
+          "<h3>Verified student reviews</h3>" +
+          '<p class="small muted">' + esc(summary.note) + "</p>" +
+          (summary.count
+            ? '<p><strong>Teaching ' + summary.teaching +
+              " · Campus " + summary.campus + " · Support " +
+              summary.support + "</strong> from " + summary.count +
+              " verified enrolled student(s)</p>"
+            : "") +
+          reviews.filter(function (r) {
+            return r.status === "approved" ||
+              r.author_id === uid;
+          }).map(function (r) {
+            return '<article class="list-item"><span><strong>' +
+              esc(r.title || "Student review") + "</strong> " +
+              (r.status !== "approved"
+                ? '<span class="badge">' + esc(r.status) +
+                  " — moderation</span>" : "") +
+              '<br><span class="small muted">Teaching ' + r.teaching +
+              " · Campus " + r.campus + " · Support " + r.support +
+              " · verified enrolled student</span><br>" +
+              esc(r.body) + '</span><span class="row">' +
+              (r.author_id === uid
+                ? '<button type="button" class="btn btn--ghost btn--sm" ' +
+                  'data-del-review="' + r.id + '">Delete</button>'
+                : '<button type="button" class="btn btn--ghost btn--sm" ' +
+                  'data-report-review="' + r.id + '">Report</button>') +
+              "</span></article>";
+          }).join("") +
+          (canReview.ok
+            ? '<form id="review-form"><h4>Review your college</h4>' +
+              '<p class="small muted">Rate the experience — ' +
+              "teaching, campus, support — never a named person. " +
+              "Reviews are moderated before publishing.</p>" +
+              '<div class="grid grid--3">' +
+              ratingSelect("rv-teaching", "Teaching") +
+              ratingSelect("rv-campus", "Campus") +
+              ratingSelect("rv-support", "Support") + "</div>" +
+              '<div class="field"><label class="label" for="rv-title">' +
+              'Title</label><input class="input" id="rv-title" ' +
+              'maxlength="160"></div>' +
+              '<div class="field"><label class="label" for="rv-body">' +
+              'What is it really like?</label>' +
+              '<textarea class="textarea" id="rv-body" rows="4" ' +
+              'maxlength="2000"></textarea></div>' +
+              '<button class="btn btn--primary btn--sm" type="submit">' +
+              "Submit for moderation</button></form>"
+            : '<p class="small muted">' + esc(canReview.reason) +
+              "</p>") +
+          "<h3>Accommodation &amp; campus life</h3>" +
+          '<p class="small muted">Community-contributed and ' +
+          "moderated. Confirm housing and costs on the official " +
+          "college site before paying anyone.</p>" +
+          (campusInfo.filter(function (r) {
+            return r.status === "approved" ||
+              r.submitted_by === uid;
+          }).map(function (r) {
+            return '<article class="list-item"><span><strong>' +
+              esc(r.title) + '</strong> <span class="badge">' +
+              esc(r.kind) + "</span>" +
+              (r.status !== "approved"
+                ? ' <span class="badge">' + esc(r.status) +
+                  " — moderation</span>" : "") +
+              "<br>" + esc(r.body) + '</span>' +
+              (r.submitted_by === uid
+                ? '<button type="button" class="btn btn--ghost btn--sm" ' +
+                  'data-del-campus="' + r.id + '">Delete</button>'
+                : "") + "</article>";
+          }).join("") ||
+            '<p class="small muted">No campus-life notes yet.</p>') +
+          (state.profile
+            ? '<form id="campus-form"><h4>Share campus info</h4>' +
+              '<div class="grid grid--2">' +
+              '<div class="field"><label class="label" for="ci-kind">' +
+              'Kind</label><select class="select" id="ci-kind">' +
+              L.CAMPUS_INFO_KINDS.map(function (k) {
+                return '<option value="' + k + '">' + k + "</option>";
+              }).join("") + "</select></div>" +
+              '<div class="field"><label class="label" for="ci-title">' +
+              'Title</label><input class="input" id="ci-title" ' +
+              'maxlength="160" placeholder="First-year dorms"></div>' +
+              "</div>" +
+              '<div class="field"><label class="label" for="ci-body">' +
+              'Detail</label><textarea class="textarea" id="ci-body" ' +
+              'rows="3" maxlength="2000"></textarea></div>' +
+              '<button class="btn btn--soft btn--sm" type="submit">' +
+              "Submit for moderation</button></form>" +
+              '<form id="link-form"><h4>Suggest an official link</h4>' +
+              '<div class="grid grid--2">' +
+              '<div class="field"><label class="label" for="lk-kind">' +
+              'Kind</label><select class="select" id="lk-kind">' +
+              '<option value="official">Official site</option>' +
+              '<option value="tour">Virtual tour</option>' +
+              '<option value="admissions">Admissions</option>' +
+              "</select></div>" +
+              '<div class="field"><label class="label" for="lk-url">' +
+              'https link</label><input class="input" id="lk-url" ' +
+              'placeholder="https://…"></div></div>' +
+              '<button class="btn btn--soft btn--sm" type="submit">' +
+              "Submit link for moderation</button></form>"
+            : "") +
+          "</section>";
+        $("#detail-close").addEventListener("click", function () {
+          box.innerHTML = "";
+        });
+        function fail(r) {
+          toast(L.authErrorMessage(r.error), "error");
+        }
+        $all("[data-report-review]", box).forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.reportCollegeReview(b.dataset.reportReview, uid)
+              .then(function (r) {
+                if (r.error) return fail(r);
+                toast("Reported — moderators will look.", "success");
+              });
+          });
+        });
+        $all("[data-del-review]", box).forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteCollegeReview(b.dataset.delReview)
+              .then(function (r) {
+                if (r.error) return fail(r);
+                openCollegeDetail(c.id);
+              });
+          });
+        });
+        $all("[data-del-campus]", box).forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteCollegeCampusInfo(b.dataset.delCampus)
+              .then(function (r) {
+                if (r.error) return fail(r);
+                openCollegeDetail(c.id);
+              });
+          });
+        });
+        var rf = $("#review-form");
+        if (rf) rf.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var input = { college_slug: c.id,
+            teaching: $("#rv-teaching").value,
+            campus: $("#rv-campus").value,
+            support: $("#rv-support").value,
+            title: $("#rv-title").value.trim(),
+            body: $("#rv-body").value.trim() };
+          var check = L.validateCollegeReview(input);
+          if (!check.ok) {
+            toast(check.errors[Object.keys(check.errors)[0]],
+              "error"); return;
+          }
+          API.createCollegeReview({ author_id: uid,
+            college_slug: c.id, college_name: c.name,
+            teaching: Number(input.teaching),
+            campus: Number(input.campus),
+            support: Number(input.support),
+            title: input.title || null, body: input.body,
+            status: "pending" }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Review submitted for moderation.", "success");
+            openCollegeDetail(c.id);
+          });
+        });
+        var cf = $("#campus-form");
+        if (cf) cf.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var input = { college_slug: c.id,
+            kind: $("#ci-kind").value,
+            title: $("#ci-title").value.trim(),
+            body: $("#ci-body").value.trim() };
+          var check = L.validateCampusInfo(input);
+          if (!check.ok) {
+            toast(check.errors[Object.keys(check.errors)[0]],
+              "error"); return;
+          }
+          API.createCollegeCampusInfo({ submitted_by: uid,
+            college_slug: c.id, college_name: c.name,
+            kind: input.kind, title: input.title,
+            body: input.body, status: "pending" })
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Campus info submitted for moderation.",
+                "success");
+              openCollegeDetail(c.id);
+            });
+        });
+        var lf = $("#link-form");
+        if (lf) lf.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var input = { college_slug: c.id,
+            kind: $("#lk-kind").value,
+            url: $("#lk-url").value.trim() };
+          var check = L.validateCollegeLink(input);
+          if (!check.ok) {
+            toast(check.errors[Object.keys(check.errors)[0]],
+              "error"); return;
+          }
+          API.createCollegeLink({ submitted_by: uid,
+            college_slug: c.id, college_name: c.name,
+            kind: input.kind, url: input.url, status: "pending" })
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Link submitted for moderation.", "success");
+              openCollegeDetail(c.id);
+            });
+        });
       });
     }
 
@@ -1700,6 +2119,14 @@
         });
       });
     render();
+    if (state.profile) {
+      API.myJourneyProfile(state.profile.id).then(function (r) {
+        journeyRow = r.data || null;
+        renderIntelligence();
+      });
+    } else {
+      renderIntelligence();
+    }
   }
 
   /* ---------- study buddies + healthy chat (v1.11) ----------
@@ -12274,6 +12701,11 @@
         : "Opt-in only, coarse label only (Online now / Active today) — never exact times.") +
       '</div></div>' +
       '<button class="btn btn--primary btn--block" type="submit">Save profile</button></form>' +
+      '<div class="section"><h3 class="card-title">My journey &amp; consent</h3>' +
+      '<p class="small muted">Goals, struggles, interests, target colleges and careers — ' +
+      'plus exactly what recommendations and Circle AI may use, your weekly progress coach, ' +
+      'and export/delete controls.</p>' +
+      '<a class="btn btn--soft" href="#/journey">Open my journey</a></div>' +
       '<div class="section plan-card"><h3 class="card-title">Your plan: ' + planName() + '</h3>' +
       '<p class="small muted">' + (isPro()
         ? "Unlimited applications, 100 Circle AI requests/day, 5% seller fee. Thank you for backing ClassCircle."
@@ -12378,7 +12810,14 @@
         '<section class="widget"><h2 class="widget-title">' +
         icon("shield", 20) + ' Chat moderation queue</h2><div id="mod-queue">' +
         '<p class="small muted">Loading held + reported messages…</p>' +
-        "</div></section></div>";
+        "</div></section>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("school", 20) + ' College discovery moderation</h2>' +
+        '<p class="small muted">Verified-enrolled reviews, campus-life ' +
+        'info and official/tour links land pending. Approve only ' +
+        'genuine, safe contributions.</p>' +
+        '<div id="college-mod-queue"><p class="small muted">' +
+        "Loading pending college contributions…</p></div></section></div>";
 
       function statCell(num, label) {
         return '<div class="stat"><div class="stat-num">' + num +
@@ -12575,6 +13014,63 @@
               if (r2.error) toast(L.authErrorMessage(r2.error), "error");
               else { toast("Moderation updated.", "success"); vAdmin(); }
             });
+          });
+        });
+      });
+      Promise.all([
+        API.listCollegeReviews({ status: "pending", limit: 50 }),
+        API.listCollegeCampusInfo({ status: "pending", limit: 50 }),
+        API.listCollegeLinks({ status: "pending", limit: 50 })
+      ]).then(function (res) {
+        var box = $("#college-mod-queue");
+        if (!box) return;
+        var groups = [
+          { label: "College review", rows: res[0].data || [],
+            update: API.updateCollegeReview,
+            text: function (r) {
+              return r.college_name + " · teaching " + r.teaching +
+                "/campus " + r.campus + "/support " + r.support +
+                " — " + r.body; } },
+          { label: "Campus info", rows: res[1].data || [],
+            update: API.updateCollegeCampusInfo,
+            text: function (r) {
+              return r.college_name + " · " + r.kind + " · " +
+                r.title + " — " + r.body; } },
+          { label: "College link", rows: res[2].data || [],
+            update: API.updateCollegeLink,
+            text: function (r) {
+              return r.college_name + " · " + r.kind + " · " + r.url; } }
+        ];
+        var html = "";
+        groups.forEach(function (g, gi) {
+          g.rows.forEach(function (r) {
+            html += '<div class="list-item"><span><strong>' +
+              esc(g.label) + '</strong><br><span class="small">' +
+              esc(g.text(r)) + '</span></span><span class="row">' +
+              '<button class="btn btn--soft btn--sm" ' +
+              'data-college-mod="approved" data-group="' + gi +
+              '" data-id="' + esc(r.id) + '">Approve</button>' +
+              '<button class="btn btn--ghost btn--sm" ' +
+              'data-college-mod="rejected" data-group="' + gi +
+              '" data-id="' + esc(r.id) + '">Reject</button>' +
+              "</span></div>";
+          });
+        });
+        box.innerHTML = html ||
+          '<p class="muted">Queue is clear — no pending college ' +
+          "contributions.</p>";
+        $all("[data-college-mod]", box).forEach(function (b) {
+          b.addEventListener("click", function () {
+            groups[Number(b.dataset.group)]
+              .update(b.dataset.id, { status: b.dataset.collegeMod })
+              .then(function (r2) {
+                if (r2.error)
+                  toast(L.authErrorMessage(r2.error), "error");
+                else {
+                  toast("College moderation updated.", "success");
+                  vAdmin();
+                }
+              });
           });
         });
       });
@@ -18996,6 +19492,354 @@
   }
 
 
+  /* ---------- intelligence layer (v1.29) ----------
+     Journey profile + per-type consent, rule-based
+     recommendations with reasons, weekly progress coach,
+     export/delete. Consent gates every personal signal;
+     AI enrich goes through the existing /api/ai endpoint and
+     shows its honest not-configured state. */
+  function consentOf(journey) {
+    var c = {};
+    L.CONSENT_TYPES.forEach(function (t) {
+      c[t.id] = !!(journey && journey["consent_" + t.id]);
+    });
+    return c;
+  }
+  function recommendationHtml(rec) {
+    return '<div class="list-item rec-item"><span><strong>' +
+      esc(rec.title) + '</strong><br><span class="small muted">' +
+      esc(rec.detail) + '</span><br><span class="small rec-reason">' +
+      icon("info", 13) + " " + esc(rec.reason) +
+      '</span></span><span class="row">' +
+      '<a class="btn btn--soft btn--sm" href="#/' + rec.route +
+      '">Open</a>' +
+      '<button type="button" class="btn btn--ghost btn--sm" ' +
+      'data-rec-feedback="helpful" data-rec-key="' + esc(rec.key) +
+      '">Helpful</button>' +
+      '<button type="button" class="btn btn--ghost btn--sm" ' +
+      'data-rec-feedback="dismissed" data-rec-key="' + esc(rec.key) +
+      '">Dismiss</button></span></div>';
+  }
+  function wireRecommendationFeedback(root, uid, onDone) {
+    $all("[data-rec-feedback]", root || document).forEach(function (b) {
+      b.addEventListener("click", function () {
+        API.saveRecommendationFeedback({ profile_id: uid,
+          rec_key: b.dataset.recKey,
+          action: b.dataset.recFeedback }).then(function (r) {
+          if (r.error) {
+            toast(L.authErrorMessage(r.error), "error"); return;
+          }
+          toast(b.dataset.recFeedback === "dismissed"
+            ? "Dismissed — we will not suggest that again."
+            : "Thanks — noted.", "success");
+          if (onDone) onDone();
+        });
+      });
+    });
+  }
+  function vJourney() {
+    if (!requireAuth("journey")) return;
+    if (!state.profile) { go("onboarding"); return; }
+    var me = state.profile, uid = me.id;
+    var today = todayStr();
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myJourneyProfile(uid), API.myRecommendationFeedback(uid),
+      API.myAssignments(uid), API.myExams(uid),
+      API.myApplications(uid), API.myHabits(uid),
+      API.myHabitCheckins(uid), API.myAttempts(uid),
+      API.myCareerAssessments(uid), API.myFocusSessions(uid)
+    ]).then(function (res) {
+      render({
+        journey: res[0].data || null,
+        feedback: res[1].data || [],
+        assignments: res[2].data || [], exams: res[3].data || [],
+        apps: res[4].data || [], habits: res[5].data || [],
+        habitCheckins: res[6].data || [],
+        attempts: res[7].data || [],
+        assessment: (res[8].data || [])[0] || null,
+        focusSessions: res[9].data || []
+      });
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("My journey", "Could not load just now",
+          "Your journey profile is private to you — try again.") +
+        '<a class="btn btn--primary" href="#/journey">Try again</a></div>';
+    });
+
+    function listVal(v) { return (v || []).join(", "); }
+    function render(D) {
+      var j = L.normalizeJourneyProfile(D.journey || {});
+      var consent = consentOf(D.journey);
+      var completeness = L.journeyCompleteness(j);
+      var savedIds = localGet("cc-saved-colleges", []);
+      var recInput = {
+        profile: me, journey: j, consent: consent,
+        weakTopics: L.weakTopics(D.attempts, []),
+        assignments: D.assignments, exams: D.exams, apps: D.apps,
+        habits: D.habits, habitCheckins: D.habitCheckins,
+        assessment: D.assessment, savedColleges: savedIds,
+        feedback: D.feedback, today: today,
+        focusSessions: D.focusSessions
+      };
+      var recs = L.buildRecommendations(recInput);
+      var coach = L.progressCoach(recInput);
+      function field(id, label, inner, hint) {
+        return '<div class="field"><label class="label" for="' + id +
+          '">' + esc(label) + "</label>" + inner +
+          (hint ? '<div class="field-hint">' + esc(hint) + "</div>"
+                : "") + "</div>";
+      }
+      function text(id, value, ph) {
+        return '<input class="input" id="' + id + '" value="' +
+          esc(value == null ? "" : value) + '" placeholder="' +
+          esc(ph || "") + '">';
+      }
+      view.innerHTML = '<div class="page journey-page">' +
+        pageHead("My journey & consent",
+          "Your journey, your controls",
+          "Goals, struggles, interests and targets — carried " +
+          "forward from high school to first career, used only " +
+          "where you allow it.") +
+        '<div class="banner banner--info">' + icon("shield", 16) +
+        "<span>" + esc(L.INTELLIGENCE_NOTE) + "</span></div>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("trending-up", 18) + ' Weekly progress coach</h2>' +
+        "<p><strong>" + esc(coach.headline) + "</strong></p>" +
+        '<div class="grid grid--2">' + coach.domains.map(function (d) {
+          return '<div class="list-item"><span><strong>' +
+            esc(d.label) + '</strong><br><span class="small muted">' +
+            esc(d.summary) + "</span></span></div>";
+        }).join("") + "</div>" +
+        (coach.nextActions.length
+          ? "<h3>Your next 3 actions</h3><ol>" +
+            coach.nextActions.map(function (a) {
+              return '<li><a href="#/' + a.route + '">' +
+                esc(a.title) + '</a> <span class="small muted">' +
+                esc(a.reason) + "</span></li>";
+            }).join("") + "</ol>"
+          : "") +
+        '<p class="small muted">' + esc(coach.note) + "</p>" +
+        '<div class="row"><button type="button" ' +
+        'class="btn btn--soft btn--sm" id="journey-ai-enrich">' +
+        iconLabel("sparkles", "Ask Circle AI to explain my plan") +
+        '</button></div><div id="journey-ai-out"></div></section>' +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("compass", 18) + ' Recommended for you</h2>' +
+        '<p class="small muted">' + esc(recs.note) + "</p>" +
+        (recs.consentOff
+          ? '<p>Turn on <strong>Personalized recommendations</strong> ' +
+            "below and pick which data types may shape them. " +
+            "Every suggestion shows its reason.</p>"
+          : recs.items.length
+            ? recs.items.map(recommendationHtml).join("")
+            : "<p>Nothing to suggest right now — a calm week.</p>") +
+        "</section>" +
+        '<form id="journey-form" class="card">' +
+        "<h2 class=\"card-title\">Journey profile (" +
+        completeness.pct + "% complete)</h2>" +
+        '<p class="small muted">Comma-separated lists. Correct ' +
+        "anything anytime — this is yours, private to you alone, " +
+        "never sold, never used for ads.</p>" +
+        '<div class="grid grid--2">' +
+        field("j-goals", "Goals", text("j-goals", listVal(j.goals),
+          "Get into a good CS program, keep a 3.5 GPA")) +
+        field("j-struggles", "Current struggles",
+          text("j-struggles", listVal(j.struggles),
+            "Calculus limits, time management")) +
+        field("j-interests", "Interests",
+          text("j-interests", listVal(j.interests),
+            "Computer Science, Biology")) +
+        field("j-careers", "Target careers",
+          text("j-careers", listVal(j.target_careers),
+            "Software engineer, Nurse")) +
+        field("j-colleges", "Target colleges",
+          text("j-colleges", listVal(j.target_colleges),
+            "Georgia State University")) +
+        field("j-regions", "Preferred regions",
+          text("j-regions", listVal(j.preferred_regions), "South")) +
+        "</div>" +
+        '<div class="field"><span class="label">Learning ' +
+        "preferences</span><div class=\"row\">" +
+        L.LEARNING_PREFERENCES.map(function (p) {
+          return '<label class="label"><input type="checkbox" ' +
+            'data-j-pref="' + p + '"' +
+            (j.learning_preferences.indexOf(p) !== -1
+              ? " checked" : "") + "> " +
+            esc(p.replace(/-/g, " ")) + "</label>";
+        }).join("") + "</div></div>" +
+        '<div class="grid grid--3">' +
+        field("j-gpa", "GPA (0–4.0)", text("j-gpa", j.gpa, "3.6"),
+          "Used only for eligibility bands you ask to see.") +
+        field("j-sat", "SAT total", text("j-sat", j.sat, "1250")) +
+        field("j-act", "ACT composite", text("j-act", j.act, "28")) +
+        field("j-budget", "Annual budget (USD)",
+          text("j-budget", j.annual_budget, "20000")) +
+        field("j-size", "Preferred campus size",
+          '<select class="select" id="j-size">' +
+          '<option value="">No preference</option>' +
+          ["small", "medium", "large"].map(function (s) {
+            return '<option value="' + s + '"' +
+              (j.preferred_size === s ? " selected" : "") + ">" +
+              s + "</option>";
+          }).join("") + "</select>") +
+        field("j-type", "Preferred college type",
+          text("j-type", j.preferred_type, "Public university")) +
+        "</div>" +
+        "<h3>Consent — what may use your data</h3>" +
+        '<p class="small muted">All off until you turn them on. ' +
+        "Turning one off stops that signal immediately. Minors " +
+        "get the same controls; nothing here profiles anyone " +
+        "for advertising.</p>" +
+        L.CONSENT_TYPES.map(function (t) {
+          return '<div class="field"><label class="label">' +
+            '<input type="checkbox" data-j-consent="' + t.id + '"' +
+            (consent[t.id] ? " checked" : "") + "> " +
+            esc(t.label) + '</label><div class="field-hint">' +
+            esc(t.detail) + "</div></div>";
+        }).join("") +
+        '<button class="btn btn--primary btn--block" type="submit">' +
+        "Save journey profile</button></form>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("file-text", 18) + ' Your data controls</h2>' +
+        '<p class="small muted">Export a JSON summary of your own ' +
+        "rows, clear recommendation feedback, or delete your " +
+        "journey profile entirely. Deleting is immediate.</p>" +
+        '<div class="row">' +
+        '<button type="button" class="btn btn--soft" ' +
+        'id="journey-export">Export my data (JSON)</button>' +
+        '<button type="button" class="btn btn--ghost" ' +
+        'id="journey-clear-feedback">Clear recommendation ' +
+        "feedback</button>" +
+        '<button type="button" class="btn btn--ghost" ' +
+        'id="journey-delete">Delete journey profile</button>' +
+        "</div></section></div>";
+
+      wireRecommendationFeedback(document, uid, function () {
+        vJourney();
+      });
+      $("#journey-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        function v(id) {
+          var el = document.getElementById(id);
+          return el ? el.value.trim() : "";
+        }
+        var input = {
+          goals: v("j-goals"), struggles: v("j-struggles"),
+          interests: v("j-interests"),
+          target_careers: v("j-careers"),
+          target_colleges: v("j-colleges"),
+          preferred_regions: v("j-regions"),
+          learning_preferences: $all("[data-j-pref]")
+            .filter(function (c) { return c.checked; })
+            .map(function (c) { return c.dataset.jPref; }),
+          gpa: v("j-gpa"), sat: v("j-sat"), act: v("j-act"),
+          annual_budget: v("j-budget"),
+          preferred_size: v("j-size") || null,
+          preferred_type: v("j-type") || null
+        };
+        var check = L.validateJourneyProfile(input);
+        if (!check.ok) {
+          toast(check.errors[Object.keys(check.errors)[0]], "error");
+          return;
+        }
+        var row = Object.assign({ profile_id: uid },
+          L.normalizeJourneyProfile(input));
+        $all("[data-j-consent]").forEach(function (c) {
+          row["consent_" + c.dataset.jConsent] = c.checked;
+        });
+        API.saveJourneyProfile(row).then(function (r) {
+          if (r.error) {
+            toast(L.authErrorMessage(r.error), "error"); return;
+          }
+          toast("Journey profile saved — consent applied.", "success");
+          vJourney();
+        });
+      });
+      $("#journey-delete").addEventListener("click", function () {
+        if (!window.confirm("Delete your journey profile and " +
+            "consent settings? This cannot be undone.")) return;
+        API.deleteJourneyProfile(uid).then(function (r) {
+          if (r.error) {
+            toast(L.authErrorMessage(r.error), "error"); return;
+          }
+          toast("Journey profile deleted.", "success");
+          vJourney();
+        });
+      });
+      $("#journey-clear-feedback").addEventListener("click",
+        function () {
+          API.deleteRecommendationFeedback(uid).then(function (r) {
+            if (r.error) {
+              toast(L.authErrorMessage(r.error), "error"); return;
+            }
+            toast("Recommendation feedback cleared.", "success");
+            vJourney();
+          });
+        });
+      $("#journey-export").addEventListener("click", function () {
+        Promise.all([
+          API.myJourneyProfile(uid),
+          API.myRecommendationFeedback(uid),
+          API.myApplications(uid), API.myAssignments(uid),
+          API.myExams(uid), API.myHabits(uid),
+          API.myCareerAssessments(uid)
+        ]).then(function (res) {
+          var payload = L.buildDataExport(me, {
+            journey_profile: res[0].data || null,
+            recommendation_feedback: res[1].data || [],
+            applications: res[2].data || [],
+            assignments: res[3].data || [],
+            exams: res[4].data || [],
+            habits: res[5].data || [],
+            career_assessments: res[6].data || [],
+            saved_colleges: localGet("cc-saved-colleges", [])
+          });
+          var blob = new Blob([JSON.stringify(payload, null, 2)],
+            { type: "application/json" });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "classcircle-my-data.json";
+          a.click();
+          setTimeout(function () {
+            URL.revokeObjectURL(a.href); }, 2000);
+          toast("Your data export downloaded.", "success");
+        });
+      });
+      $("#journey-ai-enrich").addEventListener("click", function () {
+        var out = $("#journey-ai-out");
+        var ctx = L.journeyAiContext(j, consent);
+        if (!ctx) {
+          out.innerHTML = '<p class="small muted">Circle AI ' +
+            "context is off. Turn on the Circle AI consent toggle " +
+            "below first — the rule-based coach above works " +
+            "without AI either way.</p>";
+          return;
+        }
+        out.innerHTML = '<p class="small muted">Circle AI is ' +
+          "thinking…</p>";
+        API.aiAsk({ mode: "advisor",
+          message: "Explain my weekly plan in plain language and " +
+            "suggest one small next step. Do not invent deadlines " +
+            "or college facts.",
+          context: { journey: ctx,
+            coach: { headline: coach.headline,
+              nextActions: coach.nextActions } }
+        }).then(function (r) {
+          out.innerHTML = r.error
+            ? '<p class="small muted">' +
+              esc(r.error.code === "ai_not_configured"
+                ? AI.notConfiguredMessage()
+                : r.error.message) +
+              " The rule-based coach above still works.</p>"
+            : '<div class="ai-answer ai-answer--inline">' +
+              AI.formatAiText(r.data.text) + "</div>";
+        });
+      });
+    }
+  }
+
+
   var FEATURE_META = {
     colleges: ["Colleges", "154 US colleges to explore (plus 6 international) — search yours, save to your list, compare side by side."],
     courses: ["What you will study", "Typical semester maps and courses for every major."],
@@ -19027,6 +19871,7 @@
     mycircle: ["Your circle", "Buddies, circles, study rooms and Ask a Senior."],
     invite: ["Invite your class", "One link per community — your classmates join a circle that is already waiting."],
     ambassador: ["Campus Ambassadors", "Build your campus community, earn free founding Pro and a badge."],
+    journey: ["My journey & consent", "Journey profile with per-type consent, recommendations that show their reasons, weekly progress coach, export and delete controls — no data sale, no ad profiling."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -19947,7 +20792,7 @@
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
     circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp, community: vCommunity, wellbeing: vWellbeing,
-    profile: vProfile, ai: vAI,
+    profile: vProfile, journey: vJourney, ai: vAI,
     tour: vTour, signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
     onboarding: vOnboarding, admin: vAdmin,
     invite: vInvite, ambassador: vAmbassador

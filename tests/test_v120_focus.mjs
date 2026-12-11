@@ -1,4 +1,4 @@
-// v1.28.0 Focus & Productivity complete (pillar 3): habit
+// v1.29.0 Focus & Productivity complete (pillar 3): habit
 // tracker, smart in-app reminders, planner, distraction journal,
 // 7/14/30-day challenges, accountability partners, analytics,
 // gentle burnout signals, daily question + today's challenge.
@@ -22,12 +22,12 @@ const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college" };
 const TODAY = "2026-12-11"; // Friday
 
-test("version 1.28.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
+test("version 1.29.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.29.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.28.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.29.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.28.0"));
+  assert.ok(app.includes("v1.29.0"));
 });
 
 test("focus route: every persona, Learn door, sidebar, gate copy", () => {
@@ -55,7 +55,7 @@ test("pillar 3 shipped honestly, email delivery named missing", () => {
   assert.match(p3.missing, /Email\/push reminder delivery/);
   assert.match(p3.missing, /not sending yet/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 11, partial: 1, missing: 0 });
+    { shipped: 12, partial: 0, missing: 0 });
   const row = L.FEATURE_MATRIX.find((r) => /Focus & Productivity/.test(r.feature));
   assert.ok(row && /never paywalled/.test(row.free));
   const reminders = L.FEATURE_MATRIX.find(

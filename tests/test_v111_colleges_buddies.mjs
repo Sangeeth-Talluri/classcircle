@@ -13,10 +13,10 @@ const api = read("assets/js/api.js");
 const index = read("index.html");
 const mig14 = read("supabase/migrations/20261210000014_buddies_healthy_chat.sql");
 
-test("version 1.28.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
+test("version 1.29.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.29.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.28.0"), refs.join(","));
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.29.0"), refs.join(","));
 });
 
 test("USA-first: 154 US by default scope, 6 international behind toggle", () => {

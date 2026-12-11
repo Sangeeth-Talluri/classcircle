@@ -1,4 +1,4 @@
-// v1.28.0 Career & Future (pillar 10 complete): portfolio
+// v1.29.0 Career & Future (pillar 10 complete): portfolio
 // builder, internship program discovery + tracker, mock
 // interview practice by field, LinkedIn guidance, alumni mentor
 // role + directory, career progress dashboard. Honesty: no fake
@@ -27,12 +27,12 @@ const MENTOR = { role: "mentor", level: "college" };
 const ALUMNI = { role: "alumni", level: "college",
   school: "Georgia State University", major: "Statistics" };
 
-test("version 1.28.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
+test("version 1.29.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.29.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.28.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.29.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.28.0"));
+  assert.ok(app.includes("v1.29.0"));
   assert.ok(index.includes('data-route="career"'));
 });
 
@@ -47,7 +47,7 @@ test("pillar 10 shipped honestly, remaining gaps named", () => {
   assert.match(p10.shipped, /career progress dashboard/);
   assert.match(p10.missing, /never fake listings or referrals/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 11, partial: 1, missing: 0 });
+    { shipped: 12, partial: 0, missing: 0 });
   const row = L.FEATURE_MATRIX.find(
     (r) => /Career & Future/.test(r.feature));
   assert.ok(row && /never paywalled/.test(row.free));

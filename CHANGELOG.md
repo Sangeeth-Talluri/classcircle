@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.29.0 — 2026-12-11
+
+Intelligence layer + College Discovery complete (pillar 6
+shipped — the last partial; now **12 shipped · 0 partial ·
+0 missing**). Docs in docs/INTELLIGENCE.md. Hand-built
+release (factory/harness code generation remains
+quota-bound; labelled honestly). 424 tests (395 Node +
+29 Python).
+
+Shipped: **Journey profile** (`#/journey`, Profile door) —
+goals, struggles, interests, learning preferences, target
+colleges/careers, GPA/SAT/ACT, budget, region/size/type
+preferences; explicit per-type consent toggles (recommendations
+master, Circle AI context, academic/focus/community/career/
+college signals) defaulting OFF in the database; correct,
+delete and JSON export-my-data controls. **Recommendations**
+on My Day and the journey page — deterministic rules over
+real rows (weak topics, overdue work, exams, deadlines,
+habits, saved colleges, assessment, struggles), every item
+showing its reason, with Helpful/Dismiss feedback persisted
+owner-private; AI enrich through the existing /api/ai
+endpoint with honest not-configured state. **Weekly progress
+coach** across academic/focus/community/career with the next
+3 actions, never a worth score. **College Discovery
+completion** — eligibility assessment (GPA/scores vs admitted
+bands, reach/target/likely with honest uncertainty),
+journey-profile college recommendations with reasons,
+official/virtual-tour link-outs (moderated approved links +
+labeled College Scorecard/search link-outs), verified
+enrolled-student reviews (teaching/campus/support, moderated,
+report auto-hide, never person ratings; enrolled-only
+enforced in RLS), community accommodation/campus-life info
+(moderated, minors guardian-consent gate), owner moderation
+queue in Admin. **Ask Class Circle** suggestions are
+journey-aware only under consent. Migration 29 (six tables;
+journey/feedback owner-private, no anon grant) applied live;
+demo seed is six official college homepages as approved
+links — no fake reviews or campus info. Remaining honest
+gaps: live College Scorecard API data (key pending),
+institution-verified accommodation data, AI generation when
+the Gemini key lands.
+
 ## 1.28.0 — 2026-12-11
 
 Wellbeing & Support complete (pillar 12 shipped — the last

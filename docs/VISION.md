@@ -26,7 +26,7 @@ subject, right now), **Ask a Senior**, **Future Tracker**,
 **Circle Challenges**, and a personal progress scorecard that never
 reduces a student's worth to one number.
 
-## The 12 pillars — honest current state (v1.28.0)
+## The 12 pillars — honest current state (v1.29.0)
 
 Status key: **shipped** = real, usable, data-backed · **partial** =
 core shipped, named gaps remain · **missing** = not built yet.
@@ -40,7 +40,7 @@ this table mirrors it. A pillar is never called shipped for a stub.
 | 3 | Focus & Productivity | shipped | Habit tracker, in-app smart reminder center, daily/weekly planner, distraction journal, 7/14/30-day personal + circle challenges, accountability partners, focus analytics, gentle burnout signals, daily question + today's challenge (v1.20, docs/FOCUS.md); daily goals + Pomodoro timer + streaks in My Day | Email/push reminder delivery (preferences saved, email-ready structure documented, not sending yet), calendar sync |
 | 4 | People & Community | shipped | Circles + class activity feed, study buddies + healthy chat, study rooms, help board, kudos, campus events with RSVP, peer mentorship matching with goals/check-ins, studying-now presence, subject Q&A with accepted answers (v1.21, docs/COMMUNITY.md) | Subject communities at scale, group messaging |
 | 5 | Tutors & Mentors | shipped | Tutor directory, weekly availability + exceptions, slot booking with confirm/decline, meeting link or campus place, cancel/reschedule rules, group tutoring with DB capacity, session history + notes + rating prompts, credential verification with owner review, bundle packages, commission ledger, peer mentorship, Ask a Senior (v1.22, docs/TUTORS.md) | Payments live (Stripe gate), built-in video (tutor pastes their own https link today), background checks |
-| 6 | College Discovery | partial | 154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections | Live College Scorecard data, virtual tours, student/alumni reviews, accommodation data |
+| 6 | College Discovery | shipped | 154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections; eligibility assessment (reach/target/likely, honest uncertainty), journey-profile recommendations with reasons, official/virtual-tour link-outs (moderated + labeled), verified enrolled-student reviews (teaching/campus/support, moderated), moderated accommodation/campus-life info (v1.29, docs/INTELLIGENCE.md) | Live College Scorecard API data (link-out + importer ready, key pending), institution-verified accommodation data |
 | 7 | Admissions & Scholarships | shipped | Guided apply journey, checklists, deadlines, essay coach, money/aid, document vault, scholarship search + eligibility matching with deadline tracker, tuition/net-price calculator with saved-college comparison, interview prep (question bank, timed practice, self-review, AI feedback), resume builder with print/PDF, recommendation tracker, financial-aid offer comparison (v1.23, docs/ADMISSIONS.md) | Live scholarship deadline feed, institution-verified aid data (estimates and student-entered offers today) |
 | 8 | Course & Career Discovery | shipped | Interest/skills assessment (RIASEC-style, guidance not destiny, saved + retake), degree-to-career mapping explorer with major comparison (workload/math/outcomes labeled), career roadmaps HS to first job with saved checklist, approximate salary bands + growth-outlook labels sourced to BLS OOH, certification discovery (IT/health/business/trades, typical cost ranges, official links), course discovery upgrade (prerequisite chains, major/minor comparison, open online courses) (v1.24, docs/DISCOVERY.md) | Live labor-market feed, institution-specific program outcomes (curated typical labels today) |
 | 9 | Books & Resources | shipped | Textbook search by title/author/ISBN (Open Library, cached with freshness, marketplace + library + open-edition options), required reading lists per course/college with owned/needed marks, curated open educational resources library (OpenStax, MIT OCW, Khan and more, license-labeled), personal shelf (want/reading/done, progress, notes, wishlist), shared original notes with attribution, helpful/save signals and report/takedown, shelf-checked book reviews, past questions bank, pass-it-on (v1.25, docs/BOOKS.md) | Live library availability, e-book lending (links out to library/Open Library today; never unauthorized copies) |
@@ -70,6 +70,15 @@ At v1.27.0 (Marketplace extras complete): **10 shipped ·
 At v1.28.0 (Wellbeing & Support complete): **11 shipped ·
 1 partial · 0 missing** — every pillar built; college
 discovery stays partial until live Scorecard data lands.
+At v1.29.0 (Intelligence layer + College Discovery
+complete): **12 shipped · 0 partial · 0 missing** — journey
+profile with per-type consent (default off), rule-based
+recommendations with reasons on My Day, weekly progress
+coach, eligibility bands, verified-enrolled reviews,
+moderated campus info and official/tour links. Remaining
+honest gaps are named per pillar above (live Scorecard API,
+payments, voice, feeds) — no pillar is called shipped for
+a stub.
 AI is the intelligence layer across all twelve, not a 13th feature:
 advisor, academic planner, subject tutor, college/career advisor,
 scholarship finder, exam/writing/focus coach, resource finder,

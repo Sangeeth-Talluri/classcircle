@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-407%20passing-brightgreen.svg" alt="Tests: 407 passing">
+  <img src="https://img.shields.io/badge/tests-424%20passing-brightgreen.svg" alt="Tests: 424 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -233,6 +233,21 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   pseudonym peer-support circles with extra moderation and
   strict minors gates. Never diagnoses, never scores worth,
   **never paywalled**.
+- **Intelligence layer + College Discovery complete** (v1.29,
+  `#/journey` + `#/colleges`, docs/INTELLIGENCE.md) — pillar 6
+  shipped, **12/12 pillars**: journey profile (goals, struggles,
+  interests, learning preferences, target colleges/careers) with
+  explicit per-type consent toggles (default off), correct/delete
+  and JSON data export; rule-based recommendations on My Day,
+  every one showing its reason, with dismiss/feedback; weekly
+  progress coach across academic/focus/community/career with the
+  next 3 actions; eligibility assessment (reach/target/likely,
+  honest uncertainty); journey-based college recommendations;
+  official/virtual-tour link-outs (moderated links + labeled
+  searches + College Scorecard); verified enrolled-student
+  reviews (teaching/campus/support, moderated, never person
+  ratings); moderated accommodation/campus-life info;
+  context-aware Ask suggestions. No data sale, no ad profiling.
 - **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
 - **Exam planner** — revision plan from days left and your confidence.
@@ -289,7 +304,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (378)
+node --test tests/*.mjs  # logic + backend + product + design (395)
 ```
 
 ## Data products

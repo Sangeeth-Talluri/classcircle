@@ -2959,6 +2959,149 @@
       }));
     },
 
+    /* ---- v1.29 intelligence + college discovery (migration
+       29): journey profile + recommendation feedback are
+       owner-private; college reviews are verified-enrolled
+       only (RLS) and moderated; campus info and official/tour
+       links are community-contributed and moderated. No anon
+       access anywhere. ---- */
+    myJourneyProfile: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("journey_profiles").select("*")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveJourneyProfile: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      return wrap(client.from("journey_profiles")
+        .upsert(row, { onConflict: "profile_id" })
+        .select().single());
+    },
+    deleteJourneyProfile: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("journey_profiles").delete()
+        .eq("profile_id", uid));
+    },
+    myRecommendationFeedback: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("recommendation_feedback")
+        .select("*").eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(200));
+    },
+    saveRecommendationFeedback: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("recommendation_feedback")
+        .upsert(row, { onConflict: "profile_id,rec_key,action" })
+        .select().single());
+    },
+    deleteRecommendationFeedback: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("recommendation_feedback").delete()
+        .eq("profile_id", uid));
+    },
+    listCollegeReviews: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var cols = "id,author_id,college_slug,college_name,teaching," +
+        "campus,support,title,body,status,is_sample,report_count," +
+        "created_at,updated_at";
+      var q = client.from("college_reviews").select(cols)
+        .order("created_at", { ascending: false });
+      if (opts.collegeSlug) q = q.eq("college_slug", opts.collegeSlug);
+      if (opts.status) q = q.eq("status", opts.status);
+      return wrap(q.limit(Math.min(opts.limit || 100, 100)));
+    },
+    createCollegeReview: function (row) {
+      if (!client) return Promise.resolve(off());
+      var cols = "id,author_id,college_slug,college_name,teaching," +
+        "campus,support,title,body,status,is_sample,report_count," +
+        "created_at,updated_at";
+      return wrap(client.from("college_reviews").insert(row)
+        .select(cols).single());
+    },
+    updateCollegeReview: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.author_id; delete patch.is_sample;
+      return wrap(client.from("college_reviews").update(patch)
+        .eq("id", id));
+    },
+    deleteCollegeReview: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("college_reviews").delete()
+        .eq("id", id));
+    },
+    reportCollegeReview: function (reviewId, uid, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("college_review_reports").insert({
+        review_id: reviewId, reporter_id: uid,
+        reason: reason || "other"
+      }));
+    },
+    listCollegeCampusInfo: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var cols = "id,submitted_by,college_slug,college_name,kind," +
+        "title,body,status,is_sample,created_at,updated_at";
+      var q = client.from("college_campus_info").select(cols)
+        .order("created_at", { ascending: false });
+      if (opts.collegeSlug) q = q.eq("college_slug", opts.collegeSlug);
+      if (opts.status) q = q.eq("status", opts.status);
+      return wrap(q.limit(Math.min(opts.limit || 100, 100)));
+    },
+    createCollegeCampusInfo: function (row) {
+      if (!client) return Promise.resolve(off());
+      var cols = "id,submitted_by,college_slug,college_name,kind," +
+        "title,body,status,is_sample,created_at,updated_at";
+      return wrap(client.from("college_campus_info").insert(row)
+        .select(cols).single());
+    },
+    updateCollegeCampusInfo: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.submitted_by; delete patch.is_sample;
+      return wrap(client.from("college_campus_info").update(patch)
+        .eq("id", id));
+    },
+    deleteCollegeCampusInfo: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("college_campus_info").delete()
+        .eq("id", id));
+    },
+    listCollegeLinks: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var cols = "id,submitted_by,college_slug,college_name,kind," +
+        "label,url,status,is_sample,created_at,updated_at";
+      var q = client.from("college_links").select(cols)
+        .order("created_at", { ascending: false });
+      if (opts.collegeSlug) q = q.eq("college_slug", opts.collegeSlug);
+      if (opts.status) q = q.eq("status", opts.status);
+      return wrap(q.limit(Math.min(opts.limit || 100, 100)));
+    },
+    createCollegeLink: function (row) {
+      if (!client) return Promise.resolve(off());
+      var cols = "id,submitted_by,college_slug,college_name,kind," +
+        "label,url,status,is_sample,created_at,updated_at";
+      return wrap(client.from("college_links").insert(row)
+        .select(cols).single());
+    },
+    updateCollegeLink: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.submitted_by; delete patch.is_sample;
+      return wrap(client.from("college_links").update(patch)
+        .eq("id", id));
+    },
+    deleteCollegeLink: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("college_links").delete().eq("id", id));
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

@@ -116,3 +116,17 @@ content to improve Google products. ClassCircle minimizes PII and
 stores no prompts, but before a public/minors-heavy launch the
 owner should review current Gemini data terms and consider a paid
 tier with stronger data controls.
+
+## Intelligence layer (v1.29, docs/INTELLIGENCE.md)
+
+Recommendations are deterministic rules over the student's
+own rows and always show their reason — no black box. The
+journey profile carries explicit per-type consent toggles
+(default off in the database): recommendations master toggle
+plus academic/focus/community/career/college signals, and a
+separate Circle AI context toggle. AI enrich ("explain my
+plan") sends only a minimized journey summary through the
+existing `/api/ai` endpoint when that toggle is on, and
+shows the honest not-configured state otherwise. Ask
+suggestions are journey-aware only under the same consent.
+No data sale, no profiling for ads.

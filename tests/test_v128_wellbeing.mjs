@@ -1,4 +1,4 @@
-// v1.28.0 Wellbeing & Support (pillar 12 complete — the last
+// v1.29.0 Wellbeing & Support (pillar 12 complete — the last
 // missing pillar): mood check-in, private journal, breathing/
 // mindfulness, sleep, moderated campus counseling directory,
 // exam-stress toolkit, pseudonym peer circles. Hard rules:
@@ -23,12 +23,12 @@ const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college",
   school: "Georgia State University", verified_student: true };
 
-test("version 1.28.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
+test("version 1.29.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.29.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.28.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.29.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.28.0"));
+  assert.ok(app.includes("v1.29.0"));
   assert.ok(index.includes('data-route="wellbeing"'));
 });
 
@@ -41,7 +41,7 @@ test("pillar 12 shipped honestly; no missing pillars left", () => {
   assert.match(p12.shipped, /Never diagnoses, never paywalled/);
   assert.match(p12.missing, /Institution-verified/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 11, partial: 1, missing: 0 });
+    { shipped: 12, partial: 0, missing: 0 });
   const row = L.FEATURE_MATRIX.find(
     (r) => /Wellbeing & Support/.test(r.feature));
   assert.ok(row && /never paywalled/.test(row.free));

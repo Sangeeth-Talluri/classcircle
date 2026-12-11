@@ -65,6 +65,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 | Focus & Productivity | habits/planner/reminders, HS daily questions, deadline reminders | same, college daily questions, no application reminders unless opted in | same, own study/teaching week | same |
 | Circle AI | college-fit + essay | study + week plan | session prep | guidance |
 | Dashboard lead | next step + deadline | next step + semester | earnings + requests | earnings + requests |
+| Journey & consent (profile, recommendations, coach, export) | ✓ | ✓ | ✓ | ✓ |
 | Profile extras | college list link | major + application paths | major + earning + paths | major + earning + paths |
 
 Direct links to pages outside your matrix (HS → semester/earn/

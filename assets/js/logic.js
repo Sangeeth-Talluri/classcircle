@@ -2670,6 +2670,9 @@
     { group: "Belong", feature: "Wellbeing & Support (mood, journal, breathing, sleep, counseling directory, peer circles)",
       free: "Full access — wellbeing is never paywalled; crisis resources always visible",
       pro: "Full access", gate: "none — never paywalled" },
+    { group: "AI", feature: "Intelligence layer (journey profile, consent toggles, recommendations with reasons, progress coach, data export)",
+      free: "Full access — your data and consent controls are never paywalled; no data sale, no ad profiling",
+      pro: "Full access", gate: "none — consent-gated, never paywalled" },
     { group: "Safety", feature: "Minors protections, moderation, reporting",
       free: "Always", pro: "Always — Pro never buys safety", gate: "none — never paywalled" }
   ];
@@ -4227,24 +4230,24 @@
      index.html. Guests keep full discovery (signup wall handles
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
-    guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
+    guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions", "books",
       "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
-    high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
+    high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
       "professions", "career", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
+    college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers",
       "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
+    tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "exams",
       "professions", "career", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
+    mentor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    alumni: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
+    alumni: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
@@ -4390,9 +4393,9 @@
       shipped: "Tutor directory, weekly availability + exceptions, slot booking with confirm/decline, meeting link or campus place, cancel/reschedule rules, group tutoring with DB capacity, session history + notes + rating prompts, credential verification with owner review, bundle packages, commission ledger, peer mentorship, Ask a Senior (v1.22)",
       missing: "Payments live (Stripe gate), built-in video (tutor pastes their own https link today), background checks" },
     { n: 6, id: "college-discovery", title: "College Discovery", icon: "school",
-      status: "partial", routes: ["colleges"],
-      shipped: "154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections",
-      missing: "Live Scorecard data, virtual tours, student/alumni reviews, accommodation data" },
+      status: "shipped", routes: ["colleges", "journey"],
+      shipped: "154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections; eligibility assessment (GPA/scores vs admitted bands, reach/target/likely with honest uncertainty), journey-profile college recommendations with reasons, official/virtual-tour link-outs (moderated links + labeled searches + College Scorecard), verified enrolled-student reviews (teaching/campus/support, moderated, never person ratings), community accommodation/campus-life info (moderated) (v1.29). Intelligence layer: journey profile with per-type consent, rule-based recommendations with reasons on My Day, weekly progress coach, export/delete controls",
+      missing: "Live College Scorecard API data (link-out + importer ready, API key pending), institution-verified accommodation data (community-contributed, moderated today)" },
     { n: 7, id: "admissions", title: "Admissions & Scholarships", icon: "clipboard-list",
       status: "shipped", routes: ["apply", "admissions"],
       shipped: "Guided apply journey, checklists, deadlines, essay coach, money/aid, document vault, scholarship search + eligibility matching with deadline tracker, tuition/net-price calculator with saved-college comparison, interview prep (question bank, timed practice, self-review, AI feedback), resume builder with print/PDF, recommendation tracker, financial-aid offer comparison (v1.23)",
@@ -4445,7 +4448,7 @@
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn"],
-    profile: ["profile", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
+    profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
     var r = norm(route) || "home";
@@ -4512,7 +4515,11 @@
     { door: "explore", route: "marketplace-extras", icon: "key", title: "Rent, roommates & deals",
       body: "Rent textbooks and dorm gear, find adult roommates and rooms safely, and claim curated student deals." },
     { door: "explore", route: "earn", icon: "wallet", title: "Sell & earn",
-      body: "Tutor, sell notes and services. One published fee." }
+      body: "Tutor, sell notes and services. One published fee." },
+    { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
+      body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
+    { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
+      body: "Who you are, your persona, plan and invite link." }
   ];
   function doorItems(profile, door) {
     return DOOR_ITEMS.filter(function (item) {
@@ -4530,6 +4537,16 @@
     function has(words) {
       return words.some(function (w) { return n.indexOf(w) !== -1; });
     }
+    if (has(["journey profile", "my journey", "consent", "export my data",
+             "delete my data", "recommendations for me", "progress coach",
+             "weekly summary", "what should i do next"]))
+      return { route: "journey", params: {}, kind: "journey" };
+    if (has(["reach target likely", "eligibility", "virtual tour",
+             "college review", "campus life", "accommodation at",
+             "dorms at", "housing at"]))
+      return showsApply(profile)
+        ? { route: "colleges", params: { q: q }, kind: "colleges" }
+        : { route: "ai", params: { prompt: q }, kind: "ai" };
     if (has(["mood check", "check in with myself", "journal", "breathing",
              "mindfulness", "meditation", "sleep tracker", "sleep log",
              "counseling", "counselling", "crisis line", "988",
@@ -9185,6 +9202,643 @@
              sample: !!post.is_sample };
   }
 
+  /* ---------- intelligence layer + college discovery (v1.29) ----------
+     Journey profile with explicit per-type consent, a rule-based
+     recommendation engine that always shows its reasons (no black
+     box), a weekly progress coach, eligibility bands with honest
+     uncertainty, verified-enrolled college reviews and moderated
+     campus-life info. Hard rules: consent gates every personal
+     signal, no data sale, no profiling for ads, minors get the
+     same protections, reviews rate the college experience
+     (teaching/campus/support) — never a named person. */
+  var INTELLIGENCE_NOTE =
+    "Recommendations are simple rules over your own ClassCircle " +
+    "data, and every one shows its reason. Nothing is sold, " +
+    "nothing profiles you for ads, and you choose per data type " +
+    "what recommendations and Circle AI may use. Turn a toggle " +
+    "off and that signal stops being used. You can correct or " +
+    "delete your journey profile and export your data anytime.";
+  var CONSENT_TYPES = [
+    { id: "recommendations", label: "Personalized recommendations",
+      detail: "Show rule-based suggestions on My Day, each with its reason." },
+    { id: "ai_context", label: "Circle AI context",
+      detail: "Let Circle AI use a minimized journey summary when you ask it something." },
+    { id: "academic", label: "Academic signals",
+      detail: "Weak topics, assignments, exams and grades may shape suggestions." },
+    { id: "focus", label: "Focus signals",
+      detail: "Habits, plan blocks and focus sessions may shape suggestions." },
+    { id: "community", label: "Community signals",
+      detail: "Circles, buddies and help-board activity may shape suggestions." },
+    { id: "career", label: "Career signals",
+      detail: "Assessment results, roadmaps and internship tracking may shape suggestions." },
+    { id: "college", label: "College signals",
+      detail: "Saved colleges, applications and eligibility inputs may shape suggestions." }
+  ];
+  function normalizeConsent(input) {
+    input = input || {};
+    var out = {};
+    CONSENT_TYPES.forEach(function (t) {
+      var v = input[t.id];
+      if (v == null) v = input["consent_" + t.id];
+      out[t.id] = v === true;
+    });
+    return out;
+  }
+  function consentAllows(consent, type) {
+    var c = normalizeConsent(consent);
+    if (type === "recommendations" || type === "ai_context")
+      return !!c[type];
+    return !!c.recommendations && !!c[type];
+  }
+  var LEARNING_PREFERENCES = ["short-sessions", "deep-blocks",
+    "flashcards", "practice-questions", "videos", "reading",
+    "study-group", "tutor-help", "examples-first", "morning",
+    "evening"];
+  function cleanList(v, maxItems, maxLen) {
+    var seen = {}, out = [];
+    var list = Array.isArray(v) ? v
+      : String(v || "").split(/[,\n]/);
+    list.forEach(function (x) {
+      var s = String(x || "").trim().slice(0, maxLen || 80);
+      var k = norm(s);
+      if (s && !seen[k]) { seen[k] = 1; out.push(s); }
+    });
+    return out.slice(0, maxItems || 12);
+  }
+  function validateJourneyProfile(input) {
+    input = input || {}; var errors = {};
+    var gpa = input.gpa === "" || input.gpa == null ? null
+      : Number(input.gpa);
+    if (gpa != null && (!isFinite(gpa) || gpa < 0 || gpa > 4))
+      errors.gpa = "GPA is on a 0 to 4.0 scale — or leave it blank.";
+    var sat = input.sat === "" || input.sat == null ? null
+      : Number(input.sat);
+    if (sat != null && (!isFinite(sat) || sat < 400 || sat > 1600))
+      errors.sat = "SAT total is 400 to 1600 — or leave it blank.";
+    var act = input.act === "" || input.act == null ? null
+      : Number(input.act);
+    if (act != null && (!isFinite(act) || act < 1 || act > 36))
+      errors.act = "ACT composite is 1 to 36 — or leave it blank.";
+    var budget = input.annual_budget === "" ||
+      input.annual_budget == null ? null : Number(input.annual_budget);
+    if (budget != null && (!isFinite(budget) || budget < 0 ||
+        budget > 200000))
+      errors.annual_budget = "Annual budget in dollars, or blank.";
+    ["goals", "struggles", "interests", "target_colleges",
+     "target_careers"].forEach(function (k) {
+      if (cleanList(input[k], 99).length > 12)
+        errors[k] = "Keep it to 12 or fewer — the top ones matter most.";
+    });
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function normalizeJourneyProfile(input) {
+    input = input || {};
+    function num(v) {
+      return v === "" || v == null || !isFinite(Number(v))
+        ? null : Number(v);
+    }
+    var prefs = cleanList(input.learning_preferences, 11, 40)
+      .map(function (p) { return norm(p).replace(/\s+/g, "-"); })
+      .filter(function (p) {
+        return LEARNING_PREFERENCES.indexOf(p) !== -1; });
+    return {
+      goals: cleanList(input.goals, 12, 120),
+      struggles: cleanList(input.struggles, 12, 120),
+      interests: cleanList(input.interests, 12, 80),
+      learning_preferences: prefs,
+      target_colleges: cleanList(input.target_colleges, 12, 120),
+      target_careers: cleanList(input.target_careers, 12, 80),
+      gpa: num(input.gpa), sat: num(input.sat), act: num(input.act),
+      annual_budget: num(input.annual_budget),
+      preferred_regions: cleanList(input.preferred_regions, 8, 40),
+      preferred_size: ["small", "medium", "large"]
+        .indexOf(norm(input.preferred_size)) !== -1
+        ? norm(input.preferred_size) : null,
+      preferred_type: cleanList([input.preferred_type], 1, 60)[0] || null
+    };
+  }
+  function journeyCompleteness(journey) {
+    var j = normalizeJourneyProfile(journey || {});
+    var fields = ["goals", "struggles", "interests",
+      "learning_preferences", "target_colleges", "target_careers"];
+    var filled = fields.filter(function (k) {
+      return j[k].length > 0; }).length;
+    if (j.gpa != null || j.sat != null || j.act != null) filled++;
+    return { filled: filled, total: fields.length + 1,
+      pct: Math.round(100 * filled / (fields.length + 1)) };
+  }
+  /* Minimized summary safe to hand to Circle AI — only when the
+     ai_context toggle is on. No contact details, ever. */
+  function journeyAiContext(journey, consent) {
+    if (!normalizeConsent(consent).ai_context) return null;
+    var j = normalizeJourneyProfile(journey || {});
+    return { goals: j.goals, struggles: j.struggles,
+      interests: j.interests,
+      learning_preferences: j.learning_preferences,
+      target_colleges: j.target_colleges,
+      target_careers: j.target_careers };
+  }
+
+  /* Rule-based recommendations. input: {profile, journey,
+     consent, weakTopics, assignments, exams, apps, habits,
+     habitCheckins, assessment, savedColleges, colleges,
+     feedback, today}. Every item carries key/kind/title/detail/
+     reason/route/priority; dismissed keys are filtered out. */
+  function buildRecommendations(input) {
+    input = input || {};
+    var consent = normalizeConsent(input.consent ||
+      (input.journey && input.journey.consent) || {});
+    if (!consent.recommendations)
+      return { items: [], consentOff: true,
+        note: "Recommendations are off. Turn them on in your " +
+          "journey profile and each suggestion will show its reason." };
+    var journey = normalizeJourneyProfile(input.journey || {});
+    var today = input.today || isoDay(new Date());
+    var dismissed = {};
+    (input.feedback || []).forEach(function (f) {
+      if (f && f.action === "dismissed") dismissed[f.rec_key] = 1;
+    });
+    var items = [];
+    function add(item) {
+      if (!dismissed[item.key]) items.push(item);
+    }
+    if (consent.academic) {
+      (input.weakTopics || []).slice(0, 2).forEach(function (w) {
+        add({ key: "weak:" + norm(w.subject) + ":" + norm(w.topic),
+          kind: "academic", priority: 90,
+          title: "Practice " + w.topic +
+            (w.subject ? " (" + w.subject + ")" : ""),
+          detail: "Ten focused minutes: explain it simply, then " +
+            "five practice questions.",
+          reason: "Because " + String(w.reason ||
+            "this topic is marked as still learning")
+            .replace(/^./, function (c) { return c.toLowerCase(); }) + ".",
+          route: "study" });
+      });
+      var groups = groupAssignments(input.assignments || [], today);
+      groups.overdue.slice(0, 1).forEach(function (a) {
+        add({ key: "overdue:" + (a.id || a.title), kind: "academic",
+          priority: 95,
+          title: "Finish " + a.title,
+          detail: "It is overdue. Start with the smallest next step.",
+          reason: "Because this " + (a.subject || "assignment") +
+            " was due " + String(a.due_at || "").slice(0, 10) + ".",
+          route: "academic" });
+      });
+      (input.exams || []).forEach(function (e) {
+        var d = daysUntil(e.exam_date, today);
+        if (d >= 0 && d <= 7)
+          add({ key: "exam:" + norm(e.subject) + ":" + e.exam_date,
+            kind: "academic", priority: 92 - d,
+            title: "Revise for your " + e.subject + " exam",
+            detail: d === 0 ? "Exam today — light review, then rest."
+              : "Exam in " + d + " day(s). Weakest topics first.",
+            reason: "Because your " + e.subject + " exam is on " +
+              e.exam_date + ".",
+            route: "exams" });
+      });
+    }
+    if (consent.focus) {
+      habitStats(input.habits || [], input.habitCheckins || [], today)
+        .filter(function (h) { return !h.metTarget; })
+        .slice(0, 2).forEach(function (h) {
+          add({ key: "habit:" + (h.habit.id || h.habit.name),
+            kind: "focus", priority: 60,
+            title: "Keep your " + (h.habit.name || "habit") +
+              " streak alive",
+            detail: h.weekCount + " of " + h.target +
+              " days this week. One small check-in today counts.",
+            reason: "Because you set a " + h.target +
+              "-day weekly target and are at " + h.weekCount + ".",
+            route: "focus" });
+        });
+    }
+    if (consent.college) {
+      (input.apps || []).forEach(function (a) {
+        if (!a.deadline) return;
+        var d = daysUntil(a.deadline, today);
+        if (d >= 0 && d <= 21)
+          add({ key: "app:" + (a.id || a.college_name),
+            kind: "college", priority: 88 - Math.min(d, 20),
+            title: a.college_name + " application",
+            detail: d === 0 ? "Due today." : "Due in " + d +
+              " day(s). Check the open components first.",
+            reason: "Because this deadline is on your application list.",
+            route: "apply" });
+      });
+      var saved = input.savedColleges || [];
+      if (showsApply(input.profile) && saved.length &&
+          saved.length < 5)
+        add({ key: "college:balance-list", kind: "college",
+          priority: 55,
+          title: "Balance your college list",
+          detail: "Aim for a mix of reach, target and likely " +
+            "colleges you would happily attend.",
+          reason: "Because you have saved " + saved.length +
+            " college(s) so far.",
+          route: "colleges" });
+      if (showsApply(input.profile) &&
+          journey.target_colleges.length && !saved.length)
+        add({ key: "college:save-targets", kind: "college",
+          priority: 54,
+          title: "Save your target colleges",
+          detail: journey.target_colleges.slice(0, 3).join(", ") +
+            " — compare cost, fit and eligibility side by side.",
+          reason: "Because these are the target colleges in your " +
+            "journey profile.",
+          route: "colleges" });
+    }
+    if (consent.career) {
+      if (journey.target_careers.length)
+        add({ key: "career:" + norm(journey.target_careers[0]),
+          kind: "career", priority: 50,
+          title: "One step toward " + journey.target_careers[0],
+          detail: "Open the roadmap and tick off the next small step.",
+          reason: "Because " + journey.target_careers[0] +
+            " is a target career in your journey profile.",
+          route: "discover" });
+      else if (!input.assessment)
+        add({ key: "career:assessment", kind: "career", priority: 48,
+          title: "Try the interest assessment",
+          detail: "Ten minutes of honest answers maps interests " +
+            "to majors and careers. Guidance, not destiny.",
+          reason: "Because you have not taken the assessment yet.",
+          route: "discover" });
+    }
+    if (consent.community && journey.struggles.length)
+      add({ key: "community:help:" + norm(journey.struggles[0]),
+        kind: "community", priority: 45,
+        title: "Ask your circle about " + journey.struggles[0],
+        detail: "Post on the help board or find a study buddy " +
+          "working on the same thing.",
+        reason: "Because you listed this as a current struggle.",
+        route: "help" });
+    if (journeyCompleteness(journey).pct < 50)
+      add({ key: "journey:complete-profile", kind: "journey",
+        priority: 40,
+        title: "Complete your journey profile",
+        detail: "Goals, struggles and interests make every " +
+          "suggestion sharper — and you control the toggles.",
+        reason: "Because your journey profile is " +
+          journeyCompleteness(journey).pct + "% complete.",
+        route: "journey" });
+    items.sort(function (a, b) { return b.priority - a.priority; });
+    return { items: items.slice(0, 8), consentOff: false,
+      note: "Simple rules over your own data — every suggestion " +
+        "shows why. Dismiss anything that does not fit." };
+  }
+
+  /* Weekly progress coach: one calm summary across academic,
+     focus, community and career, plus the next 3 actions (the
+     top recommendations). Counts real rows only. */
+  function progressCoach(input) {
+    input = input || {};
+    var today = input.today || isoDay(new Date());
+    var weekAgo = addDays(today, -7);
+    function inWeek(dateStr) {
+      var d = String(dateStr || "").slice(0, 10);
+      return d >= weekAgo && d <= today;
+    }
+    var done = (input.assignments || []).filter(function (a) {
+      return assignmentDone(a) &&
+        inWeek(a.completed_at || a.updated_at || a.due_at);
+    }).length;
+    var groups = groupAssignments(input.assignments || [], today);
+    var habits = habitStats(input.habits || [],
+      input.habitCheckins || [], today);
+    var habitsMet = habits.filter(function (h) {
+      return h.metTarget; }).length;
+    var focusMinutes = (input.focusSessions || []).filter(function (s) {
+      return inWeek(s.day || s.created_at);
+    }).reduce(function (sum, s) {
+      return sum + (Number(s.minutes) || 0); }, 0);
+    var community = Number(input.communityActions) || 0;
+    var careerSteps = Number(input.careerSteps) || 0;
+    var domains = [
+      { id: "academic", label: "Academic",
+        summary: done + " assignment(s) finished this week" +
+          (groups.overdue.length
+            ? ", " + groups.overdue.length + " overdue to clear."
+            : ", nothing overdue.") },
+      { id: "focus", label: "Focus",
+        summary: habits.length
+          ? habitsMet + " of " + habits.length +
+            " habits on target; " + focusMinutes +
+            " focus minutes logged."
+          : "No habits yet — one small daily habit beats five big ones." },
+      { id: "community", label: "Community",
+        summary: community
+          ? community + " community action(s) this week — " +
+            "people are part of the plan."
+          : "Quiet week with your circle. One help-board post " +
+            "or study room counts." },
+      { id: "career", label: "Career",
+        summary: careerSteps
+          ? careerSteps + " career step(s) moved this week."
+          : "No career steps logged this week — the roadmap " +
+            "has a small next one waiting." }
+    ];
+    var recs = buildRecommendations(input);
+    var nextActions = recs.items.slice(0, 3).map(function (r) {
+      return { title: r.title, reason: r.reason, route: r.route,
+        key: r.key };
+    });
+    var headline = recs.consentOff
+      ? "Turn on recommendations to get your weekly coach summary."
+      : nextActions.length
+        ? "This week: " + domains[0].summary + " Next up: " +
+          nextActions[0].title + "."
+        : "A steady week. Keep the basics: sleep, small wins, people.";
+    return { headline: headline, domains: domains,
+      nextActions: nextActions, consentOff: recs.consentOff,
+      note: "A plain summary of your own rows — never a score " +
+        "of your worth." };
+  }
+
+  /* Eligibility: GPA/scores vs the college's admitted bands.
+     Bands are approximate, so the answer is reach / target /
+     likely with the uncertainty stated, never a promise. */
+  function eligibilityAssessment(input, college) {
+    input = input || {}; college = college || {};
+    var j = normalizeJourneyProfile(input);
+    var gpa = j.gpa != null ? j.gpa
+      : (Number(input.gpa) > 0 ? Number(input.gpa) : null);
+    var sat = j.sat != null ? j.sat
+      : (Number(input.sat) >= 400 ? Number(input.sat) : null);
+    var act = j.act != null ? j.act
+      : (Number(input.act) >= 1 ? Number(input.act) : null);
+    var accept = acceptanceMidpoint(college);
+    var reasons = [], signals = [];
+    var satNums = bandNumbers(college.satBand || college.sat_band);
+    if (sat != null && satNums.length >= 2) {
+      var lo = Math.min.apply(null, satNums);
+      var hi = Math.max.apply(null, satNums);
+      signals.push(sat >= hi ? 1 : sat >= lo ? 0 : -1);
+      reasons.push("Your SAT " + sat + " vs typical admitted " +
+        lo + "–" + hi + " at " + (college.name || "this college") + ".");
+    }
+    var actNums = bandNumbers(college.actBand || college.act_band);
+    if (act != null && actNums.length >= 2) {
+      var alo = Math.min.apply(null, actNums);
+      var ahi = Math.max.apply(null, actNums);
+      signals.push(act >= ahi ? 1 : act >= alo ? 0 : -1);
+      reasons.push("Your ACT " + act + " vs typical admitted " +
+        alo + "–" + ahi + ".");
+    }
+    if (gpa != null) {
+      /* Rough GPA expectation from selectivity: very selective
+         colleges admit mostly 3.7+; open colleges welcome 2.5+. */
+      var expected = accept < 15 ? 3.8 : accept < 35 ? 3.6
+        : accept < 60 ? 3.3 : accept < 85 ? 3.0 : 2.6;
+      signals.push(gpa >= expected + 0.15 ? 1
+        : gpa >= expected - 0.25 ? 0 : -1);
+      reasons.push("Your GPA " + gpa + " vs roughly " + expected +
+        " typical for colleges admitting about " + Math.round(accept) +
+        "% of applicants.");
+    }
+    if (!signals.length)
+      return { band: "unknown", label: "Not enough data yet",
+        reasons: ["Add your GPA, SAT or ACT in your journey " +
+          "profile to see reach / target / likely."],
+        uncertainty: "Without your numbers any label would be a guess.",
+        inputsUsed: [] };
+    var avg = signals.reduce(function (a, b) { return a + b; }, 0) /
+      signals.length;
+    var band = avg <= -0.34 ? "reach" : avg >= 0.34 ? "likely"
+      : "target";
+    if (accept < 20 && band === "likely") band = "target";
+    if (accept < 8 && band !== "reach") band = "reach";
+    return { band: band,
+      label: { reach: "Reach", target: "Target",
+        likely: "Likely" }[band],
+      reasons: reasons,
+      uncertainty: "Bands are approximate and admissions weighs " +
+        "essays, activities, context and fit too. Treat this as " +
+        "planning guidance, never a promise — verify on the " +
+        "college site.",
+      inputsUsed: [gpa != null ? "gpa" : null,
+        sat != null ? "sat" : null, act != null ? "act" : null]
+        .filter(Boolean) };
+  }
+  /* College recommendations from the journey profile: fit score
+     (majors/budget/region/size/type) + eligibility balance, with
+     reasons. No college can buy a place here. */
+  function collegeRecommendations(journey, colleges, opts) {
+    opts = opts || {};
+    var j = normalizeJourneyProfile(journey || {});
+    var profile = {
+      majors: j.interests, budget: j.annual_budget,
+      regions: j.preferred_regions, size: j.preferred_size,
+      type: j.preferred_type, gpa: j.gpa, sat: j.sat, act: j.act
+    };
+    var saved = {};
+    (opts.savedIds || []).forEach(function (id) { saved[id] = 1; });
+    var targets = j.target_colleges.map(norm);
+    return (colleges || []).filter(function (c) {
+      return !opts.excludeSaved || !saved[c.id];
+    }).map(function (c) {
+      var fit = collegeFit(profile, c);
+      var elig = eligibilityAssessment(j, c);
+      var score = fit.score;
+      if (targets.indexOf(norm(c.name)) !== -1 ||
+          (c.aliases || []).some(function (a) {
+            return targets.indexOf(norm(a)) !== -1; })) {
+        score += 20;
+        fit.reasons.unshift("One of your target colleges");
+      }
+      if (elig.band === "target") score += 6;
+      if (elig.band === "likely") score += 4;
+      return { college: c, score: Math.min(100, score),
+        category: fit.category, eligibility: elig,
+        reasons: fit.reasons.slice(0, 4) };
+    }).sort(function (a, b) { return b.score - a.score; })
+      .slice(0, Math.max(1, Math.min(12, Number(opts.limit) || 6)));
+  }
+  /* Link-outs per college: moderated approved links first, then
+     honest search link-outs (labeled as searches, never dressed
+     up as official pages we have not verified). */
+  function collegeLinksFor(college, approvedLinks) {
+    college = college || {};
+    var name = college.name || "college";
+    var links = (approvedLinks || []).filter(function (l) {
+      return l && l.status === "approved" &&
+        norm(l.college_slug) === norm(college.id) &&
+        /^https:\/\//.test(String(l.url || ""));
+    }).map(function (l) {
+      return { kind: l.kind, label: l.label || {
+          official: "Official college site",
+          tour: "Official virtual tour",
+          admissions: "Official admissions page" }[l.kind] ||
+          "College link",
+        url: l.url, verified: true,
+        note: "Community-submitted, owner-moderated link — " +
+          "opens the college site in a new tab." };
+    });
+    var q = encodeURIComponent(name);
+    links.push({ kind: "scorecard",
+      label: "College Scorecard (official US data)",
+      url: "https://collegescorecard.ed.gov/search/?search=" + q,
+      verified: false,
+      note: "Link-out to the US Department of Education " +
+        "Scorecard search for this college." });
+    if (!links.some(function (l) { return l.kind === "tour"; }))
+      links.push({ kind: "tour-search",
+        label: "Find the official virtual tour",
+        url: "https://duckduckgo.com/?q=" +
+          encodeURIComponent(name + " official virtual tour"),
+        verified: false,
+        note: "Link-out to a web search — pick the college's " +
+          "own domain in the results." });
+    if (!links.some(function (l) { return l.kind === "official"; }))
+      links.push({ kind: "official-search",
+        label: "Find the official college site",
+        url: "https://duckduckgo.com/?q=" +
+          encodeURIComponent(name + " official site admissions"),
+        verified: false,
+        note: "Link-out to a web search — pick the college's " +
+          "own domain in the results." });
+    return links;
+  }
+  function validateCollegeLink(input) {
+    input = input || {}; var errors = {};
+    if (["official", "tour", "admissions"]
+        .indexOf(norm(input.kind)) === -1)
+      errors.kind = "Pick official site, virtual tour or admissions.";
+    if (!/^https:\/\/[^\s]+\.[^\s]+/.test(String(input.url || "")))
+      errors.url = "Links must be full https:// addresses.";
+    if (!String(input.college_slug || "").trim())
+      errors.college_slug = "Which college is this link for?";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Verified-enrolled reviews: only a verified student whose
+     profile school is this college may review it, rating the
+     experience (teaching/campus/support) — never a person. */
+  function canReviewCollege(profile, college) {
+    if (!profile) return { ok: false,
+      reason: "Sign in to review your college." };
+    if (!profile.verified_student) return { ok: false,
+      reason: "Reviews come only from verified enrolled " +
+        "students, so readers can trust them." };
+    var school = norm(profile.school);
+    var names = [college && college.name]
+      .concat((college && college.aliases) || []).map(norm);
+    if (!school || names.indexOf(school) === -1)
+      return { ok: false,
+        reason: "You can review only the college on your " +
+          "verified profile (" + (profile.school || "not set") + ")." };
+    return { ok: true, reason: "" };
+  }
+  function validateCollegeReview(input) {
+    input = input || {}; var errors = {};
+    ["teaching", "campus", "support"].forEach(function (k) {
+      var v = Number(input[k]);
+      if (!isFinite(v) || Math.round(v) !== v || v < 1 || v > 5)
+        errors[k] = "Rate " + k + " from 1 to 5.";
+    });
+    var body = String(input.body || "").trim();
+    if (body.length < 20 || body.length > 2000)
+      errors.body = "Tell future students what it is really " +
+        "like (20 to 2000 characters).";
+    if (containsContactInfo(body) ||
+        containsContactInfo(input.title))
+      errors.body = "No contact details in reviews, please.";
+    if (!String(input.college_slug || "").trim())
+      errors.college_slug = "Which college are you reviewing?";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function collegeReviewSummary(reviews) {
+    var approved = (reviews || []).filter(function (r) {
+      return r && r.status === "approved" &&
+        (Number(r.report_count) || 0) < 3;
+    });
+    function avg(k) {
+      if (!approved.length) return null;
+      return Math.round(approved.reduce(function (s, r) {
+        return s + (Number(r[k]) || 0); }, 0) /
+        approved.length * 10) / 10;
+    }
+    return { count: approved.length, teaching: avg("teaching"),
+      campus: avg("campus"), support: avg("support"),
+      note: approved.length
+        ? "From verified enrolled students, moderated before " +
+          "publishing. Ratings describe the experience, never a person."
+        : "No verified student reviews yet — be the first " +
+          "enrolled student to share what it is really like." };
+  }
+  var CAMPUS_INFO_KINDS = ["accommodation", "campus-life",
+    "dining", "transport", "support", "other"];
+  function validateCampusInfo(input) {
+    input = input || {}; var errors = {};
+    if (CAMPUS_INFO_KINDS.indexOf(norm(input.kind)) === -1)
+      errors.kind = "Pick a kind: accommodation, campus life, " +
+        "dining, transport, support or other.";
+    var title = String(input.title || "").trim();
+    if (title.length < 3 || title.length > 160)
+      errors.title = "A short, clear title (3 to 160 characters).";
+    var body = String(input.body || "").trim();
+    if (body.length < 20 || body.length > 2000)
+      errors.body = "Share the useful detail (20 to 2000 characters).";
+    if (containsContactInfo(body) || containsContactInfo(title))
+      errors.body = "No contact details or exact home addresses.";
+    if (!String(input.college_slug || "").trim())
+      errors.college_slug = "Which college is this about?";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Context-aware Ask suggestions — only from journey fields the
+     student consented to share with recommendations/AI. */
+  function askSuggestions(journey, consent, profile) {
+    var c = normalizeConsent(consent || {});
+    var j = normalizeJourneyProfile(journey || {});
+    var out = [];
+    if (c.recommendations || c.ai_context) {
+      if (j.struggles.length)
+        out.push("Help me with " + j.struggles[0]);
+      if (j.target_colleges.length && showsApply(profile))
+        out.push("Is " + j.target_colleges[0] +
+          " a reach, target or likely for me?");
+      if (j.target_careers.length)
+        out.push("Roadmap to become a " + j.target_careers[0]);
+      if (j.interests.length)
+        out.push("Colleges strong in " + j.interests[0]);
+      if (j.goals.length)
+        out.push("Plan my week toward: " + j.goals[0]);
+    }
+    ["What should I focus on this week?",
+     "Find me a study buddy",
+     "Quiz me on my weakest topic"].forEach(function (s) {
+      if (out.length < 5 && out.indexOf(s) === -1) out.push(s);
+    });
+    return out.slice(0, 5);
+  }
+  /* Export my data: own rows summary as JSON. Sensitive keys are
+     stripped even if a caller passes them in. */
+  function buildDataExport(profile, collections, exportedAt) {
+    var banned = /password|token|secret|email|phone|dob|address/i;
+    function clean(row) {
+      if (!row || typeof row !== "object") return row;
+      if (Array.isArray(row)) return row.map(clean);
+      var out = {};
+      Object.keys(row).forEach(function (k) {
+        if (!banned.test(k)) out[k] = clean(row[k]);
+      });
+      return out;
+    }
+    var data = {}, counts = {};
+    Object.keys(collections || {}).forEach(function (k) {
+      var v = collections[k];
+      data[k] = clean(v);
+      counts[k] = Array.isArray(v) ? v.length : (v ? 1 : 0);
+    });
+    return { exported_at: exportedAt || new Date().toISOString(),
+      profile: clean(profile ? {
+        display_name: profile.display_name, role: profile.role,
+        level: profile.level, school: profile.school,
+        major: profile.major, subjects: profile.subjects } : null),
+      counts: counts, data: data,
+      note: "Your own ClassCircle rows. ClassCircle never sells " +
+        "student data and never profiles you for ads." };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -9654,7 +10308,29 @@
     validateWellbeingCircle: validateWellbeingCircle,
     cleanPseudonym: cleanPseudonym,
     validateWellbeingPost: validateWellbeingPost,
-    wellbeingPostDisplay: wellbeingPostDisplay
+    wellbeingPostDisplay: wellbeingPostDisplay,
+    INTELLIGENCE_NOTE: INTELLIGENCE_NOTE,
+    CONSENT_TYPES: CONSENT_TYPES,
+    normalizeConsent: normalizeConsent,
+    consentAllows: consentAllows,
+    LEARNING_PREFERENCES: LEARNING_PREFERENCES,
+    validateJourneyProfile: validateJourneyProfile,
+    normalizeJourneyProfile: normalizeJourneyProfile,
+    journeyCompleteness: journeyCompleteness,
+    journeyAiContext: journeyAiContext,
+    buildRecommendations: buildRecommendations,
+    progressCoach: progressCoach,
+    eligibilityAssessment: eligibilityAssessment,
+    collegeRecommendations: collegeRecommendations,
+    collegeLinksFor: collegeLinksFor,
+    validateCollegeLink: validateCollegeLink,
+    canReviewCollege: canReviewCollege,
+    validateCollegeReview: validateCollegeReview,
+    collegeReviewSummary: collegeReviewSummary,
+    CAMPUS_INFO_KINDS: CAMPUS_INFO_KINDS,
+    validateCampusInfo: validateCampusInfo,
+    askSuggestions: askSuggestions,
+    buildDataExport: buildDataExport
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
