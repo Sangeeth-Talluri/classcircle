@@ -1727,3 +1727,33 @@ table.matrix th .icon { color: var(--accent); }
 /* Persona picker active state (v1.14) */
 button.door { font: inherit; color: inherit; background: var(--surface); cursor: pointer; }
 .door--active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft, rgba(67,56,202,.18)); }
+
+/* ---- v1.16 vision: 5 doors, My Day, Ask Class Circle ---- */
+.side-nav-head {
+  font-size: .72rem; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted);
+  margin: 1rem .6rem .3rem;
+}
+.side-nav-head:first-child { margin-top: .2rem; }
+.ask-bar {
+  display: flex; align-items: center; gap: .6rem;
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 999px; padding: .45rem .45rem .45rem 1rem;
+  margin: 1rem 0 .4rem; box-shadow: var(--shadow-sm, none);
+}
+.ask-bar:focus-within { border-color: var(--accent); }
+.ask-bar .icon { color: var(--accent); flex: none; }
+.ask-input { border: 0 !important; box-shadow: none !important; flex: 1; min-width: 0; background: transparent; }
+.ask-hint { margin: 0 .4rem 1rem; }
+.myday .dash-grid { margin-top: .5rem; }
+.focus-clock {
+  font-size: 2.4rem; font-weight: 800; letter-spacing: .02em;
+  font-variant-numeric: tabular-nums; margin: .3rem 0 .6rem;
+}
+.goal-done { text-decoration: line-through; color: var(--muted); }
+.senior-card { margin: 1rem 0; }
+.pricing-card--plus { opacity: .92; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}

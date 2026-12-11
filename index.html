@@ -6,7 +6,7 @@
 <title>ClassCircle — your circle for college life</title>
 <meta name="description" content="ClassCircle helps high-school and college students find colleges, study buddies and tutors, earn as a tutor, track applications, and plan exams — one trusted circle.">
 <meta name="theme-color" content="#4338ca">
-<meta name="version" content="1.15.0">
+<meta name="version" content="1.16.0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%234338ca' stroke-width='9'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23d97706'/%3E%3Ccircle cx='50' cy='14' r='7' fill='%237c3aed'/%3E%3C/svg%3E">
 <script>
   /* Theme init — runs before first paint to avoid a flash of the wrong theme. */
@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=1.15.0">
+<link rel="stylesheet" href="assets/css/app.css?v=1.16.0">
 </head>
 <body>
 <div id="app">
@@ -37,19 +37,12 @@
     </a>
 
     <nav class="topnav" aria-label="Primary">
-      <a href="#/home" data-route="home">Home</a>
-      <a href="#/colleges" data-route="colleges">Colleges</a>
-      <a href="#/circles" data-route="circles">Circles</a>
-      <a href="#/rooms" data-route="rooms">Study rooms</a>
-      <a href="#/buddies" data-route="buddies">Buddies</a>
-      <a href="#/tutors" data-route="tutors">Tutors</a>
-      <a href="#/marketplace" data-route="marketplace">Marketplace</a>
-      <a href="#/ai" data-route="ai"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 4.7L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.8Z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg> Circle AI</a>
-      <a href="#/apply" data-route="apply">Apply</a>
-      <a href="#/exams" data-route="exams">Exams</a>
-      <a href="#/majors" data-route="majors">Majors</a>
-      <a href="#/lecturers" data-route="lecturers">Lecturers</a>
-      <a href="#/pricing" data-route="pricing"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 4.7L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.8Z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg> Pro</a>
+      <a href="#/home" data-route="home" data-door="home">Home</a>
+      <a href="#/learn" data-route="learn" data-door="learn">Learn</a>
+      <a href="#/mycircle" data-route="mycircle" data-door="circle">Circle</a>
+      <a href="#/explore" data-route="explore" data-door="explore">Explore</a>
+      <a href="#/profile" data-route="profile" data-door="profile">Profile</a>
+      <a href="#/pricing" data-route="pricing">Pro</a>
     </nav>
 
     <div class="topbar-actions">
@@ -63,81 +56,106 @@
 
   <aside class="sidebar" aria-label="Sidebar">
     <nav class="side-nav" aria-label="Sections">
+      <div class="side-nav-head">Home</div>
       <a href="#/home" data-route="home">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
-        <span>Home</span>
+        <span>My Day</span>
       </a>
-      <a href="#/colleges" data-route="colleges">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10M9.5 21V10M14.5 21V10M19 21V10"/><path d="m2.5 10 9.5-6 9.5 6Z"/></svg>
-        <span>Colleges</span>
+      <a href="#/dashboard" data-route="dashboard">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+        <span>Dashboard</span>
       </a>
-      <a href="#/circles" data-route="circles">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="16" cy="12" r="6"/></svg>
-        <span>Your circle</span>
-      </a>
-      <a href="#/rooms" data-route="rooms">
+      <div class="side-nav-head">Learn</div>
+      <a href="#/learn" data-route="learn">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C10.2 4.5 7.8 4 4 4v14c3.8 0 6.2.5 8 2 1.8-1.5 4.2-2 8-2V4c-3.8 0-6.2.5-8 2Zm0 0v14"/></svg>
-        <span>Study rooms</span>
-      </a>
-      <a href="#/help" data-route="help">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.6-9.5-9C.8 8.6 2.6 5 6 5c2 0 3.4 1.1 4.2 2.4h3.6C14.6 6.1 16 5 18 5c3.4 0 5.2 3.6 3.5 7C19 16.4 12 21 12 21Z" transform="scale(.92) translate(1 0)"/></svg>
-        <span>Help board</span>
-      </a>
-      <a href="#/buddies" data-route="buddies">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.6.2 4.7 1.9 5.4 4.8"/></svg>
-        <span>Study buddies</span>
-      </a>
-      <a href="#/tutors" data-route="tutors">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.5 8.5 12 13l9.5-4.5Z"/><path d="M6.5 10.8V16c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3v-5.2"/><path d="M21.5 8.5V15"/></svg>
-        <span>Tutors</span>
-      </a>
-      <a href="#/marketplace" data-route="marketplace">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l-1.2 11a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8Z"/><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4"/></svg>
-        <span>Marketplace</span>
-      </a>
-      <a href="#/apply" data-route="apply">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="m8.5 13.5 2.5 2.5 4.5-5"/><path d="M8.5 7.5h7"/></svg>
-        <span>Apply</span>
-      </a>
-      <a href="#/exams" data-route="exams">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9.5V13l2.5 1.5"/><path d="M9.5 2.5h5"/></svg>
-        <span>Exams</span>
-      </a>
-      <a href="#/majors" data-route="majors">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>
-        <span>Majors</span>
-      </a>
-      <a href="#/lecturers" data-route="lecturers">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
-        <span>Lecturers</span>
-      </a>
-      <a href="#/questions" data-route="questions">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-        <span>Past questions</span>
-      </a>
-      <a href="#/professions" data-route="professions">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M9 7.5V6a3 3 0 0 1 3-3v0a3 3 0 0 1 3 3v1.5"/><path d="M3 13h18"/></svg>
-        <span>Professions</span>
-      </a>
-      <a href="#/courses" data-route="courses">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M8 7h8M8 11h6"/></svg>
-        <span>Courses</span>
+        <span>Learn</span>
       </a>
       <a href="#/ai" data-route="ai">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9.2l-4.3 1.6L12 15.4l-1.7-4.6L6 9.2l4.3-1.6Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>
-        <span>Circle AI</span>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 4.7L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.8Z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg>
+        <span>AI Study Buddy</span>
       </a>
       <a href="#/semester" data-route="semester">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
         <span>Semester plan</span>
       </a>
+      <a href="#/exams" data-route="exams">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9.5V13l2.5 1.5M5 3 2.5 5.5M19 3l2.5 2.5"/></svg>
+        <span>Exams</span>
+      </a>
+      <a href="#/questions" data-route="questions">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>Past questions</span>
+      </a>
+      <a href="#/courses" data-route="courses">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+        <span>Courses</span>
+      </a>
+      <a href="#/tutors" data-route="tutors">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.5 8.5 12 13l9.5-4.5Z"/><path d="M6.5 10.8V16c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3v-5.2"/><path d="M21.5 8.5V15"/></svg>
+        <span>Tutors &amp; mentors</span>
+      </a>
+      <a href="#/lecturers" data-route="lecturers">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10M9.5 21V10M14.5 21V10M19 21V10"/><path d="m2.5 10 9.5-6 9.5 6Z"/></svg>
+        <span>Lecturers</span>
+      </a>
+      <div class="side-nav-head">Circle</div>
+      <a href="#/mycircle" data-route="mycircle">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="16" cy="12" r="6"/></svg>
+        <span>Your circle</span>
+      </a>
+      <a href="#/circles" data-route="circles">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="16" cy="12" r="6"/></svg>
+        <span>Circles</span>
+      </a>
+      <a href="#/rooms" data-route="rooms">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C10.2 4.5 7.8 4 4 4v14c3.8 0 6.2.5 8 2 1.8-1.5 4.2-2 8-2V4c-3.8 0-6.2.5-8 2Zm0 0v14"/></svg>
+        <span>Study With Me</span>
+      </a>
+      <a href="#/buddies" data-route="buddies">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.6.2 4.7 1.9 5.4 4.8"/></svg>
+        <span>Study buddies</span>
+      </a>
+      <a href="#/help" data-route="help">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9.2C1.3 7.9 3.4 4.5 6.8 4.5c2 0 3.9 1.1 5.2 3 1.3-1.9 3.2-3 5.2-3 3.4 0 5.5 3.4 4.1 6.8-1.8 4.5-9.3 9.2-9.3 9.2Z"/></svg>
+        <span>Help board</span>
+      </a>
+      <div class="side-nav-head">Explore</div>
+      <a href="#/explore" data-route="explore">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>
+        <span>Explore</span>
+      </a>
+      <a href="#/colleges" data-route="colleges">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10M9.5 21V10M14.5 21V10M19 21V10"/><path d="m2.5 10 9.5-6 9.5 6Z"/></svg>
+        <span>Colleges</span>
+      </a>
+      <a href="#/apply" data-route="apply">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="m8.5 13.5 2.5 2.5 4.5-5"/><path d="M8.5 7.5h7"/></svg>
+        <span>Apply</span>
+      </a>
+      <a href="#/majors" data-route="majors">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>
+        <span>Majors</span>
+      </a>
+      <a href="#/professions" data-route="professions">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M9 7.5V6a3 3 0 0 1 3-3 3 3 0 0 1 3 3v1.5M3 13h18"/></svg>
+        <span>Careers</span>
+      </a>
+      <a href="#/marketplace" data-route="marketplace">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l-1.2 11a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8Z"/><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4"/></svg>
+        <span>Marketplace</span>
+      </a>
       <a href="#/earn" data-route="earn">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5Z"/><path d="M16 12.5h.01"/></svg>
-        <span>Earn &amp; listings</span>
+        <span>Sell &amp; earn</span>
       </a>
-      <a href="#/dashboard" data-route="dashboard">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
-        <span>Dashboard</span>
+      <div class="side-nav-head">Profile</div>
+      <a href="#/profile" data-route="profile">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5"/></svg>
+        <span>Profile</span>
+      </a>
+      <a href="#/pricing" data-route="pricing">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 4.7L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.8Z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg>
+        <span>Membership · Pro</span>
       </a>
     </nav>
 
@@ -147,37 +165,25 @@
   <main id="view" class="view" aria-live="polite"></main>
 
   <nav id="bottomnav" class="bottom-nav" aria-label="Mobile">
-    <a href="#/home" data-route="home">
+    <a href="#/home" data-route="home" data-door="home">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
       <span>Home</span>
     </a>
-    <a href="#/colleges" data-route="colleges">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10M9.5 21V10M14.5 21V10M19 21V10"/><path d="m2.5 10 9.5-6 9.5 6Z"/></svg>
-      <span>Colleges</span>
+    <a href="#/learn" data-route="learn" data-door="learn">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C10.2 4.5 7.8 4 4 4v14c3.8 0 6.2.5 8 2 1.8-1.5 4.2-2 8-2V4c-3.8 0-6.2.5-8 2Zm0 0v14"/></svg>
+      <span>Learn</span>
     </a>
-    <a href="#/circles" data-route="circles">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="16" cy="12" r="6"/></svg>
-      <span>Circles</span>
+    <a href="#/mycircle" data-route="mycircle" data-door="circle">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="16" cy="12" r="6"/></svg>
+      <span>Circle</span>
     </a>
-    <a href="#/tutors" data-route="tutors">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.5 8.5 12 13l9.5-4.5Z"/><path d="M6.5 10.8V16c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3v-5.2"/><path d="M21.5 8.5V15"/></svg>
-      <span>Tutors</span>
+    <a href="#/explore" data-route="explore" data-door="explore">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>
+      <span>Explore</span>
     </a>
-    <a href="#/ai" data-route="ai" class="bottom-nav-ai">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9.2l-4.3 1.6L12 15.4l-1.7-4.6L6 9.2l4.3-1.6Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>
-      <span>AI</span>
-    </a>
-    <a href="#/apply" data-route="apply">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="m8.5 13.5 2.5 2.5 4.5-5"/><path d="M8.5 7.5h7"/></svg>
-      <span>Apply</span>
-    </a>
-    <a href="#/marketplace" data-route="marketplace">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l-1.2 11a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8Z"/><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4"/></svg>
-      <span>Market</span>
-    </a>
-    <a href="#/dashboard" data-route="dashboard">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
-      <span>Dashboard</span>
+    <a href="#/profile" data-route="profile" data-door="profile">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5"/></svg>
+      <span>Profile</span>
     </a>
   </nav>
 
@@ -248,12 +254,12 @@
 
 </div>
 
-<script src="assets/js/data.js?v=1.15.0"></script>
-<script src="assets/js/logic.js?v=1.15.0"></script>
-<script src="assets/js/config.js?v=1.15.0"></script>
+<script src="assets/js/data.js?v=1.16.0"></script>
+<script src="assets/js/logic.js?v=1.16.0"></script>
+<script src="assets/js/config.js?v=1.16.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/ai.js?v=1.15.0"></script>
-<script src="assets/js/api.js?v=1.15.0"></script>
-<script src="assets/js/app.js?v=1.15.0"></script>
+<script src="assets/js/ai.js?v=1.16.0"></script>
+<script src="assets/js/api.js?v=1.16.0"></script>
+<script src="assets/js/app.js?v=1.16.0"></script>
 </body>
 </html>

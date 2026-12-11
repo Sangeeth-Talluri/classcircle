@@ -2651,21 +2651,21 @@
      index.html. Guests keep full discovery (signup wall handles
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
-    guest: ["home", "colleges", "circles", "rooms", "help", "buddies", "tutors",
+    guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "apply", "exams", "majors", "lecturers", "questions",
       "professions", "courses", "ai", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login"],
-    high_school: ["home", "colleges", "apply", "circles", "help",
+    high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "circles", "help",
       "buddies", "tutors", "marketplace", "questions", "exams", "majors",
       "professions", "ai", "pricing", "dashboard", "pilot", "tour"],
-    college: ["home", "circles", "rooms", "help", "buddies", "tutors",
+    college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "semester", "questions", "courses", "lecturers",
       "exams", "majors", "professions", "ai", "earn", "pricing",
       "dashboard", "pilot", "tour"],
-    tutor: ["home", "earn", "marketplace", "circles", "rooms", "help", "buddies",
+    tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
       "tutors", "semester", "questions", "courses", "lecturers", "exams",
       "professions", "ai", "pricing", "dashboard", "pilot", "tour"],
-    mentor: ["home", "earn", "circles", "rooms", "help", "buddies", "tutors",
+    mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "professions", "questions", "ai", "pricing",
       "dashboard", "pilot", "tour"]
   };
@@ -2774,6 +2774,250 @@
     return ["identity", "subjects", "major", "presence",
             "application_paths", "plan", "invite"];
   }
+
+  /* ---------- vision blueprint: 12 pillars, 5 doors (v1.16) ----------
+     Owner blueprint Dec 11 2026: one student, one platform, every
+     step HS -> college -> graduation -> first career. Twelve
+     pillars, one AI intelligence layer, five navigation doors
+     (Home/My Day, Learn, Circle, Explore, Profile). Full map and
+     gaps: docs/VISION.md. Status is honest: shipped / partial /
+     missing — a pillar is never called shipped for a stub. */
+  var PILLARS = [
+    { n: 1, id: "academic-hub", title: "Academic Hub", icon: "book-open",
+      status: "partial", routes: ["semester", "exams", "courses"],
+      shipped: "Semester planner + Autopilot syllabus parser, exam planner, course catalog, document vault",
+      missing: "Assignment/homework tracker, timetable, grade + attendance tracker, syllabus topic progress" },
+    { n: 2, id: "ai-study-buddy", title: "AI Study Buddy", icon: "sparkles",
+      status: "partial", routes: ["ai", "questions"],
+      shipped: "Circle AI advisor/essay coach/study coach/deadline plan, past-question practice",
+      missing: "Quiz/flashcard generator, document tutor, lecture summarizer, voice learning, weak-topic detection" },
+    { n: 3, id: "focus", title: "Focus & Productivity", icon: "target",
+      status: "partial", routes: ["home", "circles"],
+      shipped: "Study streaks/check-ins, circle challenges, daily goals + focus timer in My Day (v1.16)",
+      missing: "Habit tracker, smart reminders, distraction journal, burnout warning, focus analytics" },
+    { n: 4, id: "community", title: "People & Community", icon: "users",
+      status: "shipped", routes: ["circles", "buddies", "rooms", "help"],
+      shipped: "Circles + feed, study buddies + healthy chat, study rooms, help board, kudos",
+      missing: "Campus events, subject communities at scale, group messaging" },
+    { n: 5, id: "tutors-mentors", title: "Tutors & Mentors", icon: "graduation-cap",
+      status: "partial", routes: ["tutors", "earn"],
+      shipped: "Tutor directory, requests, completed-session ratings, earnings ledger, Ask a Senior surface (v1.16)",
+      missing: "Verified credentials flow, booking calendar, video sessions, availability" },
+    { n: 6, id: "college-discovery", title: "College Discovery", icon: "school",
+      status: "partial", routes: ["colleges"],
+      shipped: "154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections",
+      missing: "Live Scorecard data, virtual tours, student/alumni reviews, accommodation data" },
+    { n: 7, id: "admissions", title: "Admissions & Scholarships", icon: "clipboard-list",
+      status: "partial", routes: ["apply"],
+      shipped: "Guided apply journey, checklists, deadlines, essay coach, money/aid + net price, document vault",
+      missing: "Scholarship search/matching, interview prep, resume builder, aid-offer comparison" },
+    { n: 8, id: "course-career-discovery", title: "Course & Career Discovery", icon: "compass",
+      status: "partial", routes: ["majors", "courses", "professions"],
+      shipped: "Majors, course maps, professions with salary bands, degree-to-career mapping",
+      missing: "Interest/skills assessment, certifications, industry-demand data, career roadmaps" },
+    { n: 9, id: "books-resources", title: "Books & Resources", icon: "book",
+      status: "partial", routes: ["questions", "marketplace"],
+      shipped: "Past questions bank, notes/guides/textbooks in marketplace, pass-it-on",
+      missing: "ISBN search, reading lists, open-resource library, personal library, wishlist" },
+    { n: 10, id: "career-future", title: "Career & Future", icon: "briefcase",
+      status: "partial", routes: ["professions", "marketplace"],
+      shipped: "Professions explorer, mock-interview/resume services in marketplace, mentors",
+      missing: "Internship/job discovery + tracker, resume builder, portfolio, alumni network" },
+    { n: 11, id: "marketplace", title: "Student Marketplace", icon: "shopping-bag",
+      status: "shipped", routes: ["marketplace", "earn"],
+      shipped: "Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions",
+      missing: "Payments live (Stripe gate), rentals, roommate/accommodation listings, student discounts" },
+    { n: 12, id: "wellbeing", title: "Wellbeing & Support", icon: "heart",
+      status: "missing", routes: ["help"],
+      shipped: "Help board, kudos, AI self-harm safe completion with crisis lines",
+      missing: "Mood check-in, journaling, sleep/balance tracking, campus counseling directory" }
+  ];
+  function pillarSummary() {
+    var counts = { shipped: 0, partial: 0, missing: 0 };
+    PILLARS.forEach(function (p) { counts[p.status]++; });
+    return counts;
+  }
+
+  /* Five doors. Every existing route lives under exactly one door;
+     persona rules still decide which items a student sees inside. */
+  var DOORS = [
+    { id: "home", label: "Home", icon: "home", route: "home",
+      tagline: "My Day — today, next step, progress" },
+    { id: "learn", label: "Learn", icon: "book-open", route: "learn",
+      tagline: "Subjects, AI study buddy, tutors, planner" },
+    { id: "circle", label: "Circle", icon: "rings", route: "mycircle",
+      tagline: "Buddies, circles, rooms, Ask a Senior" },
+    { id: "explore", label: "Explore", icon: "compass", route: "explore",
+      tagline: "Colleges, courses, careers, marketplace" },
+    { id: "profile", label: "Profile", icon: "users", route: "profile",
+      tagline: "Journey, goals, membership, settings" }
+  ];
+  var DOOR_ROUTES = {
+    home: ["home", "dashboard", "tour", "pilot"],
+    learn: ["learn", "ai", "semester", "exams", "questions", "courses",
+            "tutors", "lecturers"],
+    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help"],
+    explore: ["explore", "colleges", "apply", "applications", "majors",
+              "professions", "careers", "marketplace", "seller", "earn"],
+    profile: ["profile", "pricing", "onboarding", "admin", "signup", "login"]
+  };
+  function doorForRoute(route) {
+    var r = norm(route) || "home";
+    var ids = Object.keys(DOOR_ROUTES);
+    for (var i = 0; i < ids.length; i++)
+      if (DOOR_ROUTES[ids[i]].indexOf(r) !== -1) return ids[i];
+    return "home";
+  }
+  /* Door contents, persona-aware: items the persona's nav excludes
+     never appear (college student: no Apply; HS: no Earn). */
+  var DOOR_ITEMS = [
+    { door: "learn", route: "ai", icon: "sparkles", title: "AI Study Buddy",
+      body: "Ask, understand step by step, practice — a tutor, not an answer machine." },
+    { door: "learn", route: "semester", icon: "calendar", title: "My semester",
+      body: "Syllabus in, calm weekly plan out. Assignments and milestones in one place." },
+    { door: "learn", route: "exams", icon: "alarm-clock", title: "Exam planner",
+      body: "Revision plans that fit the days you actually have." },
+    { door: "learn", route: "questions", icon: "pen-line", title: "Past questions",
+      body: "Honest practice bank, timed self-check, rights-checked sharing." },
+    { door: "learn", route: "courses", icon: "book", title: "What you will study",
+      body: "Course maps and typical semester loads for your major." },
+    { door: "learn", route: "tutors", icon: "graduation-cap", title: "Tutors & mentors",
+      body: "Help from your own college, honest rates, ratings from completed sessions." },
+    { door: "learn", route: "lecturers", icon: "school", title: "Lecturers",
+      body: "Structured verified-student ratings — never anonymous toxicity." },
+    { door: "circle", route: "circles", icon: "rings", title: "Circles",
+      body: "College, major, course and class-year circles. Grow together." },
+    { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
+      body: "Rooms for your course and exam date — study with people on the same clock." },
+    { door: "circle", route: "buddies", icon: "users", title: "Study buddies",
+      body: "Same-course partners, accountability, healthy chat after both accept." },
+    { door: "circle", route: "help", icon: "heart", title: "Help board",
+      body: "Ask for help, offer help. Small kindness, compounding." },
+    { door: "circle", route: "tutors", icon: "lightbulb", title: "Ask a Senior",
+      body: "Mentors and seniors who already walked your path — ask before you guess." },
+    { door: "explore", route: "colleges", icon: "school", title: "Colleges",
+      body: "154 US colleges, real cost and fit — no recruiter spam, no data sale." },
+    { door: "explore", route: "apply", icon: "clipboard-list", title: "Apply",
+      body: "List, essays, deadlines and money — one guided journey." },
+    { door: "explore", route: "majors", icon: "compass", title: "Majors",
+      body: "Interests to subjects to careers, honestly mapped." },
+    { door: "explore", route: "professions", icon: "briefcase", title: "Careers",
+      body: "Day-in-life, skills and honest salary bands." },
+    { door: "explore", route: "marketplace", icon: "shopping-bag", title: "Marketplace",
+      body: "Buy help, sell what you know, pass it on. Keep 90%." },
+    { door: "explore", route: "earn", icon: "wallet", title: "Sell & earn",
+      body: "Tutor, sell notes and services. One published fee." }
+  ];
+  function doorItems(profile, door) {
+    return DOOR_ITEMS.filter(function (item) {
+      return item.door === door && navShows(profile, item.route);
+    });
+  }
+
+  /* Ask Class Circle: one universal entry. Search-shaped queries go
+     to the right inventory; everything else goes to Circle AI with
+     the question prefilled. Never a dead end. */
+  function askRoute(query, profile) {
+    var q = String(query || "").trim();
+    if (!q) return { route: "ai", params: {}, kind: "ai" };
+    var n = norm(q);
+    function has(words) {
+      return words.some(function (w) { return n.indexOf(w) !== -1; });
+    }
+    if (has(["tutor", "mentor", "senior", "teach me", "help with"]))
+      return { route: "tutors", params: { q: q }, kind: "people" };
+    if (has(["buddy", "study partner", "study group", "classmate", "friend"]))
+      return { route: "buddies", params: { q: q }, kind: "people" };
+    if (has(["buy", "sell", "book", "textbook", "notes", "dorm", "furniture", "cheap"]))
+      return { route: "marketplace", params: { q: q }, kind: "listings" };
+    if (has(["college", "university", "school", "admission", "apply", "scholarship"]))
+      return showsApply(profile)
+        ? { route: "colleges", params: { q: q }, kind: "colleges" }
+        : { route: "ai", params: { prompt: q }, kind: "ai" };
+    if (has(["course", "major", "subject", "degree", "career", "job", "internship"]))
+      return { route: "majors", params: { q: q }, kind: "courses" };
+    if (has(["exam", "test", "deadline", "assignment", "homework", "plan", "schedule"]))
+      return { route: "ai", params: { prompt: q, mode: "deadline_plan" }, kind: "ai" };
+    return { route: "ai", params: { prompt: q }, kind: "ai" };
+  }
+
+  /* My Day: today's command center from real data. data: {apps,
+     components, exams, sessions, semesterPlan, pendingRequests,
+     goals, streak}. Persona-specific via dashboardNextStep; HS
+     never sees earnings, college never sees essay deadlines. */
+  function myDay(profile, data, today) {
+    data = data || {};
+    var items = [];
+    (data.exams || []).forEach(function (e) {
+      var d = daysUntil(e.exam_date, today);
+      if (d >= 0 && d <= 14) items.push({ kind: "exam", icon: "alarm-clock",
+        title: e.subject + " exam", detail: d === 0 ? "Today" : "in " + d + " day(s)",
+        days: d, route: "exams" });
+    });
+    if (showsApply(profile)) {
+      (data.apps || []).forEach(function (a) {
+        if (!a.deadline) return;
+        var d = daysUntil(a.deadline, today);
+        if (d >= 0 && d <= 30) items.push({ kind: "deadline",
+          icon: "clipboard-list", title: a.college_name + " application",
+          detail: d === 0 ? "Due today" : "Due in " + d + " day(s)",
+          days: d, route: "apply" });
+      });
+    }
+    (data.sessions || []).forEach(function (s) {
+      if (s.status === "requested" || s.status === "accepted")
+        items.push({ kind: "session", icon: "users",
+          title: (s.subject || "Study") + " session",
+          detail: s.status === "requested" ? "Request pending" : "Accepted — show up for each other",
+          days: 99, route: "dashboard" });
+    });
+    items.sort(function (a, b) { return a.days - b.days; });
+    var goals = normalizeDailyGoals(data.goals);
+    return {
+      nextStep: dashboardNextStep(profile, data, today),
+      items: items.slice(0, 6),
+      goals: goals,
+      goalsDone: goals.filter(function (g) { return g.done; }).length,
+      streak: data.streak || null,
+      persona: personaOf(profile)
+    };
+  }
+  /* Daily goals: small, honest, stored per day on the device until
+     synced goals ship. Max 5 — a day you can actually win. */
+  function normalizeDailyGoals(goals) {
+    return (Array.isArray(goals) ? goals : [])
+      .map(function (g) {
+        return { text: String((g && g.text) || "").trim().slice(0, 120),
+                 done: !!(g && g.done) };
+      })
+      .filter(function (g) { return g.text; }).slice(0, 5);
+  }
+  function toggleDailyGoal(goals, index) {
+    var list = normalizeDailyGoals(goals);
+    if (list[index]) list[index].done = !list[index].done;
+    return list;
+  }
+  /* Focus timer (Pomodoro): plan only — the UI runs the clock.
+     25/5 classic, 50/10 deep; break is part of the work. */
+  function focusPlan(minutes) {
+    var m = Math.max(5, Math.min(120, Number(minutes) || 25));
+    return { focusMinutes: m, breakMinutes: m >= 45 ? 10 : 5,
+             label: m + " min focus · " + (m >= 45 ? 10 : 5) + " min break" };
+  }
+
+  /* Membership tiers (vision): Free / Pro / Pro Plus. Founding Pro
+     keeps $4.99/$39 — below the vision's $7.99 anchor on purpose
+     (docs/PRICING.md). Pro Plus is designed, not yet available:
+     honest future tier, no fake checkout. */
+  var PRICING_TIERS = [
+    { id: "free", name: "Circle Free", monthly: 0, yearly: 0,
+      status: "live", tagline: "The everyday student experience" },
+    { id: "pro", name: "Circle Pro", monthly: 4.99, yearly: 39,
+      status: "founding", tagline: "For students who want to perform better" },
+    { id: "pro_plus", name: "Circle Pro Plus", monthly: 14.99, yearly: 119,
+      status: "future", tagline: "A personal academic ecosystem — coming later" }
+  ];
+
 
   var api = {
     filterColleges: filterColleges,
@@ -2920,7 +3164,20 @@
     dashboardWidgets: dashboardWidgets,
     dashboardNextStep: dashboardNextStep,
     examWindowsFor: examWindowsFor,
-    profileSections: profileSections
+    profileSections: profileSections,
+    PILLARS: PILLARS,
+    pillarSummary: pillarSummary,
+    DOORS: DOORS,
+    DOOR_ROUTES: DOOR_ROUTES,
+    DOOR_ITEMS: DOOR_ITEMS,
+    doorForRoute: doorForRoute,
+    doorItems: doorItems,
+    askRoute: askRoute,
+    myDay: myDay,
+    normalizeDailyGoals: normalizeDailyGoals,
+    toggleDailyGoal: toggleDailyGoal,
+    focusPlan: focusPlan,
+    PRICING_TIERS: PRICING_TIERS
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -115,3 +115,18 @@ open and honest.
    activation; free-Pro verification path for low-income students.
 5. Webhook → service-role plan updates (`plan`, `plan_expires`);
    never trust client-side payment claims.
+
+## Vision tiers: Pro Plus (v1.16.0, Dec 11, 2026)
+
+Owner blueprint anchors Pro at $7.99/mo and Pro Plus at $14.99/mo.
+Decision: **founding Pro stays $4.99/mo or $39/yr** (promised to the
+founding list; below mainstream student anchors; self-funding for
+earners). **Circle Pro Plus — $14.99/mo planned — is a designed
+future tier** shown on the pricing page as "Coming later": highest
+AI allowance, personalized AI advisor, advanced admission +
+scholarship planning, AI interview simulations, career roadmaps,
+knowledge library, premium mentor discovery. It is **not available,
+has no checkout, and gates nothing** until its features are real and
+payments are live. Tier data: `PRICING_TIERS` in logic.js. Safety
+and belonging stay free on every tier; sponsored items are always
+labeled; nobody can buy a better rating or ranking.

@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-235%20passing-brightgreen.svg" alt="Tests: 235 passing">
+  <img src="https://img.shields.io/badge/tests-244%20passing-brightgreen.svg" alt="Tests: 244 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -113,7 +113,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (206)
+node --test tests/*.mjs  # logic + backend + product + design (215)
 ```
 
 ## Data products
@@ -134,4 +134,4 @@ the testbed, is explained in [`TESTBED.md`](TESTBED.md).
 
 MIT — see [LICENSE](LICENSE).
 
-Pricing model: docs/PRICING.md
+Vision blueprint (12 pillars, 5 doors): docs/VISION.md · Pricing model: docs/PRICING.md

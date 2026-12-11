@@ -263,14 +263,14 @@ test("api + app wiring: marketplace flows, honesty, nav", () => {
                    "Marketplace earnings"])
     assert.ok(app.includes(s), s);
   assert.ok(!app.includes("Pay now"), "no fake payment claims");
-  // Nav: topnav/sidebar/footer; bottom bar is persona-prioritized
-  // (v1.14): Market for college/tutor/mentor, Apply for HS, six max.
-  assert.ok((index.match(/data-route="marketplace"/g) || []).length >= 3,
-    "marketplace in topnav, sidebar and footer");
+  // Nav (v1.16): five doors — marketplace and apply live under
+  // Explore in the sidebar/footer; bottom bar is the five doors.
+  assert.ok((index.match(/data-route="marketplace"/g) || []).length >= 2,
+    "marketplace in sidebar and footer under Explore");
   const bottom = index.match(/id="bottomnav"[\s\S]*?<\/nav>/)[0];
-  assert.ok(bottom.includes('data-route="marketplace"') &&
-            bottom.includes('data-route="apply"'),
-    "bottom nav carries persona doors");
-  assert.ok(app.includes("bottomPriority"),
-    "bottom nav filtered to six persona doors");
+  assert.ok(bottom.includes('data-route="explore"') &&
+            (bottom.match(/data-route=/g) || []).length === 5,
+    "bottom nav is the five doors");
+  assert.ok(app.includes("bottomDoors"),
+    "bottom nav filtered to the five doors");
 });

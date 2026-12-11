@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.16.0 — 2026-12-11
+
+Vision blueprint adopted (owner, Dec 11): one student, one
+platform, every step HS → college → graduation → first career.
+`docs/VISION.md` maps the 12 pillars to honest current state
+(2 shipped · 9 partial · 1 missing — wellbeing), ranked gap queue
+and phased roadmap for the daily release train; machine-readable
+map is `PILLARS` in logic.js.
+
+Shipped this release: five-door navigation (Home/My Day, Learn,
+Circle, Explore, Profile) across top bar, grouped sidebar and
+mobile bottom bar, every existing route under exactly one door,
+persona-filtered contents; **My Day** home command center for
+signed-in students (persona next step, coming-up exams/deadlines/
+sessions from real data, daily goals capped at five, Pomodoro
+focus timer, study streak); **Ask Class Circle** universal entry
+(search-shaped queries route to colleges/courses/listings/people
+with the search prefilled, everything else to Circle AI with the
+question prefilled — never a dead end); **Ask a Senior** surface
+in the Circle door; Study With Me surfaced from Learn.
+
+Pricing: founding Pro stays $4.99/month or $39/year (blueprint
+anchor $7.99 not adopted — founding promise + student anchors,
+docs/PRICING.md); **Pro Plus $14.99/month designed as an honest
+future tier** on the pricing page — not available, no checkout,
+gates nothing until its features are real. Renunciations and
+minors-safety gates unchanged. Hand-built; 244 tests green
+(215 Node + 29 Python).
+
 ## 1.15.0 — 2026-12-11
 
 Study Rooms by course + exam date (roadmap #2). New `#/rooms`

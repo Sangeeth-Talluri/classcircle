@@ -1,4 +1,4 @@
-// v1.15.0 persona relevance: applications belong to high
+// v1.16.0 persona relevance: applications belong to high
 // schoolers; college students opt into transfer/grad/scholarships;
 // nav, dashboard, profile and guards follow who you are.
 // Run: node --test tests/test_v114_personas.mjs
@@ -24,9 +24,9 @@ const grace = { role: "mentor", level: "college" };
 const transfer = { role: "student", level: "college",
                    application_paths: ["transfer"] };
 
-test("version 1.15.0 everywhere", () => {
-  assert.ok(index.includes('content="1.15.0"'));
-  assert.ok(app.includes("v1.15.0"));
+test("version 1.16.0 everywhere", () => {
+  assert.ok(index.includes('content="1.16.0"'));
+  assert.ok(app.includes("v1.16.0"));
   assert.ok(!index.includes("1.13.0"));
 });
 

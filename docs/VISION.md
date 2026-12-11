@@ -1,0 +1,158 @@
+# ClassCircle vision blueprint — one student, one platform
+
+Adopted Dec 11, 2026 from the owner's blueprint. **One student. One
+platform. Every step of the education journey** — high school,
+college, graduation, first career. A student should not need 15 apps
+(Google for colleges, YouTube for explanations, WhatsApp for study
+groups, LinkedIn for mentors, Reddit for reviews). ClassCircle is
+the personal ecosystem that remembers the journey, understands where
+the student is struggling, and guides what to do next:
+
+1. Help me figure out what to study.
+2. Help me figure out where to study.
+3. Help me get into the right institution.
+4. Help me succeed in my studies.
+5. Help me find people who can help me.
+6. Help me stay focused and motivated.
+7. Help me build relationships and a network.
+8. Help me prepare for my career.
+9. Help me transition into the real world.
+
+Positioning: **Learn · Connect · Grow · Discover** —
+"Your entire student life. One circle."
+Differentiators: **My Day** (daily command center), **Ask Class
+Circle** (one universal search + AI entry), **Study With Me** (same
+subject, right now), **Ask a Senior**, **Future Tracker**,
+**Circle Challenges**, and a personal progress scorecard that never
+reduces a student's worth to one number.
+
+## The 12 pillars — honest current state (v1.16.0)
+
+Status key: **shipped** = real, usable, data-backed · **partial** =
+core shipped, named gaps remain · **missing** = not built yet.
+The machine-readable map is `PILLARS` in `assets/js/logic.js`;
+this table mirrors it. A pillar is never called shipped for a stub.
+
+| # | Pillar | Status | Shipped | Missing |
+|---|---|---|---|---|
+| 1 | Academic Hub | partial | Semester planner + Autopilot syllabus parser, exam planner, course catalog, document vault | Assignment/homework tracker, timetable, grade + attendance tracker, syllabus topic progress |
+| 2 | AI Study Buddy | partial | Circle AI advisor / essay coach / study coach / deadline plan, past-question practice | Quiz/flashcard generator, document tutor, lecture summarizer, voice learning, weak-topic detection |
+| 3 | Focus & Productivity | partial | Study streaks/check-ins, circle challenges, daily goals + Pomodoro focus timer in My Day (v1.16) | Habit tracker, smart reminders, distraction journal, burnout warning, focus analytics |
+| 4 | People & Community | shipped | Circles + feed, study buddies + healthy chat, study rooms, help board, kudos | Campus events, subject communities at scale, group messaging |
+| 5 | Tutors & Mentors | partial | Tutor directory, requests, completed-session ratings, earnings ledger, Ask a Senior surface (v1.16) | Verified-credentials flow, booking calendar, video sessions, availability |
+| 6 | College Discovery | partial | 154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections | Live College Scorecard data, virtual tours, student/alumni reviews, accommodation data |
+| 7 | Admissions & Scholarships | partial | Guided apply journey, checklists, deadlines, essay coach, money/aid + net price, document vault | Scholarship search/matching, interview prep, resume builder, aid-offer comparison |
+| 8 | Course & Career Discovery | partial | Majors, course maps, professions with salary bands, degree-to-career mapping | Interest/skills assessment, certifications, industry-demand data, career roadmaps |
+| 9 | Books & Resources | partial | Past questions bank, notes/guides/textbooks in marketplace, pass-it-on | ISBN search, reading lists, open-resource library, personal library, wishlist |
+| 10 | Career & Future | partial | Professions explorer, mock-interview/resume services in marketplace, mentors | Internship/job discovery + tracker, resume builder, portfolio, alumni network |
+| 11 | Student Marketplace | shipped | Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions | Payments live (Stripe gate), rentals, roommate/accommodation, student discounts |
+| 12 | Wellbeing & Support | missing | Help board, kudos, AI self-harm safe completion with crisis lines | Mood check-in, journaling, sleep/balance tracking, campus counseling directory |
+
+Score at adoption: **2 shipped · 9 partial · 1 missing.**
+AI is the intelligence layer across all twelve, not a 13th feature:
+advisor, academic planner, subject tutor, college/career advisor,
+scholarship finder, exam/writing/focus coach, resource finder,
+matchmaker, progress coach — personalized from the student's real
+profile, applications, exams and semester, with consent controls,
+context on/off, and correct/delete rights. AI teaches how to solve;
+it is never an answer generator or ghostwriter.
+
+## Navigation: five doors (shipped v1.16.0)
+
+Not 12 pillars in the nav — five doors by everyday behavior:
+
+- **Home** — My Day: next step, coming up, today's goals, focus
+  timer, streak, Ask Class Circle. Persona-specific (a college
+  student never sees essay deadlines; a high schooler never sees
+  seller earnings).
+- **Learn** — AI Study Buddy, semester, exams, past questions,
+  courses, tutors & mentors, lecturers.
+- **Circle** — circles, Study With Me rooms, buddies, help board,
+  Ask a Senior.
+- **Explore** — colleges, apply, majors, careers, marketplace,
+  sell & earn.
+- **Profile** — journey, goals, membership, settings, privacy.
+
+Every existing route lives under exactly one door
+(`DOOR_ROUTES` in logic.js); mobile bottom bar is the five doors;
+sidebar is grouped by door; persona rules still filter contents.
+
+## Journey: one account, carried forward
+
+High school (discover) → apply → freshman (settle in) → sophomore
+(build) → junior (advance) → senior (launch) → after graduation
+(stay connected, mentor the next circle). Interests, achievements,
+learning preferences and goals carry forward with consent and
+control — the student never starts from scratch. Persona system
+(v1.14) is the mechanism today; alumni role is a roadmap item.
+
+## Membership: Free / Pro / Pro Plus
+
+Blueprint anchors: Pro $7.99/mo, Pro Plus $14.99/mo. **Decision:
+keep founding Pro at $4.99/mo or $39/yr** — below every mainstream
+student subscription except Khanmigo, self-funding for earners, and
+already promised to the founding list; raising it now would break
+trust for margin we do not yet need. **Pro Plus ($14.99/mo planned)
+is designed and shown on the pricing page as a future tier** —
+honest not-yet-available, no checkout, ships only when its features
+are real (highest AI allowance, personalized advisor, admission +
+scholarship planning, interview simulations, career roadmaps,
+knowledge library, premium mentors). Free stays genuinely useful;
+Pro sells outcomes and depth, never rescue from a crippled free
+tier. Revenue beyond subscriptions: tutor/marketplace commission
+(10%/5%), future institution tier (aggregate-only), employer
+partnerships — sponsored items always labeled, and **no college,
+tutor or employer can buy a better rating or ranking**. Full model:
+docs/PRICING.md.
+
+## Trust, safety, renunciations (unchanged, hard)
+
+Verified profiles where institution verification exists; verified
+tutor credentials (flow pending); reviews only from genuine
+completed experiences; lecturer reviews structured, professional,
+anti-harassment; report/block/moderation; anti-bullying controls;
+privacy controls; **no unsolicited adult-to-minor messaging** —
+guardian-consent + verified-counterpart gates in the database;
+age-appropriate experience; secure document storage; clear AI
+consent; **no sale of student data, no lead-gen, no pay-to-rank, no
+retroactive paywall, no anonymous person-ratings, no fake
+functionality**; sponsored colleges/courses/tutors clearly
+disclosed; academic-integrity safeguards (no completed assignments,
+exam answers, ghostwriting, unauthorized textbook distribution).
+Wellbeing never diagnoses; distress routes to qualified
+professionals and crisis support.
+
+## Phased roadmap (daily release train picks from here)
+
+The daily train ships one verified slice per day; phases order the
+queue, they do not block it.
+
+- **Phase 1 — student essentials (largely shipped):** accounts +
+  personalized profiles, My Day, semester/exam planning, AI Study
+  Buddy, focus timer + goals, circles/buddies/rooms, college +
+  course discovery, Free/Pro infrastructure. Remaining: assignment
+  tracker, timetable.
+- **Phase 2 — ecosystem:** tutor booking + verification, advanced
+  AI (quiz/flashcards, document tutor), books/resources library,
+  scholarships, GPA/grade tracker, Pro Plus when real.
+- **Phase 3 — opportunity:** career navigator (resume, internships
+  tracker, mock interviews), alumni communities, wellbeing pillar,
+  college/tutor partnerships.
+- **Phase 4 — scale:** institution dashboards (aggregate-only),
+  advanced AI personalization, international college database,
+  employer partnerships, expanded marketplace (rentals, housing).
+
+Ranked gap queue for the train (next first): assignment/homework
+tracker → scholarship search → grade/GPA tracker → AI quiz/flashcard
+generator → wellbeing check-ins + support directory → resume builder
+→ internship tracker → tutor verification flow → timetable →
+document tutor → alumni mentor role → books library (ISBN/OER).
+
+## Metrics that matter
+
+Daily/weekly active students, tasks completed, study sessions, AI
+learning sessions, buddy connections, tutoring bookings, college
+shortlists, scholarship applications, free→Pro conversion, Pro
+retention, student satisfaction — and above all **meaningful
+student progress**: are students actually advancing toward their
+academic, personal and career goals because of ClassCircle?

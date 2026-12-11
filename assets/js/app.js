@@ -1,4 +1,4 @@
-/* ClassCircle v1.15.0 — real product app.
+/* ClassCircle v1.16.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -197,16 +197,11 @@
     $all("[data-route]").forEach(function (a) {
       a.style.display = allowed.indexOf(a.dataset.route) === -1 ? "none" : "";
     });
-    /* Mobile bottom bar stays at six doors, persona-prioritized. */
-    var bottomPriority = {
-      guest: ["home", "colleges", "circles", "tutors", "ai", "dashboard"],
-      high_school: ["home", "colleges", "apply", "circles", "ai", "dashboard"],
-      college: ["home", "circles", "tutors", "marketplace", "ai", "dashboard"],
-      tutor: ["home", "circles", "tutors", "marketplace", "ai", "dashboard"],
-      mentor: ["home", "circles", "tutors", "marketplace", "ai", "dashboard"]
-    }[L.personaOf(state.profile)];
+    /* Mobile bottom bar = the 5 doors (v1.16): Home/My Day,
+       Learn, Circle, Explore, Profile. */
+    var bottomDoors = ["home", "learn", "mycircle", "explore", "profile"];
     $all("#bottomnav [data-route]").forEach(function (a) {
-      a.style.display = bottomPriority.indexOf(a.dataset.route) === -1
+      a.style.display = bottomDoors.indexOf(a.dataset.route) === -1
         ? "none" : "";
     });
     $all('[data-route="apply"]').forEach(function (a) {
@@ -297,6 +292,208 @@
       title + '</h3><p class="muted">' + body + "</p></div>";
   }
 
+
+  /* ---------- vision blueprint: 5 doors, My Day, Ask (v1.16) ----------
+     Home/My Day · Learn · Circle · Explore · Profile. Existing
+     routes live under doors (logic.js DOOR_ROUTES); persona rules
+     still decide what each student sees inside a door. */
+  var focusTimer = null;
+  function stopFocusTimer() {
+    if (focusTimer) { clearInterval(focusTimer); focusTimer = null; }
+  }
+  function askBarHtml() {
+    return '<form class="ask-bar" id="ask-form" role="search">' +
+      '<label class="sr-only" for="ask-input">Ask Class Circle</label>' +
+      icon("sparkles", 20) +
+      '<input class="input ask-input" id="ask-input" type="search" ' +
+      'placeholder="Ask Class Circle — a college, a tutor, a subject, your week…" ' +
+      'autocomplete="off">' +
+      '<button class="btn btn--primary" type="submit">Ask</button></form>' +
+      '<p class="small muted ask-hint">One entry for everything: search colleges, ' +
+      'courses, listings and people — or ask Circle AI. It remembers your journey, ' +
+      'with your consent, and you can turn context off anytime.</p>';
+  }
+  function wireAskBar() {
+    var form = $("#ask-form");
+    if (!form) return;
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var q = $("#ask-input").value.trim();
+      var target = L.askRoute(q, state.profile);
+      var qs = Object.keys(target.params).map(function (k) {
+        return k + "=" + encodeURIComponent(target.params[k]);
+      }).join("&");
+      go(target.route + (qs ? "?" + qs : ""));
+    });
+  }
+  function goalsKey() {
+    return "cc-goals-" + new Date().toISOString().slice(0, 10);
+  }
+  function myDayHtml(day) {
+    var first = state.profile.display_name.split(" ")[0];
+    return '<section class="section myday reveal" aria-label="My Day">' +
+      '<div class="section-head"><div><div class="eyebrow">My Day</div>' +
+      '<h2>Hey, ' + esc(first) + ' — here is today.</h2>' +
+      '<p class="muted">' + esc(state.profile.school || "Your circle") + " · " +
+      esc(L.personaLabel(state.profile)) +
+      (day.streak && day.streak.current
+        ? " · " + day.streak.current + "-day study streak" : "") +
+      '</p></div><a class="btn btn--soft" href="#/dashboard">Full dashboard</a></div>' +
+      askBarHtml() +
+      '<div class="dash-grid">' +
+      '<section class="widget"><h3 class="widget-title">Your next step</h3>' +
+      '<p><strong>' + esc(day.nextStep.title) + '</strong></p>' +
+      '<p class="small muted">' + esc(day.nextStep.detail) + '</p>' +
+      '<a class="btn btn--primary btn--sm" href="#/' + day.nextStep.route + '">' +
+      esc(day.nextStep.action) + '</a></section>' +
+      '<section class="widget"><h3 class="widget-title">Coming up</h3>' +
+      (day.items.length ? day.items.map(function (item) {
+        return '<div class="list-item"><span class="icon-line">' +
+          icon(item.icon, 16) + '<strong>' + esc(item.title) + '</strong></span>' +
+          '<span class="small muted">' + esc(item.detail) + '</span>' +
+          '<a class="small" href="#/' + item.route + '">Open</a></div>';
+      }).join("") : '<p class="muted">Nothing urgent in the next two weeks. ' +
+        'A calm day is a good day to get ahead.</p>') + '</section>' +
+      '<section class="widget"><h3 class="widget-title">' +
+      icon("target", 18) + ' Today\'s goals</h3><div id="myday-goals"></div>' +
+      '<form id="goal-form" class="row"><label class="sr-only" for="goal-input">Add a goal for today</label>' +
+      '<input class="input" id="goal-input" maxlength="120" placeholder="One small win for today…">' +
+      '<button class="btn btn--soft btn--sm" type="submit">Add</button></form>' +
+      '<p class="small muted">Up to five. Small wins, daily.</p></section>' +
+      '<section class="widget"><h3 class="widget-title">' +
+      icon("clock", 18) + ' Focus timer</h3>' +
+      '<div class="focus-clock" id="focus-clock" aria-live="polite">25:00</div>' +
+      '<div class="row"><button class="btn btn--primary btn--sm" type="button" data-focus="25">25 min</button>' +
+      '<button class="btn btn--soft btn--sm" type="button" data-focus="50">50 min deep</button>' +
+      '<button class="btn btn--ghost btn--sm" type="button" id="focus-stop">Stop</button></div>' +
+      '<p class="small muted" id="focus-note">Pomodoro: focus, then a real break. ' +
+      'Pair it with a study room to stay accountable.</p></section>' +
+      '</div></section>';
+  }
+  function wireMyDay() {
+    wireAskBar();
+    function renderGoals() {
+      var box = $("#myday-goals");
+      if (!box) return;
+      var goals = L.normalizeDailyGoals(localGet(goalsKey(), []));
+      box.innerHTML = goals.length ? goals.map(function (g, i) {
+        return '<label class="check-row"><input type="checkbox" data-goal="' + i + '"' +
+          (g.done ? " checked" : "") + '> <span' +
+          (g.done ? ' class="goal-done"' : "") + '>' + esc(g.text) + '</span></label>';
+      }).join("") : '<p class="small muted">No goals yet — add one small win.</p>';
+      $all("[data-goal]", box).forEach(function (cb) {
+        cb.addEventListener("change", function () {
+          localSet(goalsKey(),
+            L.toggleDailyGoal(localGet(goalsKey(), []), Number(cb.dataset.goal)));
+          renderGoals();
+        });
+      });
+    }
+    renderGoals();
+    var gf = $("#goal-form");
+    if (gf) gf.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var text = $("#goal-input").value.trim();
+      if (!text) return;
+      var goals = L.normalizeDailyGoals(localGet(goalsKey(), []));
+      if (goals.length >= 5) { toast("Five goals is a full day — finish one first."); return; }
+      goals.push({ text: text, done: false });
+      localSet(goalsKey(), goals);
+      $("#goal-input").value = "";
+      renderGoals();
+    });
+    $all("[data-focus]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        stopFocusTimer();
+        var plan = L.focusPlan(Number(b.dataset.focus));
+        var left = plan.focusMinutes * 60;
+        var clock = $("#focus-clock"), note = $("#focus-note");
+        function tick() {
+          if (!document.body.contains(clock)) { stopFocusTimer(); return; }
+          var mm = Math.floor(left / 60), ss = left % 60;
+          clock.textContent = mm + ":" + (ss < 10 ? "0" : "") + ss;
+          if (left <= 0) {
+            stopFocusTimer();
+            clock.textContent = "Done";
+            note.textContent = "Focus complete. Take your " + plan.breakMinutes +
+              "-minute break — walk, water, look far away. Then check in your streak.";
+            toast("Focus session complete. Break time.", "success");
+            return;
+          }
+          left--;
+        }
+        note.textContent = plan.label + " — phone down, one subject, you have got this.";
+        tick();
+        focusTimer = setInterval(tick, 1000);
+      });
+    });
+    var stop = $("#focus-stop");
+    if (stop) stop.addEventListener("click", function () {
+      stopFocusTimer();
+      var clock = $("#focus-clock");
+      if (clock) clock.textContent = "25:00";
+    });
+  }
+  function loadMyDay() {
+    var slot = document.getElementById("myday-slot");
+    if (!slot || !state.profile) return;
+    var uid = state.profile.id;
+    Promise.all([
+      API.myApplications(uid), API.myExams(uid), API.mySessions(uid),
+      API.mySemesterPlans(uid), API.myCheckins(uid)
+    ]).then(function (res) {
+      if (!document.body.contains(slot)) return;
+      var sessions = res[2].data || [];
+      var day = L.myDay(state.profile, {
+        apps: res[0].data || [], exams: res[1].data || [], sessions: sessions,
+        semesterPlan: (res[3].data && res[3].data[0]) || {},
+        pendingRequests: sessions.filter(function (s) {
+          return s.tutor_id === uid && s.status === "requested"; }).length,
+        goals: localGet(goalsKey(), []),
+        streak: L.studyStreak(res[4].data || [])
+      });
+      slot.innerHTML = myDayHtml(day);
+      wireMyDay();
+    }).catch(function () {
+      slot.innerHTML = '<section class="section"><div class="banner banner--info">' +
+        'My Day could not load your data just now — your dashboard still has everything. ' +
+        '<a href="#/dashboard">Open dashboard</a></div></section>';
+    });
+  }
+  /* Door pages: Learn / Circle / Explore — persona-aware contents. */
+  function vDoor(doorId) {
+    var door = L.DOORS.filter(function (d) { return d.id === doorId; })[0];
+    var items = L.doorItems(state.profile, doorId);
+    view.innerHTML = '<div class="page">' +
+      pageHead(door.label, door.tagline,
+        "Everything under " + door.label + ", shaped for you as a " +
+        L.personaLabel(state.profile).toLowerCase() + ".") +
+      askBarHtml() +
+      (doorId === "circle"
+        ? '<section class="card senior-card"><h2 class="card-title">' +
+          icon("lightbulb", 20) + ' Ask a Senior</h2>' +
+          '<p class="muted">Stuck on a course, a college choice, or what to do next? ' +
+          'Seniors and mentors in your circle already walked this path. ' +
+          'Contact starts with a request — never open stranger messaging, ' +
+          'and minors stay protected by guardian-consent rules.</p>' +
+          '<div class="row"><a class="btn btn--primary" href="#/tutors">Find a mentor</a>' +
+          '<a class="btn btn--soft" href="#/help">Ask on the help board</a></div></section>'
+        : "") +
+      '<div class="doors">' + items.map(function (item) {
+        return '<a class="door" href="#/' + item.route + '">' +
+          '<span class="door-icon" aria-hidden="true">' + icon(item.icon, 22) +
+          '</span><strong>' + esc(item.title) + '</strong>' +
+          '<span class="small muted">' + esc(item.body) + '</span></a>';
+      }).join("") + '</div>' +
+      (doorId === "learn"
+        ? '<section class="section"><div class="banner banner--info">' +
+          '<strong>Study With Me:</strong> see who is studying your subject right now ' +
+          'in a study room for your course and exam date. ' +
+          '<a href="#/rooms">Open study rooms</a></div></section>' : "") +
+      '</div>';
+    wireAskBar();
+  }
+
   function vHome() {
     var colleges = (DATA.colleges && DATA.colleges.colleges) || [];
     view.innerHTML =
@@ -305,6 +502,8 @@
       '</strong> invited you to ClassCircle' +
       (state.invite.school ? " at " + esc(state.invite.school) : "") +
       '. <a href="#/signup">Join free</a> and find your circle.</div>' : "") +
+    (state.profile ? '<div id="myday-slot"><section class="section">' +
+      '<p class="small muted">Loading My Day…</p></section></div>' : "") +
     /* ---- hero v2 with CSS product-preview illustration ---- */
     '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
       '<span class="hero-badge">Free for students · No ads</span>' +
@@ -493,6 +692,7 @@
       ? '<a class="btn btn--primary btn--lg btn--glow" href="#/dashboard">Go to my dashboard</a>'
       : '<a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free — 2 minutes</a>') +
     "</section></div>";
+    loadMyDay();
   }
 
   /* ---------- guided tour with the living demo community (v1.13) ---------- */
@@ -5585,6 +5785,9 @@
     rooms: ["Study rooms", "Same course, same exam date — small member-only rooms with a countdown and a simple plan."],
     ai: ["Circle AI", "Advisor, essay coach and study coach with integrity guardrails."],
     earn: ["Earn as a tutor", "Teach what you aced and keep 90% — 95% on Pro."],
+    learn: ["Learn", "AI Study Buddy, semester, exams, past questions, tutors — everything for your studies."],
+    explore: ["Explore", "Colleges, applications, majors, careers and the marketplace."],
+    mycircle: ["Your circle", "Buddies, circles, study rooms and Ask a Senior."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -5636,7 +5839,7 @@
         '<button type="button" data-bill="monthly"' + (!yearly ? ' class="active"' : "") + '>Monthly</button>' +
         '<button type="button" data-bill="yearly"' + (yearly ? ' class="active"' : "") + '>Yearly · save 35%</button></div>' +
         '</div></section>' +
-        '<section class="grid grid--2 pricing-grid">' +
+        '<section class="grid grid--3 pricing-grid">' +
         '<article class="card pricing-card"><h2 class="card-title">Free</h2>' +
         '<div class="price">$0<span class="price-note"> forever</span></div>' +
         '<ul class="checklist">' +
@@ -5668,7 +5871,23 @@
         '<li>Pro profile badge + priority support</li></ul>' +
         '<div id="pro-waitlist"></div>' +
         '<p class="small muted">Payments launch soon — no checkout today and no card taken. ' +
-        'Join the founding list to lock the founding offer.</p></article></section>' +
+        'Join the founding list to lock the founding offer.</p></article>' +
+        /* Pro Plus: designed tier from the vision blueprint, honest
+           future state — not available, no checkout, no fake gate. */
+        '<article class="card pricing-card pricing-card--plus">' +
+        '<span class="badge">Coming later</span>' +
+        '<h2 class="card-title">Pro Plus</h2>' +
+        '<div class="price">$14.99<span class="price-note">/month · planned</span></div>' +
+        '<ul class="checklist">' +
+        '<li>Everything in Pro, plus the highest AI allowance</li>' +
+        '<li>Personalized AI advisor across subjects and deadlines</li>' +
+        '<li>Advanced admission + scholarship planning</li>' +
+        '<li>AI interview simulations + career roadmaps</li>' +
+        '<li>Advanced document &amp; knowledge library</li>' +
+        '<li>Premium mentor discovery + expert sessions where available</li></ul>' +
+        '<p class="small muted"><strong>Not available yet.</strong> Pro Plus ships only ' +
+        'when its features are real and payments are live. Founding Pro members hear first. ' +
+        'Safety and belonging stay free on every tier.</p></article></section>' +
         '<section class="card"><h2 class="card-title">Free vs Pro — every feature, plainly</h2>' +
         '<p class="small muted">Free = belong + basics. Pro = depth and power. ' +
         'If a feature carries a Pro badge anywhere in the app, it is in this table ' +
@@ -6475,6 +6694,8 @@
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
     exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
+    learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
+    mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,
     circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp,
     profile: vProfile, ai: vAI,
@@ -6483,6 +6704,7 @@
   };
   function route() {
     stopPracticeTimer();
+    stopFocusTimer();
     var hash = location.hash.replace(/^#\/?/, "");
     var parts = hash.split("?");
     var name = parts[0].split("/")[0];
@@ -6506,13 +6728,29 @@
     }
     $all("[data-route]").forEach(function (a) {
       a.classList.toggle("active", a.dataset.route === name ||
-        (name === "" && a.dataset.route === "home"));
+        (name === "" && a.dataset.route === "home") ||
+        a.dataset.door === L.doorForRoute(name || "home"));
     });
     var fn = ROUTES[name] || vHome;
     window.scrollTo(0, 0);
     if (!state.session && !PUBLIC_ROUTES[name]) { vGate(name, params); return; }
     if (personaGate(name)) return;
     fn(params);
+    if (params.q) {
+      /* Ask Class Circle landed here with a search: prefill the
+         page search box once it renders (async pages included). */
+      var tries = 0;
+      (function prefill() {
+        var input = document.querySelector(
+          '#view input[type="search"], #view input[placeholder*="Search"], #view input[placeholder*="search"]');
+        if (input) {
+          input.value = params.q;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          return;
+        }
+        if (++tries < 12) setTimeout(prefill, 250);
+      })();
+    }
   }
   function loadProfile() {
     if (!state.session) { state.profile = null; return Promise.resolve(); }
