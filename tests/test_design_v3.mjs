@@ -60,6 +60,6 @@ test("primary buttons: gradient light, cyan neon dark", () => {
     "theme-color is brand violet");
 });
 
-test("v1.2.0 markers", () => {
-  assert.ok(index.includes("v1.2.0"), "footer version v1.2.0");
+test("version markers", () => {
+  assert.match(index, /ClassCircle<\/strong> v\d+\.\d+\.\d+/, "footer version");
 });

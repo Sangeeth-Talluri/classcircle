@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.1 — 2026-12-10
+
+Cache + mobile overflow fix. Owner's phone showed the old
+cream/plum theme after v1.2.0: unversioned CSS/JS refs were
+cached `max-age=3600, stale-while-revalidate=86400`, so stale
+assets could serve for a day. All asset refs in index.html now
+carry `?v=<version>` (test-enforced against the footer version,
+bump every release); vercel.json: HTML (`/` + `/index.html`)
+`no-cache, must-revalidate`, versioned `/assets/*` immutable
+1-year, `/data/*` revalidate. Mobile: hero/final CTA buttons
+stack full-width ≤640px with wrapping text (nowrap text in a
+shared flex row clipped at 360-430px); trust items/badge wrap,
+bottom-nav items shrink, feedback FAB capped to viewport.
+90 tests green (64 Node + 26 Python).
+
 ## 1.2.0 — 2026-12-10
 
 Design theme v3 (specs/design-theme-v3-genz.md): owner rejected the

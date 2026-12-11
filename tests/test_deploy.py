@@ -178,3 +178,33 @@ class TestSecretHygiene(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCacheBustingAndMobileOverflow(unittest.TestCase):
+    """Regression (v1.2.1): stale cached CSS showed the old theme after
+    v1.2.0 shipped; hero button text clipped on phones."""
+
+    def setUp(self):
+        self.html = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.css = (ROOT / "assets/css/app.css").read_text(encoding="utf-8")
+        self.cfg = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+
+    def test_asset_refs_carry_current_version(self):
+        version = re.search(r"ClassCircle</strong> v([\d.]+)", self.html).group(1)
+        refs = re.findall(r'(?:href|src)="(assets/[^"]+)"', self.html)
+        self.assertGreaterEqual(len(refs), 6)
+        for ref in refs:
+            self.assertTrue(ref.endswith(f"?v={version}"), ref)
+
+    def test_html_revalidates_versioned_assets_immutable(self):
+        rules = {r["source"]: {h["key"]: h["value"] for h in r["headers"]}
+                 for r in self.cfg["headers"]}
+        for src in ("/", "/index.html"):
+            self.assertIn("no-cache", rules[src]["Cache-Control"], src)
+            self.assertIn("must-revalidate", rules[src]["Cache-Control"], src)
+        self.assertIn("immutable", rules["/assets/(.*)"]["Cache-Control"])
+
+    def test_hero_cta_stacks_on_mobile(self):
+        guard = self.css.split("Mobile overflow guard", 1)[1]
+        self.assertIn(".hero-cta { flex-direction: column", guard)
+        self.assertIn("white-space: normal", guard)

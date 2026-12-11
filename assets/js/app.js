@@ -1,4 +1,4 @@
-/* ClassCircle v1.2.0 — real product app.
+/* ClassCircle v1.2.1 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";

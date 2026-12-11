@@ -673,6 +673,7 @@ button.chip:hover, .chip:hover { border-color: var(--accent-bright); color: var(
 
 /* ---------- Buttons ---------- */
 .btn {
+  max-width: 100%;
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   padding: .72rem 1.4rem; border-radius: var(--radius-pill);
   border: 1.5px solid transparent;
@@ -1224,3 +1225,18 @@ button.chip:hover, .chip:hover { border-color: var(--accent-bright); color: var(
 }
 .feedback-fab{position:fixed;right:1rem;bottom:5.5rem;z-index:60;box-shadow:var(--shadow-lg,0 12px 32px rgba(0,0,0,.18));border-radius:999px}
 @media(min-width:861px){.feedback-fab{bottom:1.25rem}}
+
+/* ---------- Mobile overflow guard (v1.2.1) ---------- */
+/* Hero/final CTAs stack full-width on phones: nowrap button text in a
+   shared flex row clipped ("n free — 2 minu") at 360-430px. */
+@media (max-width: 640px) {
+  .hero-cta { flex-direction: column; align-items: stretch; }
+  .hero-cta .btn, .final-cta .btn {
+    flex: none; width: 100%; min-width: 0;
+    white-space: normal; text-align: center;
+    padding-inline: 1rem;
+  }
+  .trust-item, .hero-badge { white-space: normal; max-width: 100%; }
+  .bottom-nav a { min-width: 0; }
+  .feedback-fab { max-width: calc(100vw - 2rem); }
+}

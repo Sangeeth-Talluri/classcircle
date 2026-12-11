@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-70%20passing-brightgreen.svg" alt="Tests: 70 passing">
+  <img src="https://img.shields.io/badge/tests-90%20passing-brightgreen.svg" alt="Tests: 90 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -80,7 +80,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 ## Tests
 
 ```bash
-python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (23)
+python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (26)
 node --test tests/*.mjs  # logic + backend + product + design (64)
 ```
 
