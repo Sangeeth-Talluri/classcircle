@@ -151,8 +151,8 @@ fit. Milestones are active students, not registrations.
 
 Student foundation: registration/onboarding ✓ · profiles +
 interests ✓ · school/college/course selection ✓ · My Day ✓ ·
-subject + assignment tracker — partial (semester/exams shipped,
-assignment tracker is next in the gap queue).
+subject + assignment tracker ✓ (Academic Hub v1.18: assignments,
+timetable, grades/GPA, attendance, syllabus topics, report).
 
 Daily engagement: AI Study Buddy ✓ (key-gated live) · focus
 timer + goals ✓ · study groups/rooms ✓ · Ask Class Circle ✓ ·

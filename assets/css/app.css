@@ -1757,3 +1757,41 @@ button.door { font: inherit; color: inherit; background: var(--surface); cursor:
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* Academic Hub (v1.18) */
+.academic-stats { margin: 1rem 0; }
+.stat-num--danger { color: var(--danger); }
+.academic-tabs { flex-wrap: wrap; margin: 1rem 0 1.25rem; }
+.academic-tabs a {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .5rem .9rem; border-radius: var(--radius-pill);
+  color: var(--muted); font-weight: 700; text-decoration: none;
+}
+.academic-tabs a:hover { color: var(--ink); }
+.academic-tabs a.active { background: var(--accent-soft); color: var(--accent); }
+.academic-row { margin-bottom: .75rem; }
+.academic-actions { margin-top: .6rem; }
+.academic-subtasks { margin: .6rem 0; display: flex; flex-direction: column; gap: .25rem; }
+.due--overdue { color: var(--danger); font-weight: 800; }
+.select--sm { padding: .35rem .6rem; font-size: var(--text-sm); width: auto; }
+.textarea--sm { min-height: 72px; }
+.academic-big { font-size: var(--text-3xl); font-weight: 800; margin: .3rem 0; }
+.academic-forecast { font-weight: 700; margin-top: .8rem; }
+.academic-bar-row {
+  display: grid; grid-template-columns: minmax(90px, 1fr) 2fr auto;
+  align-items: center; gap: .8rem; padding: .45rem 0;
+}
+.academic-chart {
+  display: flex; align-items: flex-end; gap: .5rem;
+  height: 150px; padding-top: 1rem;
+}
+.academic-chart-col {
+  flex: 1; height: 100%; display: flex; flex-direction: column;
+  justify-content: flex-end; align-items: center; gap: .3rem; min-width: 0;
+}
+.academic-chart-bar {
+  width: 100%; max-width: 34px; border-radius: 6px 6px 0 0;
+  background: var(--grad-brand); min-height: 4px;
+}
+.academic-chart-label { font-size: var(--text-xs); color: var(--muted); font-weight: 700; }
+.timetable-grid { margin-top: 1rem; }

@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-254%20passing-brightgreen.svg" alt="Tests: 254 passing">
+  <img src="https://img.shields.io/badge/tests-268%20passing-brightgreen.svg" alt="Tests: 268 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -49,6 +49,14 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   study-focused starters, flagged messages held for review,
   report/block, study-session planning, shared goals, kudos and
   streak check-ins. Not dating, not open social chat.
+- **Academic Hub** (v1.18, `#/academic`) — pillar 1 complete:
+  assignment/homework tracker with overdue grouping, group projects
+  with milestones, weekly timetable, grade/GPA tracker with a
+  what-do-I-need forecast, attendance with shortage warnings,
+  syllabus topic confidence, and a progress report. Persona-aware
+  labels (high-school homework = college assignments, one system);
+  records are private to each student and never paywalled. My Day
+  shows today's classes, overdue and due work from the same rows.
 - **Growth engine** (v1.17, docs/STRATEGY.md) — Invite Your Class
   (one link per community, `#/class/<code>`), referral attribution
   with activation-based circle points (non-cash), Campus
@@ -120,7 +128,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (215)
+node --test tests/*.mjs  # logic + backend + product + design (239)
 ```
 
 ## Data products

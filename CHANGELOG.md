@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.18.0 — 2026-12-11
+
+Academic Hub complete (pillar 1, docs/VISION.md: partial →
+shipped; 3 shipped · 8 partial · 1 missing). One persona-aware
+system at `#/academic` (Learn door + sidebar): high-school
+homework and college assignments are the same rows with different
+labels (subject/course, teacher/instructor).
+
+Shipped: **Assignment tracker** — CRUD with subject, title, due
+date/time, status (not started / in progress / submitted /
+graded), priority, notes; overdue / due today / this week / later
+/ done grouping. **Projects** — group work on the same system
+(kind=project) with milestone checklists and member names as plain
+text (no contact surface). **Timetable** — weekly class schedule
+CRUD with a today view. **Grades & GPA** — per-course grades
+(percent, points, or letter), credit-weighted 4.0 GPA,
+points-weighted course standing, a what-do-I-need forecast
+(reachable / secured / out of reach, honestly), grade trend.
+**Attendance** — present/absent/late per course per day, percent
+(late counts as attended), shortage warning under 75% with the
+number of attended classes needed to recover. **Syllabus topics**
+— confidence (not started / learning / confident) with progress
+per subject. **Progress report** — completion rate, GPA,
+attendance, topic confidence, streak, SVG grade-trend chart and
+per-course bars; several signals, never one score for a student.
+**My Day** now shows today's classes, overdue and due-today work
+and the next exam from real rows. Ask Class Circle routes
+homework/GPA/timetable questions to the Hub.
+
+Migration 18 applied live (201): academic_assignments,
+academic_classes, academic_grades, academic_attendance,
+academic_topics — owner-only RLS, no anon grant, column grants
+(profile_id insert-only), indexes per screen, bounded lists
+(≤200). Own records are never paywalled (feature matrix), never
+ranked or compared, and never feed ads/matching. Demo seed
+(`tools/seed-academic-demo.sql`, relative dates, re-runnable):
+Jordan (college) and Maya (high school) academic records through
+the real tables. Hand-built; 268 tests green (239 Node + 29
+Python).
+
 ## 1.17.0 — 2026-12-11
 
 Growth engine slice (owner strategy: a business, not just an app —

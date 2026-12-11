@@ -1001,6 +1001,78 @@
         { include_demo: !!includeDemo }));
     },
 
+    /* ---- v1.18 Academic Hub: owner-only academic records ----
+       Bounded lists (docs/SCALE.md rule 1); RLS keeps every row
+       private to its owner — no public read path exists. */
+    academicList: function (table, uid, orderCol, ascending) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from(table).select("*").eq("profile_id", uid)
+        .order(orderCol, { ascending: ascending !== false }).limit(200));
+    },
+    academicSave: function (table, row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row,
+          { updated_at: new Date().toISOString() });
+        delete patch.id; delete patch.profile_id; delete patch.created_at;
+        return wrap(client.from(table).update(patch).eq("id", row.id)
+          .select().single());
+      }
+      return wrap(client.from(table).insert(row).select().single());
+    },
+    academicDelete: function (table, id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from(table).delete().eq("id", id));
+    },
+    myAssignments: function (uid) {
+      return api.academicList("academic_assignments", uid, "due_at", true);
+    },
+    saveAssignment: function (row) {
+      return api.academicSave("academic_assignments", row);
+    },
+    deleteAssignment: function (id) {
+      return api.academicDelete("academic_assignments", id);
+    },
+    myClasses: function (uid) {
+      return api.academicList("academic_classes", uid, "day_of_week", true);
+    },
+    saveClassSlot: function (row) {
+      return api.academicSave("academic_classes", row);
+    },
+    deleteClassSlot: function (id) {
+      return api.academicDelete("academic_classes", id);
+    },
+    myGrades: function (uid) {
+      return api.academicList("academic_grades", uid, "graded_on", false);
+    },
+    saveGrade: function (row) {
+      return api.academicSave("academic_grades", row);
+    },
+    deleteGrade: function (id) {
+      return api.academicDelete("academic_grades", id);
+    },
+    myAttendance: function (uid) {
+      return api.academicList("academic_attendance", uid, "day", false);
+    },
+    saveAttendance: function (row) {
+      if (!client) return Promise.resolve(off());
+      /* One mark per course per day: re-marking updates it. */
+      return wrap(client.from("academic_attendance").upsert(row,
+        { onConflict: "profile_id,course,day" }).select().single());
+    },
+    deleteAttendance: function (id) {
+      return api.academicDelete("academic_attendance", id);
+    },
+    myTopics: function (uid) {
+      return api.academicList("academic_topics", uid, "created_at", true);
+    },
+    saveTopic: function (row) {
+      return api.academicSave("academic_topics", row);
+    },
+    deleteTopic: function (id) {
+      return api.academicDelete("academic_topics", id);
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

@@ -1,4 +1,4 @@
-// v1.17.0 growth engine: strategy doc, Invite Your Class,
+// v1.18.0 growth engine: strategy doc, Invite Your Class,
 // referral attribution + activation points, ambassadors,
 // founder metrics, SEO guides. Ads policy is a hard rule.
 import { test } from "node:test";
@@ -16,12 +16,12 @@ const strategy = read("docs/STRATEGY.md");
 const migration = read(
   "supabase/migrations/20261211000017_growth_engine.sql");
 
-test("version 1.17.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.17.0">'));
+test("version 1.18.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.18.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.17.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.18.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.17.0"));
+  assert.ok(app.includes("v1.18.0"));
 });
 
 test("points reward activation only, never raw signups or cash", () => {

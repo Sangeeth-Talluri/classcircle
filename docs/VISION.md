@@ -26,7 +26,7 @@ subject, right now), **Ask a Senior**, **Future Tracker**,
 **Circle Challenges**, and a personal progress scorecard that never
 reduces a student's worth to one number.
 
-## The 12 pillars — honest current state (v1.16.0)
+## The 12 pillars — honest current state (v1.18.0)
 
 Status key: **shipped** = real, usable, data-backed · **partial** =
 core shipped, named gaps remain · **missing** = not built yet.
@@ -35,7 +35,7 @@ this table mirrors it. A pillar is never called shipped for a stub.
 
 | # | Pillar | Status | Shipped | Missing |
 |---|---|---|---|---|
-| 1 | Academic Hub | partial | Semester planner + Autopilot syllabus parser, exam planner, course catalog, document vault | Assignment/homework tracker, timetable, grade + attendance tracker, syllabus topic progress |
+| 1 | Academic Hub | shipped | Assignment/homework/project tracker, timetable, grade/GPA + forecast, attendance, syllabus topics, progress report (v1.18), semester planner, exam planner, course catalog, document vault | Transcript/LMS import, smart reminders |
 | 2 | AI Study Buddy | partial | Circle AI advisor / essay coach / study coach / deadline plan, past-question practice | Quiz/flashcard generator, document tutor, lecture summarizer, voice learning, weak-topic detection |
 | 3 | Focus & Productivity | partial | Study streaks/check-ins, circle challenges, daily goals + Pomodoro focus timer in My Day (v1.16) | Habit tracker, smart reminders, distraction journal, burnout warning, focus analytics |
 | 4 | People & Community | shipped | Circles + feed, study buddies + healthy chat, study rooms, help board, kudos | Campus events, subject communities at scale, group messaging |
@@ -49,6 +49,8 @@ this table mirrors it. A pillar is never called shipped for a stub.
 | 12 | Wellbeing & Support | missing | Help board, kudos, AI self-harm safe completion with crisis lines | Mood check-in, journaling, sleep/balance tracking, campus counseling directory |
 
 Score at adoption: **2 shipped · 9 partial · 1 missing.**
+At v1.18.0 (Academic Hub complete): **3 shipped · 8 partial ·
+1 missing.**
 AI is the intelligence layer across all twelve, not a 13th feature:
 advisor, academic planner, subject tutor, college/career advisor,
 scholarship finder, exam/writing/focus coach, resource finder,
@@ -130,8 +132,8 @@ queue, they do not block it.
 - **Phase 1 — student essentials (largely shipped):** accounts +
   personalized profiles, My Day, semester/exam planning, AI Study
   Buddy, focus timer + goals, circles/buddies/rooms, college +
-  course discovery, Free/Pro infrastructure. Remaining: assignment
-  tracker, timetable.
+  course discovery, Free/Pro infrastructure, assignment tracker +
+  timetable + grades/attendance/topics (v1.18).
 - **Phase 2 — ecosystem:** tutor booking + verification, advanced
   AI (quiz/flashcards, document tutor), books/resources library,
   scholarships, GPA/grade tracker, Pro Plus when real.
@@ -142,11 +144,12 @@ queue, they do not block it.
   advanced AI personalization, international college database,
   employer partnerships, expanded marketplace (rentals, housing).
 
-Ranked gap queue for the train (next first): assignment/homework
-tracker → scholarship search → grade/GPA tracker → AI quiz/flashcard
-generator → wellbeing check-ins + support directory → resume builder
-→ internship tracker → tutor verification flow → timetable →
-document tutor → alumni mentor role → books library (ISBN/OER).
+Ranked gap queue for the train (next first): scholarship search →
+AI quiz/flashcard generator → wellbeing check-ins + support
+directory → resume builder → internship tracker → tutor
+verification flow → document tutor → alumni mentor role → books
+library (ISBN/OER). (Assignment tracker, grade/GPA and timetable
+shipped v1.18.)
 
 ## Metrics that matter
 

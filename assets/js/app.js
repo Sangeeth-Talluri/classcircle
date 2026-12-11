@@ -1,4 +1,4 @@
-/* ClassCircle v1.17.0 — real product app.
+/* ClassCircle v1.18.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -95,7 +95,9 @@
     "clipboard-list": '<rect x="5.5" y="4.5" width="13" height="17" rx="2"/><path d="M9.5 4.5a2.5 2.5 0 0 1 5 0M9 11h6M9 15h4"/>',
     "flag": '<path d="M5 21.5v-17"/><path d="M5 4.5c4-2 7 2 11 0v9c-4 2-7-2-11 0"/>',
     "alert-circle": '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/>',
-    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/>'
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/>',
+    "bar-chart": '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+    "trending-up": '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>'
   };
   function icon(name, size, cls) {
     var s = size || 18;
@@ -355,6 +357,20 @@
       }).join("") : '<p class="muted">Nothing urgent in the next two weeks. ' +
         'A calm day is a good day to get ahead.</p>') + '</section>' +
       '<section class="widget"><h3 class="widget-title">' +
+      icon("calendar", 18) + ' Today in class</h3>' +
+      ((day.todayClasses || []).length ? day.todayClasses.map(function (c) {
+        return '<div class="list-item"><span class="icon-line">' +
+          icon("clock", 16) + '<strong>' + esc(c.course) + '</strong></span>' +
+          '<span class="small muted">' + esc(fmtTime(c.start_time)) + '–' +
+          esc(fmtTime(c.end_time)) +
+          (c.location ? ' · ' + esc(c.location) : '') + '</span></div>';
+      }).join("") : '<p class="muted">No classes on your timetable today.</p>') +
+      '<p class="small">' +
+      (day.overdueCount ? '<strong class="due--overdue">' + day.overdueCount +
+        ' overdue</strong> · ' : '') +
+      (day.dueTodayCount || 0) + ' due today · ' +
+      '<a href="#/academic">Open Academic Hub</a></p></section>' +
+      '<section class="widget"><h3 class="widget-title">' +
       icon("target", 18) + ' Today\'s goals</h3><div id="myday-goals"></div>' +
       '<form id="goal-form" class="row"><label class="sr-only" for="goal-input">Add a goal for today</label>' +
       '<input class="input" id="goal-input" maxlength="120" placeholder="One small win for today…">' +
@@ -440,7 +456,8 @@
     var uid = state.profile.id;
     Promise.all([
       API.myApplications(uid), API.myExams(uid), API.mySessions(uid),
-      API.mySemesterPlans(uid), API.myCheckins(uid)
+      API.mySemesterPlans(uid), API.myCheckins(uid),
+      API.myAssignments(uid), API.myClasses(uid)
     ]).then(function (res) {
       if (!document.body.contains(slot)) return;
       var sessions = res[2].data || [];
@@ -450,6 +467,7 @@
         pendingRequests: sessions.filter(function (s) {
           return s.tutor_id === uid && s.status === "requested"; }).length,
         goals: localGet(goalsKey(), []),
+        assignments: res[5].data || [], classes: res[6].data || [],
         streak: L.studyStreak(res[4].data || [])
       });
       slot.innerHTML = myDayHtml(day);
@@ -6186,6 +6204,878 @@
   }
 
   /* ---------- pricing & signup wall (v1.7 freemium) ---------- */
+  /* ---------- Academic Hub (v1.18, pillar 1) ----------
+     Assignments/homework/projects, timetable, grades/GPA,
+     attendance, syllabus topics, progress report. Real rows from
+     academic_* tables (owner-only); persona labels only — a high
+     schooler's homework and a college student's assignments are
+     the same system. Own records are never paywalled. */
+  var ACADEMIC_TABS = [
+    { id: "work", icon: "clipboard-list" },
+    { id: "projects", icon: "users", label: "Projects" },
+    { id: "timetable", icon: "calendar" },
+    { id: "grades", icon: "bar-chart" },
+    { id: "attendance", icon: "check-circle", label: "Attendance" },
+    { id: "topics", icon: "book-open", label: "Syllabus" },
+    { id: "report", icon: "trending-up", label: "Report" }
+  ];
+  function fmtDue(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    return d.toLocaleDateString(undefined,
+      { weekday: "short", month: "short", day: "numeric" }) + " · " +
+      d.toLocaleTimeString(undefined,
+        { hour: "numeric", minute: "2-digit" });
+  }
+  function fmtTime(t) {
+    var parts = String(t || "").split(":");
+    if (parts.length < 2) return String(t || "");
+    var h = Number(parts[0]), m = parts[1];
+    var suffix = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    return h + ":" + m + " " + suffix;
+  }
+  function toLocalInput(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" +
+      pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function statusLabel(status) {
+    return { not_started: "Not started", in_progress: "In progress",
+      submitted: "Submitted", graded: "Graded" }[status] || status;
+  }
+  function progressBar(pct, label) {
+    var w = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+    return '<div class="progress" role="img" aria-label="' +
+      esc(label || (w + "%")) + '"><div class="progress-bar" style="--w:' +
+      w + '%"></div></div>';
+  }
+
+  function vAcademic(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Academic Hub", "Your studies, one calm place",
+          "Finish your profile first so your homework, timetable, " +
+          "grades and attendance have a home.") +
+        '<a class="btn btn--primary" href="#/onboarding">Finish profile</a></div>';
+      return;
+    }
+    var labels = L.academicLabels(state.profile);
+    var tab = ACADEMIC_TABS.some(function (t) { return t.id === params.tab; })
+      ? params.tab : "work";
+    view.innerHTML = skeleton(3);
+    var uid = state.profile.id;
+    Promise.all([
+      API.myAssignments(uid), API.myClasses(uid), API.myGrades(uid),
+      API.myAttendance(uid), API.myTopics(uid), API.myExams(uid),
+      API.myCheckins(uid)
+    ]).then(function (res) {
+      var data = {
+        assignments: res[0].data || [], classes: res[1].data || [],
+        grades: res[2].data || [], attendance: res[3].data || [],
+        topics: res[4].data || [], exams: res[5].data || [],
+        streak: L.studyStreak(res[6].data || [])
+      };
+      var failed = res.some(function (r) { return r.error; });
+      renderAcademic(tab, labels, data, failed);
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Academic Hub", "Could not load just now",
+          "Your records are safe — try again in a moment.") +
+        '<a class="btn btn--primary" href="#/academic">Try again</a></div>';
+    });
+  }
+
+  function renderAcademic(tab, labels, data, failed) {
+    var stats = L.assignmentStats(data.assignments);
+    var g = L.gpa(data.grades);
+    var att = L.attendanceSummary(data.attendance);
+    var tabLabel = function (t) {
+      return t.label || (t.id === "work" ? labels.work
+        : t.id === "timetable" ? labels.timetable
+        : t.id === "grades" ? labels.grades : t.id);
+    };
+    var body = { work: academicWorkHtml, projects: academicProjectsHtml,
+      timetable: academicTimetableHtml, grades: academicGradesHtml,
+      attendance: academicAttendanceHtml, topics: academicTopicsHtml,
+      report: academicReportHtml }[tab](labels, data);
+    view.innerHTML = '<div class="page">' +
+      pageHead("Academic Hub · Learn",
+        labels.work + ", " + labels.timetable.toLowerCase() +
+          ", grades — one place",
+        "Your own records, private to you. " +
+          (L.personaOf(state.profile) === "high_school"
+            ? "Homework, classes, grades and topics for school."
+            : "Assignments, classes, GPA and attendance for your courses.") +
+          " Nothing here is ranked, compared or sold.") +
+      (failed ? '<div class="banner banner--warn">' + icon("alert-circle", 16) +
+        ' Some records could not load — what you see may be incomplete.</div>' : "") +
+      '<div class="stat-row academic-stats">' +
+      '<div class="stat"><div class="stat-num">' + stats.open + '</div>' +
+      '<div class="stat-label">Open ' + esc(labels.work.toLowerCase()) + '</div></div>' +
+      '<div class="stat"><div class="stat-num' +
+        (stats.overdue ? ' stat-num--danger' : '') + '">' + stats.overdue + '</div>' +
+      '<div class="stat-label">Overdue</div></div>' +
+      '<div class="stat"><div class="stat-num">' +
+        (g ? g.gpa.toFixed(2) : "—") + '</div>' +
+      '<div class="stat-label">GPA (4.0 scale)</div></div>' +
+      '<div class="stat"><div class="stat-num">' +
+        (att.overallPct == null ? "—" : att.overallPct + "%") + '</div>' +
+      '<div class="stat-label">Attendance</div></div></div>' +
+      '<nav class="segmented academic-tabs" aria-label="Academic Hub sections">' +
+      ACADEMIC_TABS.map(function (t) {
+        return '<a href="#/academic?tab=' + t.id + '"' +
+          (t.id === tab ? ' class="active" aria-current="page"' : "") + '>' +
+          icon(t.icon, 15) + "<span>" + esc(tabLabel(t)) + "</span></a>";
+      }).join("") + "</nav>" +
+      body + "</div>";
+    wireAcademic(tab, labels, data);
+  }
+
+  function subjectOptions(data) {
+    var seen = {};
+    (state.profile.subjects || []).forEach(function (s) { seen[s] = 1; });
+    data.assignments.forEach(function (a) { seen[a.subject] = 1; });
+    data.classes.forEach(function (c) { seen[c.course] = 1; });
+    data.grades.forEach(function (gr) { seen[gr.course] = 1; });
+    return Object.keys(seen).sort();
+  }
+  function datalist(id, values) {
+    return '<datalist id="' + id + '">' + values.map(function (v) {
+      return '<option value="' + esc(v) + '">';
+    }).join("") + "</datalist>";
+  }
+  function assignmentRow(a, labels) {
+    var prog = L.subtaskProgress(a.subtasks);
+    var overdue = !L.assignmentDone(a) && Date.parse(a.due_at) < Date.now();
+    return '<article class="card academic-row" data-assignment="' + a.id + '">' +
+      '<div class="row row--between"><div><strong>' + esc(a.title) + "</strong>" +
+      ' <span class="badge">' + esc(a.subject) + "</span>" +
+      (a.kind === "project" ? ' <span class="badge badge--pending">Project</span>' : "") +
+      (a.priority === "high" ? ' <span class="badge badge--sample">High priority</span>' : "") +
+      '</div><span class="small ' + (overdue ? "due--overdue" : "muted") + '">' +
+      icon("clock", 14) + " " + (overdue ? "Overdue · " : "Due ") +
+      esc(fmtDue(a.due_at)) + "</span></div>" +
+      (a.group_members ? '<p class="small muted">' + icon("users", 14) +
+        " With " + esc(a.group_members) + "</p>" : "") +
+      (a.notes ? '<p class="small muted">' + esc(a.notes) + "</p>" : "") +
+      (prog.total ? '<div class="academic-subtasks">' +
+        L.normalizeSubtasks(a.subtasks).map(function (s, i) {
+          return '<label class="check-row"><input type="checkbox" data-subtask="' +
+            i + '"' + (s.done ? " checked" : "") + '> <span' +
+            (s.done ? ' class="goal-done"' : "") + ">" + esc(s.label) +
+            "</span></label>";
+        }).join("") +
+        '<p class="small muted">' + prog.done + " of " + prog.total +
+        " milestones done</p>" + progressBar(prog.pct) + "</div>" : "") +
+      '<div class="row academic-actions">' +
+      '<label class="small muted">Status <select class="select select--sm" data-status>' +
+      L.ACADEMIC_STATUSES.map(function (s) {
+        return '<option value="' + s + '"' +
+          (a.status === s ? " selected" : "") + ">" + statusLabel(s) + "</option>";
+      }).join("") + "</select></label>" +
+      '<button class="btn btn--soft btn--sm" type="button" data-edit>Edit</button>' +
+      '<button class="btn btn--ghost btn--sm" type="button" data-delete>Delete</button>' +
+      "</div></article>";
+  }
+  function assignmentFormHtml(labels, data, kind) {
+    var isProject = kind === "project";
+    return '<form class="card form-card" id="assignment-form">' +
+      '<h3 class="card-title">' + icon(isProject ? "users" : "clipboard-list", 20) +
+      ' <span id="assignment-form-title">Add ' +
+      (isProject ? "a project" : labels.workSingular) + "</span></h3>" +
+      '<input type="hidden" id="a-id">' +
+      '<div class="grid grid--3">' +
+      '<div class="field"><label class="label" for="a-subject">' + labels.subject +
+      '</label><input class="input" id="a-subject" required maxlength="80" list="subject-list" placeholder="' +
+      (labels.subject === "Subject" ? "Mathematics" : "CS 1301") + '"></div>' +
+      '<div class="field"><label class="label" for="a-title">Title</label>' +
+      '<input class="input" id="a-title" required maxlength="160" placeholder="' +
+      (isProject ? "Group presentation" : "Problem set 4") + '"></div>' +
+      '<div class="field"><label class="label" for="a-due">Due</label>' +
+      '<input class="input" id="a-due" type="datetime-local" required></div>' +
+      (isProject ? "" :
+      '<div class="field"><label class="label" for="a-kind">Type</label>' +
+      '<select class="select" id="a-kind">' +
+      '<option value="homework">Homework</option>' +
+      '<option value="assignment">Assignment</option>' +
+      '<option value="project">Project</option></select></div>') +
+      '<div class="field"><label class="label" for="a-priority">Priority</label>' +
+      '<select class="select" id="a-priority">' +
+      '<option value="low">Low</option><option value="normal" selected>Normal</option>' +
+      '<option value="high">High</option></select></div>' +
+      '<div class="field"><label class="label" for="a-status">Status</label>' +
+      '<select class="select" id="a-status">' +
+      L.ACADEMIC_STATUSES.map(function (s) {
+        return '<option value="' + s + '">' + statusLabel(s) + "</option>";
+      }).join("") + "</select></div>" +
+      (isProject ?
+      '<div class="field"><label class="label" for="a-members">Group members (names)</label>' +
+      '<input class="input" id="a-members" maxlength="300" placeholder="Maya, Jordan, Priya"></div>' +
+      '<div class="field"><label class="label" for="a-subtasks">Milestones (one per line)</label>' +
+      '<textarea class="textarea textarea--sm" id="a-subtasks" placeholder="Research&#10;Draft&#10;Slides&#10;Rehearse"></textarea></div>'
+      : "") +
+      '<div class="field"><label class="label" for="a-notes">Notes</label>' +
+      '<input class="input" id="a-notes" maxlength="1000" placeholder="Chapter, page, what to hand in…"></div>' +
+      '<div class="field"><label class="label">&nbsp;</label>' +
+      '<button class="btn btn--primary btn--block" type="submit" id="a-submit">Save</button></div>' +
+      "</div>" + datalist("subject-list", subjectOptions(data)) + "</form>";
+  }
+  function groupedWorkHtml(items, labels) {
+    var groups = L.groupAssignments(items);
+    var sections = [
+      ["overdue", "Overdue"], ["today", "Due today"],
+      ["week", "This week"], ["later", "Later"], ["done", "Done"]
+    ];
+    var html = sections.map(function (pair) {
+      var list = groups[pair[0]];
+      if (!list.length) return "";
+      return '<section class="section"><div class="section-head"><h2>' +
+        pair[1] + ' <span class="chip-count">' + list.length + "</span></h2></div>" +
+        list.map(function (a) { return assignmentRow(a, labels); }).join("") +
+        "</section>";
+    }).join("");
+    return html || emptyState("Nothing here yet",
+      "Add your first item above — due dates, priority and status " +
+      "keep the week calm and visible.");
+  }
+  function academicWorkHtml(labels, data) {
+    var items = data.assignments.filter(function (a) {
+      return a.kind !== "project";
+    });
+    return assignmentFormHtml(labels, data, "work") +
+      groupedWorkHtml(items, labels);
+  }
+  function academicProjectsHtml(labels, data) {
+    var items = data.assignments.filter(function (a) {
+      return a.kind === "project";
+    });
+    return '<p class="muted">Group projects with milestones and deadlines. ' +
+      "Member names are just text you type — no contact details, no " +
+      "messaging is created.</p>" +
+      assignmentFormHtml(labels, data, "project") +
+      groupedWorkHtml(items, labels);
+  }
+
+  function academicTimetableHtml(labels, data) {
+    var today = L.classesToday(data.classes);
+    var week = L.timetableByDay(data.classes);
+    function slotRow(c) {
+      return '<div class="list-item" data-class="' + c.id + '">' +
+        '<span class="icon-line">' + icon("clock", 15) + "<strong>" +
+        esc(fmtTime(c.start_time)) + "–" + esc(fmtTime(c.end_time)) +
+        "</strong> " + esc(c.course) + "</span>" +
+        '<span class="small muted">' +
+        esc([c.location, c.instructor].filter(Boolean).join(" · ")) + "</span>" +
+        '<span class="row"><button class="btn btn--soft btn--sm" type="button" data-edit-class>Edit</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-delete-class>Delete</button></span></div>';
+    }
+    return '<section class="card"><h3 class="card-title">' + icon("calendar", 20) +
+      " Today (" + L.DAY_NAMES[new Date().getDay()] + ")</h3>" +
+      (today.length ? today.map(slotRow).join("")
+        : '<p class="muted">No classes today. Add your weekly schedule below and ' +
+          "My Day will show each day's classes.</p>") + "</section>" +
+      '<form class="card form-card" id="class-form">' +
+      '<h3 class="card-title">' + icon("school", 20) +
+      ' <span id="class-form-title">Add a class</span></h3>' +
+      '<input type="hidden" id="c-id"><div class="grid grid--3">' +
+      '<div class="field"><label class="label" for="c-course">' + labels.subject +
+      '</label><input class="input" id="c-course" required maxlength="80" list="subject-list"></div>' +
+      '<div class="field"><label class="label" for="c-day">Day</label>' +
+      '<select class="select" id="c-day">' +
+      [1, 2, 3, 4, 5, 6, 0].map(function (d) {
+        return '<option value="' + d + '">' + L.DAY_NAMES[d] + "</option>";
+      }).join("") + "</select></div>" +
+      '<div class="field"><label class="label" for="c-start">Start</label>' +
+      '<input class="input" id="c-start" type="time" required></div>' +
+      '<div class="field"><label class="label" for="c-end">End</label>' +
+      '<input class="input" id="c-end" type="time" required></div>' +
+      '<div class="field"><label class="label" for="c-location">Location</label>' +
+      '<input class="input" id="c-location" maxlength="120" placeholder="Room 204"></div>' +
+      '<div class="field"><label class="label" for="c-instructor">' + labels.teacher +
+      '</label><input class="input" id="c-instructor" maxlength="80"></div>' +
+      '<div class="field"><label class="label">&nbsp;</label>' +
+      '<button class="btn btn--primary btn--block" type="submit">Save class</button></div>' +
+      "</div>" + datalist("subject-list", subjectOptions(data)) + "</form>" +
+      '<div class="grid grid--2 timetable-grid">' +
+      week.filter(function (d) { return d.slots.length; }).map(function (d) {
+        return '<section class="card"><h3 class="card-title">' + d.name +
+          "</h3>" + d.slots.map(slotRow).join("") + "</section>";
+      }).join("") + "</div>";
+  }
+
+  function academicGradesHtml(labels, data) {
+    var g = L.gpa(data.grades);
+    var courses = L.courseGrades(data.grades);
+    var letters = Object.keys(L.GRADE_POINTS);
+    return '<section class="card"><h3 class="card-title">' + icon("bar-chart", 20) +
+      " Your GPA</h3>" +
+      (g ? '<p class="academic-big">' + g.gpa.toFixed(2) +
+        ' <span class="small muted">on a 4.0 scale · ' + g.courses +
+        " course(s) · " + g.credits + " credits</span></p>" +
+        '<p class="small muted">Credit-weighted from the grades below. ' +
+        "Your school may weight differently — this is a clear guide, " +
+        "not an official transcript.</p>"
+        : '<p class="muted">Add grades below and your GPA appears here.</p>') +
+      "</section>" +
+      '<div class="grid grid--2">' + courses.map(function (c) {
+        return '<article class="card"><div class="row row--between">' +
+          "<strong>" + esc(c.course) + "</strong>" +
+          '<span class="badge badge--verified">' +
+          (c.letter || "—") + (c.percent != null ? " · " + c.percent + "%" : "") +
+          "</span></div>" +
+          '<p class="small muted">' + c.credits + " credits" +
+          (c.possible ? " · " + c.earned + " of " + c.possible + " points" : "") +
+          "</p>" + progressBar(c.percent, c.course + " " + c.percent + "%") +
+          c.items.map(function (item) {
+            var p = L.gradePercent(item);
+            return '<div class="list-item" data-grade="' + item.id + '">' +
+              "<span>" + esc(item.title || "Grade") +
+              ' <span class="small muted">' + esc(String(item.graded_on || "")) +
+              "</span></span><span><strong>" +
+              (p == null ? "—" : p + "%") + "</strong> " +
+              '<button class="btn btn--ghost btn--sm" type="button" data-delete-grade>Delete</button></span></div>';
+          }).join("") + "</article>";
+      }).join("") + "</div>" +
+      '<form class="card form-card" id="grade-form">' +
+      '<h3 class="card-title">' + icon("pen-line", 20) + " Add a grade</h3>" +
+      '<div class="grid grid--3">' +
+      '<div class="field"><label class="label" for="g-course">' + labels.subject +
+      '</label><input class="input" id="g-course" required maxlength="80" list="subject-list"></div>' +
+      '<div class="field"><label class="label" for="g-title">What was it?</label>' +
+      '<input class="input" id="g-title" maxlength="120" placeholder="Midterm, Quiz 2, Final…"></div>' +
+      '<div class="field"><label class="label" for="g-date">Date</label>' +
+      '<input class="input" id="g-date" type="date" value="' +
+      new Date().toISOString().slice(0, 10) + '"></div>' +
+      '<div class="field"><label class="label" for="g-percent">Percent</label>' +
+      '<input class="input" id="g-percent" type="number" min="0" max="110" step="0.1" placeholder="88"></div>' +
+      '<div class="field"><label class="label" for="g-earned">Points earned</label>' +
+      '<input class="input" id="g-earned" type="number" min="0" step="0.5" placeholder="44"></div>' +
+      '<div class="field"><label class="label" for="g-possible">Points possible</label>' +
+      '<input class="input" id="g-possible" type="number" min="0" step="0.5" placeholder="50"></div>' +
+      '<div class="field"><label class="label" for="g-letter">Letter (optional)</label>' +
+      '<select class="select" id="g-letter"><option value="">—</option>' +
+      letters.map(function (l) {
+        return '<option value="' + l + '">' + l + "</option>";
+      }).join("") + "</select></div>" +
+      '<div class="field"><label class="label" for="g-credits">Course credits</label>' +
+      '<input class="input" id="g-credits" type="number" min="0.5" max="12" step="0.5" value="3"></div>' +
+      '<div class="field"><label class="label">&nbsp;</label>' +
+      '<button class="btn btn--primary btn--block" type="submit">Save grade</button></div>' +
+      '</div><p class="small muted">Percent, points, or a letter — any one works. ' +
+      "Points make the what-if forecast exact.</p>" +
+      datalist("subject-list", subjectOptions(data)) + "</form>" +
+      '<form class="card form-card" id="forecast-form">' +
+      '<h3 class="card-title">' + icon("target", 20) +
+      " What do I need? (forecast)</h3>" +
+      '<div class="grid grid--4">' +
+      '<div class="field"><label class="label" for="f-earned">Points earned so far</label>' +
+      '<input class="input" id="f-earned" type="number" min="0" step="0.5" required></div>' +
+      '<div class="field"><label class="label" for="f-possible">Points possible so far</label>' +
+      '<input class="input" id="f-possible" type="number" min="0" step="0.5" required></div>' +
+      '<div class="field"><label class="label" for="f-remaining">Points still to come</label>' +
+      '<input class="input" id="f-remaining" type="number" min="0" step="0.5" required></div>' +
+      '<div class="field"><label class="label" for="f-target">Target final percent</label>' +
+      '<input class="input" id="f-target" type="number" min="0" max="110" step="1" value="90" required></div>' +
+      '</div><div class="row"><button class="btn btn--primary" type="submit">Calculate</button>' +
+      (courses.length ? '<span class="small muted">Prefill from a course:</span>' +
+        courses.filter(function (c) { return c.possible > 0; }).map(function (c) {
+          return '<button class="btn btn--soft btn--sm" type="button" data-prefill="' +
+            esc(c.course) + '">' + esc(c.course) + "</button>";
+        }).join("") : "") +
+      '</div><p id="forecast-result" class="academic-forecast" aria-live="polite"></p></form>';
+  }
+
+  function academicAttendanceHtml(labels, data) {
+    var att = L.attendanceSummary(data.attendance);
+    var recent = data.attendance.slice(0, 20);
+    return (att.warnings.length
+      ? '<div class="banner banner--warn">' + icon("alert-circle", 16) +
+        "<span><strong>Attendance below " + L.ATTENDANCE_WARN_PCT +
+        "%:</strong> " + esc(att.warnings.join(", ")) +
+        ". Many schools set a floor near there — check your school's " +
+        "rule, and see below how many attended classes bring you back.</span></div>"
+      : "") +
+      '<div class="grid grid--2">' + att.courses.map(function (c) {
+        return '<article class="card"><div class="row row--between">' +
+          "<strong>" + esc(c.course) + "</strong>" +
+          '<span class="badge ' + (c.warning ? "badge--sample" : "badge--verified") +
+          '">' + c.pct + "%</span></div>" +
+          progressBar(c.pct, c.course + " attendance " + c.pct + "%") +
+          '<p class="small muted">' + c.present + " present · " + c.late +
+          " late · " + c.absent + " absent (" + c.total + " marked)" +
+          (c.warning ? " · attend the next " + c.classesToRecover +
+            " class(es) in a row to reach " + L.ATTENDANCE_WARN_PCT + "%" : "") +
+          "</p></article>";
+      }).join("") + "</div>" +
+      (att.courses.length ? "" : emptyState("No attendance marked yet",
+        "Mark each class day below — your percent and early warning " +
+        "appear here.")) +
+      '<form class="card form-card" id="attendance-form">' +
+      '<h3 class="card-title">' + icon("check-circle", 20) + " Mark attendance</h3>" +
+      '<div class="grid grid--4">' +
+      '<div class="field"><label class="label" for="at-course">' + labels.subject +
+      '</label><input class="input" id="at-course" required maxlength="80" list="subject-list"></div>' +
+      '<div class="field"><label class="label" for="at-day">Day</label>' +
+      '<input class="input" id="at-day" type="date" required value="' +
+      new Date().toISOString().slice(0, 10) + '"></div>' +
+      '<div class="field"><label class="label" for="at-status">Status</label>' +
+      '<select class="select" id="at-status">' +
+      '<option value="present">Present</option><option value="late">Late</option>' +
+      '<option value="absent">Absent</option></select></div>' +
+      '<div class="field"><label class="label">&nbsp;</label>' +
+      '<button class="btn btn--primary btn--block" type="submit">Save mark</button></div>' +
+      '</div><p class="small muted">One mark per ' +
+      labels.subject.toLowerCase() + " per day — saving again updates it. " +
+      "Late counts as attended.</p>" +
+      datalist("subject-list", subjectOptions(data)) + "</form>" +
+      (recent.length ? '<section class="card"><h3 class="card-title">Recent marks</h3>' +
+        recent.map(function (r) {
+          return '<div class="list-item" data-attendance="' + r.id + '">' +
+            "<span><strong>" + esc(r.course) + '</strong> <span class="small muted">' +
+            esc(String(r.day)) + "</span></span>" +
+            '<span><span class="badge">' + esc(r.status) + "</span> " +
+            '<button class="btn btn--ghost btn--sm" type="button" data-delete-attendance>Delete</button></span></div>';
+        }).join("") + "</section>" : "");
+  }
+
+  function academicTopicsHtml(labels, data) {
+    var prog = L.topicProgress(data.topics);
+    var confLabel = { not_started: "Not started", learning: "Learning",
+      confident: "Confident" };
+    return '<p class="muted">Your syllabus, topic by topic. Mark honest ' +
+      "confidence — learning counts half, confident counts full. " +
+      "Weak topics are where a study buddy or tutor helps most.</p>" +
+      '<form class="card form-card" id="topic-form">' +
+      '<h3 class="card-title">' + icon("book-open", 20) + " Add topics</h3>" +
+      '<div class="grid grid--3">' +
+      '<div class="field"><label class="label" for="t-subject">' + labels.subject +
+      '</label><input class="input" id="t-subject" required maxlength="80" list="subject-list"></div>' +
+      '<div class="field"><label class="label" for="t-topics">Topics (one per line)</label>' +
+      '<textarea class="textarea textarea--sm" id="t-topics" required ' +
+      'placeholder="Limits&#10;Derivatives&#10;Integrals"></textarea></div>' +
+      '<div class="field"><label class="label" for="t-confidence">Confidence</label>' +
+      '<select class="select" id="t-confidence">' +
+      L.TOPIC_CONFIDENCE.map(function (c) {
+        return '<option value="' + c + '">' + confLabel[c] + "</option>";
+      }).join("") + "</select>" +
+      '<button class="btn btn--primary btn--block" type="submit">Add topics</button></div>' +
+      "</div>" + datalist("subject-list", subjectOptions(data)) + "</form>" +
+      (prog.subjects.length ? prog.subjects.map(function (s) {
+        return '<section class="card"><div class="row row--between">' +
+          "<strong>" + esc(s.subject) + "</strong>" +
+          '<span class="badge badge--verified">' + s.pct + "%</span></div>" +
+          progressBar(s.pct, s.subject + " topic progress " + s.pct + "%") +
+          '<p class="small muted">' + s.confident + " confident · " +
+          s.learning + " learning · " + s.not_started + " not started</p>" +
+          s.topics.map(function (t) {
+            return '<div class="list-item" data-topic="' + t.id + '">' +
+              "<span>" + esc(t.topic) + "</span>" +
+              '<span class="row"><label class="sr-only" for="conf-' + t.id +
+              '">Confidence for ' + esc(t.topic) + "</label>" +
+              '<select class="select select--sm" id="conf-' + t.id + '" data-confidence>' +
+              L.TOPIC_CONFIDENCE.map(function (c) {
+                return '<option value="' + c + '"' +
+                  (t.confidence === c ? " selected" : "") + ">" +
+                  confLabel[c] + "</option>";
+              }).join("") + "</select>" +
+              '<button class="btn btn--ghost btn--sm" type="button" data-delete-topic>Delete</button></span></div>';
+          }).join("") + "</section>";
+      }).join("") : emptyState("No syllabus topics yet",
+        "Paste your syllabus topics above, one per line, and track " +
+        "confidence as you learn."));
+  }
+
+  function academicReportHtml(labels, data) {
+    var report = L.academicReport({
+      assignments: data.assignments, grades: data.grades,
+      attendance: data.attendance, topics: data.topics,
+      streak: data.streak
+    });
+    var att = L.attendanceSummary(data.attendance);
+    var topics = L.topicProgress(data.topics);
+    var nextExam = data.exams.filter(function (e) {
+      return L.daysUntil(e.exam_date) >= 0;
+    }).sort(function (a, b) {
+      return String(a.exam_date).localeCompare(String(b.exam_date));
+    })[0];
+    function statCard(iconName, value, label) {
+      return '<div class="stat"><div class="stat-num">' + value + "</div>" +
+        '<div class="stat-label">' + icon(iconName, 14) + " " + label + "</div></div>";
+    }
+    var trend = report.trend;
+    var chart = trend.length >= 2
+      ? '<div class="academic-chart" role="img" aria-label="Grade trend: ' +
+        trend.map(function (t) {
+          return t.course + " " + t.percent + "% on " + t.date;
+        }).join("; ") + '">' +
+        trend.map(function (t) {
+          return '<div class="academic-chart-col" title="' +
+            esc(t.course + " · " + t.date + " · " + t.percent + "%") +
+            '"><div class="academic-chart-bar" style="height:' +
+            Math.max(4, Math.min(100, t.percent)) + '%"></div>' +
+            '<span class="academic-chart-label">' + t.percent + "%</span></div>";
+        }).join("") + "</div>" +
+        '<p class="small muted">' +
+        (report.trendDelta == null ? "More grades will show a trend."
+          : report.trendDelta > 0
+            ? "Recent grades average " + report.trendDelta +
+              " points higher than earlier ones. Keep going."
+            : report.trendDelta < 0
+              ? "Recent grades average " + Math.abs(report.trendDelta) +
+                " points lower than earlier ones — a good moment for a " +
+                "study buddy, tutor, or office hours."
+              : "Recent grades match your earlier average.") + "</p>"
+      : '<p class="muted">Add at least two grades to see your trend.</p>';
+    function barRows(rows) {
+      return rows.length ? rows.map(function (r) {
+        return '<div class="academic-bar-row"><span>' + esc(r.name) +
+          "</span>" + progressBar(r.pct, r.name + " " + r.pct + "%") +
+          "<strong>" + (r.pct == null ? "—" : r.pct + "%") + "</strong></div>";
+      }).join("") : '<p class="muted">Nothing recorded yet.</p>';
+    }
+    return '<p class="muted">One honest summary of your term — several ' +
+      "signals, never one number for your worth.</p>" +
+      '<div class="stat-row academic-stats">' +
+      statCard("check-circle",
+        report.completionPct == null ? "—" : report.completionPct + "%",
+        labels.work + " completed") +
+      statCard("bar-chart", report.gpa == null ? "—" : report.gpa.toFixed(2),
+        "GPA (4.0)") +
+      statCard("calendar",
+        report.attendancePct == null ? "—" : report.attendancePct + "%",
+        "Attendance") +
+      statCard("book-open",
+        report.topicPct == null ? "—" : report.topicPct + "%",
+        "Syllabus confidence") +
+      statCard("flame",
+        report.streak && report.streak.current ? report.streak.current : 0,
+        "Day study streak") +
+      "</div>" +
+      '<div class="grid grid--2">' +
+      '<section class="card"><h3 class="card-title">' + icon("trending-up", 20) +
+      " Grade trend</h3>" + chart + "</section>" +
+      '<section class="card"><h3 class="card-title">' + icon("target", 20) +
+      " Right now</h3>" +
+      '<div class="list-item"><span>Open ' + esc(labels.work.toLowerCase()) +
+      "</span><strong>" + report.openWork + "</strong></div>" +
+      '<div class="list-item"><span>Overdue</span><strong>' +
+      report.overdue + "</strong></div>" +
+      '<div class="list-item"><span>Due this week</span><strong>' +
+      report.dueThisWeek + "</strong></div>" +
+      '<div class="list-item"><span>Next exam</span><strong>' +
+      (nextExam ? esc(nextExam.subject) + " · " +
+        L.daysUntil(nextExam.exam_date) + " day(s)" : "None planned") +
+      '</strong></div><div class="row">' +
+      '<a class="btn btn--soft btn--sm" href="#/academic?tab=work">Open ' +
+      esc(labels.work.toLowerCase()) + '</a>' +
+      '<a class="btn btn--soft btn--sm" href="#/exams">Exam planner</a>' +
+      '<a class="btn btn--soft btn--sm" href="#/buddies">Find a study buddy</a>' +
+      "</div></section>" +
+      '<section class="card"><h3 class="card-title">' + icon("check-circle", 20) +
+      " Attendance by " + labels.subject.toLowerCase() + "</h3>" +
+      barRows(att.courses.map(function (c) {
+        return { name: c.course, pct: c.pct };
+      })) + "</section>" +
+      '<section class="card"><h3 class="card-title">' + icon("book-open", 20) +
+      " Syllabus confidence by " + labels.subject.toLowerCase() + "</h3>" +
+      barRows(topics.subjects.map(function (s) {
+        return { name: s.subject, pct: s.pct };
+      })) + "</section></div>";
+  }
+
+  function academicReload(tab) { vAcademic({ tab: tab }); }
+  function academicFail(r) {
+    toast(L.authErrorMessage(r.error), "error");
+  }
+  function wireAcademic(tab, labels, data) {
+    var uid = state.profile.id;
+    /* assignment + project forms/rows */
+    var form = $("#assignment-form");
+    if (form) {
+      var kindFixed = tab === "projects" ? "project" : null;
+      if (!kindFixed && $("#a-kind"))
+        $("#a-kind").value = L.personaOf(state.profile) === "high_school"
+          ? "homework" : "assignment";
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var existingId = $("#a-id").value || null;
+        var existing = data.assignments.filter(function (a) {
+          return a.id === existingId;
+        })[0];
+        var subtaskText = $("#a-subtasks")
+          ? $("#a-subtasks").value.split("\n").map(function (x) {
+              return x.trim(); }).filter(Boolean)
+          : null;
+        var subtasks = subtaskText ? subtaskText.map(function (label) {
+          var prev = existing && L.normalizeSubtasks(existing.subtasks)
+            .filter(function (s) { return s.label === label; })[0];
+          return { label: label, done: !!(prev && prev.done) };
+        }) : (existing ? L.normalizeSubtasks(existing.subtasks) : []);
+        var row = {
+          profile_id: uid,
+          kind: kindFixed || $("#a-kind").value,
+          subject: $("#a-subject").value.trim(),
+          title: $("#a-title").value.trim(),
+          due_at: new Date($("#a-due").value).toISOString(),
+          priority: $("#a-priority").value,
+          status: $("#a-status").value,
+          group_members: $("#a-members")
+            ? $("#a-members").value.trim() || null
+            : (existing ? existing.group_members : null),
+          notes: $("#a-notes").value.trim() || null,
+          subtasks: subtasks
+        };
+        if (existingId) row.id = existingId;
+        var v = L.validateAssignment(row);
+        if (!v.ok) {
+          toast(Object.values(v.errors)[0], "error"); return;
+        }
+        API.saveAssignment(row).then(function (r) {
+          if (r.error) return academicFail(r);
+          toast(existingId ? "Saved." : "Added — one calm list.", "success");
+          academicReload(tab);
+        });
+      });
+    }
+    $all("[data-assignment]").forEach(function (card) {
+      var a = data.assignments.filter(function (x) {
+        return x.id === card.dataset.assignment;
+      })[0];
+      if (!a) return;
+      var statusSel = $("[data-status]", card);
+      if (statusSel) statusSel.addEventListener("change", function () {
+        API.saveAssignment(Object.assign({}, a,
+          { status: statusSel.value })).then(function (r) {
+          if (r.error) return academicFail(r);
+          toast("Status: " + statusLabel(statusSel.value), "success");
+          academicReload(tab);
+        });
+      });
+      $all("[data-subtask]", card).forEach(function (cb) {
+        cb.addEventListener("change", function () {
+          var subs = L.normalizeSubtasks(a.subtasks);
+          subs[Number(cb.dataset.subtask)].done = cb.checked;
+          API.saveAssignment(Object.assign({}, a, { subtasks: subs }))
+            .then(function (r) {
+              if (r.error) return academicFail(r);
+              academicReload(tab);
+            });
+        });
+      });
+      var editBtn = $("[data-edit]", card);
+      if (editBtn) editBtn.addEventListener("click", function () {
+        if (!form) { go("academic?tab=" +
+          (a.kind === "project" ? "projects" : "work")); return; }
+        $("#a-id").value = a.id;
+        $("#a-subject").value = a.subject;
+        $("#a-title").value = a.title;
+        $("#a-due").value = toLocalInput(a.due_at);
+        if ($("#a-kind")) $("#a-kind").value = a.kind;
+        $("#a-priority").value = a.priority;
+        $("#a-status").value = a.status;
+        if ($("#a-members")) $("#a-members").value = a.group_members || "";
+        if ($("#a-subtasks")) $("#a-subtasks").value =
+          L.normalizeSubtasks(a.subtasks).map(function (s) {
+            return s.label; }).join("\n");
+        $("#a-notes").value = a.notes || "";
+        $("#assignment-form-title").textContent = "Edit: " + a.title;
+        form.scrollIntoView({ behavior: "smooth" });
+        $("#a-title").focus();
+      });
+      var delBtn = $("[data-delete]", card);
+      if (delBtn) delBtn.addEventListener("click", function () {
+        API.deleteAssignment(a.id).then(function (r) {
+          if (r.error) return academicFail(r);
+          toast("Deleted.", "success"); academicReload(tab);
+        });
+      });
+    });
+    /* timetable */
+    var classForm = $("#class-form");
+    if (classForm) classForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var row = {
+        profile_id: uid, course: $("#c-course").value.trim(),
+        day_of_week: Number($("#c-day").value),
+        start_time: $("#c-start").value, end_time: $("#c-end").value,
+        location: $("#c-location").value.trim() || null,
+        instructor: $("#c-instructor").value.trim() || null
+      };
+      if ($("#c-id").value) row.id = $("#c-id").value;
+      var v = L.validateClassSlot(row);
+      if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+      API.saveClassSlot(row).then(function (r) {
+        if (r.error) return academicFail(r);
+        toast("Class saved to your timetable.", "success");
+        academicReload("timetable");
+      });
+    });
+    $all("[data-class]").forEach(function (rowEl) {
+      var c = data.classes.filter(function (x) {
+        return x.id === rowEl.dataset.class;
+      })[0];
+      if (!c) return;
+      var editBtn = $("[data-edit-class]", rowEl);
+      if (editBtn) editBtn.addEventListener("click", function () {
+        $("#c-id").value = c.id; $("#c-course").value = c.course;
+        $("#c-day").value = String(c.day_of_week);
+        $("#c-start").value = String(c.start_time).slice(0, 5);
+        $("#c-end").value = String(c.end_time).slice(0, 5);
+        $("#c-location").value = c.location || "";
+        $("#c-instructor").value = c.instructor || "";
+        $("#class-form-title").textContent = "Edit: " + c.course;
+        classForm.scrollIntoView({ behavior: "smooth" });
+      });
+      var delBtn = $("[data-delete-class]", rowEl);
+      if (delBtn) delBtn.addEventListener("click", function () {
+        API.deleteClassSlot(c.id).then(function (r) {
+          if (r.error) return academicFail(r);
+          toast("Class removed.", "success");
+          academicReload("timetable");
+        });
+      });
+    });
+    /* grades + forecast */
+    var gradeForm = $("#grade-form");
+    if (gradeForm) gradeForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      function num(id) {
+        var v = $(id).value;
+        return v === "" ? null : Number(v);
+      }
+      var row = {
+        profile_id: uid, course: $("#g-course").value.trim(),
+        title: $("#g-title").value.trim() || "Grade",
+        percent: num("#g-percent"), points_earned: num("#g-earned"),
+        points_possible: num("#g-possible"),
+        letter: $("#g-letter").value || null,
+        credits: num("#g-credits") || 3,
+        graded_on: $("#g-date").value ||
+          new Date().toISOString().slice(0, 10)
+      };
+      var v = L.validateGrade(row);
+      if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+      API.saveGrade(row).then(function (r) {
+        if (r.error) return academicFail(r);
+        toast("Grade saved.", "success"); academicReload("grades");
+      });
+    });
+    $all("[data-delete-grade]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var id = b.closest("[data-grade]").dataset.grade;
+        API.deleteGrade(id).then(function (r) {
+          if (r.error) return academicFail(r);
+          toast("Grade deleted.", "success"); academicReload("grades");
+        });
+      });
+    });
+    $all("[data-prefill]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var c = L.courseGrades(data.grades).filter(function (x) {
+          return x.course === b.dataset.prefill;
+        })[0];
+        if (!c) return;
+        $("#f-earned").value = c.earned;
+        $("#f-possible").value = c.possible;
+        $("#f-remaining").focus();
+      });
+    });
+    var forecastForm = $("#forecast-form");
+    if (forecastForm) forecastForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var f = L.gradeForecast($("#f-earned").value, $("#f-possible").value,
+        $("#f-remaining").value, $("#f-target").value);
+      var out = $("#forecast-result");
+      if (!f.ok) { out.textContent = f.reason; return; }
+      out.textContent =
+        f.state === "secured"
+          ? "Already secured: even with no more points you finish at or " +
+            "above " + f.targetPercent + "%."
+          : f.state === "out_of_reach"
+            ? "That target needs " + f.neededPercent + "% on the remaining " +
+              "points — mathematically out of reach. A lower target or " +
+              "extra credit is the honest path; talk to your " +
+              labels.teacher.toLowerCase() + " early."
+            : f.state === "missed"
+              ? "Final: " + f.finalPercent + "% — below the " +
+                f.targetPercent + "% target."
+              : "You need " + f.neededPercent + "% on the remaining points " +
+                "to finish at " + f.targetPercent + "%" +
+                (f.currentPercent != null
+                  ? " (you are at " + f.currentPercent + "% so far)." : ".");
+    });
+    /* attendance */
+    var attForm = $("#attendance-form");
+    if (attForm) attForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      API.saveAttendance({
+        profile_id: uid, course: $("#at-course").value.trim(),
+        day: $("#at-day").value, status: $("#at-status").value
+      }).then(function (r) {
+        if (r.error) return academicFail(r);
+        toast("Attendance marked.", "success");
+        academicReload("attendance");
+      });
+    });
+    $all("[data-delete-attendance]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var id = b.closest("[data-attendance]").dataset.attendance;
+        API.deleteAttendance(id).then(function (r) {
+          if (r.error) return academicFail(r);
+          toast("Mark deleted.", "success");
+          academicReload("attendance");
+        });
+      });
+    });
+    /* topics */
+    var topicForm = $("#topic-form");
+    if (topicForm) topicForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var subject = $("#t-subject").value.trim();
+      var lines = $("#t-topics").value.split("\n")
+        .map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 50);
+      if (!subject || !lines.length) return;
+      var confidence = $("#t-confidence").value;
+      Promise.all(lines.map(function (topic) {
+        return API.saveTopic({ profile_id: uid, subject: subject,
+          topic: topic, confidence: confidence });
+      })).then(function (results) {
+        var bad = results.filter(function (r) { return r.error; });
+        if (bad.length === results.length) return academicFail(bad[0]);
+        toast(lines.length - bad.length + " topic(s) added" +
+          (bad.length ? " (" + bad.length + " already existed)" : "") + ".",
+          "success");
+        academicReload("topics");
+      });
+    });
+    $all("[data-topic]").forEach(function (rowEl) {
+      var t = data.topics.filter(function (x) {
+        return x.id === rowEl.dataset.topic;
+      })[0];
+      if (!t) return;
+      var sel = $("[data-confidence]", rowEl);
+      if (sel) sel.addEventListener("change", function () {
+        API.saveTopic(Object.assign({}, t, { confidence: sel.value }))
+          .then(function (r) {
+            if (r.error) return academicFail(r);
+            toast(t.topic + ": " + sel.value.replace("_", " "), "success");
+            academicReload("topics");
+          });
+      });
+      var delBtn = $("[data-delete-topic]", rowEl);
+      if (delBtn) delBtn.addEventListener("click", function () {
+        API.deleteTopic(t.id).then(function (r) {
+          if (r.error) return academicFail(r);
+          toast("Topic deleted.", "success"); academicReload("topics");
+        });
+      });
+    });
+  }
+
   var FEATURE_META = {
     colleges: ["Colleges", "154 US colleges to explore (plus 6 international) — search yours, save to your list, compare side by side."],
     courses: ["What you will study", "Typical semester maps and courses for every major."],
@@ -6198,6 +7088,7 @@
     lecturers: ["Lecturers", "Structured verified-student ratings — never anonymous toxicity."],
     apply: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
     applications: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
+    academic: ["Academic Hub", "Homework and assignments, timetable, grades and GPA, attendance, syllabus topics and a progress report — private to you."],
     exams: ["Exam planner", "Confidence-aware revision plans that fit your real week."],
     semester: ["Semester Autopilot", "Syllabus to calendar, weekly plan and grade simulator."],
     rooms: ["Study rooms", "Same course, same exam date — small member-only rooms with a countdown and a simple plan."],
@@ -7119,7 +8010,7 @@
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
+    exams: vExams, academic: vAcademic, applications: vApplications, apply: vApplications, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,

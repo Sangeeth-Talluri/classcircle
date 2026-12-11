@@ -37,6 +37,10 @@ never printed or committed), all adults:
 - Maya's 4 applications with essay/transcript/recommendation checklists
 - 4 approved past questions (own work, rights attested)
 - Kudos, 5-day study streaks, a semester plan and an exam plan
+- Academic Hub records for Jordan (college) and Maya (high school):
+  assignments/homework + a group project each, weekly timetables,
+  grades, attendance marks and syllabus topics
+  (`tools/seed-academic-demo.sql`, relative dates, re-runnable)
 
 ## Honesty rules
 

@@ -2239,6 +2239,9 @@
     { group: "Learn", feature: "Colleges, courses, majors, professions, lecturers",
       free: "Full inventory + freshness labels", pro: "Full inventory + freshness labels",
       gate: "none — inventory is free" },
+    { group: "Learn", feature: "Academic Hub (assignments, timetable, grades, attendance, topics)",
+      free: "Full access — your own records are never paywalled",
+      pro: "Full access", gate: "none" },
     { group: "Learn", feature: "Past questions",
       free: "Browse + basic practice", pro: "Analytics + AI practice generation",
       gate: "AI daily cap" },
@@ -2653,20 +2656,20 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "apply", "exams", "majors", "lecturers", "questions",
-      "professions", "courses", "ai", "semester", "earn", "pricing",
+      "professions", "courses", "ai", "academic", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "circles", "help",
       "buddies", "tutors", "marketplace", "questions", "exams", "majors",
-      "professions", "ai", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "ai", "academic", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "semester", "questions", "courses", "lecturers",
-      "exams", "majors", "professions", "ai", "earn", "pricing",
+      "exams", "majors", "professions", "ai", "academic", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
       "tutors", "semester", "questions", "courses", "lecturers", "exams",
-      "professions", "ai", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "ai", "academic", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "tutors",
-      "marketplace", "professions", "questions", "ai", "pricing",
+      "marketplace", "professions", "questions", "ai", "academic", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
   function navForPersona(profile) {
@@ -2784,9 +2787,9 @@
      missing — a pillar is never called shipped for a stub. */
   var PILLARS = [
     { n: 1, id: "academic-hub", title: "Academic Hub", icon: "book-open",
-      status: "partial", routes: ["semester", "exams", "courses"],
-      shipped: "Semester planner + Autopilot syllabus parser, exam planner, course catalog, document vault",
-      missing: "Assignment/homework tracker, timetable, grade + attendance tracker, syllabus topic progress" },
+      status: "shipped", routes: ["academic", "semester", "exams", "courses"],
+      shipped: "Assignment/homework/project tracker, timetable, grade/GPA + forecast, attendance, syllabus topics, progress report (v1.18), semester planner, exam planner, course catalog, document vault",
+      missing: "Transcript/LMS import, smart reminders" },
     { n: 2, id: "ai-study-buddy", title: "AI Study Buddy", icon: "sparkles",
       status: "partial", routes: ["ai", "questions"],
       shipped: "Circle AI advisor/essay coach/study coach/deadline plan, past-question practice",
@@ -2854,7 +2857,7 @@
   ];
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
-    learn: ["learn", "ai", "semester", "exams", "questions", "courses",
+    learn: ["learn", "ai", "academic", "semester", "exams", "questions", "courses",
             "tutors", "lecturers"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "majors",
@@ -2873,6 +2876,8 @@
   var DOOR_ITEMS = [
     { door: "learn", route: "ai", icon: "sparkles", title: "AI Study Buddy",
       body: "Ask, understand step by step, practice — a tutor, not an answer machine." },
+    { door: "learn", route: "academic", icon: "clipboard-list", title: "Academic Hub",
+      body: "Homework and assignments, timetable, grades and GPA, attendance, syllabus topics — one calm place." },
     { door: "learn", route: "semester", icon: "calendar", title: "My semester",
       body: "Syllabus in, calm weekly plan out. Assignments and milestones in one place." },
     { door: "learn", route: "exams", icon: "alarm-clock", title: "Exam planner",
@@ -2936,7 +2941,10 @@
         : { route: "ai", params: { prompt: q }, kind: "ai" };
     if (has(["course", "major", "subject", "degree", "career", "job", "internship"]))
       return { route: "majors", params: { q: q }, kind: "courses" };
-    if (has(["exam", "test", "deadline", "assignment", "homework", "plan", "schedule"]))
+    if (has(["assignment", "homework", "timetable", "schedule", "grades",
+             "gpa", "attendance", "syllabus", "due"]))
+      return { route: "academic", params: {}, kind: "academic" };
+    if (has(["exam", "test", "deadline", "plan"]))
       return { route: "ai", params: { prompt: q, mode: "deadline_plan" }, kind: "ai" };
     return { route: "ai", params: { prompt: q }, kind: "ai" };
   }
@@ -2971,11 +2979,35 @@
           detail: s.status === "requested" ? "Request pending" : "Accepted — show up for each other",
           days: 99, route: "dashboard" });
     });
+    /* Academic Hub (v1.18): overdue + due work and today's
+       classes from real rows. */
+    var workGroups = groupAssignments(data.assignments || [], today);
+    workGroups.overdue.slice(0, 3).forEach(function (a) {
+      items.push({ kind: "overdue", icon: "alert-circle",
+        title: a.subject + ": " + a.title, detail: "Overdue",
+        days: -1, route: "academic" });
+    });
+    workGroups.today.forEach(function (a) {
+      items.push({ kind: "assignment", icon: "clipboard-list",
+        title: a.subject + ": " + a.title, detail: "Due today",
+        days: 0, route: "academic" });
+    });
+    workGroups.week.slice(0, 3).forEach(function (a) {
+      items.push({ kind: "assignment", icon: "clipboard-list",
+        title: a.subject + ": " + a.title,
+        detail: "Due " + String(a.due_at).slice(0, 10),
+        days: Math.max(1, daysUntil(String(a.due_at).slice(0, 10), today)),
+        route: "academic" });
+    });
+    var todayClasses = classesToday(data.classes || [], today);
     items.sort(function (a, b) { return a.days - b.days; });
     var goals = normalizeDailyGoals(data.goals);
     return {
       nextStep: dashboardNextStep(profile, data, today),
       items: items.slice(0, 6),
+      todayClasses: todayClasses,
+      overdueCount: workGroups.overdue.length,
+      dueTodayCount: workGroups.today.length,
       goals: goals,
       goalsDone: goals.filter(function (g) { return g.done; }).length,
       streak: data.streak || null,
@@ -3073,6 +3105,402 @@
     if (containsContactInfo(pitch))
       errors.pitch = "No contact details in the pitch — we reach you in-app.";
     return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+
+  /* ---------- Academic Hub (v1.18, pillar 1) ----------
+     Assignment/homework/project tracker, timetable, grades/GPA,
+     attendance, syllabus topics, progress report. One system for
+     every persona: high-school homework and college assignments
+     are the same rows, only the labels change (academicLabels).
+     All pure; rows come from academic_* tables (owner-only RLS).
+     Grades are the student's own records — never ranked, never
+     compared, never fed to ads or matching (docs/STRATEGY.md). */
+
+  var ACADEMIC_KINDS = ["homework", "assignment", "project"];
+  var ACADEMIC_STATUSES = ["not_started", "in_progress", "submitted",
+                           "graded"];
+  var ACADEMIC_PRIORITIES = ["low", "normal", "high"];
+  var ATTENDANCE_STATUSES = ["present", "absent", "late"];
+  var TOPIC_CONFIDENCE = ["not_started", "learning", "confident"];
+  var DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday",
+                   "Thursday", "Friday", "Saturday"];
+  /* Attendance shortage warning below this percent (common school
+     floor; the UI labels it as a guide, not a school rule). */
+  var ATTENDANCE_WARN_PCT = 75;
+
+  function academicLabels(profile) {
+    var hs = personaOf(profile) === "high_school";
+    return {
+      hub: "Academic Hub",
+      work: hs ? "Homework" : "Assignments",
+      workSingular: hs ? "homework" : "assignment",
+      subject: hs ? "Subject" : "Course",
+      timetable: hs ? "My timetable" : "Class schedule",
+      teacher: hs ? "Teacher" : "Instructor",
+      grades: "Grades & GPA"
+    };
+  }
+
+  function validateAssignment(input) {
+    input = input || {};
+    var errors = {};
+    var subject = String(input.subject || "").trim();
+    var title = String(input.title || "").trim();
+    if (subject.length < 1 || subject.length > 80)
+      errors.subject = "Name the subject or course.";
+    if (title.length < 1 || title.length > 160)
+      errors.title = "Give it a short title.";
+    if (!input.due_at || isNaN(Date.parse(input.due_at)))
+      errors.due_at = "Pick a due date and time.";
+    if (ACADEMIC_KINDS.indexOf(input.kind || "assignment") === -1)
+      errors.kind = "Unknown type.";
+    if (ACADEMIC_STATUSES.indexOf(input.status || "not_started") === -1)
+      errors.status = "Unknown status.";
+    if (ACADEMIC_PRIORITIES.indexOf(input.priority || "normal") === -1)
+      errors.priority = "Unknown priority.";
+    if (String(input.notes || "").length > 1000)
+      errors.notes = "Notes are capped at 1000 characters.";
+    if (String(input.group_members || "").length > 300)
+      errors.group_members = "Member names are capped at 300 characters.";
+    if (containsContactInfo(input.group_members || "") ||
+        containsContactInfo(input.notes || ""))
+      errors.notes = "No contact details here — names only, please.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Milestones/tasks: [{label, done}], capped like daily goals. */
+  function normalizeSubtasks(subtasks) {
+    return (Array.isArray(subtasks) ? subtasks : [])
+      .map(function (s) {
+        return { label: String((s && s.label) || "").trim().slice(0, 120),
+                 done: !!(s && s.done) };
+      })
+      .filter(function (s) { return s.label; }).slice(0, 20);
+  }
+  function subtaskProgress(subtasks) {
+    var list = normalizeSubtasks(subtasks);
+    var done = list.filter(function (s) { return s.done; }).length;
+    return { done: done, total: list.length,
+             pct: list.length ? Math.round(100 * done / list.length) : null };
+  }
+  function assignmentDone(a) {
+    return a && (a.status === "submitted" || a.status === "graded");
+  }
+  /* Group open work the way a student scans it: overdue first,
+     then due today, this week, later; finished work last.
+     Sort inside a group: due time, then high priority first. */
+  function groupAssignments(assignments, now) {
+    var t = now ? new Date(now).getTime() : Date.now();
+    var dayMs = 86400000;
+    var startToday = new Date(t); startToday.setHours(0, 0, 0, 0);
+    var groups = { overdue: [], today: [], week: [], later: [], done: [] };
+    (assignments || []).forEach(function (a) {
+      if (assignmentDone(a)) { groups.done.push(a); return; }
+      var due = Date.parse(a.due_at);
+      if (isNaN(due)) { groups.later.push(a); return; }
+      if (due < t) groups.overdue.push(a);
+      else if (due < startToday.getTime() + dayMs) groups.today.push(a);
+      else if (due < startToday.getTime() + 7 * dayMs) groups.week.push(a);
+      else groups.later.push(a);
+    });
+    var pri = { high: 0, normal: 1, low: 2 };
+    Object.keys(groups).forEach(function (k) {
+      groups[k].sort(function (a, b) {
+        return (Date.parse(a.due_at) - Date.parse(b.due_at)) ||
+          ((pri[a.priority] != null ? pri[a.priority] : 1) -
+           (pri[b.priority] != null ? pri[b.priority] : 1));
+      });
+    });
+    return groups;
+  }
+  function assignmentStats(assignments, now) {
+    var list = assignments || [];
+    var g = groupAssignments(list, now);
+    var done = g.done.length;
+    return { total: list.length, done: done, open: list.length - done,
+      overdue: g.overdue.length, dueToday: g.today.length,
+      dueThisWeek: g.today.length + g.week.length,
+      completionPct: list.length ? Math.round(100 * done / list.length)
+                                  : null };
+  }
+
+  function validateClassSlot(input) {
+    input = input || {};
+    var errors = {};
+    if (String(input.course || "").trim().length < 1 ||
+        String(input.course || "").trim().length > 80)
+      errors.course = "Name the course or subject.";
+    var day = Number(input.day_of_week);
+    if (!(day >= 0 && day <= 6) || Math.floor(day) !== day)
+      errors.day_of_week = "Pick a day.";
+    var timeRe = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+    if (!timeRe.test(String(input.start_time || "")))
+      errors.start_time = "Pick a start time.";
+    if (!timeRe.test(String(input.end_time || "")))
+      errors.end_time = "Pick an end time.";
+    if (!errors.start_time && !errors.end_time &&
+        String(input.end_time) <= String(input.start_time))
+      errors.end_time = "End time must be after start time.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Weekly timetable grouped Mon..Sun (students read weeks that
+     way), each day sorted by start time. */
+  function timetableByDay(classes) {
+    var order = [1, 2, 3, 4, 5, 6, 0];
+    return order.map(function (day) {
+      return { day: day, name: DAY_NAMES[day],
+        slots: (classes || []).filter(function (c) {
+          return Number(c.day_of_week) === day;
+        }).sort(function (a, b) {
+          return String(a.start_time).localeCompare(String(b.start_time));
+        }) };
+    });
+  }
+  function classesToday(classes, today) {
+    var day = (today ? new Date(today) : new Date()).getDay();
+    return timetableByDay(classes).filter(function (d) {
+      return d.day === day;
+    })[0].slots;
+  }
+
+  /* ---- grades & GPA (4.0 scale, standard US letter bands) ---- */
+  var GRADE_POINTS = { "A+": 4.0, "A": 4.0, "A-": 3.7, "B+": 3.3,
+    "B": 3.0, "B-": 2.7, "C+": 2.3, "C": 2.0, "C-": 1.7,
+    "D+": 1.3, "D": 1.0, "D-": 0.7, "F": 0.0 };
+  var LETTER_MIDPOINT = { "A+": 98, "A": 95, "A-": 91, "B+": 88,
+    "B": 85, "B-": 81, "C+": 78, "C": 75, "C-": 71, "D+": 68,
+    "D": 65, "D-": 61, "F": 50 };
+  function letterForPercent(pct) {
+    var p = Number(pct);
+    if (isNaN(p)) return null;
+    if (p >= 97) return "A+"; if (p >= 93) return "A";
+    if (p >= 90) return "A-"; if (p >= 87) return "B+";
+    if (p >= 83) return "B";  if (p >= 80) return "B-";
+    if (p >= 77) return "C+"; if (p >= 73) return "C";
+    if (p >= 70) return "C-"; if (p >= 67) return "D+";
+    if (p >= 63) return "D";  if (p >= 60) return "D-";
+    return "F";
+  }
+  function gradePercent(grade) {
+    if (!grade) return null;
+    var earned = Number(grade.points_earned);
+    var possible = Number(grade.points_possible);
+    if (grade.points_earned != null && grade.points_possible != null &&
+        possible > 0)
+      return Math.round(1000 * earned / possible) / 10;
+    if (grade.percent != null && !isNaN(Number(grade.percent)))
+      return Number(grade.percent);
+    if (grade.letter && LETTER_MIDPOINT[grade.letter] != null)
+      return LETTER_MIDPOINT[grade.letter];
+    return null;
+  }
+  function validateGrade(input) {
+    input = input || {};
+    var errors = {};
+    if (String(input.course || "").trim().length < 1)
+      errors.course = "Name the course or subject.";
+    var hasPercent = input.percent != null && input.percent !== "";
+    var hasPoints = input.points_earned != null &&
+      input.points_earned !== "" && input.points_possible != null &&
+      input.points_possible !== "";
+    var hasLetter = !!input.letter;
+    if (!hasPercent && !hasPoints && !hasLetter)
+      errors.percent = "Add a percent, points, or a letter grade.";
+    if (hasPercent && !(Number(input.percent) >= 0 &&
+                        Number(input.percent) <= 110))
+      errors.percent = "Percent must be between 0 and 110.";
+    if (hasPoints && !(Number(input.points_possible) > 0 &&
+                       Number(input.points_earned) >= 0))
+      errors.points_possible = "Points possible must be above zero.";
+    if (hasLetter && GRADE_POINTS[input.letter] == null)
+      errors.letter = "Unknown letter grade.";
+    var credits = Number(input.credits == null ? 3 : input.credits);
+    if (!(credits > 0 && credits <= 12))
+      errors.credits = "Credits must be between 0.5 and 12.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Per-course standing: points-weighted when points exist,
+     otherwise the average of percents. Credits = max on the
+     course's rows (the course's credit value, entered once). */
+  function courseGrades(grades) {
+    var byCourse = {};
+    (grades || []).forEach(function (g) {
+      var key = String(g.course || "").trim();
+      if (!key) return;
+      if (!byCourse[key]) byCourse[key] = { course: key, items: [],
+        credits: 0, earned: 0, possible: 0, pctSum: 0, pctCount: 0 };
+      var c = byCourse[key];
+      c.items.push(g);
+      c.credits = Math.max(c.credits, Number(g.credits) || 0);
+      if (g.points_earned != null && g.points_possible != null &&
+          Number(g.points_possible) > 0) {
+        c.earned += Number(g.points_earned);
+        c.possible += Number(g.points_possible);
+      } else {
+        var p = gradePercent(g);
+        if (p != null) { c.pctSum += p; c.pctCount++; }
+      }
+    });
+    return Object.keys(byCourse).sort().map(function (key) {
+      var c = byCourse[key];
+      var pct = c.possible > 0
+        ? Math.round(1000 * c.earned / c.possible) / 10
+        : (c.pctCount ? Math.round(10 * c.pctSum / c.pctCount) / 10
+                      : null);
+      var letter = pct == null ? null : letterForPercent(pct);
+      return { course: c.course, items: c.items,
+        credits: c.credits || 3, percent: pct, letter: letter,
+        points: letter ? GRADE_POINTS[letter] : null,
+        earned: c.earned, possible: c.possible };
+    });
+  }
+  /* Credit-weighted GPA on the 4.0 scale. Null when no grades —
+     never invent a number. */
+  function gpa(grades) {
+    var courses = courseGrades(grades).filter(function (c) {
+      return c.points != null;
+    });
+    if (!courses.length) return null;
+    var weighted = 0, credits = 0;
+    courses.forEach(function (c) {
+      weighted += c.points * c.credits; credits += c.credits;
+    });
+    return { gpa: Math.round(100 * weighted / credits) / 100,
+             credits: credits, courses: courses.length };
+  }
+  /* What-if: percent needed on the remaining points to finish at
+     targetPercent. Honest states: already secured, reachable,
+     or mathematically out of reach (needed > 100). */
+  function gradeForecast(earned, possible, remainingPoints,
+                         targetPercent) {
+    var e = Number(earned) || 0, p = Number(possible) || 0;
+    var r = Number(remainingPoints) || 0;
+    var target = Number(targetPercent);
+    if (!(target >= 0 && target <= 110) || p + r <= 0)
+      return { ok: false, reason: "Add your points so far, the " +
+        "points still to come, and a target percent." };
+    var neededPoints = target / 100 * (p + r) - e;
+    if (r <= 0) {
+      var finalPct = Math.round(1000 * e / p) / 10;
+      return { ok: true, state: finalPct >= target ? "secured"
+        : "missed", neededPercent: null, finalPercent: finalPct,
+        targetPercent: target };
+    }
+    var neededPercent = Math.round(1000 * neededPoints / r) / 10;
+    return { ok: true,
+      state: neededPercent <= 0 ? "secured"
+        : neededPercent > 100 ? "out_of_reach" : "reachable",
+      neededPercent: Math.max(0, neededPercent),
+      currentPercent: p > 0 ? Math.round(1000 * e / p) / 10 : null,
+      targetPercent: target };
+  }
+  /* Grade trend: percent by graded date, oldest first, capped. */
+  function gradeTrend(grades) {
+    return (grades || []).map(function (g) {
+      return { date: String(g.graded_on || "").slice(0, 10),
+               course: g.course, percent: gradePercent(g) };
+    }).filter(function (g) { return g.date && g.percent != null; })
+      .sort(function (a, b) { return a.date.localeCompare(b.date); })
+      .slice(-30);
+  }
+
+  /* ---- attendance ---- */
+  function attendanceSummary(rows, warnPct) {
+    var warn = warnPct == null ? ATTENDANCE_WARN_PCT : warnPct;
+    var byCourse = {};
+    (rows || []).forEach(function (r) {
+      var key = String(r.course || "").trim();
+      if (!key) return;
+      if (!byCourse[key]) byCourse[key] = { course: key, present: 0,
+        absent: 0, late: 0, total: 0 };
+      var c = byCourse[key];
+      if (ATTENDANCE_STATUSES.indexOf(r.status) !== -1) {
+        c[r.status]++; c.total++;
+      }
+    });
+    var courses = Object.keys(byCourse).sort().map(function (key) {
+      var c = byCourse[key];
+      /* Late still attended; the percent counts present + late. */
+      c.pct = c.total
+        ? Math.round(1000 * (c.present + c.late) / c.total) / 10 : null;
+      c.warning = c.pct != null && c.pct < warn;
+      /* Classes that can still be missed while staying at/above
+         the warning line, assuming every future class is attended
+         is the wrong frame — instead: how many straight attended
+         classes to climb back to the line. */
+      c.classesToRecover = 0;
+      if (c.warning) {
+        var attended = c.present + c.late, total = c.total, n = 0;
+        while (100 * (attended + n) / (total + n) < warn && n < 365) n++;
+        c.classesToRecover = n;
+      }
+      return c;
+    });
+    var total = courses.reduce(function (s, c) { return s + c.total; }, 0);
+    var attended = courses.reduce(function (s, c) {
+      return s + c.present + c.late; }, 0);
+    return { courses: courses, total: total,
+      overallPct: total ? Math.round(1000 * attended / total) / 10
+                         : null,
+      warnings: courses.filter(function (c) { return c.warning; })
+        .map(function (c) { return c.course; }) };
+  }
+
+  /* ---- syllabus topics ---- */
+  function topicProgress(topics) {
+    var bySubject = {};
+    (topics || []).forEach(function (t) {
+      var key = String(t.subject || "").trim();
+      if (!key) return;
+      if (!bySubject[key]) bySubject[key] = { subject: key, total: 0,
+        not_started: 0, learning: 0, confident: 0, topics: [] };
+      var s = bySubject[key];
+      s.topics.push(t); s.total++;
+      if (TOPIC_CONFIDENCE.indexOf(t.confidence) !== -1)
+        s[t.confidence]++;
+      else s.not_started++;
+    });
+    var subjects = Object.keys(bySubject).sort().map(function (key) {
+      var s = bySubject[key];
+      /* Progress: confident counts full, learning counts half. */
+      s.pct = s.total ? Math.round(100 *
+        (s.confident + 0.5 * s.learning) / s.total) : null;
+      return s;
+    });
+    var total = subjects.reduce(function (n, s) { return n + s.total; }, 0);
+    var score = subjects.reduce(function (n, s) {
+      return n + s.confident + 0.5 * s.learning; }, 0);
+    return { subjects: subjects, total: total,
+      overallPct: total ? Math.round(100 * score / total) : null };
+  }
+
+  /* ---- progress report: one honest summary, no single score
+     for a student's worth (docs/VISION.md) ---- */
+  function academicReport(data, now) {
+    data = data || {};
+    var work = assignmentStats(data.assignments || [], now);
+    var g = gpa(data.grades || []);
+    var att = attendanceSummary(data.attendance || []);
+    var topics = topicProgress(data.topics || []);
+    var trend = gradeTrend(data.grades || []);
+    var half = Math.floor(trend.length / 2);
+    function avg(list) {
+      return list.length ? Math.round(10 * list.reduce(function (s, x) {
+        return s + x.percent; }, 0) / list.length) / 10 : null;
+    }
+    return {
+      completionPct: work.completionPct, openWork: work.open,
+      overdue: work.overdue, dueThisWeek: work.dueThisWeek,
+      gpa: g ? g.gpa : null, gpaCredits: g ? g.credits : null,
+      attendancePct: att.overallPct, attendanceWarnings: att.warnings,
+      topicPct: topics.overallPct, topicsTotal: topics.total,
+      trend: trend,
+      trendDelta: trend.length >= 4
+        ? Math.round(10 * (avg(trend.slice(half)) -
+                           avg(trend.slice(0, half)))) / 10
+        : null,
+      streak: data.streak || null
+    };
   }
 
 
@@ -3240,7 +3668,35 @@
     retentionPct: retentionPct,
     classInvitePath: classInvitePath,
     ambassadorEligible: ambassadorEligible,
-    validateAmbassadorApplication: validateAmbassadorApplication
+    validateAmbassadorApplication: validateAmbassadorApplication,
+    ACADEMIC_KINDS: ACADEMIC_KINDS,
+    ACADEMIC_STATUSES: ACADEMIC_STATUSES,
+    ACADEMIC_PRIORITIES: ACADEMIC_PRIORITIES,
+    ATTENDANCE_STATUSES: ATTENDANCE_STATUSES,
+    TOPIC_CONFIDENCE: TOPIC_CONFIDENCE,
+    DAY_NAMES: DAY_NAMES,
+    ATTENDANCE_WARN_PCT: ATTENDANCE_WARN_PCT,
+    academicLabels: academicLabels,
+    validateAssignment: validateAssignment,
+    normalizeSubtasks: normalizeSubtasks,
+    subtaskProgress: subtaskProgress,
+    assignmentDone: assignmentDone,
+    groupAssignments: groupAssignments,
+    assignmentStats: assignmentStats,
+    validateClassSlot: validateClassSlot,
+    timetableByDay: timetableByDay,
+    classesToday: classesToday,
+    GRADE_POINTS: GRADE_POINTS,
+    letterForPercent: letterForPercent,
+    gradePercent: gradePercent,
+    validateGrade: validateGrade,
+    courseGrades: courseGrades,
+    gpa: gpa,
+    gradeForecast: gradeForecast,
+    gradeTrend: gradeTrend,
+    attendanceSummary: attendanceSummary,
+    topicProgress: topicProgress,
+    academicReport: academicReport
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
