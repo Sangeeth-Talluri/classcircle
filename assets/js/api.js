@@ -634,6 +634,139 @@
         .eq("profile_id", profileId).order("created_at", { ascending: false }));
     },
 
+
+    /* ---- v1.8: dynamic content + social circle core ---- */
+    listColleges: function (opts) {
+      if (!client) return Promise.resolve(off());
+      opts = opts || {};
+      var q = client.from("colleges")
+        .select("slug,name,city,state,country,data,source,cycle_year,verified_at,updated_at")
+        .order("name").limit(Math.min(opts.limit || 200, 500));
+      return wrap(q);
+    },
+    submitCorrection: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("data_corrections").insert(row).select().single());
+    },
+    myCorrections: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("data_corrections").select("*")
+        .eq("profile_id", uid).order("created_at", { ascending: false }).limit(50));
+    },
+    listLecturers: function (college) {
+      if (!client) return Promise.resolve(off());
+      var q = client.from("lecturers")
+        .select("id,college,name,department,courses,is_sample,status,created_at")
+        .order("name").limit(200);
+      if (college) q = q.ilike("college", "%" + college + "%");
+      return wrap(q);
+    },
+    addLecturer: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("lecturers").insert(row).select().single());
+    },
+    listCircles: function (opts) {
+      if (!client) return Promise.resolve(off());
+      opts = opts || {};
+      var q = client.from("circles")
+        .select("id,slug,name,kind,college,topic,description,is_sample,created_by,member_count,created_at")
+        .order("member_count", { ascending: false }).limit(Math.min(opts.limit || 100, 200));
+      if (opts.kind) q = q.eq("kind", opts.kind);
+      return wrap(q);
+    },
+    createCircle: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("circles").insert(row).select().single());
+    },
+    myMemberships: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("circle_members").select("circle_id,role,joined_at")
+        .eq("profile_id", uid).limit(200));
+    },
+    joinCircle: function (circleId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("circle_members")
+        .insert({ circle_id: circleId, profile_id: uid }).select().single());
+    },
+    leaveCircle: function (circleId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("circle_members").delete()
+        .eq("circle_id", circleId).eq("profile_id", uid));
+    },
+    circlePosts: function (circleId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("circle_posts")
+        .select("id,circle_id,author_id,display_name,kind,title,body,is_sample,created_at")
+        .eq("circle_id", circleId)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    createCirclePost: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("circle_posts").insert(row).select().single());
+    },
+    deleteCirclePost: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("circle_posts").delete().eq("id", id));
+    },
+    reportCirclePost: function (postId, reporterId, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("circle_post_reports").insert({
+        post_id: postId, reporter_id: reporterId, reason: reason || "other"
+      }));
+    },
+    subscribeCirclePosts: function (circleId, cb) {
+      if (!client) return null;
+      var ch = client.channel("circle-" + circleId)
+        .on("postgres_changes",
+          { event: "INSERT", schema: "public", table: "circle_posts",
+            filter: "circle_id=eq." + circleId },
+          function (payload) { cb(payload.new); })
+        .subscribe();
+      return ch;
+    },
+    unsubscribe: function (ch) {
+      if (client && ch) client.removeChannel(ch);
+    },
+    listHelpRequests: function (opts) {
+      if (!client) return Promise.resolve(off());
+      opts = opts || {};
+      var q = client.from("help_requests")
+        .select("id,profile_id,display_name,kind,subject,college,title,body,status,is_sample,created_at")
+        .eq("status", "open")
+        .order("created_at", { ascending: false }).limit(100);
+      if (opts.kind) q = q.eq("kind", opts.kind);
+      return wrap(q);
+    },
+    createHelpRequest: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("help_requests").insert(row).select().single());
+    },
+    closeHelpRequest: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("help_requests")
+        .update({ status: "closed" }).eq("id", id));
+    },
+    sendKudos: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("kudos").insert(row).select().single());
+    },
+    myKudos: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("kudos").select("*").eq("to_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    myCheckins: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_checkins").select("day,minutes")
+        .eq("profile_id", uid).order("day", { ascending: false }).limit(400));
+    },
+    checkIn: function (uid, day, minutes) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_checkins")
+        .upsert({ profile_id: uid, day: day, minutes: minutes || 0 },
+                { onConflict: "profile_id,day" }).select().single());
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

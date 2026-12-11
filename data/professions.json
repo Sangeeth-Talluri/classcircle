@@ -1,1 +1,220 @@
-{"dataset":"professions","note":"APPROXIMATE US salary bands for orientation only, editorially summarized from the ranges in the U.S. Bureau of Labor Statistics Occupational Outlook Handbook (bls.gov/ooh). Pay varies a lot by region, employer, and experience; entry roles usually start below the band middle. Verify current figures at bls.gov/ooh before making decisions. Day-in-life sketches are typical, not promises.","professions":[{"dayInLife":"Standup with your team, then focused blocks building features, reviewing teammates' code, and fixing bugs. Meetings grow as you get senior; the core craft stays writing and reading code.","entryPath":"CS degree or equivalent portfolio; internships and shipped projects matter most for the first role.","id":"software-engineer","majorIds":["computer-science"],"mentorSubject":"Computer Science","salaryBand":"$75k-$160k","skills":["Programming","Problem solving","Communication","Testing"],"title":"Software engineer"},{"dayInLife":"Cleaning messy data (more than anyone admits), building models, and explaining findings to people who decide. Half statistics, half storytelling.","entryPath":"Statistics/CS degree; a portfolio of real analyses beats certificates alone.","id":"data-scientist","majorIds":["data-statistics","computer-science"],"mentorSubject":"Statistics","salaryBand":"$80k-$165k","skills":["Statistics","Python/SQL","Visualization","Business sense"],"title":"Data scientist"},{"dayInLife":"Patient rounds, medication, charting, and coordinating with doctors and families. Shift work, physical and emotional, with clear daily impact.","entryPath":"Nursing degree + license exam (NCLEX in the US). Demand is strong almost everywhere.","id":"registered-nurse","majorIds":["medicine-health"],"mentorSubject":"Biology","salaryBand":"$65k-$115k","skills":["Clinical care","Calm under pressure","Attention to detail","Teamwork"],"title":"Registered nurse"},{"dayInLife":"Seeing patients, reviewing results, procedures, and documentation. Long training, high responsibility, work that varies hugely by specialty.","entryPath":"Bachelor's + medical school + residency: 11+ years after high school. Shadow a clinician before committing.","id":"physician","majorIds":["medicine-health"],"mentorSubject":"Pre-med","salaryBand":"$180k-$350k+","skills":["Clinical reasoning","Empathy","Stamina","Lifelong learning"],"title":"Physician"},{"dayInLife":"Designing and checking structures, site visits, drawings and calculations, and coordinating with contractors and regulators.","entryPath":"Engineering degree; licensure (PE) unlocks senior roles and signing off designs.","id":"civil-engineer","majorIds":["engineering"],"mentorSubject":"Engineering","salaryBand":"$70k-$130k","skills":["Math","Design tools (CAD)","Project management","Safety mindset"],"title":"Civil engineer"},{"dayInLife":"Teaching classes, planning lessons, marking, and the pastoral work nobody sees. School holidays, modest pay in many regions, outsized impact.","entryPath":"Degree + teaching credential/license; loan-forgiveness programs exist in some regions.","id":"teacher","majorIds":["education"],"mentorSubject":"English","salaryBand":"$45k-$85k","skills":["Subject knowledge","Patience","Classroom management","Communication"],"title":"School teacher"},{"dayInLife":"Building models in spreadsheets, reading company reports, and presenting recommendations. Deadline-driven around earnings and budgets.","entryPath":"Business/finance degree; internships and modeling practice open doors.","id":"financial-analyst","majorIds":["business"],"mentorSubject":"Business","salaryBand":"$65k-$125k","skills":["Excel/modeling","Accounting basics","Writing","Attention to detail"],"title":"Financial analyst"},{"dayInLife":"Researching users, sketching flows, prototyping, and testing designs with real people. Portfolio reviews decide hiring more than pedigree.","entryPath":"Design or HCI study, or a strong self-built portfolio with case studies.","id":"ux-designer","majorIds":["arts-design","psychology"],"mentorSubject":"Art","salaryBand":"$70k-$140k","skills":["User research","Prototyping","Visual design","Empathy"],"title":"UX designer"},{"dayInLife":"Client sessions, assessments, notes, and supervision. Emotionally demanding, deeply meaningful; most clinical roles need graduate school.","entryPath":"Bachelor's + master's/doctorate + supervised hours + license. Plan for grad-school cost early.","id":"psychologist","majorIds":["psychology"],"mentorSubject":"Psychology","salaryBand":"$60k-$130k","skills":["Listening","Assessment","Ethics","Record keeping"],"title":"Psychologist / therapist"},{"dayInLife":"Reading research, writing briefs, meeting stakeholders, and tracking whether programs actually work. Writing is the job.","entryPath":"Degree in policy/social science; internships in government or nonprofits help most.","id":"policy-analyst","majorIds":["law-policy"],"mentorSubject":"History","salaryBand":"$60k-$120k","skills":["Research","Writing","Data literacy","Stakeholder management"],"title":"Policy analyst"},{"dayInLife":"Field sampling, lab analysis, reports for regulators, and advising on cleanup or conservation. Mix of outdoors and desk.","entryPath":"Environmental science degree; pairing with data or engineering skills strengthens options.","id":"environmental-scientist","majorIds":["environment"],"mentorSubject":"Chemistry","salaryBand":"$55k-$110k","skills":["Field methods","Data analysis","Report writing","Regulations"],"title":"Environmental scientist"},{"dayInLife":"Research, drafting, client meetings, and (for some) court. Far more reading and writing than courtroom drama; hours vary by practice.","entryPath":"Bachelor's + law school + bar exam. Expensive path: test the work with internships first.","id":"lawyer","majorIds":["law-policy"],"mentorSubject":"Law","salaryBand":"$75k-$200k+","skills":["Argument","Writing","Research","Negotiation"],"title":"Lawyer"}],"version":"1.0.0"}
+{
+ "dataset": "professions",
+ "note": "APPROXIMATE US salary bands for orientation only, editorially summarized from the ranges in the U.S. Bureau of Labor Statistics Occupational Outlook Handbook (bls.gov/ooh). Pay varies a lot by region, employer, and experience; entry roles usually start below the band middle. Verify current figures at bls.gov/ooh before making decisions. Day-in-life sketches are typical, not promises.",
+ "professions": [
+  {
+   "dayInLife": "Standup with your team, then focused blocks building features, reviewing teammates' code, and fixing bugs. Meetings grow as you get senior; the core craft stays writing and reading code.",
+   "entryPath": "CS degree or equivalent portfolio; internships and shipped projects matter most for the first role.",
+   "id": "software-engineer",
+   "majorIds": [
+    "computer-science"
+   ],
+   "mentorSubject": "Computer Science",
+   "salaryBand": "$75k-$160k",
+   "skills": [
+    "Programming",
+    "Problem solving",
+    "Communication",
+    "Testing"
+   ],
+   "title": "Software engineer"
+  },
+  {
+   "dayInLife": "Cleaning messy data (more than anyone admits), building models, and explaining findings to people who decide. Half statistics, half storytelling.",
+   "entryPath": "Statistics/CS degree; a portfolio of real analyses beats certificates alone.",
+   "id": "data-scientist",
+   "majorIds": [
+    "data-statistics",
+    "computer-science"
+   ],
+   "mentorSubject": "Statistics",
+   "salaryBand": "$80k-$165k",
+   "skills": [
+    "Statistics",
+    "Python/SQL",
+    "Visualization",
+    "Business sense"
+   ],
+   "title": "Data scientist"
+  },
+  {
+   "dayInLife": "Patient rounds, medication, charting, and coordinating with doctors and families. Shift work, physical and emotional, with clear daily impact.",
+   "entryPath": "Nursing degree + license exam (NCLEX in the US). Demand is strong almost everywhere.",
+   "id": "registered-nurse",
+   "majorIds": [
+    "medicine-health"
+   ],
+   "mentorSubject": "Biology",
+   "salaryBand": "$65k-$115k",
+   "skills": [
+    "Clinical care",
+    "Calm under pressure",
+    "Attention to detail",
+    "Teamwork"
+   ],
+   "title": "Registered nurse"
+  },
+  {
+   "dayInLife": "Seeing patients, reviewing results, procedures, and documentation. Long training, high responsibility, work that varies hugely by specialty.",
+   "entryPath": "Bachelor's + medical school + residency: 11+ years after high school. Shadow a clinician before committing.",
+   "id": "physician",
+   "majorIds": [
+    "medicine-health"
+   ],
+   "mentorSubject": "Pre-med",
+   "salaryBand": "$180k-$350k+",
+   "skills": [
+    "Clinical reasoning",
+    "Empathy",
+    "Stamina",
+    "Lifelong learning"
+   ],
+   "title": "Physician"
+  },
+  {
+   "dayInLife": "Designing and checking structures, site visits, drawings and calculations, and coordinating with contractors and regulators.",
+   "entryPath": "Engineering degree; licensure (PE) unlocks senior roles and signing off designs.",
+   "id": "civil-engineer",
+   "majorIds": [
+    "engineering"
+   ],
+   "mentorSubject": "Engineering",
+   "salaryBand": "$70k-$130k",
+   "skills": [
+    "Math",
+    "Design tools (CAD)",
+    "Project management",
+    "Safety mindset"
+   ],
+   "title": "Civil engineer"
+  },
+  {
+   "dayInLife": "Teaching classes, planning lessons, marking, and the pastoral work nobody sees. School holidays, modest pay in many regions, outsized impact.",
+   "entryPath": "Degree + teaching credential/license; loan-forgiveness programs exist in some regions.",
+   "id": "teacher",
+   "majorIds": [
+    "education"
+   ],
+   "mentorSubject": "English",
+   "salaryBand": "$45k-$85k",
+   "skills": [
+    "Subject knowledge",
+    "Patience",
+    "Classroom management",
+    "Communication"
+   ],
+   "title": "School teacher"
+  },
+  {
+   "dayInLife": "Building models in spreadsheets, reading company reports, and presenting recommendations. Deadline-driven around earnings and budgets.",
+   "entryPath": "Business/finance degree; internships and modeling practice open doors.",
+   "id": "financial-analyst",
+   "majorIds": [
+    "business"
+   ],
+   "mentorSubject": "Business",
+   "salaryBand": "$65k-$125k",
+   "skills": [
+    "Excel/modeling",
+    "Accounting basics",
+    "Writing",
+    "Attention to detail"
+   ],
+   "title": "Financial analyst"
+  },
+  {
+   "dayInLife": "Researching users, sketching flows, prototyping, and testing designs with real people. Portfolio reviews decide hiring more than pedigree.",
+   "entryPath": "Design or HCI study, or a strong self-built portfolio with case studies.",
+   "id": "ux-designer",
+   "majorIds": [
+    "arts-design",
+    "psychology"
+   ],
+   "mentorSubject": "Art",
+   "salaryBand": "$70k-$140k",
+   "skills": [
+    "User research",
+    "Prototyping",
+    "Visual design",
+    "Empathy"
+   ],
+   "title": "UX designer"
+  },
+  {
+   "dayInLife": "Client sessions, assessments, notes, and supervision. Emotionally demanding, deeply meaningful; most clinical roles need graduate school.",
+   "entryPath": "Bachelor's + master's/doctorate + supervised hours + license. Plan for grad-school cost early.",
+   "id": "psychologist",
+   "majorIds": [
+    "psychology"
+   ],
+   "mentorSubject": "Psychology",
+   "salaryBand": "$60k-$130k",
+   "skills": [
+    "Listening",
+    "Assessment",
+    "Ethics",
+    "Record keeping"
+   ],
+   "title": "Psychologist / therapist"
+  },
+  {
+   "dayInLife": "Reading research, writing briefs, meeting stakeholders, and tracking whether programs actually work. Writing is the job.",
+   "entryPath": "Degree in policy/social science; internships in government or nonprofits help most.",
+   "id": "policy-analyst",
+   "majorIds": [
+    "law-policy"
+   ],
+   "mentorSubject": "History",
+   "salaryBand": "$60k-$120k",
+   "skills": [
+    "Research",
+    "Writing",
+    "Data literacy",
+    "Stakeholder management"
+   ],
+   "title": "Policy analyst"
+  },
+  {
+   "dayInLife": "Field sampling, lab analysis, reports for regulators, and advising on cleanup or conservation. Mix of outdoors and desk.",
+   "entryPath": "Environmental science degree; pairing with data or engineering skills strengthens options.",
+   "id": "environmental-scientist",
+   "majorIds": [
+    "environment"
+   ],
+   "mentorSubject": "Chemistry",
+   "salaryBand": "$55k-$110k",
+   "skills": [
+    "Field methods",
+    "Data analysis",
+    "Report writing",
+    "Regulations"
+   ],
+   "title": "Environmental scientist"
+  },
+  {
+   "dayInLife": "Research, drafting, client meetings, and (for some) court. Far more reading and writing than courtroom drama; hours vary by practice.",
+   "entryPath": "Bachelor's + law school + bar exam. Expensive path: test the work with internships first.",
+   "id": "lawyer",
+   "majorIds": [
+    "law-policy"
+   ],
+   "mentorSubject": "Law",
+   "salaryBand": "$75k-$200k+",
+   "skills": [
+    "Argument",
+    "Writing",
+    "Research",
+    "Negotiation"
+   ],
+   "title": "Lawyer"
+  }
+ ],
+ "version": "1.0.0",
+ "freshness": {
+  "source": "BLS Occupational Outlook Handbook (approximate bands)",
+  "cycleYear": "2025-26",
+  "verifiedAt": null,
+  "updatedAt": "2026-12-10",
+  "refresh": "Annual BLS OOH review"
+ }
+}

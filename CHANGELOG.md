@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.8.0 — 2026-12-10
+
+Dynamic content, social circle core, clear Free vs Pro. College
+inventory (160) now lives in the database (`public.colleges`) with
+source/cycle/verified freshness fields; UI shows freshness labels and
+merges DB rows over the static fallback; students suggest corrections
+(moderated, never auto-applied). College Scorecard importer ready
+(`tools/import-college-scorecard.py`, free api.data.gov key) +
+`docs/DATA-FRESHNESS.md` pipeline and daily freshness check. Lecturer
+directory structure per college: students add lecturers (pending
+review), fictional examples labeled, never scraped/fabricated.
+Social core: circles by college/major/course/class year/interest with
+member-only realtime feed (posts/questions/wins/resources), help
+board (ask/offer), kudos shout-outs, study streaks + circle
+challenges (personal progress, no toxic leaderboards). Marketplace
+"Pass it on": used books, materials, dorm stuff and free giveaways
+(price-0 by DB check, no fee) for students moving up a year. Free vs
+Pro clarity review: single feature matrix (`FEATURE_MATRIX`) drives
+the pricing page — Free = belong + basics (circles/help/streaks/full
+inventory), Pro = AI depth, unlimited applications, reminders,
+analytics, 5% seller fee; every Pro tag has a real gate. Migration
+12 applied live: 10 new tables, RLS everywhere, minors gates in
+join/post/help/kudos, report auto-hide at 3. 176 tests green.
+
 ## 1.7.0 — 2026-12-10
 
 Freemium model + signup capture (docs/PRICING.md). Feature routes

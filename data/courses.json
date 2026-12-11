@@ -2252,5 +2252,12 @@
  "sources": [
   "Typical US undergraduate curriculum patterns summarized editorially for ClassCircle (2025-26 guidance); verify against each college catalog."
  ],
- "version": "0.1.0"
+ "version": "0.1.0",
+ "freshness": {
+  "source": "Typical US undergraduate curriculum patterns (editorial)",
+  "cycleYear": "2025-26",
+  "verifiedAt": null,
+  "updatedAt": "2026-12-10",
+  "refresh": "Annual catalog-pattern review + community corrections"
+ }
 }

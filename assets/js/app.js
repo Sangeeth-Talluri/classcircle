@@ -1,4 +1,4 @@
-/* ClassCircle v1.7.0 — real product app.
+/* ClassCircle v1.8.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -213,6 +213,9 @@
     '<h2>Everything student life throws at you</h2>' +
     '<p class="muted">One trusted circle — not ten apps, not an ad feed.</p></div></div>' +
     '<div class="bento">' +
+      bentoCard("⭕", "Your circle, growing together",
+        "Circles by college, major, course and class year — feed, help board, shout-outs, streaks. Belonging is free.",
+        "circles") +
       bentoCard("👥", "Study buddies that match",
         "Matched by subject, goal and study style — with the reasons shown, never a mystery score. " +
         "Requests only, never open stranger messaging.",
@@ -233,7 +236,7 @@
         "earn", "bento-card--tall",
         '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>90%</strong><small>kept</small></span></div>') +
       bentoCard("🛍️", "Course marketplace",
-        "Scholars at your college sell tutoring, notes, and study guides for your exact courses — sellers keep 90%.",
+        "Scholars sell tutoring, notes and study guides for your exact courses — and pass on books, materials and dorm stuff when they move up a year. Sellers keep 90%; free giveaways are always $0.",
         "marketplace") +
       bentoCard("🎓", "Choose your college",
         "Compare colleges by strengths, cost and vibe — then track every application deadline in one calm place.",
@@ -706,8 +709,10 @@
         return '<option value="' + b + '">' + b + "</option>"; }).join("") + "</select></div>" +
       "</div></div>" +
       '<p class="small muted" id="college-count"></p><div id="compare-bar"></div><div class="grid grid--3" id="college-grid"></div><div class="row" id="college-more"></div>' +
+      freshnessLine(datasetFreshness("colleges")) +
       '<p class="small muted">Bands are approximate guidance, not admissions promises. ' +
-      'Curated inventory with approximate public-data bands — verify official figures before applying.</p></div>';
+      'Inventory lives in the database with source + cycle labels; spot something stale? ' +
+      '<button type="button" class="btn btn--ghost btn--sm" id="college-correction">Suggest a correction</button></p></div>';
     function render() {
       var list = L.filterColleges(all, {
         query: $("#f-q").value, region: $("#f-region").value,
@@ -723,6 +728,10 @@
           '<p class="muted small">' + esc(c.city) + (c.state ? ", " + esc(c.state) : "") + " · " + esc(c.type) + " · " + esc(c.size) + "</p>" +
           '<p class="small"><strong>Acceptance:</strong> ' + esc(c.acceptanceRateBand || c.acceptanceBand || "verify") + '<br><strong>Net price:</strong> ' + esc(c.netPriceBand || c.costBand || "verify") + '<br><strong>Apply:</strong> ' + esc((c.applicationSystems || ["Direct"]).join(", ")) + '</p>' +
           "<p>" + esc(c.vibe || "") + "</p>" + chips(c.strengths) +
+          '<p class="small muted freshness">🕐 ' + esc(L.freshnessLabel({
+            source: c._source || (datasetFreshness("colleges").source),
+            cycleYear: c._cycle || datasetFreshness("colleges").cycleYear,
+            verifiedAt: c._verifiedAt })) + "</p>" +
           '<div class="row"><button class="btn btn--soft btn--sm" data-save="' + c.id + '">' +
           (isSaved ? "♥ Saved" : "♡ Save") + "</button>" +
           '<button class="btn btn--ghost btn--sm" data-compare="' + c.id + '">Compare</button>' +
@@ -762,6 +771,26 @@
         }).join("") + "</div></div>";
     }
     collegeAC($("#f-q"));
+    var corrBtn = $("#college-correction");
+    if (corrBtn) corrBtn.addEventListener("click", function () {
+      correctionModal("college", $("#f-q").value.trim() || "College inventory");
+    });
+    /* Dynamic layer: DB inventory (with freshness) overrides the static
+       seed when reachable; static data is the offline fallback. */
+    API.listColleges({ limit: 500 }).then(function (r) {
+      if (r.error || !r.data || !r.data.length) return;
+      var bySlug = {};
+      r.data.forEach(function (row) { bySlug[row.slug] = row; });
+      var merged = all.map(function (c) {
+        var row = bySlug[c.id];
+        if (!row) return c;
+        var d = row.data || {};
+        d._source = row.source; d._cycle = row.cycle_year;
+        d._verifiedAt = row.verified_at; d._updatedAt = row.updated_at;
+        return Object.assign({}, c, d, { id: c.id, name: row.name });
+      });
+      if (JSON.stringify(merged) !== JSON.stringify(all)) { all = merged; render(); }
+    });
     ["f-q","f-region","f-cost","f-band"].forEach(function (id) {
       document.getElementById(id).addEventListener("input", function () { shownLimit = 60; render(); });
     });
@@ -1538,6 +1567,12 @@
       view.innerHTML = '<div class="page">' +
         pageHead("Exam planner", "A plan that fits the time you have",
           "Confidence-aware revision — honest about short timelines, kind about long ones.") +
+        '<div class="card"><h3 class="card-title">🗓 Test-date windows</h3>' +
+        '<p class="small muted">Typical windows, labeled — always verify official dates: ' +
+        'SAT/ACT run most months of the school year; AP exams sit in early May; ' +
+        'college finals cluster in Dec/May. Add your exact date below and the plan ' +
+        'counts down to it. ' + esc(L.freshnessLabel({ cycleYear: "2025-26",
+          source: "typical windows, editorial" })) + "</p></div>" +
         '<div class="banner banner--info">Pair the plan with timed practice: ' +
         '<a href="#/questions">past questions bank</a> · ' +
         '<a href="#/ai?mode=study_coach">✨ Ask the study coach</a>.</div>' +
@@ -1717,6 +1752,24 @@
           '<p class="muted">Best for: ' + esc(x.bestFor) + "</p>" +
           aggBars(x.sampleAggregate, true) + "</article>";
       }).join("") + "</div>" +
+      freshnessLine(datasetFreshness("lecturers")) +
+      '<div class="section-head"><h2>Lecturer directory</h2>' +
+      '<p class="muted">Real directory structure per college, built by students. ' +
+      'New entries are reviewed before they publish — we never scrape or invent ' +
+      'real lecturers. Fictional examples are labeled.</p></div>' +
+      '<div class="grid grid--3" id="lec-directory"><p class="small muted">Loading directory…</p></div>' +
+      '<form class="card form-card" id="lec-add"><h3 class="card-title">Add a lecturer</h3>' +
+      '<div class="grid grid--2">' +
+      '<div class="field"><label class="label" for="la-name">Lecturer name</label>' +
+      '<input class="input" id="la-name" required maxlength="120" placeholder="Prof. Rivera"></div>' +
+      '<div class="field"><label class="label" for="la-college">College</label>' +
+      '<input class="input" id="la-college" required maxlength="160" placeholder="Georgia State University"></div>' +
+      '<div class="field"><label class="label" for="la-dept">Department</label>' +
+      '<input class="input" id="la-dept" maxlength="120" placeholder="Mathematics"></div>' +
+      '<div class="field"><label class="label" for="la-courses">Courses taught (comma separated)</label>' +
+      '<input class="input" id="la-courses" maxlength="300" placeholder="Calculus I, Calculus II"></div></div>' +
+      '<button class="btn btn--primary" type="submit">Submit for review</button>' +
+      '<p class="small muted">Pending until reviewed. Ratings attach once verified students rate them.</p></form>' +
       '<div class="section-head"><h2>Look up a lecturer</h2>' +
       '<p class="muted">Real aggregates from verified students at any college. ' +
       'Below 3 ratings you will see “not enough ratings yet” — that is the safety rule working.</p></div>' +
@@ -1769,6 +1822,32 @@
       ">Submit rating</button>" +
       (canRate ? "" : '<p class="small muted">Submit unlocks with verified student status.</p>') +
       "</form></div>";
+    API.listLecturers().then(function (r) {
+      var box = $("#lec-directory"); if (!box) return;
+      var rows = r.data || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<article class="card person-card"><div class="row">' + avatar(x.name, "lg") +
+          '<div><h3 class="card-title">' + esc(x.name) + '</h3><p class="small muted">' +
+          esc(x.college) + (x.department ? " · " + esc(x.department) : "") + "</p></div>" +
+          (x.is_sample ? '<span class="badge badge--sample">Fictional example</span>'
+                       : '<span class="badge badge--verified">Student-added</span>') + "</div>" +
+          ((x.courses || []).length ? chips(x.courses) : "") + "</article>";
+      }).join("") : '<p class="small muted">Directory is warming up — add the first lecturer below.</p>';
+    });
+    $("#lec-add").addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!state.profile) { go("signup?next=lecturers"); return; }
+      API.addLecturer({
+        college: $("#la-college").value.trim(), name: $("#la-name").value.trim(),
+        department: $("#la-dept").value.trim() || null,
+        courses: $("#la-courses").value.split(",").map(function (x) {
+          return x.trim(); }).filter(Boolean).slice(0, 12),
+        submitted_by: state.profile.id
+      }).then(function (r) {
+        if (r.error) toast(L.authErrorMessage(r.error), "error");
+        else toast("Submitted — pending review. Thank you!", "success");
+      });
+    });
     $("#lec-lookup").addEventListener("submit", function (e) {
       e.preventDefault();
       var name = $("#lk-name").value.trim();
@@ -3040,7 +3119,9 @@
 
   /* ---------- marketplace (v1.6) ---------- */
   var MP_TYPE_LABELS = { tutoring: "Tutoring", notes: "Notes",
-    study_guide: "Study guide", project_help: "Project help" };
+    study_guide: "Study guide", project_help: "Project help",
+    used_book: "📖 Used book", materials: "🧰 Materials",
+    dorm_stuff: "🛋 Dorm stuff", free_giveaway: "🎁 Free · pass it on" };
   var MP_FORMAT_LABELS = { online: "Online", on_campus: "On campus",
     both: "Online or on campus" };
 
@@ -3085,7 +3166,9 @@
           (l.is_sample ? '<span class="badge badge--sample">Sample</span>'
                        : '<span class="badge badge--pending">Verification pending</span>') +
           "</span></div>" +
-          '<p class="small muted">Seller keeps " + keepPct() + "% · payments launch soon — no money moves yet.</p>' +
+          (l.price_cents > 0
+            ? '<p class="small muted">Seller keeps ' + keepPct() + "% · payments launch soon — no money moves yet.</p>"
+            : '<p class="small muted">Free — pass it on. No fee, ever.</p>') +
           (l.is_sample
             ? '<p class="small muted">Sample listing — real scholars appear here as they join.</p>'
             : own
@@ -3139,7 +3222,7 @@
           }).join("") + "</select></div></div>" +
           '<div class="field"><label class="label" for="mp-title">Title</label>' +
           '<input class="input" id="mp-title" maxlength="160" required ' +
-          'placeholder="Calculus I weekly tutoring — limits to integrals"></div>' +
+          'placeholder="Calculus I tutoring — or: Calc textbook, free to a good home"></div>' +
           '<div class="field"><label class="label" for="mp-desc">Description</label>' +
           '<textarea class="textarea" id="mp-desc" rows="3" maxlength="2000" required ' +
           'placeholder="What you offer, how sessions work, what buyers should bring. No contact details."></textarea></div>' +
@@ -3191,8 +3274,9 @@
         '<span class="hero-badge">Course marketplace · seller keeps " + keepPct() + "%</span>' +
         '<h1 class="hero-title">Scholars at <span class="accent">your college</span>, ' +
         "selling help for your courses.</h1>" +
-        '<p class="hero-sub">Tutoring, honest notes, and study guides from students ' +
-        "who took the same class with the same professor. Same-college listings " +
+         '<p class="hero-sub">Tutoring, honest notes, study guides — and pass-it-on ' +
+        "books, materials and dorm stuff from students moving up a year. " +
+        "Same-college listings " +
         "come first. Payments launch soon — no money moves yet, and requests " +
         "stay inside ClassCircle.</p></div></section>" +
         (loadError
@@ -3904,7 +3988,8 @@
         '<article class="card pricing-card"><h2 class="card-title">Free</h2>' +
         '<div class="price">$0<span class="price-note"> forever</span></div>' +
         '<ul class="checklist">' +
-        '<li>Profile, buddy matching, same-college circle</li>' +
+        '<li>Circles, feed, help board, kudos, streaks — belonging is free</li>' +
+        '<li>Profile + buddy matching</li>' +
         '<li>Tutor &amp; marketplace browse + requests</li>' +
         '<li>Application tracker — up to 5 colleges</li>' +
         '<li>Past questions browse + basic practice</li>' +
@@ -3932,6 +4017,16 @@
         '<div id="pro-waitlist"></div>' +
         '<p class="small muted">Payments launch soon — no checkout today and no card taken. ' +
         'Join the founding list to lock the founding offer.</p></article></section>' +
+        '<section class="card"><h2 class="card-title">Free vs Pro — every feature, plainly</h2>' +
+        '<p class="small muted">Free = belong + basics. Pro = depth and power. ' +
+        'If a feature carries a ✨ Pro badge anywhere in the app, it is in this table ' +
+        'with a real gate behind it.</p>' +
+        '<div class="table-wrap"><table class="matrix"><thead><tr><th>Feature</th>' +
+        '<th>Free</th><th>✨ Pro</th></tr></thead><tbody>' +
+        L.FEATURE_MATRIX.map(function (row) {
+          return "<tr><td><strong>" + esc(row.group) + "</strong><br>" + esc(row.feature) +
+            "</td><td>" + esc(row.free) + "</td><td>" + esc(row.pro) + "</td></tr>";
+        }).join("") + "</tbody></table></div></section>" +
         '<section class="card"><h2 class="card-title">Pro is free where money is the barrier</h2>' +
         '<p class="muted">Low-income and fee-waiver students get Pro free — join the founding list ' +
         'and choose “Free Pro” (honor-based during the pilot, light verification later). ' +
@@ -4006,6 +4101,458 @@
     render();
   }
 
+
+  /* ---------- v1.8: dynamic content + social circle core ---------- */
+  function freshnessLine(meta) {
+    return '<p class="small muted freshness">🕐 ' + esc(L.freshnessLabel(meta)) + "</p>";
+  }
+  function datasetFreshness(name) {
+    return (DATA[name] && DATA[name].freshness) || {};
+  }
+  function proTag(label) {
+    return ' <span class="badge badge--pro" title="Pro feature — see Free vs Pro">✨ ' +
+      esc(label || "Pro") + "</span>";
+  }
+  function correctionModal(entityType, entityRef) {
+    if (!state.profile) { toast("Log in to suggest a correction."); go("login"); return; }
+    modal('<div class="modal-head"><h3>Suggest a correction</h3></div>' +
+      '<p class="small muted">For <strong>' + esc(entityRef) + '</strong>. ' +
+      'Suggestions are reviewed by a human before anything changes — ' +
+      'nothing is auto-applied.</p>' +
+      '<div class="field"><label class="label" for="dc-field">What is wrong?</label>' +
+      '<input class="input" id="dc-field" maxlength="80" placeholder="e.g. net price band, deadline"></div>' +
+      '<div class="field"><label class="label" for="dc-value">Correct value / source link</label>' +
+      '<textarea class="textarea" id="dc-value" rows="3" maxlength="1000" ' +
+      'placeholder="The correct figure and where you saw it (official page)"></textarea></div>' +
+      '<div class="row"><button class="btn btn--primary" id="dc-send">Send for review</button>' +
+      '<button class="btn btn--ghost" id="dc-cancel">Cancel</button></div>');
+    $("#dc-cancel").addEventListener("click", closeModal);
+    $("#dc-send").addEventListener("click", function () {
+      var value = $("#dc-value").value.trim();
+      if (!value) { toast("Add the correct value or a source link.", "error"); return; }
+      API.submitCorrection({
+        profile_id: state.profile.id, entity_type: entityType,
+        entity_ref: entityRef, field: $("#dc-field").value.trim() || null,
+        suggested_value: value
+      }).then(function (r) {
+        closeModal();
+        if (r.error) toast(L.authErrorMessage(r.error), "error");
+        else toast("Thank you — correction queued for review.", "success");
+      });
+    });
+  }
+
+  var CIRCLE_KIND_LABELS = { college: "🏫 College", major: "🎓 Major",
+    course: "📚 Course", year: "🗓 Class year", interest: "💡 Interest" };
+  var POST_KIND_LABELS = { post: "Post", question: "❓ Question",
+    win: "🏆 Win", resource: "🔗 Resource" };
+
+  function vCircles() {
+    view.innerHTML = skeleton(6);
+    var me = state.profile;
+    Promise.all([
+      API.listCircles({ limit: 100 }),
+      me ? API.myMemberships(me.id) : Promise.resolve({ data: [] }),
+      me ? API.myCheckins(me.id) : Promise.resolve({ data: [] }),
+      API.listHelpRequests({ limit: 30 })
+    ]).then(function (res) {
+      var circles = res[0].data || [];
+      var mine = {};
+      (res[1].data || []).forEach(function (m) { mine[m.circle_id] = m; });
+      var streak = L.studyStreak(res[2].data || []);
+      var help = res[3].data || [];
+      var kindFilter = "";
+      function circleCard(c) {
+        var joined = !!mine[c.id];
+        return '<article class="card card--hover">' +
+          '<div class="row row--between"><span class="badge">' +
+          esc(CIRCLE_KIND_LABELS[c.kind] || c.kind) + "</span>" +
+          (c.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") + "</div>" +
+          '<h3 class="card-title">' + esc(c.name) + "</h3>" +
+          (c.college ? '<p class="small muted">' + esc(c.college) + "</p>" : "") +
+          "<p>" + esc(c.description || "") + "</p>" +
+          '<p class="small muted">' + (c.member_count || 0) + " member(s) · free for everyone</p>" +
+          '<div class="row">' +
+          '<a class="btn btn--primary btn--sm" href="#/circle?id=' + esc(c.id) + '">Open circle</a>' +
+          (joined
+            ? '<button class="btn btn--ghost btn--sm" data-leave="' + esc(c.id) + '">Leave</button>'
+            : '<button class="btn btn--soft btn--sm" data-join="' + esc(c.id) + '">Join</button>') +
+          "</div></article>";
+      }
+      function render() {
+        var list = circles.filter(function (c) {
+          return !kindFilter || c.kind === kindFilter; });
+        $("#circle-grid").innerHTML = list.length ? list.map(circleCard).join("")
+          : emptyState("No circles here yet",
+              "Create the first one for your college, major, course or class year.",
+              "circles", "Create a circle");
+        $all("[data-join]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            if (!me) { go("onboarding?next=circles"); return; }
+            API.joinCircle(b.dataset.join, me.id).then(function (r) {
+              if (r.error) toast(L.authErrorMessage(r.error), "error");
+              else { toast("Welcome to the circle 🎉", "success"); vCircles(); }
+            });
+          });
+        });
+        $all("[data-leave]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.leaveCircle(b.dataset.leave, me.id).then(function () { vCircles(); });
+          });
+        });
+      }
+      var challenge = L.challengeProgress(streak.totalMinutes, 300);
+      view.innerHTML = '<div class="page">' +
+        pageHead("Your circle", "Grow together. Learn together. Earn together.",
+          "Circles by college, major, course and class year — a member-only feed, " +
+          "help board, shout-outs and study streaks. Belonging is free, always.") +
+        '<section class="grid grid--3">' +
+        '<article class="card"><h3 class="card-title">🔥 Study streak</h3>' +
+        '<div class="money">' + streak.current + ' day(s)</div>' +
+        '<p class="small muted">Longest ' + streak.longest + " · " + streak.totalDays +
+        " day(s) checked in · " + streak.totalMinutes + " minutes total</p>" +
+        (streak.checkedInToday
+          ? '<p class="small">Checked in today — nice. 🎉</p>'
+          : '<div class="row"><input class="input" id="ci-minutes" type="number" min="0" max="1440" value="30" aria-label="Study minutes today">' +
+            '<button class="btn btn--primary btn--sm" id="ci-btn">Check in today</button></div>') +
+        "</article>" +
+        '<article class="card"><h3 class="card-title">🎯 Circle challenge</h3>' +
+        "<p>Study 300 minutes this stretch — personal progress, no public ranking.</p>" +
+        '<div class="progress" role="progressbar" aria-valuenow="' + challenge.pct +
+        '" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="--w:' + challenge.pct + '%"></div></div>' +
+        '<p class="small muted">' + challenge.value + " / " + challenge.goal +
+        " minutes · " + challenge.pct + "%" + (challenge.done ? " · done 🏆" : "") + "</p></article>" +
+        '<article class="card"><h3 class="card-title">🤝 Help board</h3>' +
+        "<p>Ask for help or offer it — same-college first.</p>" +
+        '<a class="btn btn--soft btn--sm" href="#/help">Open help board (' +
+        help.length + " open)</a></article></section>" +
+        '<div class="row" id="circle-kind-chips">' +
+        '<button type="button" class="chip chip--active" data-kind="">All circles</button>' +
+        L.CIRCLE_KINDS.map(function (k) {
+          return '<button type="button" class="chip" data-kind="' + k + '">' +
+            CIRCLE_KIND_LABELS[k] + "</button>";
+        }).join("") + "</div>" +
+        '<div class="grid grid--3" id="circle-grid"></div>' +
+        '<div class="section-head"><h2>Start a circle</h2>' +
+        '<p class="muted">Your college, your major, your course, your class year — ' +
+        "if it does not exist yet, you are the founder.</p></div>" +
+        '<form class="card form-card" id="circle-create">' +
+        '<div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="cc-name">Circle name</label>' +
+        '<input class="input" id="cc-name" maxlength="120" required placeholder="Georgia State · Class of 2029"></div>' +
+        '<div class="field"><label class="label" for="cc-kind">Kind</label>' +
+        '<select class="select" id="cc-kind">' + L.CIRCLE_KINDS.map(function (k) {
+          return '<option value="' + k + '">' + CIRCLE_KIND_LABELS[k] + "</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="cc-college">College (if any)</label>' +
+        '<input class="input" id="cc-college" maxlength="160" placeholder="Georgia State University"></div>' +
+        '<div class="field"><label class="label" for="cc-topic">Topic</label>' +
+        '<input class="input" id="cc-topic" maxlength="120" placeholder="Class of 2029"></div></div>' +
+        '<div class="field"><label class="label" for="cc-desc">Description</label>' +
+        '<textarea class="textarea" id="cc-desc" rows="2" maxlength="600" ' +
+        'placeholder="Who is this for, and how do you help each other? No contact details."></textarea></div>' +
+        '<div class="field-error hidden" id="cc-err" role="alert"></div>' +
+        '<button class="btn btn--primary btn--block" type="submit">Create circle — free</button>' +
+        '<p class="small muted">Member-only feed. No open DMs. Under-18 members need ' +
+        "guardian consent on record — enforced in the database.</p></form></div>";
+      render();
+      $all("#circle-kind-chips .chip").forEach(function (b) {
+        b.addEventListener("click", function () {
+          kindFilter = b.dataset.kind;
+          $all("#circle-kind-chips .chip").forEach(function (x) {
+            x.classList.toggle("chip--active", x === b); });
+          render();
+        });
+      });
+      var ciBtn = $("#ci-btn");
+      if (ciBtn) ciBtn.addEventListener("click", function () {
+        if (!me) { go("onboarding?next=circles"); return; }
+        var today = new Date().toISOString().slice(0, 10);
+        API.checkIn(me.id, today, Number($("#ci-minutes").value) || 0)
+          .then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else { toast("Checked in 🔥", "success"); vCircles(); }
+          });
+      });
+      $("#circle-create").addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!me) { go("onboarding?next=circles"); return; }
+        var input = { name: $("#cc-name").value, kind: $("#cc-kind").value,
+                      description: $("#cc-desc").value };
+        var v = L.validateCircle(input);
+        var err = $("#cc-err");
+        if (!v.ok) {
+          err.textContent = Object.keys(v.errors).map(function (k) {
+            return v.errors[k]; }).join(" ");
+          err.classList.remove("hidden"); return;
+        }
+        API.createCircle({
+          slug: L.circleSlug(input.name) + "-" +
+            Math.random().toString(36).slice(2, 7),
+          name: input.name.trim(), kind: input.kind,
+          college: $("#cc-college").value.trim() || null,
+          topic: $("#cc-topic").value.trim() || null,
+          description: input.description.trim() || null,
+          created_by: me.id
+        }).then(function (r) {
+          if (r.error) { toast(L.authErrorMessage(r.error), "error"); return; }
+          API.joinCircle(r.data.id, me.id).then(function () {
+            toast("Circle created 🎉", "success");
+            go("circle?id=" + r.data.id);
+          });
+        });
+      });
+    });
+  }
+
+  function vCircle(params) {
+    var id = params && params.id;
+    if (!id) { go("circles"); return; }
+    view.innerHTML = skeleton(4);
+    var me = state.profile;
+    Promise.all([
+      API.listCircles({ limit: 200 }),
+      me ? API.myMemberships(me.id) : Promise.resolve({ data: [] }),
+      API.circlePosts(id)
+    ]).then(function (res) {
+      var circle = (res[0].data || []).filter(function (c) {
+        return c.id === id; })[0];
+      if (!circle) {
+        view.innerHTML = '<div class="page">' + emptyState(
+          "Circle not found", "It may have been removed, or the link is old.",
+          "circles", "Browse circles") + "</div>";
+        return;
+      }
+      var joined = (res[1].data || []).some(function (m) {
+        return m.circle_id === id; });
+      var posts = res[2].data || [];
+      function postCard(p) {
+        var own = me && p.author_id === me.id;
+        return '<article class="card">' +
+          '<div class="row row--between"><span class="row">' +
+          avatar(p.display_name || "Student", "sm") +
+          "<span><strong>" + esc(p.display_name || "Student") + "</strong> " +
+          (p.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") +
+          '<br><span class="small muted">' +
+          esc(POST_KIND_LABELS[p.kind] || p.kind) + " · " +
+          esc(String(p.created_at || "").slice(0, 10)) + "</span></span></span>" +
+          (own ? '<button class="btn btn--ghost btn--sm" data-del-post="' +
+                 esc(p.id) + '">Delete</button>'
+               : (me && !p.is_sample
+                  ? '<button class="btn btn--ghost btn--sm" data-report-post="' +
+                    esc(p.id) + '">Report</button>' : "")) +
+          "</div>" +
+          (p.title ? '<h3 class="card-title">' + esc(p.title) + "</h3>" : "") +
+          "<p>" + esc(p.body) + "</p></article>";
+      }
+      view.innerHTML = '<div class="page">' +
+        '<p><a href="#/circles">← All circles</a></p>' +
+        pageHead(CIRCLE_KIND_LABELS[circle.kind] || "Circle", circle.name,
+          circle.description || "Grow, learn and earn together.") +
+        '<p class="small muted">' + (circle.member_count || 0) + " member(s)" +
+        (circle.college ? " · " + esc(circle.college) : "") +
+        (circle.is_sample ? " · Sample circle — join or create your real one" : "") +
+        " · member-only feed · no open DMs</p>" +
+        (joined || circle.is_sample
+          ? '<form class="card form-card" id="post-form">' +
+            '<div class="grid grid--2">' +
+            '<div class="field"><label class="label" for="post-kind">Type</label>' +
+            '<select class="select" id="post-kind">' +
+            L.CIRCLE_POST_KINDS.map(function (k) {
+              return '<option value="' + k + '">' + POST_KIND_LABELS[k] + "</option>";
+            }).join("") + "</select></div>" +
+            '<div class="field"><label class="label" for="post-title">Title (optional)</label>' +
+            '<input class="input" id="post-title" maxlength="160" placeholder="Week 6 wins"></div></div>' +
+            '<div class="field"><label class="label" for="post-body">Share with your circle</label>' +
+            '<textarea class="textarea" id="post-body" rows="3" maxlength="3000" ' +
+            'placeholder="A question, a win, a resource — help someone today. No contact details."></textarea></div>' +
+            '<div class="field-error hidden" id="post-err" role="alert"></div>' +
+            '<button class="btn btn--primary" type="submit">Post to circle</button></form>'
+          : '<div class="banner banner--info"><strong>Members only.</strong> ' +
+            "Join this circle to read and post — that keeps the space safe." +
+            ' <button class="btn btn--primary btn--sm" id="join-this">Join circle</button></div>') +
+        '<div class="stack" id="post-list">' +
+        (posts.length ? posts.map(postCard).join("")
+          : emptyState("Quiet in here — for now",
+              "Be the first to ask, share a win, or drop a resource.",
+              "circles", "Browse circles")) +
+        "</div></div>";
+      var joinBtn = $("#join-this");
+      if (joinBtn) joinBtn.addEventListener("click", function () {
+        if (!me) { go("onboarding?next=circles"); return; }
+        API.joinCircle(id, me.id).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error");
+          else vCircle(params);
+        });
+      });
+      var form = $("#post-form");
+      if (form) form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!me) { go("onboarding?next=circles"); return; }
+        if (!joined) {
+          API.joinCircle(id, me.id).then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else vCircle(params);
+          });
+          return;
+        }
+        var input = { kind: $("#post-kind").value,
+                      title: $("#post-title").value, body: $("#post-body").value };
+        var v = L.validateCirclePost(input);
+        var err = $("#post-err");
+        if (!v.ok) {
+          err.textContent = Object.keys(v.errors).map(function (k) {
+            return v.errors[k]; }).join(" ");
+          err.classList.remove("hidden"); return;
+        }
+        API.createCirclePost({
+          circle_id: id, author_id: me.id,
+          display_name: me.display_name, kind: input.kind,
+          title: input.title.trim() || null, body: input.body.trim()
+        }).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error");
+          else { toast("Posted 🎉", "success"); vCircle(params); }
+        });
+      });
+      $all("[data-del-post]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteCirclePost(b.dataset.delPost).then(function () { vCircle(params); });
+        });
+      });
+      $all("[data-report-post]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.reportCirclePost(b.dataset.reportPost, me.id, "other")
+            .then(function (r) {
+              if (r.error) toast(L.authErrorMessage(r.error), "error");
+              else toast("Reported — moderators review; 3 reports auto-hide.", "success");
+            });
+        });
+      });
+      /* Realtime: new posts in THIS circle only (per-circle scope). */
+      if (joined && API.subscribeCirclePosts) {
+        var ch = API.subscribeCirclePosts(id, function () {
+          if (location.hash.indexOf("circle?id=" + id) !== -1) vCircle(params);
+        });
+        window.addEventListener("hashchange", function once() {
+          API.unsubscribe(ch);
+          window.removeEventListener("hashchange", once);
+        });
+      }
+    });
+  }
+
+  function vHelp() {
+    view.innerHTML = skeleton(6);
+    var me = state.profile;
+    Promise.all([
+      API.listHelpRequests({ limit: 100 }),
+      me ? API.myKudos(me.id) : Promise.resolve({ data: [] })
+    ]).then(function (res) {
+      var items = res[0].data || [];
+      var kudos = res[1].data || [];
+      var filter = "";
+      function card(h) {
+        var own = me && h.profile_id === me.id;
+        return '<article class="card card--hover">' +
+          '<div class="row row--between"><span class="badge ' +
+          (h.kind === "ask" ? "badge--pending" : "badge--verified") + '">' +
+          (h.kind === "ask" ? "🙋 Asking" : "🤝 Offering") + "</span>" +
+          (h.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") + "</div>" +
+          '<h3 class="card-title">' + esc(h.title) + "</h3>" +
+          '<p class="small muted">' + esc(h.subject) +
+          (h.college ? " · " + esc(h.college) : "") + " · " +
+          esc(h.display_name || "Student") + "</p>" +
+          (h.body ? "<p>" + esc(h.body) + "</p>" : "") +
+          (own ? '<button class="btn btn--soft btn--sm" data-close-help="' +
+                 esc(h.id) + '">Mark done</button>'
+               : h.is_sample
+                 ? '<p class="small muted">Sample — real asks and offers appear as students join.</p>'
+                 : '<p class="small muted">Respond via a buddy request — contact stays inside ClassCircle.</p>' +
+                   '<a class="btn btn--soft btn--sm" href="#/buddies">Find them in Buddies</a>') +
+          "</article>";
+      }
+      function render() {
+        var list = items.filter(function (h) { return !filter || h.kind === filter; });
+        $("#help-grid").innerHTML = list.length ? list.map(card).join("")
+          : emptyState("Nothing here yet",
+              "Ask for help or offer it — someone at your college needs exactly what you know.",
+              "help", "Post below");
+        $all("[data-close-help]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.closeHelpRequest(b.dataset.closeHelp).then(function () { vHelp(); });
+          });
+        });
+      }
+      view.innerHTML = '<div class="page">' +
+        pageHead("Help board", "Help each other, out loud",
+          "Ask for help, offer help, pass on what you no longer need. " +
+          "Free for everyone — belonging is never paywalled.") +
+        (kudos.length
+          ? '<section class="card"><h3 class="card-title">💛 Shout-outs for you</h3>' +
+            kudos.slice(0, 5).map(function (k) {
+              return '<p>“' + esc(k.message) + '” <span class="small muted">' +
+                esc(k.context || "") + "</span></p>";
+            }).join("") + "</section>"
+          : "") +
+        '<div class="row" id="help-chips">' +
+        '<button type="button" class="chip chip--active" data-hkind="">All</button>' +
+        '<button type="button" class="chip" data-hkind="ask">🙋 Asking</button>' +
+        '<button type="button" class="chip" data-hkind="offer">🤝 Offering</button></div>' +
+        '<div class="grid grid--3" id="help-grid"></div>' +
+        '<div class="section-head"><h2>Ask or offer</h2></div>' +
+        '<form class="card form-card" id="help-form">' +
+        '<div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="help-kind">I am</label>' +
+        '<select class="select" id="help-kind"><option value="ask">Asking for help</option>' +
+        '<option value="offer">Offering help</option></select></div>' +
+        '<div class="field"><label class="label" for="help-subject">Subject</label>' +
+        '<input class="input" id="help-subject" maxlength="80" required placeholder="Chemistry"></div>' +
+        '<div class="field"><label class="label" for="help-college">College (optional)</label>' +
+        '<input class="input" id="help-college" maxlength="160" value="' +
+        esc((me && me.school) || "") + '" placeholder="Georgia State University"></div>' +
+        '<div class="field"><label class="label" for="help-title">Title</label>' +
+        '<input class="input" id="help-title" maxlength="160" required placeholder="Stuck on equilibrium problems"></div></div>' +
+        '<div class="field"><label class="label" for="help-body">Details</label>' +
+        '<textarea class="textarea" id="help-body" rows="3" maxlength="2000" ' +
+        'placeholder="What you need or offer. No contact details — responses stay inside ClassCircle."></textarea></div>' +
+        '<div class="field-error hidden" id="help-err" role="alert"></div>' +
+        '<button class="btn btn--primary btn--block" type="submit">Post to help board</button></form></div>';
+      render();
+      $all("#help-chips .chip").forEach(function (b) {
+        b.addEventListener("click", function () {
+          filter = b.dataset.hkind;
+          $all("#help-chips .chip").forEach(function (x) {
+            x.classList.toggle("chip--active", x === b); });
+          render();
+        });
+      });
+      $("#help-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!me) { go("onboarding?next=help"); return; }
+        var input = { kind: $("#help-kind").value,
+          subject: $("#help-subject").value, title: $("#help-title").value,
+          body: $("#help-body").value };
+        var v = L.validateHelpRequest(input);
+        var err = $("#help-err");
+        if (!v.ok) {
+          err.textContent = Object.keys(v.errors).map(function (k) {
+            return v.errors[k]; }).join(" ");
+          err.classList.remove("hidden"); return;
+        }
+        API.createHelpRequest({
+          profile_id: me.id, display_name: me.display_name, kind: input.kind,
+          subject: input.subject.trim(),
+          college: $("#help-college").value.trim() || null,
+          title: input.title.trim(), body: input.body.trim() || null
+        }).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error");
+          else { toast("Posted 🤝", "success"); vHelp(); }
+        });
+      });
+    });
+  }
+
+
   /* ---------- feedback ---------- */
   function openFeedback() {
     modal('<div class="modal-head"><h3>Tell us what to fix</h3></div>' +
@@ -4042,6 +4589,7 @@
     questions: vQuestions, semester: vSemester,
     exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace,
+    circles: vCircles, circle: vCircle, help: vHelp,
     profile: vProfile, ai: vAI,
     signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
     onboarding: vOnboarding, admin: vAdmin

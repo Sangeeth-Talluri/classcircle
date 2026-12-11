@@ -1,1 +1,227 @@
-{"dataset":"majors","majors":[{"careers":["Software engineer","Data scientist","Product manager"],"honestNote":"Strong job market but competitive entry roles; internships and projects matter as much as grades.","id":"computer-science","interests":["Building apps","Logic puzzles","AI"],"name":"Computer Science","subjects":["Mathematics","Physics","English"],"tryFirst":"Build one small app and take an intro programming course."},{"careers":["Mechanical/electrical/civil engineer","Robotics","Energy"],"honestNote":"Demanding first two years; the degree is a license to many industries.","id":"engineering","interests":["How things work","Building","Math"],"name":"Engineering","subjects":["Mathematics","Physics","Chemistry"],"tryFirst":"Join a robotics or maker club; check you enjoy calculus."},{"careers":["Doctor","Nurse","Pharmacist","Public health"],"honestNote":"Long training path; shadow a clinician before committing years.","id":"medicine-health","interests":["Helping people","Biology","Science"],"name":"Medicine & Health","subjects":["Biology","Chemistry","Mathematics"],"tryFirst":"Volunteer at a hospital or clinic for a term."},{"careers":["Analyst","Marketing","Founder","Accountant"],"honestNote":"Broad degree - specialize (finance, analytics, accounting) for clearer first jobs.","id":"business","interests":["Money","Leading teams","Startups"],"name":"Business & Finance","subjects":["Mathematics","Economics","English"],"tryFirst":"Run a tiny real project: sell something, budget a club."},{"careers":["Therapist (needs grad school)","UX researcher","HR / people analytics"],"honestNote":"Most clinical roles need a master's or doctorate - plan for grad school cost.","id":"psychology","interests":["How minds work","Helping people","Research"],"name":"Psychology","subjects":["Biology","Statistics","English"],"tryFirst":"Take intro psych + statistics; volunteer on a helpline or lab."},{"careers":["Teacher","School counselor","EdTech"],"honestNote":"Deeply meaningful, modest pay in many regions; loan-forgiveness programs exist.","id":"education","interests":["Teaching","Kids","Community"],"name":"Education & Teaching","subjects":["English","Mathematics","Subject you love"],"tryFirst":"Tutor a younger student weekly for a term."},{"careers":["Lawyer (needs law school)","Policy analyst","Nonprofit leader"],"honestNote":"Law school is expensive; policy roles often need a master's. Test the work first.","id":"law-policy","interests":["Debate","Justice","Writing"],"name":"Law & Public Policy","subjects":["History","English","Political Science"],"tryFirst":"Debate club, mock trial, or intern at a local nonprofit/council."},{"careers":["UX designer","Animator","Art director"],"honestNote":"Portfolio beats pedigree; build public work from year one.","id":"arts-design","interests":["Drawing","Film","Music","Design"],"name":"Arts & Design","subjects":["Art","English","Computer Science"],"tryFirst":"Publish a small portfolio and get real feedback."},{"careers":["Environmental scientist","Energy analyst","Conservation"],"honestNote":"Growing field; pair with data or engineering skills for strongest options.","id":"environment","interests":["Nature","Climate","Science"],"name":"Environment & Sustainability","subjects":["Biology","Chemistry","Geography"],"tryFirst":"Join a local conservation or climate project."},{"careers":["Data scientist","Statistician","ML engineer"],"honestNote":"Overlaps CS; strong math foundation is the differentiator.","id":"data-statistics","interests":["Patterns in data","Math","AI"],"name":"Data Science & Statistics","subjects":["Mathematics","Computer Science","Statistics"],"tryFirst":"Analyze a dataset you care about and write up findings."}],"note":"Guidance cards linking interests to subjects and careers. Career lists are examples, not promises; regret research says clear pathways and honest salary expectations prevent most major regret (see docs/PRODUCT.md).","version":"0.1.0"}
+{
+ "dataset": "majors",
+ "majors": [
+  {
+   "careers": [
+    "Software engineer",
+    "Data scientist",
+    "Product manager"
+   ],
+   "honestNote": "Strong job market but competitive entry roles; internships and projects matter as much as grades.",
+   "id": "computer-science",
+   "interests": [
+    "Building apps",
+    "Logic puzzles",
+    "AI"
+   ],
+   "name": "Computer Science",
+   "subjects": [
+    "Mathematics",
+    "Physics",
+    "English"
+   ],
+   "tryFirst": "Build one small app and take an intro programming course."
+  },
+  {
+   "careers": [
+    "Mechanical/electrical/civil engineer",
+    "Robotics",
+    "Energy"
+   ],
+   "honestNote": "Demanding first two years; the degree is a license to many industries.",
+   "id": "engineering",
+   "interests": [
+    "How things work",
+    "Building",
+    "Math"
+   ],
+   "name": "Engineering",
+   "subjects": [
+    "Mathematics",
+    "Physics",
+    "Chemistry"
+   ],
+   "tryFirst": "Join a robotics or maker club; check you enjoy calculus."
+  },
+  {
+   "careers": [
+    "Doctor",
+    "Nurse",
+    "Pharmacist",
+    "Public health"
+   ],
+   "honestNote": "Long training path; shadow a clinician before committing years.",
+   "id": "medicine-health",
+   "interests": [
+    "Helping people",
+    "Biology",
+    "Science"
+   ],
+   "name": "Medicine & Health",
+   "subjects": [
+    "Biology",
+    "Chemistry",
+    "Mathematics"
+   ],
+   "tryFirst": "Volunteer at a hospital or clinic for a term."
+  },
+  {
+   "careers": [
+    "Analyst",
+    "Marketing",
+    "Founder",
+    "Accountant"
+   ],
+   "honestNote": "Broad degree - specialize (finance, analytics, accounting) for clearer first jobs.",
+   "id": "business",
+   "interests": [
+    "Money",
+    "Leading teams",
+    "Startups"
+   ],
+   "name": "Business & Finance",
+   "subjects": [
+    "Mathematics",
+    "Economics",
+    "English"
+   ],
+   "tryFirst": "Run a tiny real project: sell something, budget a club."
+  },
+  {
+   "careers": [
+    "Therapist (needs grad school)",
+    "UX researcher",
+    "HR / people analytics"
+   ],
+   "honestNote": "Most clinical roles need a master's or doctorate - plan for grad school cost.",
+   "id": "psychology",
+   "interests": [
+    "How minds work",
+    "Helping people",
+    "Research"
+   ],
+   "name": "Psychology",
+   "subjects": [
+    "Biology",
+    "Statistics",
+    "English"
+   ],
+   "tryFirst": "Take intro psych + statistics; volunteer on a helpline or lab."
+  },
+  {
+   "careers": [
+    "Teacher",
+    "School counselor",
+    "EdTech"
+   ],
+   "honestNote": "Deeply meaningful, modest pay in many regions; loan-forgiveness programs exist.",
+   "id": "education",
+   "interests": [
+    "Teaching",
+    "Kids",
+    "Community"
+   ],
+   "name": "Education & Teaching",
+   "subjects": [
+    "English",
+    "Mathematics",
+    "Subject you love"
+   ],
+   "tryFirst": "Tutor a younger student weekly for a term."
+  },
+  {
+   "careers": [
+    "Lawyer (needs law school)",
+    "Policy analyst",
+    "Nonprofit leader"
+   ],
+   "honestNote": "Law school is expensive; policy roles often need a master's. Test the work first.",
+   "id": "law-policy",
+   "interests": [
+    "Debate",
+    "Justice",
+    "Writing"
+   ],
+   "name": "Law & Public Policy",
+   "subjects": [
+    "History",
+    "English",
+    "Political Science"
+   ],
+   "tryFirst": "Debate club, mock trial, or intern at a local nonprofit/council."
+  },
+  {
+   "careers": [
+    "UX designer",
+    "Animator",
+    "Art director"
+   ],
+   "honestNote": "Portfolio beats pedigree; build public work from year one.",
+   "id": "arts-design",
+   "interests": [
+    "Drawing",
+    "Film",
+    "Music",
+    "Design"
+   ],
+   "name": "Arts & Design",
+   "subjects": [
+    "Art",
+    "English",
+    "Computer Science"
+   ],
+   "tryFirst": "Publish a small portfolio and get real feedback."
+  },
+  {
+   "careers": [
+    "Environmental scientist",
+    "Energy analyst",
+    "Conservation"
+   ],
+   "honestNote": "Growing field; pair with data or engineering skills for strongest options.",
+   "id": "environment",
+   "interests": [
+    "Nature",
+    "Climate",
+    "Science"
+   ],
+   "name": "Environment & Sustainability",
+   "subjects": [
+    "Biology",
+    "Chemistry",
+    "Geography"
+   ],
+   "tryFirst": "Join a local conservation or climate project."
+  },
+  {
+   "careers": [
+    "Data scientist",
+    "Statistician",
+    "ML engineer"
+   ],
+   "honestNote": "Overlaps CS; strong math foundation is the differentiator.",
+   "id": "data-statistics",
+   "interests": [
+    "Patterns in data",
+    "Math",
+    "AI"
+   ],
+   "name": "Data Science & Statistics",
+   "subjects": [
+    "Mathematics",
+    "Computer Science",
+    "Statistics"
+   ],
+   "tryFirst": "Analyze a dataset you care about and write up findings."
+  }
+ ],
+ "note": "Guidance cards linking interests to subjects and careers. Career lists are examples, not promises; regret research says clear pathways and honest salary expectations prevent most major regret (see docs/PRODUCT.md).",
+ "version": "0.1.0",
+ "freshness": {
+  "source": "Editorial guidance cards",
+  "cycleYear": "2025-26",
+  "verifiedAt": null,
+  "updatedAt": "2026-12-10",
+  "refresh": "Annual review with professions data"
+ }
+}

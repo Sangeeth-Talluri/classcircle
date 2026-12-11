@@ -1,4 +1,4 @@
-# ClassCircle pricing — freemium model (v1.7.0, Dec 10, 2026)
+# ClassCircle pricing — freemium model (v1.8.0, Dec 10, 2026)
 
 Owner directive: capture the user base — even free features need
 signup — and attract upgrades to Pro at a monthly/yearly fee that is
@@ -35,6 +35,32 @@ payments launch.
 **Future B2B:** college/institution tier with aggregate-only
 retention/belonging dashboards. Never per-student surveillance,
 never student data for sale. Not built yet.
+
+## Feature matrix (v1.8.0 clarity review — single source of truth)
+
+Free = belong + basics. Pro = depth and power. The in-app table is
+generated from `FEATURE_MATRIX` in `assets/js/logic.js`; a feature may
+not carry a ✨ Pro badge anywhere unless it is in this matrix with a
+real gate behind it, and no gate may exist without a clear label.
+
+| Group | Feature | Free | Pro | Gate |
+|---|---|---|---|---|
+| Belong | Circles, feed, help board, kudos, streaks | Full access | Full access | None — belonging is never paywalled |
+| Belong | Buddy matching | Matching + requests | Same-course priority + unlimited AI explanations | AI daily cap |
+| Learn | Colleges/courses/majors/professions/lecturers inventory | Full + freshness labels | Full + freshness labels | None — inventory is free |
+| Learn | Past questions | Browse + basic practice | Analytics + AI practice generation | AI daily cap |
+| Learn | Semester planner + Autopilot parser | Planner + smart parser | AI syllabus parsing | AI daily cap |
+| Apply | Application tracker | Up to 5 colleges | Unlimited + larger vault | DB trigger |
+| Apply | Deadline reminders | In-app views | Email/push as they ship | Plan check at send (future) |
+| AI | Circle AI advisor + coaches | 10/day | 100/day + deep essay reviews | `record_ai_usage` cap |
+| Earn | Tutor + marketplace selling incl. pass-it-on | Keep 90% (10% fee); free giveaways $0 fee | Keep 95% (5% fee) | Earnings ledger fee by plan |
+| Identity | Pro badge + priority support | — | Included | Label |
+| Safety | Minors protections, moderation, reporting | Always | Always | None — never paywalled |
+
+Audit result (v1.8.0): circles/help/streaks and the full inventory
+were explicitly added to Free so the difference is obvious — Pro is
+AI depth, unlimited applications, reminders, analytics and the halved
+seller fee. Nothing social or safety-related moved behind Pro.
 
 ## Why $4.99 / $39 — pricing anchors (checked Dec 2026)
 

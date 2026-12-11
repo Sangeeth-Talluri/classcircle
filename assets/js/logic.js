@@ -1704,7 +1704,8 @@
   /* Help a scholar may honestly sell. There is deliberately no
      'completed_assignment' or 'exam_answers' type — mirrors the
      listing_type check constraint in migration 9. */
-  var MARKETPLACE_TYPES = ["tutoring", "notes", "study_guide", "project_help"];
+  var MARKETPLACE_TYPES = ["tutoring", "notes", "study_guide", "project_help",
+    "used_book", "materials", "dorm_stuff", "free_giveaway"];
   var MARKETPLACE_FORMATS = ["online", "on_campus", "both"];
   var MARKETPLACE_MAX_PRICE_CENTS = 50000;
 
@@ -1763,13 +1764,16 @@
       errors.description = "Description is too long (2000 max).";
     if (MARKETPLACE_TYPES.indexOf(norm(listingType)) === -1)
       errors.listingType =
-        "Choose tutoring, notes, a study guide, or project help. " +
+        "Choose tutoring, notes, a study guide, project help, a used book, " +
+        "materials, dorm stuff, or a free giveaway. " +
         "Completed assignments and exam answers cannot be sold here.";
     var price = Number(priceCents);
     if (typeof priceCents !== "number" ||
         !isFinite(price) || Math.round(price) !== price ||
         price < 0 || price > MARKETPLACE_MAX_PRICE_CENTS)
       errors.priceCents = "Price must be between $0 (free) and $500.";
+    if (norm(listingType) === "free_giveaway" && Number(priceCents) !== 0)
+      errors.priceCents = "Free giveaways are always $0 — that is the point of passing it on.";
     if (input.format != null && input.format !== "" &&
         MARKETPLACE_FORMATS.indexOf(norm(input.format)) === -1)
       errors.format = "Choose online, on campus, or both.";
@@ -1812,6 +1816,144 @@
     var value = Math.round(Number(cents));
     if (!isFinite(value) || value <= 0) return "Free";
     return formatMoney(value);
+  }
+
+  /* ---- v1.8: dynamic content freshness + social circle + plan matrix ---- */
+
+  /* Human freshness label for a dataset row/page. Input:
+     {source, cycleYear|cycle_year, verifiedAt|verified_at, updatedAt}.
+     Never claims verification that did not happen. */
+  function freshnessLabel(meta) {
+    meta = meta || {};
+    var cycle = meta.cycleYear || meta.cycle_year || "";
+    var verified = meta.verifiedAt || meta.verified_at || "";
+    var source = meta.source || "";
+    var parts = [];
+    if (cycle) parts.push(cycle + " cycle");
+    if (verified) parts.push("last verified " + String(verified).slice(0, 10));
+    else parts.push("curated bands — verify on the official site");
+    if (source) parts.push(source);
+    return parts.join(" · ");
+  }
+
+  var CIRCLE_KINDS = ["college", "major", "course", "year", "interest"];
+  var CIRCLE_POST_KINDS = ["post", "question", "win", "resource"];
+  function validateCircle(input) {
+    input = input || {}; var errors = {};
+    if (!String(input.name || "").trim()) errors.name = "Name your circle.";
+    else if (String(input.name).trim().length > 120) errors.name = "Name is too long (120 max).";
+    if (CIRCLE_KINDS.indexOf(norm(input.kind)) === -1)
+      errors.kind = "Choose college, major, course, class year, or interest.";
+    if (containsContactInfo(input.name) || containsContactInfo(input.description))
+      errors.description = "Remove contact details — circles stay inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function circleSlug(name) {
+    return norm(name).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100)
+      || "circle";
+  }
+  function validateCirclePost(input) {
+    input = input || {}; var errors = {};
+    if (CIRCLE_POST_KINDS.indexOf(norm(input.kind || "post")) === -1)
+      errors.kind = "Choose post, question, win, or resource.";
+    if (!String(input.body || "").trim()) errors.body = "Write something first.";
+    else if (String(input.body).trim().length > 3000) errors.body = "Post is too long (3000 max).";
+    if (containsContactInfo(input.body) || containsContactInfo(input.title))
+      errors.body = "Remove contact details — keep it in the circle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function validateHelpRequest(input) {
+    input = input || {}; var errors = {};
+    if (["ask", "offer"].indexOf(norm(input.kind)) === -1)
+      errors.kind = "Choose ask or offer.";
+    if (!String(input.subject || "").trim()) errors.subject = "Pick a subject.";
+    if (!String(input.title || "").trim()) errors.title = "Give it a short title.";
+    else if (String(input.title).trim().length > 160) errors.title = "Title is too long (160 max).";
+    if (containsContactInfo(input.title) || containsContactInfo(input.body))
+      errors.body = "Remove contact details — help stays inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Study streak from check-in days (YYYY-MM-DD strings or {day} rows).
+     Returns {current, longest, totalDays, totalMinutes, checkedInToday}.
+     `today` injectable for tests. A streak ending yesterday still counts
+     as current (today not over yet). */
+  function studyStreak(checkins, today) {
+    var days = {}, minutes = 0;
+    (checkins || []).forEach(function (c) {
+      var d = typeof c === "string" ? c : (c && c.day);
+      if (!d) return;
+      d = String(d).slice(0, 10);
+      if (!days[d]) { days[d] = true; minutes += Number(c && c.minutes) || 0; }
+    });
+    var list = Object.keys(days).sort();
+    function shift(dateStr, delta) {
+      var t = new Date(dateStr + "T00:00:00Z").getTime() + delta * 86400000;
+      return new Date(t).toISOString().slice(0, 10);
+    }
+    var longest = 0, run = 0, prev = null;
+    list.forEach(function (d) {
+      run = (prev && shift(prev, 1) === d) ? run + 1 : 1;
+      if (run > longest) longest = run;
+      prev = d;
+    });
+    var todayStr = today ? String(today).slice(0, 10)
+                         : new Date().toISOString().slice(0, 10);
+    var current = 0, cursor = days[todayStr] ? todayStr
+      : (days[shift(todayStr, -1)] ? shift(todayStr, -1) : null);
+    while (cursor && days[cursor]) { current++; cursor = shift(cursor, -1); }
+    return { current: current, longest: longest, totalDays: list.length,
+             totalMinutes: minutes, checkedInToday: !!days[todayStr] };
+  }
+
+  /* Circle challenge progress: personal/circle progress only, opt-in,
+     no public ranking of individuals. */
+  function challengeProgress(value, goal) {
+    var v = Math.max(0, Number(value) || 0), g = Math.max(1, Number(goal) || 1);
+    return { value: v, goal: g, pct: Math.min(100, Math.round(v / g * 100)),
+             done: v >= g };
+  }
+
+  /* The single source of truth for Free vs Pro (v1.8 clarity review).
+     Every row: feature, free, pro, and `gate` naming the real
+     enforcement (or "label" when it is identity-only). A feature may
+     not be tagged Pro in the UI unless it appears here with a gate. */
+  var FEATURE_MATRIX = [
+    { group: "Belong", feature: "Circles, feed, help board, kudos, streaks",
+      free: "Full access", pro: "Full access", gate: "none — belonging is never paywalled" },
+    { group: "Belong", feature: "Buddy matching",
+      free: "Matching + requests", pro: "Same-course priority + unlimited AI match explanations",
+      gate: "AI daily cap" },
+    { group: "Learn", feature: "Colleges, courses, majors, professions, lecturers",
+      free: "Full inventory + freshness labels", pro: "Full inventory + freshness labels",
+      gate: "none — inventory is free" },
+    { group: "Learn", feature: "Past questions",
+      free: "Browse + basic practice", pro: "Analytics + AI practice generation",
+      gate: "AI daily cap" },
+    { group: "Learn", feature: "Semester planner + Autopilot parser",
+      free: "Planner + smart parser", pro: "AI syllabus parsing", gate: "AI daily cap" },
+    { group: "Apply", feature: "Application tracker",
+      free: "Up to 5 colleges", pro: "Unlimited colleges + larger document vault",
+      gate: "DB trigger free_plan_application_limit" },
+    { group: "Apply", feature: "Deadline reminders",
+      free: "In-app deadline views", pro: "Email/push reminders as they ship",
+      gate: "plan check at send time (future)" },
+    { group: "AI", feature: "Circle AI advisor + coaches",
+      free: "10 requests/day", pro: "100 requests/day + deep essay reviews",
+      gate: "record_ai_usage plan cap" },
+    { group: "Earn", feature: "Tutor + marketplace selling (incl. pass-it-on)",
+      free: "Sell, keep 90% (10% fee); free giveaways always $0 fee",
+      pro: "Sell, keep 95% (5% fee)", gate: "earnings ledger fee by plan" },
+    { group: "Identity", feature: "Pro badge + priority support",
+      free: "—", pro: "Included", gate: "label" },
+    { group: "Safety", feature: "Minors protections, moderation, reporting",
+      free: "Always", pro: "Always — Pro never buys safety", gate: "none — never paywalled" }
+  ];
+  function proFeature(featureName) {
+    var n = norm(featureName);
+    for (var i = 0; i < FEATURE_MATRIX.length; i++)
+      if (norm(FEATURE_MATRIX[i].feature) === n) return FEATURE_MATRIX[i];
+    return null;
   }
 
   var api = {
@@ -1900,7 +2042,18 @@
     marketplaceSearch: marketplaceSearch,
     marketplaceClosest: marketplaceClosest,
     browseCounts: browseCounts,
-    formatPrice: formatPrice
+    formatPrice: formatPrice,
+    freshnessLabel: freshnessLabel,
+    CIRCLE_KINDS: CIRCLE_KINDS,
+    CIRCLE_POST_KINDS: CIRCLE_POST_KINDS,
+    validateCircle: validateCircle,
+    circleSlug: circleSlug,
+    validateCirclePost: validateCirclePost,
+    validateHelpRequest: validateHelpRequest,
+    studyStreak: studyStreak,
+    challengeProgress: challengeProgress,
+    FEATURE_MATRIX: FEATURE_MATRIX,
+    proFeature: proFeature
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

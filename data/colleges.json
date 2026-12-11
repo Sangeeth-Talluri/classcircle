@@ -6540,5 +6540,12 @@
   "UC Admissions: https://admission.universityofcalifornia.edu/how-to-apply/applying-as-a-first-year/",
   "See docs/APPLICATIONS.md for application-system research and citations (accessed Dec 10, 2026)."
  ],
- "version": "0.2.0"
+ "version": "0.2.0",
+ "freshness": {
+  "source": "Curated bands from IPEDS / College Scorecard patterns",
+  "cycleYear": "2025-26",
+  "verifiedAt": null,
+  "updatedAt": "2026-12-10",
+  "refresh": "College Scorecard importer (tools/import-college-scorecard.py) + community corrections, moderated"
+ }
 }

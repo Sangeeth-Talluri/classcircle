@@ -1412,3 +1412,10 @@ button.chip:hover, .chip:hover { border-color: var(--accent-bright); color: var(
 details.faq { border: 1px solid var(--glass-border, var(--border)); border-radius: var(--radius-md);
   padding: .9rem 1.1rem; margin-bottom: .6rem; background: var(--surface); }
 details.faq summary { cursor: pointer; font-weight: 700; }
+
+/* v1.8: dynamic content + social circle + plan matrix */
+.freshness { opacity: .85; }
+.table-wrap { overflow-x: auto; }
+table.matrix { width: 100%; border-collapse: collapse; font-size: .92rem; }
+table.matrix th, table.matrix td { text-align: left; padding: .65rem .6rem; border-bottom: 1px solid var(--border, rgba(127,127,127,.25)); vertical-align: top; }
+table.matrix thead th { font-weight: 800; }

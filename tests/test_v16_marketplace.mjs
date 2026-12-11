@@ -90,7 +90,9 @@ test("validateMarketplaceListing: price bounds + banned types", () => {
   }
   for (const listingType of L.MARKETPLACE_TYPES)
     assert.equal(L.validateMarketplaceListing(
-      { ...goodListing, listingType }).ok, true, listingType);
+      { ...goodListing, listingType,
+        priceCents: listingType === "free_giveaway" ? 0 : goodListing.priceCents }
+    ).ok, true, listingType);
   // Contact details are a side channel; rejected like past questions.
   const v = L.validateMarketplaceListing(
     { ...goodListing, description: "Email me at a@b.com to buy" });

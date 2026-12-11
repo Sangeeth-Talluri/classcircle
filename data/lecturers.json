@@ -1,1 +1,159 @@
-{"dataset":"lecturers","examples":[{"bestFor":"Students who learn by doing small checks often.","course":"Intro Biology","grading":"Exams 60%, labs 40%","id":"sample-l1","name":"Example: Prof. A (fictional)","sampleAggregate":{"clarity":4.6,"count":14,"fairness":4.4,"support":4.8,"tags":["worked examples","generous office hours"],"workload":3.1},"style":"Worked examples, clicker questions","support":"Recorded lectures, generous office hours","workload":"Medium - weekly quizzes"},{"bestFor":"Strong note-takers who like rigor; risky if you need worked examples.","course":"Calculus II","grading":"Exams 90%","id":"sample-l2","name":"Example: Dr. B (fictional)","sampleAggregate":{"clarity":3.4,"count":9,"fairness":3.9,"support":3.2,"tags":["fast pace","exam heavy"],"workload":4.7},"style":"Fast board proofs, minimal slides","support":"TA sessions twice a week","workload":"Heavy - long problem sets"},{"bestFor":"Students who think by talking and writing.","course":"Modern History","grading":"Essays 70%, participation 30%","id":"sample-l3","name":"Example: Prof. C (fictional)","sampleAggregate":{"clarity":null,"count":2,"fairness":null,"support":null,"tags":[],"workload":null},"style":"Discussion seminar, primary sources","support":"Writing feedback on drafts","workload":"Reading-heavy"},{"bestFor":"Builders who learn by shipping code weekly.","course":"Data Structures","grading":"Projects 65%, exams 35%","id":"sample-l4","name":"Example: Dr. D (fictional)","sampleAggregate":{"clarity":4.5,"count":21,"fairness":4.6,"support":4.3,"tags":["project based","great feedback"],"workload":4.0},"style":"Live coding, pair exercises","support":"Code reviews, active course forum","workload":"Project-heavy"},{"bestFor":"Students willing to practice a little every day.","course":"Organic Chemistry","grading":"Exams 80%, homework 20%","id":"sample-l5","name":"Example: Prof. E (fictional)","sampleAggregate":{"clarity":4.2,"count":17,"fairness":4.0,"support":4.1,"tags":["lots of homework","clear explanations"],"workload":4.8},"style":"Mechanism drawing, pattern drills","support":"Past papers with solutions","workload":"Heavy - daily practice expected"},{"bestFor":"First-years balancing a heavy first semester.","course":"Intro Psychology","grading":"Exams 70%, short papers 30%","id":"sample-l6","name":"Example: Dr. F (fictional)","sampleAggregate":{"clarity":4.7,"count":11,"fairness":4.5,"support":4.4,"tags":["recorded lectures","approachable"],"workload":2.4},"style":"Story-driven lectures, demos","support":"Study guides before each exam","workload":"Light-medium"}],"howToChoose":[{"detail":"The syllabus shows workload, grading split, and whether exams or projects decide your grade. That predicts your semester better than any star score.","title":"Read the syllabus, not just the rating"},{"detail":"Fast-paced proof lectures, worked-example classes, and discussion seminars suit different students. Ask students who learn like you, not just students who got A's.","title":"Match teaching style to how you learn"},{"detail":"Office hours, TA sessions, recorded lectures, and past papers matter more than charisma when you get stuck in week 9.","title":"Check the support around the course"},{"detail":"Research on professor-rating sites shows high ratings often track easy grading and likeability, not learning. An easy A now can mean a painful follow-on course later.","title":"Beware the easiness trap"},{"detail":"Three heavy-lab courses in one term breaks people. Spread workload types: one writing-heavy, one problem-set-heavy, one reading-heavy.","title":"Balance your whole timetable"}],"note":"Example cards and their rating aggregates are FICTIONAL SAMPLE data, labeled as such. Real lecturer ratings come only from verified students, are structured (clarity/fairness/support/workload), and publish as averages only once at least 3 ratings exist; raw ratings and raters are never public (migration 6). ClassCircle never publishes anonymous unverified ratings of real lecturers.","version":"1.1.0"}
+{
+ "dataset": "lecturers",
+ "examples": [
+  {
+   "bestFor": "Students who learn by doing small checks often.",
+   "course": "Intro Biology",
+   "grading": "Exams 60%, labs 40%",
+   "id": "sample-l1",
+   "name": "Example: Prof. A (fictional)",
+   "sampleAggregate": {
+    "clarity": 4.6,
+    "count": 14,
+    "fairness": 4.4,
+    "support": 4.8,
+    "tags": [
+     "worked examples",
+     "generous office hours"
+    ],
+    "workload": 3.1
+   },
+   "style": "Worked examples, clicker questions",
+   "support": "Recorded lectures, generous office hours",
+   "workload": "Medium - weekly quizzes"
+  },
+  {
+   "bestFor": "Strong note-takers who like rigor; risky if you need worked examples.",
+   "course": "Calculus II",
+   "grading": "Exams 90%",
+   "id": "sample-l2",
+   "name": "Example: Dr. B (fictional)",
+   "sampleAggregate": {
+    "clarity": 3.4,
+    "count": 9,
+    "fairness": 3.9,
+    "support": 3.2,
+    "tags": [
+     "fast pace",
+     "exam heavy"
+    ],
+    "workload": 4.7
+   },
+   "style": "Fast board proofs, minimal slides",
+   "support": "TA sessions twice a week",
+   "workload": "Heavy - long problem sets"
+  },
+  {
+   "bestFor": "Students who think by talking and writing.",
+   "course": "Modern History",
+   "grading": "Essays 70%, participation 30%",
+   "id": "sample-l3",
+   "name": "Example: Prof. C (fictional)",
+   "sampleAggregate": {
+    "clarity": null,
+    "count": 2,
+    "fairness": null,
+    "support": null,
+    "tags": [],
+    "workload": null
+   },
+   "style": "Discussion seminar, primary sources",
+   "support": "Writing feedback on drafts",
+   "workload": "Reading-heavy"
+  },
+  {
+   "bestFor": "Builders who learn by shipping code weekly.",
+   "course": "Data Structures",
+   "grading": "Projects 65%, exams 35%",
+   "id": "sample-l4",
+   "name": "Example: Dr. D (fictional)",
+   "sampleAggregate": {
+    "clarity": 4.5,
+    "count": 21,
+    "fairness": 4.6,
+    "support": 4.3,
+    "tags": [
+     "project based",
+     "great feedback"
+    ],
+    "workload": 4.0
+   },
+   "style": "Live coding, pair exercises",
+   "support": "Code reviews, active course forum",
+   "workload": "Project-heavy"
+  },
+  {
+   "bestFor": "Students willing to practice a little every day.",
+   "course": "Organic Chemistry",
+   "grading": "Exams 80%, homework 20%",
+   "id": "sample-l5",
+   "name": "Example: Prof. E (fictional)",
+   "sampleAggregate": {
+    "clarity": 4.2,
+    "count": 17,
+    "fairness": 4.0,
+    "support": 4.1,
+    "tags": [
+     "lots of homework",
+     "clear explanations"
+    ],
+    "workload": 4.8
+   },
+   "style": "Mechanism drawing, pattern drills",
+   "support": "Past papers with solutions",
+   "workload": "Heavy - daily practice expected"
+  },
+  {
+   "bestFor": "First-years balancing a heavy first semester.",
+   "course": "Intro Psychology",
+   "grading": "Exams 70%, short papers 30%",
+   "id": "sample-l6",
+   "name": "Example: Dr. F (fictional)",
+   "sampleAggregate": {
+    "clarity": 4.7,
+    "count": 11,
+    "fairness": 4.5,
+    "support": 4.4,
+    "tags": [
+     "recorded lectures",
+     "approachable"
+    ],
+    "workload": 2.4
+   },
+   "style": "Story-driven lectures, demos",
+   "support": "Study guides before each exam",
+   "workload": "Light-medium"
+  }
+ ],
+ "howToChoose": [
+  {
+   "detail": "The syllabus shows workload, grading split, and whether exams or projects decide your grade. That predicts your semester better than any star score.",
+   "title": "Read the syllabus, not just the rating"
+  },
+  {
+   "detail": "Fast-paced proof lectures, worked-example classes, and discussion seminars suit different students. Ask students who learn like you, not just students who got A's.",
+   "title": "Match teaching style to how you learn"
+  },
+  {
+   "detail": "Office hours, TA sessions, recorded lectures, and past papers matter more than charisma when you get stuck in week 9.",
+   "title": "Check the support around the course"
+  },
+  {
+   "detail": "Research on professor-rating sites shows high ratings often track easy grading and likeability, not learning. An easy A now can mean a painful follow-on course later.",
+   "title": "Beware the easiness trap"
+  },
+  {
+   "detail": "Three heavy-lab courses in one term breaks people. Spread workload types: one writing-heavy, one problem-set-heavy, one reading-heavy.",
+   "title": "Balance your whole timetable"
+  }
+ ],
+ "note": "Example cards and their rating aggregates are FICTIONAL SAMPLE data, labeled as such. Real lecturer ratings come only from verified students, are structured (clarity/fairness/support/workload), and publish as averages only once at least 3 ratings exist; raw ratings and raters are never public (migration 6). ClassCircle never publishes anonymous unverified ratings of real lecturers.",
+ "version": "1.1.0",
+ "freshness": {
+  "source": "Fictional examples + student-added directory (moderated)",
+  "cycleYear": "2025-26",
+  "verifiedAt": null,
+  "updatedAt": "2026-12-10",
+  "refresh": "Community additions, owner-approved; ratings publish at 3+"
+ }
+}

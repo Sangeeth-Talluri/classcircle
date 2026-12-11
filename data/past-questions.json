@@ -1,1 +1,146 @@
-{"dataset":"past-questions","note":"SAMPLE practice questions written for ClassCircle. They are original practice material, NOT real exam papers from any school, and are labeled sample wherever they appear. Student-shared questions only become public after moderation and a rights attestation (see migration 6).","questions":[{"answer":"Use the product rule: 2x*sin(x) + x^2*cos(x).","body":"Find d/dx of x^2 * sin(x). Show each step.","course":"Calculus I","examType":"midterm","id":"sample-q1","isSample":true,"subject":"Mathematics","title":"Derivative of a product (sample)","year":2025},{"answer":"(x - 2)(x - 3) = 0, so x = 2 or x = 3.","body":"Solve x^2 - 5x + 6 = 0 by factoring.","course":"Algebra","examType":"quiz","id":"sample-q2","isSample":true,"subject":"Mathematics","title":"Solve the quadratic (sample)","year":2024},{"answer":"Inputs: carbon dioxide, water, light energy. Outputs: glucose and oxygen. It happens in the chloroplast.","body":"List the inputs and outputs of photosynthesis, and name the organelle where it happens.","course":"Intro Biology","examType":"quiz","id":"sample-q3","isSample":true,"subject":"Biology","title":"Photosynthesis inputs (sample)","year":2025},{"answer":"Mitosis makes two identical diploid cells for growth/repair; meiosis makes four genetically varied haploid cells for reproduction.","body":"Give two differences between mitosis and meiosis.","course":"Intro Biology","examType":"final","id":"sample-q4","isSample":true,"subject":"Biology","title":"Mitosis vs meiosis (sample)","year":2024},{"answer":"CH4 + 2O2 -> CO2 + 2H2O. Carbon 1=1, hydrogen 4=4, oxygen 4=4.","body":"Balance: CH4 + O2 -> CO2 + H2O. Explain how you checked the atoms.","course":"General Chemistry","examType":"midterm","id":"sample-q5","isSample":true,"subject":"Chemistry","title":"Balancing equations (sample)","year":2025},{"answer":"It is a carboxylic acid; the -COOH group makes it acidic (it can donate the H as H+).","body":"A molecule contains a -COOH group. What family is it in, and what property does that group give it?","course":"Organic Chemistry","examType":"practice","id":"sample-q6","isSample":true,"subject":"Chemistry","title":"Name the functional group (sample)","year":2025},{"answer":"Each comparison halves the remaining search space, so after k steps n/2^k items remain; reaching 1 item takes log2(n) steps.","body":"Why is binary search O(log n)? Explain in two or three sentences.","course":"Data Structures","examType":"final","id":"sample-q7","isSample":true,"subject":"Computer Science","title":"Binary search complexity (sample)","year":2025},{"answer":"10 (1 + 2 + 3 + 4).","body":"What does this print? total = 0; for i in 1..4: total = total + i; print(total)","course":"Intro Programming","examType":"quiz","id":"sample-q8","isSample":true,"subject":"Computer Science","title":"Loop trace (sample)","year":2024},{"answer":"Wheat supply falls, raising flour costs; bread supply shifts left, so price rises and quantity sold falls.","body":"A drought cuts the wheat harvest. What happens to the price and quantity of bread, and why?","course":"Microeconomics","examType":"midterm","id":"sample-q9","isSample":true,"subject":"Economics","title":"Supply and demand shift (sample)","year":2025},{"answer":"Sample answer outline: bank failures wiped out savings and credit, so spending collapsed further; evidence: thousands of US banks failed in 1930-33. Any well-evidenced cause earns credit.","body":"Pick one cause of the Great Depression and explain, with one piece of evidence, how it deepened the crisis.","course":"Modern History","examType":"final","id":"sample-q10","isSample":true,"subject":"History","title":"Cause and effect essay (sample)","year":2024},{"answer":"F = ma = 2 * 3 = 6 newtons.","body":"A 2 kg cart accelerates at 3 m/s^2. What net force acts on it?","course":"Physics I","examType":"midterm","id":"sample-q11","isSample":true,"subject":"Physics","title":"Newton's second law (sample)","year":2025},{"answer":"The median (35k). The mean (~207k) is dragged up by one very high income and describes almost nobody.","body":"Incomes in a small town: 30k, 32k, 35k, 38k, 900k. Which better describes a typical income, mean or median? Why?","course":"Intro Statistics","examType":"practice","id":"sample-q12","isSample":true,"subject":"Statistics","title":"Mean vs median (sample)","year":2025}],"version":"1.0.0"}
+{
+ "dataset": "past-questions",
+ "note": "SAMPLE practice questions written for ClassCircle. They are original practice material, NOT real exam papers from any school, and are labeled sample wherever they appear. Student-shared questions only become public after moderation and a rights attestation (see migration 6).",
+ "questions": [
+  {
+   "answer": "Use the product rule: 2x*sin(x) + x^2*cos(x).",
+   "body": "Find d/dx of x^2 * sin(x). Show each step.",
+   "course": "Calculus I",
+   "examType": "midterm",
+   "id": "sample-q1",
+   "isSample": true,
+   "subject": "Mathematics",
+   "title": "Derivative of a product (sample)",
+   "year": 2025
+  },
+  {
+   "answer": "(x - 2)(x - 3) = 0, so x = 2 or x = 3.",
+   "body": "Solve x^2 - 5x + 6 = 0 by factoring.",
+   "course": "Algebra",
+   "examType": "quiz",
+   "id": "sample-q2",
+   "isSample": true,
+   "subject": "Mathematics",
+   "title": "Solve the quadratic (sample)",
+   "year": 2024
+  },
+  {
+   "answer": "Inputs: carbon dioxide, water, light energy. Outputs: glucose and oxygen. It happens in the chloroplast.",
+   "body": "List the inputs and outputs of photosynthesis, and name the organelle where it happens.",
+   "course": "Intro Biology",
+   "examType": "quiz",
+   "id": "sample-q3",
+   "isSample": true,
+   "subject": "Biology",
+   "title": "Photosynthesis inputs (sample)",
+   "year": 2025
+  },
+  {
+   "answer": "Mitosis makes two identical diploid cells for growth/repair; meiosis makes four genetically varied haploid cells for reproduction.",
+   "body": "Give two differences between mitosis and meiosis.",
+   "course": "Intro Biology",
+   "examType": "final",
+   "id": "sample-q4",
+   "isSample": true,
+   "subject": "Biology",
+   "title": "Mitosis vs meiosis (sample)",
+   "year": 2024
+  },
+  {
+   "answer": "CH4 + 2O2 -> CO2 + 2H2O. Carbon 1=1, hydrogen 4=4, oxygen 4=4.",
+   "body": "Balance: CH4 + O2 -> CO2 + H2O. Explain how you checked the atoms.",
+   "course": "General Chemistry",
+   "examType": "midterm",
+   "id": "sample-q5",
+   "isSample": true,
+   "subject": "Chemistry",
+   "title": "Balancing equations (sample)",
+   "year": 2025
+  },
+  {
+   "answer": "It is a carboxylic acid; the -COOH group makes it acidic (it can donate the H as H+).",
+   "body": "A molecule contains a -COOH group. What family is it in, and what property does that group give it?",
+   "course": "Organic Chemistry",
+   "examType": "practice",
+   "id": "sample-q6",
+   "isSample": true,
+   "subject": "Chemistry",
+   "title": "Name the functional group (sample)",
+   "year": 2025
+  },
+  {
+   "answer": "Each comparison halves the remaining search space, so after k steps n/2^k items remain; reaching 1 item takes log2(n) steps.",
+   "body": "Why is binary search O(log n)? Explain in two or three sentences.",
+   "course": "Data Structures",
+   "examType": "final",
+   "id": "sample-q7",
+   "isSample": true,
+   "subject": "Computer Science",
+   "title": "Binary search complexity (sample)",
+   "year": 2025
+  },
+  {
+   "answer": "10 (1 + 2 + 3 + 4).",
+   "body": "What does this print? total = 0; for i in 1..4: total = total + i; print(total)",
+   "course": "Intro Programming",
+   "examType": "quiz",
+   "id": "sample-q8",
+   "isSample": true,
+   "subject": "Computer Science",
+   "title": "Loop trace (sample)",
+   "year": 2024
+  },
+  {
+   "answer": "Wheat supply falls, raising flour costs; bread supply shifts left, so price rises and quantity sold falls.",
+   "body": "A drought cuts the wheat harvest. What happens to the price and quantity of bread, and why?",
+   "course": "Microeconomics",
+   "examType": "midterm",
+   "id": "sample-q9",
+   "isSample": true,
+   "subject": "Economics",
+   "title": "Supply and demand shift (sample)",
+   "year": 2025
+  },
+  {
+   "answer": "Sample answer outline: bank failures wiped out savings and credit, so spending collapsed further; evidence: thousands of US banks failed in 1930-33. Any well-evidenced cause earns credit.",
+   "body": "Pick one cause of the Great Depression and explain, with one piece of evidence, how it deepened the crisis.",
+   "course": "Modern History",
+   "examType": "final",
+   "id": "sample-q10",
+   "isSample": true,
+   "subject": "History",
+   "title": "Cause and effect essay (sample)",
+   "year": 2024
+  },
+  {
+   "answer": "F = ma = 2 * 3 = 6 newtons.",
+   "body": "A 2 kg cart accelerates at 3 m/s^2. What net force acts on it?",
+   "course": "Physics I",
+   "examType": "midterm",
+   "id": "sample-q11",
+   "isSample": true,
+   "subject": "Physics",
+   "title": "Newton's second law (sample)",
+   "year": 2025
+  },
+  {
+   "answer": "The median (35k). The mean (~207k) is dragged up by one very high income and describes almost nobody.",
+   "body": "Incomes in a small town: 30k, 32k, 35k, 38k, 900k. Which better describes a typical income, mean or median? Why?",
+   "course": "Intro Statistics",
+   "examType": "practice",
+   "id": "sample-q12",
+   "isSample": true,
+   "subject": "Statistics",
+   "title": "Mean vs median (sample)",
+   "year": 2025
+  }
+ ],
+ "version": "1.0.0",
+ "freshness": {
+  "source": "Original sample practice + student-shared (moderated)",
+  "cycleYear": "2025-26",
+  "verifiedAt": null,
+  "updatedAt": "2026-12-10",
+  "refresh": "Community contributions with rights attestation"
+ }
+}
