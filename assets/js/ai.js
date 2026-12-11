@@ -53,6 +53,45 @@
         "Which deadline is most at risk?"
       ]
     },
+    explain15: {
+      label: "Explain like I'm 15",
+      title: "Explain it simply, step by step",
+      sub: "Simple words, a small example, and a step-by-step method you can follow yourself. Circle AI teaches the method — it will not hand you copy-ready graded work.",
+      placeholder: "Explain photosynthesis like I am 15…",
+      prompts: [
+        "Explain fractions like I am 15",
+        "Walk me through solving a quadratic step by step",
+        "What is inflation, with a small example?"
+      ]
+    },
+    quiz_gen: {
+      label: "Quiz generator",
+      title: "Make a practice quiz",
+      sub: "Original AI-generated practice questions from your topic or notes.",
+      placeholder: "Quiz me on…",
+      prompts: ["Make a quiz from my notes"]
+    },
+    flashcard_gen: {
+      label: "Flashcard generator",
+      title: "Make flashcards",
+      sub: "AI-generated cards from your topic or notes, ready for spaced review.",
+      placeholder: "Make flashcards on…",
+      prompts: ["Make flashcards from my notes"]
+    },
+    document_tutor: {
+      label: "Document tutor",
+      title: "Ask your document",
+      sub: "Answers grounded only in the document you paste or upload.",
+      placeholder: "Ask about your document…",
+      prompts: ["What is the main idea of this document?"]
+    },
+    lecture_summary: {
+      label: "Lecture summarizer",
+      title: "Summarize my lecture",
+      sub: "Structured summary, key terms and likely exam points from your notes.",
+      placeholder: "Paste lecture notes…",
+      prompts: ["Summarize these lecture notes"]
+    },
     match_explain: {
       label: "Match explainer",
       title: "Why this match?",

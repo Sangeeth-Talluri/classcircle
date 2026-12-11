@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-268%20passing-brightgreen.svg" alt="Tests: 268 passing">
+  <img src="https://img.shields.io/badge/tests-281%20passing-brightgreen.svg" alt="Tests: 281 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -57,6 +57,24 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   labels (high-school homework = college assignments, one system);
   records are private to each student and never paywalled. My Day
   shows today's classes, overdue and due work from the same rows.
+- **AI Study Buddy** (v1.19, `#/study`) — pillar 2 complete:
+  quiz generator (AI from topic/notes, labeled AI-generated) +
+  manual quiz builder that works without AI, take quizzes with
+  scoring/explanations/saved attempts; flashcards (manual + AI)
+  with SM-2-lite spaced review (again/hard/good/easy) and
+  optional read-only sharing to a circle (members copy decks,
+  grades stay private); timed practice tests / mock exams with
+  per-topic breakdown; document tutor (paste or upload .txt/.md,
+  answers grounded only in the document; keyword line search
+  without AI; PDF = paste text, honestly); lecture summarizer
+  (structured summary + key terms + likely exam points; rule-based
+  outline without AI); weak-topic detection from attempts +
+  syllabus confidence with next actions; rule-based revision
+  planner (AI enrich optional); explain-like-15 + step-by-step
+  solver in Circle AI (teaches the method, refuses copy-ready
+  graded work). AI generation is live when the owner adds
+  `GEMINI_API_KEY` in Vercel; until then the page says so and
+  every manual path works — no fake AI answers.
 - **Growth engine** (v1.17, docs/STRATEGY.md) — Invite Your Class
   (one link per community, `#/class/<code>`), referral attribution
   with activation-based circle points (non-cash), Campus
@@ -128,7 +146,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (239)
+node --test tests/*.mjs  # logic + backend + product + design (252)
 ```
 
 ## Data products

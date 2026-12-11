@@ -48,6 +48,7 @@ real gate behind it, and no gate may exist without a clear label.
 | Belong | Circles, feed, help board, kudos, streaks | Full access | Full access | None — belonging is never paywalled |
 | Belong | Buddy matching | Matching + requests | Same-course priority + unlimited AI explanations | AI daily cap |
 | Learn | Colleges/courses/majors/professions/lecturers inventory | Full + freshness labels | Full + freshness labels | None — inventory is free |
+| Learn | Study Buddy (quizzes, flashcards, practice tests, revision planner) | Full manual + rule-based tools; AI generation within daily cap | Same tools, 100 AI requests/day | AI daily cap |
 | Learn | Past questions | Browse + basic practice | Analytics + AI practice generation | AI daily cap |
 | Learn | Semester planner + Autopilot parser | Planner + smart parser | AI syllabus parsing | AI daily cap |
 | Apply | Application tracker | Up to 5 colleges | Unlimited + larger vault | DB trigger |

@@ -1073,6 +1073,85 @@
       return api.academicDelete("academic_topics", id);
     },
 
+    /* ---- v1.19 AI Study Buddy: quizzes, flashcards, attempts,
+       study notes. Owner-only RLS; quizzes/decks optionally
+       shared read-only to one circle (members can take/copy,
+       never edit). Attempts and notes are never shared. Lists
+       bounded (docs/SCALE.md rule 1). ---- */
+    myQuizzes: function (uid) {
+      return api.academicList("study_quizzes", uid, "created_at", false);
+    },
+    sharedQuizzes: function () {
+      if (!client) return Promise.resolve(off());
+      /* RLS narrows this to quizzes shared with circles the
+         caller belongs to (plus their own). */
+      return wrap(client.from("study_quizzes").select("*")
+        .not("shared_circle_id", "is", null)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    saveQuiz: function (row) {
+      return api.academicSave("study_quizzes", row);
+    },
+    deleteQuiz: function (id) {
+      return api.academicDelete("study_quizzes", id);
+    },
+    myAttempts: function (uid) {
+      return api.academicList("study_attempts", uid, "created_at", false);
+    },
+    saveAttempt: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_attempts").insert(row)
+        .select().single());
+    },
+    myDecks: function (uid) {
+      return api.academicList("study_decks", uid, "created_at", false);
+    },
+    sharedDecks: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_decks").select("*")
+        .not("shared_circle_id", "is", null)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    saveDeck: function (row) {
+      return api.academicSave("study_decks", row);
+    },
+    deleteDeck: function (id) {
+      return api.academicDelete("study_decks", id);
+    },
+    myCards: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_cards").select("*")
+        .eq("profile_id", uid)
+        .order("due_on", { ascending: true }).limit(1000));
+    },
+    cardsForDeck: function (deckId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_cards").select("*")
+        .eq("deck_id", deckId)
+        .order("created_at", { ascending: true }).limit(500));
+    },
+    saveCard: function (row) {
+      return api.academicSave("study_cards", row);
+    },
+    insertCards: function (rows) {
+      if (!client) return Promise.resolve(off());
+      if (!rows || !rows.length)
+        return Promise.resolve({ data: [], error: null });
+      return wrap(client.from("study_cards").insert(rows).select());
+    },
+    deleteCard: function (id) {
+      return api.academicDelete("study_cards", id);
+    },
+    myStudyNotes: function (uid) {
+      return api.academicList("study_notes", uid, "created_at", false);
+    },
+    saveStudyNote: function (row) {
+      return api.academicSave("study_notes", row);
+    },
+    deleteStudyNote: function (id) {
+      return api.academicDelete("study_notes", id);
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

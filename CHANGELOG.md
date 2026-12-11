@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.19.0 — 2026-12-11
+
+AI Study Buddy complete (pillar 2, docs/VISION.md: partial →
+shipped; 4 shipped · 7 partial · 1 missing). One Study Buddy at
+`#/study` (Learn door + sidebar, every persona), AI through the
+existing `/api/ai` endpoint with five new modes; honest
+not-configured state until the owner adds `GEMINI_API_KEY` in
+Vercel — every manual/rule-based path works now, no fake AI.
+
+Shipped: **Quiz generator** — subject/topic or pasted notes →
+original MCQ/short-answer quiz (JSON-only AI output, parsed and
+normalized client-side, labeled AI-generated practice); take in
+app with scoring, explanations, per-topic breakdown, saved
+attempts. **Manual quiz builder** fallback (no AI needed).
+**Flashcards** — manual decks + AI generation from topic/notes;
+SM-2-lite spaced review (again/hard/good/easy intervals, ease
+clamped, 180-day cap), review session UI, due counts, mastered
+count; optional read-only sharing to one circle (members copy a
+deck onto their own schedule; grades never shared).
+**Practice tests / mock exams** — timed mode from any quiz in
+the bank (own or circle-shared) or a mixed mock across quizzes,
+auto-submit at zero, results breakdown by topic, attempts saved.
+**Document tutor** — paste text or upload .txt/.md (read
+client-side, 20,000-char cap), questions answered only from the
+document; keyword line search as the labeled non-AI fallback;
+PDF text extraction not built in (paste text, said plainly).
+**Lecture summarizer** — structured summary + key terms + likely
+exam points + check questions; rule-based outline fallback.
+**Weak-topic identification** — quiz topic breakdowns merged
+with syllabus confidence (v1.18 academic_topics), weakest first,
+each with next actions (explain, flashcards, practice, tutor,
+buddy). **Revision planner** — exam date + topics → day-by-day
+rule-based plan (weakest first, interleaved, light final day),
+saveable; AI enrich optional. **Explain-like-15** mode +
+step-by-step solver framing in Circle AI: teaches the method,
+refuses copy-ready graded work.
+
+Migration 19 applied live (201): study_quizzes, study_attempts,
+study_decks, study_cards, study_notes — owner-only RLS, no anon
+grant, column grants (profile_id insert-only), indexes per
+screen, bounded lists; quizzes/decks optionally shared read-only
+to one circle (member read policy), attempts/notes never shared;
+ai_usage feature allow-list extended to the five new modes, plan
+caps unchanged (Free 10/day, Pro 100/day). Demo seed
+(`tools/seed-study-demo.sql`, relative due dates, re-runnable):
+Jordan (college) CS quiz + attempt + trig deck, Maya (high
+school) biology quiz + mock attempt + deck + revision plan,
+through the real tables. Hand-built; 281 tests green (252 Node
++ 29 Python).
+
 ## 1.18.0 — 2026-12-11
 
 Academic Hub complete (pillar 1, docs/VISION.md: partial →

@@ -2242,6 +2242,9 @@
     { group: "Learn", feature: "Academic Hub (assignments, timetable, grades, attendance, topics)",
       free: "Full access — your own records are never paywalled",
       pro: "Full access", gate: "none" },
+    { group: "Learn", feature: "Study Buddy (quizzes, flashcards, practice tests, revision planner)",
+      free: "Full manual + rule-based tools; AI generation within the daily AI cap",
+      pro: "Same tools, 100 AI requests/day", gate: "AI daily cap" },
     { group: "Learn", feature: "Past questions",
       free: "Browse + basic practice", pro: "Analytics + AI practice generation",
       gate: "AI daily cap" },
@@ -2656,20 +2659,20 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "apply", "exams", "majors", "lecturers", "questions",
-      "professions", "courses", "ai", "academic", "semester", "earn", "pricing",
+      "professions", "courses", "ai", "academic", "study", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "circles", "help",
       "buddies", "tutors", "marketplace", "questions", "exams", "majors",
-      "professions", "ai", "academic", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "ai", "academic", "study", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "semester", "questions", "courses", "lecturers",
-      "exams", "majors", "professions", "ai", "academic", "earn", "pricing",
+      "exams", "majors", "professions", "ai", "academic", "study", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
       "tutors", "semester", "questions", "courses", "lecturers", "exams",
-      "professions", "ai", "academic", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "ai", "academic", "study", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "tutors",
-      "marketplace", "professions", "questions", "ai", "academic", "pricing",
+      "marketplace", "professions", "questions", "ai", "academic", "study", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
   function navForPersona(profile) {
@@ -2791,9 +2794,9 @@
       shipped: "Assignment/homework/project tracker, timetable, grade/GPA + forecast, attendance, syllabus topics, progress report (v1.18), semester planner, exam planner, course catalog, document vault",
       missing: "Transcript/LMS import, smart reminders" },
     { n: 2, id: "ai-study-buddy", title: "AI Study Buddy", icon: "sparkles",
-      status: "partial", routes: ["ai", "questions"],
-      shipped: "Circle AI advisor/essay coach/study coach/deadline plan, past-question practice",
-      missing: "Quiz/flashcard generator, document tutor, lecture summarizer, voice learning, weak-topic detection" },
+      status: "shipped", routes: ["ai", "study", "questions"],
+      shipped: "Circle AI advisor/essay coach/study coach/deadline plan, quiz generator + manual builder, flashcards with spaced review, timed practice tests, document tutor, lecture summarizer, weak-topic detection, revision planner, explain-like-15 (v1.19; AI generation live when the owner adds the Gemini key, manual/rule-based paths work now)",
+      missing: "Voice learning" },
     { n: 3, id: "focus", title: "Focus & Productivity", icon: "target",
       status: "partial", routes: ["home", "circles"],
       shipped: "Study streaks/check-ins, circle challenges, daily goals + focus timer in My Day (v1.16)",
@@ -2857,7 +2860,7 @@
   ];
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
-    learn: ["learn", "ai", "academic", "semester", "exams", "questions", "courses",
+    learn: ["learn", "ai", "academic", "study", "semester", "exams", "questions", "courses",
             "tutors", "lecturers"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "majors",
@@ -2878,6 +2881,8 @@
       body: "Ask, understand step by step, practice — a tutor, not an answer machine." },
     { door: "learn", route: "academic", icon: "clipboard-list", title: "Academic Hub",
       body: "Homework and assignments, timetable, grades and GPA, attendance, syllabus topics — one calm place." },
+    { door: "learn", route: "study", icon: "layers", title: "Study Buddy",
+      body: "Quizzes, flashcards with spaced review, timed practice, document tutor and a revision planner." },
     { door: "learn", route: "semester", icon: "calendar", title: "My semester",
       body: "Syllabus in, calm weekly plan out. Assignments and milestones in one place." },
     { door: "learn", route: "exams", icon: "alarm-clock", title: "Exam planner",
@@ -2929,6 +2934,10 @@
     function has(words) {
       return words.some(function (w) { return n.indexOf(w) !== -1; });
     }
+    if (has(["quiz", "flashcard", "flash card", "practice test",
+             "mock exam", "revision plan", "summarize my lecture",
+             "document tutor"]))
+      return { route: "study", params: {}, kind: "study" };
     if (has(["tutor", "mentor", "senior", "teach me", "help with"]))
       return { route: "tutors", params: { q: q }, kind: "people" };
     if (has(["buddy", "study partner", "study group", "classmate", "friend"]))
@@ -3504,6 +3513,464 @@
   }
 
 
+  /* ---------- AI Study Buddy (v1.19, pillar 2) ----------
+     Quizzes, flashcards with spaced review, timed practice,
+     document/lecture notes, weak topics, revision planner.
+     Pure functions; rows live in study_* tables (owner RLS,
+     circle-shared read for quizzes/decks). AI generation goes
+     through /api/ai modes; everything here also works without
+     AI (manual builder, rule-based planner, keyword search) —
+     no fake AI answers anywhere. */
+
+  var STUDY_SOURCES = ["manual", "ai"];
+  var CARD_GRADES = ["again", "hard", "good", "easy"];
+  var STUDY_NOTE_KINDS = ["document", "lecture_summary",
+                          "revision_plan"];
+  var QUIZ_MAX_QUESTIONS = 30;
+  var DECK_MAX_CARDS = 200;
+  var DOC_MAX_CHARS = 20000;
+
+  function cleanText(v, max) {
+    return String(v == null ? "" : v).trim().slice(0, max);
+  }
+
+  /* One quiz question shape everywhere (manual, AI, demo seed):
+     {kind:"mcq"|"short", prompt, choices[], answerIndex,
+      answerText, explanation, topic}. Invalid rows are dropped,
+     never repaired into something the student did not write. */
+  function normalizeQuizQuestions(questions) {
+    return (Array.isArray(questions) ? questions : [])
+      .map(function (q) {
+        q = q || {};
+        var kind = q.kind === "short" ? "short" : "mcq";
+        var choices = (Array.isArray(q.choices) ? q.choices : [])
+          .map(function (c) { return cleanText(c, 300); })
+          .filter(Boolean).slice(0, 6);
+        var answerIndex = Number(q.answerIndex);
+        if (!isFinite(answerIndex)) answerIndex = 0;
+        answerIndex = Math.max(0, Math.min(choices.length - 1,
+                                           Math.floor(answerIndex)));
+        return {
+          kind: kind,
+          prompt: cleanText(q.prompt, 600),
+          choices: kind === "mcq" ? choices : [],
+          answerIndex: kind === "mcq" ? answerIndex : null,
+          answerText: cleanText(q.answerText, 300),
+          explanation: cleanText(q.explanation, 800),
+          topic: cleanText(q.topic, 120)
+        };
+      })
+      .filter(function (q) {
+        if (!q.prompt) return false;
+        if (q.kind === "mcq") return q.choices.length >= 2;
+        return !!q.answerText;
+      })
+      .slice(0, QUIZ_MAX_QUESTIONS);
+  }
+
+  function validateQuiz(input) {
+    input = input || {};
+    var errors = {};
+    if (!cleanText(input.title, 160)) errors.title = "Give the quiz a title.";
+    if (!cleanText(input.subject, 80)) errors.subject = "Name the subject or course.";
+    var questions = normalizeQuizQuestions(input.questions);
+    if (!questions.length)
+      errors.questions = "Add at least one complete question.";
+    if (STUDY_SOURCES.indexOf(input.source || "manual") === -1)
+      errors.source = "Unknown source.";
+    return { ok: Object.keys(errors).length === 0, errors: errors,
+             questions: questions };
+  }
+
+  function normAnswer(s) {
+    return String(s == null ? "" : s).toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  /* Short answers: exact normalized match, or the expected answer
+     appears inside the student's (multi-word) answer. The UI
+     always shows the expected answer + explanation, so a strict
+     miss is a learning moment, not a hidden grade. */
+  function shortAnswerCorrect(given, expected) {
+    var g = normAnswer(given), e = normAnswer(expected);
+    if (!g || !e) return false;
+    if (g === e) return true;
+    return e.length >= 4 && (" " + g + " ").indexOf(" " + e + " ") !== -1;
+  }
+
+  /* answers: array aligned with questions — choice index for
+     mcq, text for short. Returns score + per-question results +
+     per-topic breakdown (the practice-test report). */
+  function scoreQuiz(questions, answers) {
+    var qs = normalizeQuizQuestions(questions);
+    var given = Array.isArray(answers) ? answers : [];
+    var results = qs.map(function (q, i) {
+      var a = given[i];
+      var correct = q.kind === "mcq"
+        ? Number(a) === q.answerIndex
+        : shortAnswerCorrect(a, q.answerText);
+      return { index: i, kind: q.kind, prompt: q.prompt,
+               topic: q.topic || "General", correct: correct,
+               given: a == null ? "" : a,
+               expected: q.kind === "mcq"
+                 ? q.choices[q.answerIndex] : q.answerText,
+               explanation: q.explanation };
+    });
+    var score = results.filter(function (r) { return r.correct; }).length;
+    var byTopic = {};
+    results.forEach(function (r) {
+      var t = byTopic[r.topic] ||
+        (byTopic[r.topic] = { topic: r.topic, correct: 0, total: 0 });
+      t.total++; if (r.correct) t.correct++;
+    });
+    var breakdown = Object.keys(byTopic).map(function (k) {
+      var t = byTopic[k];
+      t.pct = t.total ? Math.round(100 * t.correct / t.total) : null;
+      return t;
+    }).sort(function (a, b) { return a.pct - b.pct; });
+    return {
+      score: score, total: qs.length,
+      percent: qs.length ? Math.round(100 * score / qs.length) : null,
+      results: results, breakdown: breakdown
+    };
+  }
+
+  function normalizeCards(cards) {
+    return (Array.isArray(cards) ? cards : [])
+      .map(function (c) {
+        c = c || {};
+        return { front: cleanText(c.front, 600),
+                 back: cleanText(c.back, 1200),
+                 hint: cleanText(c.hint, 300) };
+      })
+      .filter(function (c) { return c.front && c.back; })
+      .slice(0, DECK_MAX_CARDS);
+  }
+
+  function validateDeck(input) {
+    input = input || {};
+    var errors = {};
+    if (!cleanText(input.title, 160)) errors.title = "Give the deck a title.";
+    if (!cleanText(input.subject, 80)) errors.subject = "Name the subject or course.";
+    if (STUDY_SOURCES.indexOf(input.source || "manual") === -1)
+      errors.source = "Unknown source.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  function isoDay(d) {
+    var x = d ? new Date(d) : new Date();
+    if (isNaN(x)) x = new Date();
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    return x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" +
+      pad(x.getDate());
+  }
+  function addDays(day, n) {
+    var d = new Date(String(day) + "T12:00:00");
+    if (isNaN(d)) d = new Date();
+    d.setDate(d.getDate() + n);
+    return isoDay(d);
+  }
+
+  /* SM-2-lite: again resets to tomorrow and counts a lapse;
+     hard/good/easy grow the interval by the ease factor.
+     Ease is clamped [1.3, 2.8]; intervals cap at 180 days so a
+     school term never schedules past itself. */
+  function sm2Review(card, grade, today) {
+    card = card || {};
+    var ease = Number(card.ease);
+    if (!isFinite(ease) || ease <= 0) ease = 2.5;
+    var interval = Math.max(0, Math.floor(Number(card.interval_days) || 0));
+    var reps = Math.max(0, Math.floor(Number(card.repetitions) || 0));
+    var lapses = Math.max(0, Math.floor(Number(card.lapses) || 0));
+    var day = isoDay(today);
+    var next;
+    if (grade === "again") {
+      ease = Math.max(1.3, ease - 0.2);
+      reps = 0; lapses++; next = 1;
+    } else if (grade === "hard") {
+      ease = Math.max(1.3, ease - 0.15);
+      reps++; next = interval < 1 ? 1
+        : Math.max(1, Math.round(interval * 1.2));
+    } else if (grade === "easy") {
+      ease = Math.min(2.8, ease + 0.15);
+      reps++; next = interval < 1 ? 4
+        : Math.round(interval * ease * 1.3);
+    } else { /* good (default) */
+      grade = "good";
+      reps++; next = interval < 1 ? 1
+        : interval === 1 ? 3 : Math.round(interval * ease);
+    }
+    next = Math.max(1, Math.min(180, next));
+    return {
+      ease: Math.round(ease * 100) / 100,
+      interval_days: next, repetitions: reps, lapses: lapses,
+      due_on: addDays(day, next), last_grade: grade
+    };
+  }
+
+  function dueCards(cards, today) {
+    var day = isoDay(today);
+    return (cards || []).filter(function (c) {
+      return !c.due_on || String(c.due_on) <= day;
+    }).sort(function (a, b) {
+      return String(a.due_on || "").localeCompare(String(b.due_on || ""));
+    });
+  }
+  function deckStats(decks, cards, today) {
+    var day = isoDay(today);
+    var byDeck = {};
+    (cards || []).forEach(function (c) {
+      var s = byDeck[c.deck_id] ||
+        (byDeck[c.deck_id] = { total: 0, due: 0, mastered: 0 });
+      s.total++;
+      if (!c.due_on || String(c.due_on) <= day) s.due++;
+      if ((Number(c.interval_days) || 0) >= 21) s.mastered++;
+    });
+    return (decks || []).map(function (d) {
+      var s = byDeck[d.id] || { total: 0, due: 0, mastered: 0 };
+      return { deck: d, total: s.total, due: s.due,
+               mastered: s.mastered };
+    });
+  }
+
+  /* Weak topics: quiz topic breakdowns (attempts carry
+     topic_breakdown) merged with syllabus confidence. A topic is
+     weak when scored under 70% across attempts, or confidence is
+     not_started/learning with no strong quiz evidence. Sorted
+     weakest first; every row carries next actions, not a label
+     on the student. */
+  function weakTopics(attempts, topics) {
+    var byKey = {};
+    function slot(subject, topic) {
+      var key = norm(subject) + "|" + norm(topic);
+      return byKey[key] || (byKey[key] = {
+        subject: subject || "", topic: topic || "General",
+        correct: 0, total: 0, confidence: null });
+    }
+    (attempts || []).forEach(function (a) {
+      (Array.isArray(a.topic_breakdown) ? a.topic_breakdown : [])
+        .forEach(function (t) {
+          var s = slot(a.subject || "", t.topic);
+          s.correct += Number(t.correct) || 0;
+          s.total += Number(t.total) || 0;
+        });
+    });
+    (topics || []).forEach(function (t) {
+      var s = slot(t.subject, t.topic);
+      s.confidence = t.confidence || null;
+      if (!s.subject) s.subject = t.subject || "";
+    });
+    return Object.keys(byKey).map(function (k) {
+      var s = byKey[k];
+      s.pct = s.total ? Math.round(100 * s.correct / s.total) : null;
+      s.weak = (s.pct !== null && s.pct < 70) ||
+        (s.confidence === "not_started") ||
+        (s.confidence === "learning" &&
+         (s.pct === null || s.pct < 85));
+      s.reason = s.pct !== null && s.pct < 70
+        ? "Scored " + s.pct + "% across " + s.total +
+          " practice question(s)"
+        : s.confidence === "not_started"
+          ? "Not started in your syllabus topics"
+          : "Still marked as learning";
+      s.actions = [
+        { label: "Explain it simply", route: "ai",
+          params: { mode: "explain15",
+                    prompt: "Explain " + s.topic +
+                      (s.subject ? " (" + s.subject + ")" : "") +
+                      " like I am 15, step by step" } },
+        { label: "Make flashcards", route: "study",
+          params: { tab: "flashcards" } },
+        { label: "Practice questions", route: "questions", params: {} },
+        { label: "Find a tutor", route: "tutors", params: {} },
+        { label: "Study with a buddy", route: "buddies", params: {} }
+      ];
+      return s;
+    }).filter(function (s) { return s.weak; })
+      .sort(function (a, b) {
+        var pa = a.pct === null ? 50 : a.pct;
+        var pb = b.pct === null ? 50 : b.pct;
+        return pa - pb;
+      }).slice(0, 12);
+  }
+
+  /* Rule-based revision planner (works with no AI): spread
+     topics across the days before the exam, weakest first,
+     interleaved so no day is one topic only, lighter final day,
+     rest-aware minutes. AI may enrich the text, never replace
+     the plan's honesty. */
+  function revisionPlan(input, today) {
+    input = input || {};
+    var topics = (Array.isArray(input.topics) ? input.topics : [])
+      .map(function (t) {
+        if (typeof t === "string") return { topic: cleanText(t, 120), weight: 1 };
+        return { topic: cleanText(t && t.topic, 120),
+                 subject: cleanText(t && t.subject, 80),
+                 weight: Math.max(1, Math.min(3,
+                   Number(t && t.weight) || 1)) };
+      }).filter(function (t) { return t.topic; }).slice(0, 30);
+    var start = isoDay(today);
+    var exam = input.examDate ? isoDay(input.examDate) : null;
+    var minutes = Math.max(15, Math.min(480,
+      Math.floor(Number(input.minutesPerDay) || 60)));
+    if (!topics.length || !exam || exam <= start)
+      return { ok: false, days: [],
+               error: !topics.length
+                 ? "Add at least one topic."
+                 : "Pick an exam date after today." };
+    var totalDays = Math.round(
+      (Date.parse(exam + "T12:00:00") -
+       Date.parse(start + "T12:00:00")) / 86400000);
+    totalDays = Math.min(totalDays, 60);
+    /* Weighted queue: heavier topics appear more often. */
+    var queue = [];
+    topics.forEach(function (t) {
+      for (var i = 0; i < t.weight; i++) queue.push(t);
+    });
+    var days = [];
+    for (var d = 0; d < totalDays; d++) {
+      var isLast = d === totalDays - 1;
+      var slots = isLast ? 1 : Math.min(3, queue.length);
+      var picks = [];
+      for (var s = 0; s < slots; s++)
+        picks.push(queue[(d * slots + s) % queue.length]);
+      var per = Math.max(10, Math.round(minutes / slots / 5) * 5);
+      days.push({
+        date: addDays(start, d),
+        label: isLast ? "Light review + early night"
+          : d === 0 ? "Start with the weakest topics"
+          : "Learn, then test yourself",
+        minutes: isLast ? Math.min(30, minutes) : minutes,
+        items: picks.map(function (t) {
+          return { topic: t.topic, subject: t.subject || "",
+                   minutes: per,
+                   task: isLast
+                     ? "Skim notes + flashcards for " + t.topic
+                     : "Study " + t.topic +
+                       ", then answer practice questions from memory" };
+        })
+      });
+    }
+    return { ok: true, examDate: exam, totalDays: totalDays,
+             minutesPerDay: minutes, days: days };
+  }
+
+  /* AI output parsing: the endpoint prompts for JSON only, but
+     models wrap things — extract the first JSON array/object,
+     then run the same normalizers as manual input. Anything
+     unparseable returns [] and the UI says so honestly. */
+  function extractJson(text) {
+    var raw = String(text || "");
+    var start = raw.search(/[\[{]/);
+    if (start === -1) return null;
+    for (var end = raw.length; end > start; end--) {
+      try { return JSON.parse(raw.slice(start, end)); }
+      catch (e) { /* shrink until valid */ }
+    }
+    return null;
+  }
+  function parseAiQuiz(text) {
+    var data = extractJson(text);
+    var list = Array.isArray(data) ? data
+      : data && Array.isArray(data.questions) ? data.questions : [];
+    return normalizeQuizQuestions(list.map(function (q) {
+      q = q || {};
+      /* Accept answer-as-text from the model too. */
+      var choices = Array.isArray(q.choices) ? q.choices
+        : Array.isArray(q.options) ? q.options : [];
+      var idx = Number(q.answerIndex);
+      if (!isFinite(idx) && q.answer != null)
+        idx = choices.indexOf(q.answer);
+      return {
+        kind: q.kind === "short" || !choices.length ? "short" : "mcq",
+        prompt: q.prompt || q.question || "",
+        choices: choices, answerIndex: idx,
+        answerText: q.answerText || (choices.length ? "" : q.answer) || "",
+        explanation: q.explanation || "", topic: q.topic || ""
+      };
+    }));
+  }
+  function parseAiCards(text) {
+    var data = extractJson(text);
+    var list = Array.isArray(data) ? data
+      : data && Array.isArray(data.cards) ? data.cards : [];
+    return normalizeCards(list.map(function (c) {
+      c = c || {};
+      return { front: c.front || c.question || c.term || "",
+               back: c.back || c.answer || c.definition || "",
+               hint: c.hint || "" };
+    }));
+  }
+
+  /* Non-AI document fallback: keyword line search so the
+     document tutor still helps before the AI key exists.
+     Labeled as search, never dressed up as an AI answer. */
+  function documentSearch(text, query, limit) {
+    var words = normAnswer(query).split(" ")
+      .filter(function (w) { return w.length > 2; });
+    if (!words.length) return [];
+    return String(text || "").split(/\r?\n/)
+      .map(function (line) { return line.trim(); })
+      .filter(function (line) { return line.length > 3; })
+      .map(function (line) {
+        var low = " " + normAnswer(line) + " ";
+        var score = words.filter(function (w) {
+          return low.indexOf(w) !== -1;
+        }).length;
+        return { line: line.slice(0, 400), score: score };
+      })
+      .filter(function (x) { return x.score > 0; })
+      .sort(function (a, b) { return b.score - a.score; })
+      .slice(0, Math.min(limit || 6, 12))
+      .map(function (x) { return x.line; });
+  }
+
+  /* Non-AI lecture fallback: outline from headings/bullets and
+     repeated key terms. Rule-based and labeled as such. */
+  function lectureOutline(text) {
+    var lines = String(text || "").split(/\r?\n/)
+      .map(function (l) { return l.trim(); }).filter(Boolean);
+    var headings = lines.filter(function (l) {
+      return /^#{1,3}\s+/.test(l) ||
+        (l.length <= 70 && /:$/.test(l)) ||
+        (l.length <= 60 && l === l.toUpperCase() && /[A-Z]/.test(l));
+    }).map(function (l) { return l.replace(/^#{1,3}\s+/, ""); })
+      .slice(0, 12);
+    var bullets = lines.filter(function (l) {
+      return /^[-*•]\s+/.test(l);
+    }).map(function (l) { return l.replace(/^[-*•]\s+/, ""); })
+      .slice(0, 12);
+    var counts = {};
+    normAnswer(text).split(" ").forEach(function (w) {
+      if (w.length >= 5) counts[w] = (counts[w] || 0) + 1;
+    });
+    var terms = Object.keys(counts)
+      .filter(function (w) { return counts[w] >= 3; })
+      .sort(function (a, b) { return counts[b] - counts[a]; })
+      .slice(0, 10);
+    return { headings: headings, bullets: bullets, keyTerms: terms,
+             lineCount: lines.length };
+  }
+
+  function studyStats(quizzes, attempts, decks, cards, today) {
+    var due = dueCards(cards, today).length;
+    var percents = (attempts || [])
+      .map(function (a) { return Number(a.percent); })
+      .filter(function (p) { return isFinite(p); });
+    return {
+      quizzes: (quizzes || []).length,
+      attempts: (attempts || []).length,
+      decks: (decks || []).length,
+      cards: (cards || []).length,
+      dueCards: due,
+      avgPercent: percents.length
+        ? Math.round(percents.reduce(function (s, p) {
+            return s + p; }, 0) / percents.length)
+        : null,
+      bestPercent: percents.length ? Math.max.apply(null, percents) : null
+    };
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -3696,7 +4163,20 @@
     gradeTrend: gradeTrend,
     attendanceSummary: attendanceSummary,
     topicProgress: topicProgress,
-    academicReport: academicReport
+    academicReport: academicReport,
+    STUDY_SOURCES: STUDY_SOURCES, CARD_GRADES: CARD_GRADES,
+    STUDY_NOTE_KINDS: STUDY_NOTE_KINDS,
+    QUIZ_MAX_QUESTIONS: QUIZ_MAX_QUESTIONS,
+    DECK_MAX_CARDS: DECK_MAX_CARDS, DOC_MAX_CHARS: DOC_MAX_CHARS,
+    normalizeQuizQuestions: normalizeQuizQuestions,
+    validateQuiz: validateQuiz, scoreQuiz: scoreQuiz,
+    shortAnswerCorrect: shortAnswerCorrect,
+    normalizeCards: normalizeCards, validateDeck: validateDeck,
+    sm2Review: sm2Review, dueCards: dueCards, deckStats: deckStats,
+    weakTopics: weakTopics, revisionPlan: revisionPlan,
+    parseAiQuiz: parseAiQuiz, parseAiCards: parseAiCards,
+    documentSearch: documentSearch, lectureOutline: lectureOutline,
+    studyStats: studyStats
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

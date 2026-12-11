@@ -55,6 +55,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 | Past questions | ✓ | ✓ | ✓ | ✓ |
 | Exams | SAT/ACT/AP windows | midterm/final windows | midterm/final | midterm/final |
 | Majors / professions | ✓ | ✓ | professions | ✓ |
+| Study Buddy | quizzes/flashcards/practice, weak topics | same, course-framed | same | same |
 | Circle AI | college-fit + essay | study + week plan | session prep | guidance |
 | Dashboard lead | next step + deadline | next step + semester | earnings + requests | earnings + requests |
 | Profile extras | college list link | major + application paths | major + earning + paths | major + earning + paths |

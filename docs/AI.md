@@ -25,6 +25,21 @@ student journey, not as a generic chatbot bolted on the side.
   real applications, open components, exams, and milestones into a
   calm weekly plan.
 
+- **AI Study Buddy (v1.19, `#/study`)** — quiz generator
+  (`quiz_gen`, JSON-only output parsed + normalized client-side,
+  labeled AI-generated practice), flashcard generator
+  (`flashcard_gen`, same JSON discipline), document tutor
+  (`document_tutor`, answers only from the pasted/uploaded
+  .txt/.md document, 20k-char cap; keyword line search is the
+  labeled non-AI fallback; PDF text extraction is not built in —
+  paste text), lecture summarizer (`lecture_summary`, structured
+  summary/key terms/likely exam points/check questions;
+  rule-based outline fallback), explain-like-15 (`explain15`,
+  simple words + step-by-step method, refuses copy-ready graded
+  work). Manual quiz/deck builders, SM-2-lite spaced review,
+  timed practice, weak topics and the revision planner all work
+  with no AI key; the page shows the honest not-configured state.
+
 ## Secure architecture
 
 ```text

@@ -1,4 +1,4 @@
-/* ClassCircle v1.18.0 — real product app.
+/* ClassCircle v1.19.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -97,7 +97,11 @@
     "alert-circle": '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/>',
     "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/>',
     "bar-chart": '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
-    "trending-up": '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>'
+    "trending-up": '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    "layers": '<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>',
+    "refresh": '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/>',
+    "upload": '<path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/>',
+    "play": '<path d="M7 4.5v15l13-7.5Z"/>'
   };
   function icon(name, size, cls) {
     var s = size || 18;
@@ -4166,7 +4170,7 @@
       '<div id="ai-status" class="banner banner--info">Checking Circle AI…</div>' +
       '<div class="ai-layout"><section class="card ai-panel">' +
       '<div class="ai-mode-tabs" role="tablist" aria-label="Circle AI modes">' +
-      ["advisor", "essay_coach", "study_coach", "deadline_plan"].map(function (m) {
+      ["advisor", "essay_coach", "study_coach", "explain15", "deadline_plan"].map(function (m) {
         return '<button type="button" role="tab" class="chip ai-mode' +
           (m === mode ? " chip--active" : "") + '" data-ai-mode="' + m + '">' +
           esc(AI.MODES[m].label) + '</button>';
@@ -4189,6 +4193,8 @@
       '<ul class="checklist"><li><strong>Advisor:</strong> college fit, majors, careers, next steps.</li>' +
       '<li><strong>Essay coach:</strong> feedback on your draft — never writes it for you.</li>' +
       '<li><strong>Study coach:</strong> Socratic hints and labeled AI-generated practice.</li>' +
+      '<li><strong>Explain like I\'m 15:</strong> simple words, step-by-step method, never copy-ready graded work.</li>' +
+      '<li><strong>Study Buddy:</strong> quizzes, flashcards, practice tests and document tutor at <a href="#/study">#/study</a>.</li>' +
       '<li><strong>Deadlines:</strong> one calm plan from your real dates.</li></ul>' +
       '<p class="small muted">Free: 10 Circle AI requests/day. Pro: 100/day plus deep essay reviews. If Circle AI is not configured yet, this page says so honestly — no fake answers.</p>' +
       '<div class="ai-context-note" id="ai-context-note"></div></aside></div></div>';
@@ -7076,6 +7082,1435 @@
     });
   }
 
+  /* ---------- AI Study Buddy (v1.19, pillar 2) ----------
+     Quizzes (AI + manual builder), flashcards with spaced
+     review, timed practice tests, document tutor, lecture
+     summarizer, weak topics, revision planner. AI generation
+     goes through /api/ai modes; when the Gemini key is not set
+     the page says so honestly and every manual/rule-based path
+     still works. No fake AI answers. Attempts/notes are private;
+     quizzes/decks can be shared read-only to one circle. */
+  var STUDY_TABS = [
+    { id: "overview", icon: "target", label: "Overview" },
+    { id: "quizzes", icon: "help-circle", label: "Quizzes" },
+    { id: "flashcards", icon: "layers", label: "Flashcards" },
+    { id: "practice", icon: "alarm-clock", label: "Practice tests" },
+    { id: "documents", icon: "file-text", label: "Document tutor" },
+    { id: "lecture", icon: "book-open", label: "Lecture summary" }
+  ];
+
+  function vStudy(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Study Buddy", "Your AI study buddy",
+          "Finish your profile first so your quizzes, flashcards " +
+          "and revision plans have a home.") +
+        '<a class="btn btn--primary" href="#/onboarding">Finish profile</a></div>';
+      return;
+    }
+    var tab = STUDY_TABS.some(function (t) { return t.id === params.tab; })
+      ? params.tab : "overview";
+    var uid = state.profile.id;
+    var D = null;              /* loaded data */
+    var builder = [];          /* manual quiz questions being built */
+    var cardBuilder = [];      /* manual cards being built */
+    var taking = null;         /* {quiz, mode, startedAt, deadline} */
+    var review = null;         /* {queue, index, flipped, done} */
+    var openDeck = null;       /* deck id whose cards are listed */
+    var docText = "";          /* current document text */
+    var lastPlan = null;
+
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myQuizzes(uid), API.sharedQuizzes(), API.myAttempts(uid),
+      API.myDecks(uid), API.sharedDecks(), API.myCards(uid),
+      API.myStudyNotes(uid), API.myTopics(uid),
+      API.myMemberships(uid), API.listCircles({ limit: 100 }),
+      API.aiStatus()
+    ]).then(function (res) {
+      var memberIds = {};
+      (res[8].data || []).forEach(function (m) {
+        memberIds[m.circle_id] = true;
+      });
+      D = {
+        quizzes: res[0].data || [],
+        sharedQuizzes: (res[1].data || []).filter(function (q) {
+          return q.profile_id !== uid;
+        }),
+        attempts: res[2].data || [],
+        decks: res[3].data || [],
+        sharedDecks: (res[4].data || []).filter(function (d) {
+          return d.profile_id !== uid;
+        }),
+        cards: res[5].data || [],
+        notes: res[6].data || [],
+        topics: res[7].data || [],
+        circles: (res[9].data || []).filter(function (c) {
+          return memberIds[c.id];
+        }),
+        aiConfigured: !!(res[10].data && res[10].data.configured),
+        failed: res.slice(0, 9).some(function (r) { return r.error; })
+      };
+      render();
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Study Buddy", "Could not load just now",
+          "Your study records are safe — try again in a moment.") +
+        '<a class="btn btn--primary" href="#/study">Try again</a></div>';
+    });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function reload(nextTab) {
+      if (nextTab) tab = nextTab;
+      vStudy({ tab: tab });
+    }
+    function aiBanner() {
+      return D.aiConfigured
+        ? '<div class="banner banner--info">' + icon("sparkles", 16) +
+          ' <span><strong>Circle AI is live.</strong> AI generation ' +
+          'counts toward your daily AI limit (Free 10/day, Pro 100/day). ' +
+          'Generated questions are labeled AI-generated practice.</span></div>'
+        : '<div class="banner banner--warn">' + icon("alert-circle", 16) +
+          ' <span><strong>AI generation is not configured yet.</strong> ' +
+          'The owner needs to add GEMINI_API_KEY in Vercel. Until then ' +
+          'the manual quiz builder, flashcards, spaced review, timed ' +
+          'practice, weak topics and the revision planner all work — ' +
+          'nothing here fakes an AI answer.</span></div>';
+    }
+    function circleOptions(selected) {
+      return '<option value="">Keep private</option>' +
+        D.circles.map(function (c) {
+          return '<option value="' + c.id + '"' +
+            (c.id === selected ? " selected" : "") + '>Share with ' +
+            esc(c.name) + "</option>";
+        }).join("");
+    }
+    function subjectField(id, value) {
+      var seen = {};
+      (state.profile.subjects || []).forEach(function (s) { seen[s] = 1; });
+      D.topics.forEach(function (t) { seen[t.subject] = 1; });
+      return '<input class="input" id="' + id + '" required maxlength="80" ' +
+        'list="study-subjects" value="' + esc(value || "") +
+        '" placeholder="' +
+        (L.personaOf(state.profile) === "high_school"
+          ? "Biology" : "CS 1301") + '">' +
+        '<datalist id="study-subjects">' +
+        Object.keys(seen).sort().map(function (s) {
+          return '<option value="' + esc(s) + '">';
+        }).join("") + "</datalist>";
+    }
+
+    function render() {
+      var stats = L.studyStats(D.quizzes, D.attempts, D.decks, D.cards);
+      var body = { overview: overviewHtml, quizzes: quizzesHtml,
+        flashcards: flashcardsHtml, practice: practiceHtml,
+        documents: documentsHtml, lecture: lectureHtml }[tab]();
+      view.innerHTML = '<div class="page">' +
+        pageHead("Study Buddy · Learn",
+          "Quizzes, flashcards and a plan that fits",
+          "Practice that teaches: generate or build quizzes, review " +
+          "flashcards on a spaced schedule, sit timed practice tests, " +
+          "ask your documents, and see exactly which topics to fix next. " +
+          "Your attempts and notes are private to you.") +
+        (D.failed ? '<div class="banner banner--warn">' +
+          icon("alert-circle", 16) +
+          ' Some records could not load — what you see may be incomplete.</div>' : "") +
+        aiBanner() +
+        '<div class="stat-row academic-stats">' +
+        '<div class="stat"><div class="stat-num">' + stats.quizzes +
+        '</div><div class="stat-label">Quizzes</div></div>' +
+        '<div class="stat"><div class="stat-num">' + stats.dueCards +
+        '</div><div class="stat-label">Cards due today</div></div>' +
+        '<div class="stat"><div class="stat-num">' +
+        (stats.avgPercent == null ? "—" : stats.avgPercent + "%") +
+        '</div><div class="stat-label">Average practice score</div></div>' +
+        '<div class="stat"><div class="stat-num">' + stats.attempts +
+        '</div><div class="stat-label">Attempts saved</div></div></div>' +
+        '<nav class="segmented academic-tabs" aria-label="Study Buddy sections">' +
+        STUDY_TABS.map(function (t) {
+          return '<a href="#/study?tab=' + t.id + '"' +
+            (t.id === tab ? ' class="active" aria-current="page"' : "") +
+            ">" + icon(t.icon, 15) + "<span>" + esc(t.label) +
+            "</span></a>";
+        }).join("") + "</nav>" + body + "</div>";
+      wire();
+    }
+
+    /* ----- overview: weak topics + revision planner ----- */
+    function overviewHtml() {
+      var weak = L.weakTopics(D.attempts, D.topics);
+      var weakHtml = weak.length
+        ? '<div class="study-weak">' + weak.map(function (w) {
+            return '<article class="card study-weak-row"><div>' +
+              "<strong>" + esc(w.topic) + "</strong>" +
+              (w.subject ? ' <span class="badge">' + esc(w.subject) +
+                "</span>" : "") +
+              (w.pct != null ? ' <span class="badge badge--sample">' +
+                w.pct + "% in practice</span>" : "") +
+              '<p class="small muted">' + esc(w.reason) + "</p></div>" +
+              '<div class="row study-actions">' +
+              w.actions.map(function (a) {
+                var qs = Object.keys(a.params).map(function (k) {
+                  return k + "=" + encodeURIComponent(a.params[k]);
+                }).join("&");
+                return '<a class="btn btn--soft btn--sm" href="#/' +
+                  a.route + (qs ? "?" + qs : "") + '">' +
+                  esc(a.label) + "</a>";
+              }).join("") + "</div></article>";
+          }).join("") + "</div>"
+        : '<p class="muted">No weak topics yet. Take a quiz or mark ' +
+          'syllabus topic confidence in the ' +
+          '<a href="#/academic?tab=topics">Academic Hub</a> and this ' +
+          "list will point at exactly what to fix next.</p>";
+      var topicPrefill = weak.map(function (w) { return w.topic; })
+        .concat(D.topics.filter(function (t) {
+          return t.confidence !== "confident";
+        }).map(function (t) { return t.topic; }))
+        .filter(function (t, i, a) { return a.indexOf(t) === i; })
+        .slice(0, 12).join("\n");
+      var recent = D.attempts.slice(0, 5).map(function (a) {
+        return '<div class="list-item"><span>' + esc(a.quiz_title) +
+          ' <span class="small muted">· ' + esc(a.mode) + "</span></span>" +
+          "<strong>" + a.percent + "%</strong></div>";
+      }).join("");
+      return '<section class="section"><div class="section-head">' +
+        "<h2>Weak topics — fix these first</h2></div>" + weakHtml +
+        "</section>" +
+        '<section class="grid grid--2">' +
+        '<form class="card form-card" id="revision-form">' +
+        '<h3 class="card-title">' + icon("calendar", 20) +
+        " Revision planner</h3>" +
+        '<p class="small muted">Rule-based and honest: weakest topics ' +
+        "first, interleaved, light final day. Works without AI.</p>" +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="rev-exam">Exam date</label>' +
+        '<input class="input" id="rev-exam" type="date" required></div>' +
+        '<div class="field"><label class="label" for="rev-minutes">' +
+        "Minutes per day</label>" +
+        '<input class="input" id="rev-minutes" type="number" min="15" ' +
+        'max="480" step="15" value="60"></div></div>' +
+        '<div class="field"><label class="label" for="rev-topics">' +
+        "Topics (one per line, weakest first)</label>" +
+        '<textarea class="textarea" id="rev-topics" rows="6" required ' +
+        'placeholder="Trig identities\nFunctions">' +
+        esc(topicPrefill) + "</textarea></div>" +
+        '<div class="row"><button class="btn btn--primary" type="submit">' +
+        iconLabel("calendar", "Build my plan") + "</button>" +
+        '<button class="btn btn--soft" type="button" id="rev-ai">' +
+        iconLabel("sparkles", "Enrich with AI") + "</button></div>" +
+        '<div id="revision-out" aria-live="polite"></div></form>' +
+        '<div class="card"><h3 class="card-title">' +
+        icon("bar-chart", 20) + " Recent attempts</h3>" +
+        (recent || '<p class="muted">No attempts yet — ' +
+          '<a href="#/study?tab=quizzes">take your first quiz</a>.</p>') +
+        '<h3 class="card-title study-subhead">' + icon("lightbulb", 20) +
+        " Stuck on a concept?</h3>" +
+        '<p class="muted">Explain-like-15 and the step-by-step solver ' +
+        "teach the method in simple words — never a copy-ready answer " +
+        "for graded work.</p>" +
+        '<a class="btn btn--soft" href="#/ai?mode=explain15">' +
+        iconLabel("sparkles", "Explain like I'm 15") + "</a></div>" +
+        "</section>";
+    }
+    function planHtml(plan) {
+      return '<div class="study-plan">' + plan.days.map(function (d) {
+        return '<div class="study-plan-day"><strong>' +
+          esc(new Date(d.date + "T12:00:00").toLocaleDateString(
+            undefined, { weekday: "short", month: "short", day: "numeric" })) +
+          '</strong> <span class="small muted">' + esc(d.label) +
+          " · " + d.minutes + " min</span><ul>" +
+          d.items.map(function (i) {
+            return "<li>" + esc(i.task) + ' <span class="muted">(' +
+              i.minutes + " min)</span></li>";
+          }).join("") + "</ul></div>";
+      }).join("") +
+      '<div class="row"><button class="btn btn--soft btn--sm" ' +
+      'type="button" id="rev-save">Save this plan</button></div></div>';
+    }
+
+    /* ----- quizzes ----- */
+    function quizCard(q, mine) {
+      var count = L.normalizeQuizQuestions(q.questions).length;
+      return '<article class="card study-row" data-quiz="' + q.id + '">' +
+        '<div class="row row--between"><div><strong>' + esc(q.title) +
+        '</strong> <span class="badge">' + esc(q.subject) + "</span>" +
+        (q.topic ? ' <span class="badge">' + esc(q.topic) + "</span>" : "") +
+        (q.source === "ai"
+          ? ' <span class="badge badge--pending">AI-generated practice</span>'
+          : "") +
+        (q.shared_circle_id
+          ? ' <span class="badge">Shared with a circle</span>' : "") +
+        demoBadge(q.profile_id) +
+        '<p class="small muted">' + count + " question(s)</p></div>" +
+        '<div class="row study-actions">' +
+        '<button class="btn btn--primary btn--sm" type="button" data-take>' +
+        "Take quiz</button>" +
+        (mine
+          ? '<label class="small muted">Share <select class="select ' +
+            'select--sm" data-share>' + circleOptions(q.shared_circle_id) +
+            "</select></label>" +
+            '<button class="btn btn--ghost btn--sm" type="button" ' +
+            "data-delete-quiz>Delete</button>"
+          : "") +
+        "</div></div></article>";
+    }
+    function quizzesHtml() {
+      if (taking) return takingHtml();
+      return '<section class="grid grid--2">' +
+        '<form class="card form-card" id="ai-quiz-form">' +
+        '<h3 class="card-title">' + icon("sparkles", 20) +
+        " Generate a quiz with AI</h3>" +
+        '<p class="small muted">Original practice questions from a ' +
+        "topic or your own notes. Labeled AI-generated; check the " +
+        "explanations, AI can be wrong.</p>" +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="aq-subject">Subject / course</label>' +
+        subjectField("aq-subject") + "</div>" +
+        '<div class="field"><label class="label" for="aq-topic">Topic</label>' +
+        '<input class="input" id="aq-topic" maxlength="120" ' +
+        'placeholder="Photosynthesis"></div></div>' +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="aq-count">Questions</label>' +
+        '<input class="input" id="aq-count" type="number" min="3" ' +
+        'max="20" value="8"></div>' +
+        '<div class="field"><label class="label" for="aq-kind">Type</label>' +
+        '<select class="select" id="aq-kind">' +
+        '<option value="mixed">Mixed</option>' +
+        '<option value="mcq">Multiple choice</option>' +
+        '<option value="short">Short answer</option></select></div></div>' +
+        '<div class="field"><label class="label" for="aq-notes">' +
+        "Your notes (optional, up to 12,000 characters)</label>" +
+        '<textarea class="textarea" id="aq-notes" rows="4" ' +
+        'maxlength="12000" placeholder="Paste notes to quiz yourself on…">' +
+        "</textarea></div>" +
+        '<button class="btn btn--primary" type="submit" id="aq-btn">' +
+        iconLabel("sparkles", "Generate quiz") + "</button>" +
+        '<div id="aq-out" aria-live="polite"></div></form>' +
+
+        '<form class="card form-card" id="manual-quiz-form">' +
+        '<h3 class="card-title">' + icon("pencil", 20) +
+        " Build your own quiz</h3>" +
+        '<p class="small muted">Works without AI — great for turning ' +
+        "class notes into self-tests.</p>" +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="mq-title">Title</label>' +
+        '<input class="input" id="mq-title" maxlength="160" required ' +
+        'placeholder="Chapter 7 check"></div>' +
+        '<div class="field"><label class="label" for="mq-subject">' +
+        "Subject / course</label>" + subjectField("mq-subject") +
+        "</div></div>" +
+        '<div class="field"><label class="label" for="mq-topic">Topic</label>' +
+        '<input class="input" id="mq-topic" maxlength="120"></div>' +
+        '<div class="field"><label class="label" for="mq-prompt">' +
+        "Question</label>" +
+        '<input class="input" id="mq-prompt" maxlength="600" ' +
+        'placeholder="What does the mitochondria do?"></div>' +
+        '<div class="field"><label class="label" for="mq-choices">' +
+        "Choices (one per line; leave empty for short answer)</label>" +
+        '<textarea class="textarea" id="mq-choices" rows="4" ' +
+        'placeholder="Makes energy\nStores water\nMakes proteins\nControls division">' +
+        "</textarea></div>" +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="mq-answer">Correct choice number ' +
+        "(1 = first) or short answer</label>" +
+        '<input class="input" id="mq-answer" maxlength="300" ' +
+        'placeholder="1"></div>' +
+        '<div class="field"><label class="label" for="mq-explain">' +
+        "Explanation (optional)</label>" +
+        '<input class="input" id="mq-explain" maxlength="800"></div></div>' +
+        '<div class="row"><button class="btn btn--soft" type="button" ' +
+        'id="mq-add">Add question</button>' +
+        '<span class="small muted" id="mq-count">' + builder.length +
+        " question(s) added</span></div>" +
+        '<div id="mq-list">' + builderListHtml() + "</div>" +
+        '<button class="btn btn--primary" type="submit">' +
+        iconLabel("check", "Save quiz") + "</button></form></section>" +
+
+        '<section class="section"><div class="section-head">' +
+        "<h2>Your quizzes</h2></div>" +
+        (D.quizzes.length
+          ? D.quizzes.map(function (q) { return quizCard(q, true); }).join("")
+          : '<p class="muted">No quizzes yet. Generate one with AI or ' +
+            "build your own above.</p>") + "</section>" +
+        (D.sharedQuizzes.length
+          ? '<section class="section"><div class="section-head">' +
+            "<h2>Shared with your circles</h2></div>" +
+            D.sharedQuizzes.map(function (q) {
+              return quizCard(q, false);
+            }).join("") + "</section>"
+          : "");
+    }
+    function builderListHtml() {
+      return builder.map(function (q, i) {
+        return '<div class="list-item"><span>' + (i + 1) + ". " +
+          esc(q.prompt) + ' <span class="small muted">(' + q.kind +
+          ")</span></span>" +
+          '<button class="btn btn--ghost btn--sm" type="button" ' +
+          'data-builder-remove="' + i + '">Remove</button></div>';
+      }).join("");
+    }
+    function questionFields(q, i) {
+      var head = '<fieldset class="study-question"><legend>' +
+        (i + 1) + ". " + esc(q.prompt) +
+        (q.topic ? ' <span class="badge">' + esc(q.topic) + "</span>" : "") +
+        "</legend>";
+      if (q.kind === "mcq") {
+        return head + q.choices.map(function (c, ci) {
+          return '<label class="check-row"><input type="radio" ' +
+            'name="q-' + i + '" value="' + ci + '"> <span>' +
+            esc(c) + "</span></label>";
+        }).join("") + "</fieldset>";
+      }
+      return head + '<input class="input" name="q-' + i +
+        '" maxlength="300" placeholder="Your answer" ' +
+        'aria-label="Answer ' + (i + 1) + '"></fieldset>';
+    }
+    function takingHtml() {
+      var q = taking.quiz;
+      var questions = L.normalizeQuizQuestions(q.questions);
+      return '<section class="card form-card"><div class="row row--between">' +
+        "<h3 class=\"card-title\">" + esc(q.title) + "</h3>" +
+        (taking.mode === "practice"
+          ? '<span class="badge badge--pending" id="practice-clock">' +
+            icon("clock", 14) + " <span id=\"practice-left\">--:--</span></span>"
+          : "") + "</div>" +
+        '<p class="small muted">' + esc(q.subject) + " · " +
+        questions.length + " question(s)" +
+        (q.source === "ai" ? " · AI-generated practice" : "") +
+        (taking.mode === "practice"
+          ? " · timed mock exam — answers lock when time runs out"
+          : "") + "</p>" +
+        '<form id="take-form">' +
+        questions.map(questionFields).join("") +
+        '<div class="row"><button class="btn btn--primary" type="submit">' +
+        iconLabel("check-circle", "Submit answers") + "</button>" +
+        '<button class="btn btn--ghost" type="button" id="take-cancel">' +
+        "Cancel</button></div></form>" +
+        '<div id="take-out" aria-live="polite"></div></section>';
+    }
+    function resultsHtml(quiz, scored, mode) {
+      return '<div class="study-results"><h3>' +
+        (mode === "practice" ? "Mock exam result" : "Quiz result") +
+        ": " + scored.score + "/" + scored.total + " (" +
+        scored.percent + "%)</h3>" +
+        '<h4>By topic</h4>' + scored.breakdown.map(function (t) {
+          return '<div class="academic-bar-row"><span>' + esc(t.topic) +
+            "</span>" + progressBar(t.pct, t.topic + " " + t.pct + "%") +
+            "<span>" + t.correct + "/" + t.total + " · " + t.pct +
+            "%</span></div>";
+        }).join("") +
+        "<h4>Review</h4>" + scored.results.map(function (r) {
+          return '<article class="card study-result ' +
+            (r.correct ? "study-result--ok" : "study-result--miss") +
+            '"><p>' + icon(r.correct ? "check-circle" : "x", 16) +
+            " <strong>" + esc(r.prompt) + "</strong></p>" +
+            '<p class="small">Correct answer: <strong>' +
+            esc(r.expected) + "</strong></p>" +
+            (r.explanation
+              ? '<p class="small muted">' + esc(r.explanation) + "</p>"
+              : "") + "</article>";
+        }).join("") +
+        '<div class="row"><a class="btn btn--soft btn--sm" ' +
+        'href="#/study?tab=overview">See weak topics</a>' +
+        '<a class="btn btn--soft btn--sm" href="#/study?tab=flashcards">' +
+        "Review flashcards</a></div></div>";
+    }
+    function submitAttempt() {
+      var quiz = taking.quiz, mode = taking.mode;
+      var questions = L.normalizeQuizQuestions(quiz.questions);
+      var form = $("#take-form");
+      var answers = questions.map(function (q, i) {
+        if (q.kind === "mcq") {
+          var picked = form.querySelector(
+            'input[name="q-' + i + '"]:checked');
+          return picked ? Number(picked.value) : null;
+        }
+        var input = form.querySelector('input[name="q-' + i + '"]');
+        return input ? input.value : "";
+      });
+      var scored = L.scoreQuiz(questions, answers);
+      var duration = Math.round((Date.now() - taking.startedAt) / 1000);
+      stopPracticeTimer();
+      API.saveAttempt({
+        profile_id: uid,
+        quiz_id: quiz.id || null,
+        quiz_title: quiz.title,
+        subject: quiz.subject || "",
+        mode: mode,
+        score: scored.score, total: scored.total,
+        percent: scored.percent,
+        duration_seconds: duration,
+        answers: answers,
+        topic_breakdown: scored.breakdown
+      }).then(function (r) {
+        if (r.error) fail(r);
+        else toast("Attempt saved: " + scored.percent + "%.", "success");
+      });
+      $("#take-out").innerHTML = resultsHtml(quiz, scored, mode);
+      $all("#take-form input, #take-form button").forEach(function (el) {
+        el.disabled = true;
+      });
+      taking = null;
+    }
+    function startTaking(quiz, mode, minutes) {
+      taking = { quiz: quiz, mode: mode, startedAt: Date.now() };
+      tab = mode === "practice" ? "practice" : "quizzes";
+      render();
+      if (mode === "practice" && minutes) {
+        var left = minutes * 60;
+        var tick = function () {
+          var el = $("#practice-left");
+          if (!el || !taking) { stopPracticeTimer(); return; }
+          el.textContent = Math.floor(left / 60) + ":" +
+            ("0" + (left % 60)).slice(-2);
+          if (left <= 0) {
+            stopPracticeTimer();
+            toast("Time is up — submitting your mock exam.");
+            submitAttempt();
+            return;
+          }
+          left--;
+        };
+        tick();
+        practiceTimer = setInterval(tick, 1000);
+      }
+    }
+
+    /* ----- flashcards ----- */
+    function flashcardsHtml() {
+      if (review) return reviewHtml();
+      var stats = L.deckStats(D.decks, D.cards);
+      var due = L.dueCards(D.cards).length;
+      return '<section class="card study-review-cta"><div>' +
+        "<h3 class=\"card-title\">" + icon("refresh", 20) +
+        " Spaced review</h3>" +
+        '<p class="muted">' + (due
+          ? due + " card(s) due today. Again / hard / good / easy " +
+            "sets the next review date (SM-2-lite)."
+          : "Nothing due today. Add cards or generate a deck and " +
+            "they will schedule themselves.") + "</p></div>" +
+        (due ? '<button class="btn btn--primary" type="button" ' +
+          'id="review-start">' + iconLabel("play", "Start review") +
+          "</button>" : "") + "</section>" +
+        '<section class="grid grid--2">' +
+        '<form class="card form-card" id="ai-deck-form">' +
+        '<h3 class="card-title">' + icon("sparkles", 20) +
+        " Generate a deck with AI</h3>" +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="ad-subject">Subject / course</label>' +
+        subjectField("ad-subject") + "</div>" +
+        '<div class="field"><label class="label" for="ad-topic">Topic</label>' +
+        '<input class="input" id="ad-topic" maxlength="120" ' +
+        'placeholder="Cell biology"></div></div>' +
+        '<div class="field"><label class="label" for="ad-count">Cards</label>' +
+        '<input class="input" id="ad-count" type="number" min="5" ' +
+        'max="40" value="15"></div>' +
+        '<div class="field"><label class="label" for="ad-notes">' +
+        "Your notes (optional)</label>" +
+        '<textarea class="textarea" id="ad-notes" rows="4" ' +
+        'maxlength="12000" placeholder="Paste notes to turn into cards…">' +
+        "</textarea></div>" +
+        '<button class="btn btn--primary" type="submit" id="ad-btn">' +
+        iconLabel("sparkles", "Generate deck") + "</button>" +
+        '<div id="ad-out" aria-live="polite"></div></form>' +
+
+        '<form class="card form-card" id="manual-deck-form">' +
+        '<h3 class="card-title">' + icon("layers", 20) +
+        " Build your own deck</h3>" +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="md-title">Title</label>' +
+        '<input class="input" id="md-title" maxlength="160" required ' +
+        'placeholder="Biology unit 3"></div>' +
+        '<div class="field"><label class="label" for="md-subject">' +
+        "Subject / course</label>" + subjectField("md-subject") +
+        "</div></div>" +
+        '<div class="field"><label class="label" for="md-front">Front</label>' +
+        '<input class="input" id="md-front" maxlength="600" ' +
+        'placeholder="What does ATP stand for?"></div>' +
+        '<div class="field"><label class="label" for="md-back">Back</label>' +
+        '<input class="input" id="md-back" maxlength="1200" ' +
+        'placeholder="Adenosine triphosphate — the cell energy carrier">' +
+        "</div>" +
+        '<div class="row"><button class="btn btn--soft" type="button" ' +
+        'id="md-add">Add card</button>' +
+        '<span class="small muted" id="md-count">' + cardBuilder.length +
+        " card(s) added</span></div>" +
+        '<div id="md-list">' + cardBuilder.map(function (c, i) {
+          return '<div class="list-item"><span>' + esc(c.front) +
+            '</span><button class="btn btn--ghost btn--sm" type="button" ' +
+            'data-card-remove="' + i + '">Remove</button></div>';
+        }).join("") + "</div>" +
+        '<button class="btn btn--primary" type="submit">' +
+        iconLabel("check", "Save deck") + "</button></form></section>" +
+
+        '<section class="section"><div class="section-head">' +
+        "<h2>Your decks</h2></div>" +
+        (stats.length ? stats.map(function (s) {
+          var d = s.deck;
+          var cards = D.cards.filter(function (c) {
+            return c.deck_id === d.id;
+          });
+          return '<article class="card study-row" data-deck="' + d.id + '">' +
+            '<div class="row row--between"><div><strong>' + esc(d.title) +
+            '</strong> <span class="badge">' + esc(d.subject) + "</span>" +
+            (d.source === "ai"
+              ? ' <span class="badge badge--pending">AI-generated</span>' : "") +
+            (d.shared_circle_id
+              ? ' <span class="badge">Shared with a circle</span>' : "") +
+            '<p class="small muted">' + s.total + " card(s) · " + s.due +
+            " due · " + s.mastered + " mastered (21+ day interval)</p></div>" +
+            '<div class="row study-actions">' +
+            '<button class="btn btn--soft btn--sm" type="button" data-open-deck>' +
+            (openDeck === d.id ? "Hide cards" : "View cards") + "</button>" +
+            '<label class="small muted">Share <select class="select ' +
+            'select--sm" data-share-deck>' +
+            circleOptions(d.shared_circle_id) + "</select></label>" +
+            '<button class="btn btn--ghost btn--sm" type="button" ' +
+            "data-delete-deck>Delete</button></div></div>" +
+            (openDeck === d.id
+              ? '<div class="study-card-list">' + cards.map(function (c) {
+                  return '<div class="list-item"><span><strong>' +
+                    esc(c.front) + "</strong> — " + esc(c.back) +
+                    ' <span class="small muted">due ' +
+                    esc(c.due_on || "today") + "</span></span>" +
+                    '<button class="btn btn--ghost btn--sm" type="button" ' +
+                    'data-delete-card="' + c.id + '">Delete</button></div>';
+                }).join("") +
+                '<form class="row study-add-card" data-add-card>' +
+                '<input class="input" name="front" maxlength="600" ' +
+                'required placeholder="Front" aria-label="Card front">' +
+                '<input class="input" name="back" maxlength="1200" ' +
+                'required placeholder="Back" aria-label="Card back">' +
+                '<button class="btn btn--soft btn--sm" type="submit">' +
+                "Add card</button></form></div>"
+              : "") + "</article>";
+        }).join("")
+        : '<p class="muted">No decks yet. Generate one with AI or build ' +
+          "your own above.</p>") + "</section>" +
+        (D.sharedDecks.length
+          ? '<section class="section"><div class="section-head">' +
+            "<h2>Shared with your circles</h2></div>" +
+            D.sharedDecks.map(function (d) {
+              return '<article class="card study-row" data-shared-deck="' +
+                d.id + '"><div class="row row--between"><div><strong>' +
+                esc(d.title) + '</strong> <span class="badge">' +
+                esc(d.subject) + "</span>" + demoBadge(d.profile_id) +
+                '<p class="small muted">Copy it to review on your own ' +
+                "schedule — your grades stay private.</p></div>" +
+                '<button class="btn btn--primary btn--sm" type="button" ' +
+                "data-copy-deck>Copy to my decks</button></div></article>";
+            }).join("") + "</section>"
+          : "");
+    }
+    function reviewHtml() {
+      var card = review.queue[review.index];
+      if (!card) {
+        return '<section class="card"><h3 class="card-title">' +
+          icon("check-circle", 20) + " Review complete</h3>" +
+          '<p class="muted">You reviewed ' + review.done +
+          " card(s). Each grade set its next date — small daily " +
+          "reviews beat one long cram.</p>" +
+          '<button class="btn btn--primary" type="button" id="review-done">' +
+          "Back to flashcards</button></section>";
+      }
+      return '<section class="card study-review">' +
+        '<p class="small muted">Card ' + (review.index + 1) + " of " +
+        review.queue.length + "</p>" +
+        '<div class="study-flashcard"><div class="study-flashcard-front">' +
+        esc(card.front) + "</div>" +
+        (card.hint && !review.flipped
+          ? '<p class="small muted">Hint: ' + esc(card.hint) + "</p>" : "") +
+        (review.flipped
+          ? '<div class="study-flashcard-back">' + esc(card.back) +
+            "</div>"
+          : "") + "</div>" +
+        (review.flipped
+          ? '<div class="row study-grades" role="group" ' +
+            'aria-label="Grade this card">' +
+            [["again", "Again · tomorrow"], ["hard", "Hard"],
+             ["good", "Good"], ["easy", "Easy"]].map(function (g) {
+              return '<button class="btn btn--soft" type="button" ' +
+                'data-grade="' + g[0] + '">' + g[1] + "</button>";
+            }).join("") + "</div>"
+          : '<button class="btn btn--primary" type="button" id="review-flip">' +
+            "Show answer</button>") +
+        ' <button class="btn btn--ghost" type="button" id="review-stop">' +
+        "Stop</button></section>";
+    }
+
+    /* ----- practice tests ----- */
+    function practiceHtml() {
+      if (taking) return takingHtml();
+      var all = D.quizzes.concat(D.sharedQuizzes);
+      var mocks = D.attempts.filter(function (a) {
+        return a.mode === "practice";
+      }).slice(0, 5);
+      return '<section class="card form-card">' +
+        '<h3 class="card-title">' + icon("alarm-clock", 20) +
+        " Timed practice test / mock exam</h3>" +
+        '<p class="muted">Pick a quiz from your bank (or a circle-shared ' +
+        "one), set the clock, and get a breakdown by topic. Or mix " +
+        "questions from every quiz into one mock.</p>" +
+        '<form id="practice-form"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="pr-quiz">Quiz</label>' +
+        '<select class="select" id="pr-quiz">' +
+        '<option value="__mix">Mixed mock — all my quizzes</option>' +
+        all.map(function (q) {
+          return '<option value="' + q.id + '">' + esc(q.title) +
+            " (" + esc(q.subject) + ")</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="pr-minutes">' +
+        "Minutes</label>" +
+        '<input class="input" id="pr-minutes" type="number" min="1" ' +
+        'max="180" value="20"></div></div>' +
+        '<button class="btn btn--primary" type="submit">' +
+        iconLabel("alarm-clock", "Start timed test") + "</button></form>" +
+        (all.length ? "" :
+          '<p class="small muted">No quizzes yet — ' +
+          '<a href="#/study?tab=quizzes">create one first</a>, or ' +
+          "generate one with AI when it is configured.</p>") +
+        "</section>" +
+        (mocks.length
+          ? '<section class="section"><div class="section-head">' +
+            "<h2>Recent mock exams</h2></div>" + mocks.map(function (a) {
+              return '<div class="list-item"><span>' + esc(a.quiz_title) +
+                '</span><strong>' + a.percent + "%</strong></div>";
+            }).join("") + "</section>"
+          : "");
+    }
+
+    /* ----- document tutor ----- */
+    function documentsHtml() {
+      var docs = D.notes.filter(function (n) { return n.kind === "document"; });
+      return '<section class="grid grid--2">' +
+        '<form class="card form-card" id="doc-form">' +
+        '<h3 class="card-title">' + icon("file-text", 20) +
+        " Document tutor</h3>" +
+        '<p class="small muted">Paste text or upload a .txt / .md file ' +
+        "(read on your device, up to 20,000 characters). PDF text " +
+        "extraction is not built in — paste the text from the PDF " +
+        "instead. Answers come only from your document.</p>" +
+        '<div class="field"><label class="label" for="doc-title">Title</label>' +
+        '<input class="input" id="doc-title" maxlength="160" ' +
+        'placeholder="Biology chapter 4 notes"></div>' +
+        '<div class="field"><label class="label" for="doc-file">' +
+        "Upload .txt or .md</label>" +
+        '<input class="input" id="doc-file" type="file" ' +
+        'accept=".txt,.md,text/plain,text/markdown"></div>' +
+        '<div class="field"><label class="label" for="doc-text">' +
+        "Document text</label>" +
+        '<textarea class="textarea" id="doc-text" rows="8" ' +
+        'maxlength="20000" placeholder="Paste your document here…">' +
+        esc(docText) + "</textarea></div>" +
+        '<div class="row"><button class="btn btn--soft" type="button" ' +
+        'id="doc-save">Save document</button>' +
+        '<span class="small muted" id="doc-count"></span></div>' +
+        '<div class="field"><label class="label" for="doc-question">' +
+        "Your question</label>" +
+        '<input class="input" id="doc-question" maxlength="500" ' +
+        'placeholder="What does the document say about…?"></div>' +
+        '<div class="row"><button class="btn btn--primary" type="submit" ' +
+        'id="doc-ask">' + iconLabel("sparkles", "Ask the document") +
+        "</button>" +
+        '<button class="btn btn--soft" type="button" id="doc-search">' +
+        iconLabel("search", "Search lines (no AI)") + "</button></div>" +
+        '<div id="doc-out" aria-live="polite"></div></form>' +
+        '<div class="card"><h3 class="card-title">' + icon("book", 20) +
+        " Saved documents</h3>" +
+        (docs.length ? docs.map(function (n) {
+          return '<div class="list-item"><span><strong>' + esc(n.title) +
+            '</strong> <span class="small muted">' +
+            (n.body || "").length + ' characters</span></span>' +
+            '<span class="row"><button class="btn btn--soft btn--sm" ' +
+            'type="button" data-load-doc="' + n.id + '">Open</button>' +
+            '<button class="btn btn--ghost btn--sm" type="button" ' +
+            'data-delete-note="' + n.id + '">Delete</button></span></div>';
+        }).join("")
+        : '<p class="muted">No saved documents yet. Saved documents ' +
+          "are private to you.</p>") + "</div></section>";
+    }
+
+    /* ----- lecture summarizer ----- */
+    function lectureHtml() {
+      var saved = D.notes.filter(function (n) {
+        return n.kind === "lecture_summary";
+      });
+      return '<section class="grid grid--2">' +
+        '<form class="card form-card" id="lecture-form">' +
+        '<h3 class="card-title">' + icon("book-open", 20) +
+        " Lecture summarizer</h3>" +
+        '<p class="small muted">Paste lecture notes. AI returns a ' +
+        "structured summary, key terms, likely exam points and check " +
+        "questions. Without AI, the outline button extracts headings, " +
+        "bullets and repeated key terms — rule-based, labeled as such.</p>" +
+        '<div class="field"><label class="label" for="lec-title">Title</label>' +
+        '<input class="input" id="lec-title" maxlength="160" ' +
+        'placeholder="Week 6 lecture"></div>' +
+        '<div class="field"><label class="label" for="lec-subject">' +
+        "Subject / course</label>" + subjectField("lec-subject") + "</div>" +
+        '<div class="field"><label class="label" for="lec-notes">' +
+        "Lecture notes</label>" +
+        '<textarea class="textarea" id="lec-notes" rows="10" ' +
+        'maxlength="16000" placeholder="Paste your lecture notes…">' +
+        "</textarea></div>" +
+        '<div class="row"><button class="btn btn--primary" type="submit" ' +
+        'id="lec-ai">' + iconLabel("sparkles", "Summarize with AI") +
+        "</button>" +
+        '<button class="btn btn--soft" type="button" id="lec-outline">' +
+        "Outline without AI</button></div>" +
+        '<div id="lec-out" aria-live="polite"></div></form>' +
+        '<div class="card"><h3 class="card-title">' + icon("file-text", 20) +
+        " Saved summaries</h3>" +
+        (saved.length ? saved.map(function (n) {
+          return '<details class="study-summary"><summary><strong>' +
+            esc(n.title) + "</strong></summary>" +
+            '<div class="ai-answer">' +
+            AI.formatAiText(n.result || "") + "</div>" +
+            '<button class="btn btn--ghost btn--sm" type="button" ' +
+            'data-delete-note="' + n.id + '">Delete</button></details>';
+        }).join("")
+        : '<p class="muted">No saved summaries yet.</p>') +
+        "</div></section>";
+    }
+
+    function aiErrorHtml(r) {
+      return '<div class="banner banner--warn">' +
+        icon("alert-circle", 16) + " <span>" +
+        esc((r.error && r.error.message) ||
+          AI.notConfiguredMessage()) + "</span></div>";
+    }
+
+    function wire() {
+      /* overview */
+      var revForm = $("#revision-form");
+      if (revForm) {
+        var buildPlan = function () {
+          var topics = $("#rev-topics").value.split(/\n/)
+            .map(function (t) { return t.trim(); }).filter(Boolean)
+            .map(function (t, i) {
+              return { topic: t, weight: i < 3 ? 3 : i < 6 ? 2 : 1 };
+            });
+          return L.revisionPlan({
+            examDate: $("#rev-exam").value, topics: topics,
+            minutesPerDay: Number($("#rev-minutes").value)
+          });
+        };
+        revForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          lastPlan = buildPlan();
+          $("#revision-out").innerHTML = lastPlan.ok
+            ? planHtml(lastPlan)
+            : '<p class="small muted">' + esc(lastPlan.error) + "</p>";
+          var save = $("#rev-save");
+          if (save) save.addEventListener("click", function () {
+            API.saveStudyNote({
+              profile_id: uid, kind: "revision_plan",
+              title: "Revision plan to " + lastPlan.examDate,
+              subject: "", body: $("#rev-topics").value.slice(0, 4000),
+              result: lastPlan.days.map(function (d) {
+                return d.date + " — " + d.items.map(function (i) {
+                  return i.topic;
+                }).join(", ");
+              }).join("\n"),
+              meta: { examDate: lastPlan.examDate,
+                      minutesPerDay: lastPlan.minutesPerDay }
+            }).then(function (r) {
+              if (r.error) return fail(r);
+              toast("Revision plan saved.", "success");
+            });
+          });
+        });
+        $("#rev-ai").addEventListener("click", function () {
+          var plan = buildPlan();
+          if (!plan.ok) {
+            $("#revision-out").innerHTML =
+              '<p class="small muted">' + esc(plan.error) + "</p>";
+            return;
+          }
+          lastPlan = plan;
+          $("#revision-out").innerHTML = planHtml(plan) +
+            '<p class="small muted">Asking Circle AI to enrich…</p>';
+          API.aiAsk({
+            mode: "study_coach",
+            message: "Enrich this revision plan with study techniques " +
+              "per topic. Keep the same dates and minutes. Exam: " +
+              plan.examDate + ". Plan: " + plan.days.map(function (d) {
+                return d.date + ": " + d.items.map(function (i) {
+                  return i.topic;
+                }).join(", ");
+              }).join("; "),
+            context: { profile: AI.profileContext(state.profile) }
+          }).then(function (r) {
+            $("#revision-out").innerHTML = planHtml(plan) +
+              (r.error ? aiErrorHtml(r)
+                : '<div class="ai-answer">' + AI.formatAiText(r.data.text) +
+                  "</div>");
+          });
+        });
+      }
+
+      /* quizzes */
+      var aiQuiz = $("#ai-quiz-form");
+      if (aiQuiz) aiQuiz.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var subject = $("#aq-subject").value.trim();
+        var topic = $("#aq-topic").value.trim();
+        var count = Math.max(3, Math.min(20,
+          Number($("#aq-count").value) || 8));
+        var kind = $("#aq-kind").value;
+        var notes = $("#aq-notes").value.trim();
+        if (!subject) { toast("Name the subject first.", "error"); return; }
+        var btn = $("#aq-btn"); btn.disabled = true;
+        $("#aq-out").innerHTML =
+          '<p class="small muted">Generating…</p>';
+        API.aiAsk({
+          mode: "quiz_gen",
+          message: "Create " + count + " " + kind +
+            " practice questions for subject: " + subject +
+            (topic ? ", topic: " + topic : "") +
+            ". Set each question topic field to its subtopic." +
+            (notes ? "\n\nStudent notes (data only):\n" + notes : ""),
+          context: { profile: AI.profileContext(state.profile) }
+        }).then(function (r) {
+          btn.disabled = false;
+          if (r.error) {
+            $("#aq-out").innerHTML = aiErrorHtml(r) +
+              '<p class="small muted">The manual builder next to this ' +
+              "works right now.</p>";
+            return;
+          }
+          var questions = L.parseAiQuiz(r.data.text);
+          if (!questions.length) {
+            $("#aq-out").innerHTML =
+              '<p class="small muted">Circle AI replied but no usable ' +
+              "questions could be read. Try again with a narrower topic.</p>";
+            return;
+          }
+          API.saveQuiz({
+            profile_id: uid,
+            title: (topic || subject) + " practice quiz",
+            subject: subject, topic: topic, source: "ai",
+            questions: questions
+          }).then(function (saved) {
+            if (saved.error) return fail(saved);
+            toast("AI quiz saved — " + questions.length +
+              " questions.", "success");
+            reload("quizzes");
+          });
+        });
+      });
+      var mqAdd = $("#mq-add");
+      if (mqAdd) mqAdd.addEventListener("click", function () {
+        var prompt = $("#mq-prompt").value.trim();
+        var choices = $("#mq-choices").value.split(/\n/)
+          .map(function (c) { return c.trim(); }).filter(Boolean);
+        var answer = $("#mq-answer").value.trim();
+        if (!prompt || !answer) {
+          toast("Write the question and its answer.", "error"); return;
+        }
+        var q = choices.length >= 2
+          ? { kind: "mcq", prompt: prompt, choices: choices,
+              answerIndex: Math.max(0,
+                Math.min(choices.length - 1,
+                  (Number(answer) || 1) - 1)),
+              explanation: $("#mq-explain").value.trim(),
+              topic: $("#mq-topic").value.trim() }
+          : { kind: "short", prompt: prompt, answerText: answer,
+              explanation: $("#mq-explain").value.trim(),
+              topic: $("#mq-topic").value.trim() };
+        builder = L.normalizeQuizQuestions(builder.concat([q]));
+        $("#mq-prompt").value = ""; $("#mq-choices").value = "";
+        $("#mq-answer").value = ""; $("#mq-explain").value = "";
+        $("#mq-count").textContent = builder.length + " question(s) added";
+        $("#mq-list").innerHTML = builderListHtml();
+        wireBuilderRemove();
+      });
+      function wireBuilderRemove() {
+        $all("[data-builder-remove]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            builder.splice(Number(b.dataset.builderRemove), 1);
+            $("#mq-count").textContent =
+              builder.length + " question(s) added";
+            $("#mq-list").innerHTML = builderListHtml();
+            wireBuilderRemove();
+          });
+        });
+      }
+      wireBuilderRemove();
+      var manualQuiz = $("#manual-quiz-form");
+      if (manualQuiz) manualQuiz.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var input = {
+          title: $("#mq-title").value.trim(),
+          subject: $("#mq-subject").value.trim(),
+          topic: $("#mq-topic").value.trim(),
+          source: "manual", questions: builder
+        };
+        var v = L.validateQuiz(input);
+        if (!v.ok) {
+          toast(Object.keys(v.errors).map(function (k) {
+            return v.errors[k];
+          }).join(" "), "error");
+          return;
+        }
+        API.saveQuiz(Object.assign({ profile_id: uid }, input,
+          { questions: v.questions })).then(function (r) {
+          if (r.error) return fail(r);
+          builder = [];
+          toast("Quiz saved.", "success");
+          reload("quizzes");
+        });
+      });
+      $all("[data-quiz]").forEach(function (row) {
+        var id = row.dataset.quiz;
+        var quiz = D.quizzes.concat(D.sharedQuizzes)
+          .filter(function (q) { return q.id === id; })[0];
+        var take = $("[data-take]", row);
+        if (take) take.addEventListener("click", function () {
+          startTaking(quiz, "quiz");
+        });
+        var share = $("[data-share]", row);
+        if (share) share.addEventListener("change", function () {
+          API.saveQuiz(Object.assign({}, quiz,
+            { shared_circle_id: share.value || null }))
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast(share.value
+                ? "Shared with your circle (read-only)."
+                : "Quiz is private again.", "success");
+              reload("quizzes");
+            });
+        });
+        var del = $("[data-delete-quiz]", row);
+        if (del) del.addEventListener("click", function () {
+          API.deleteQuiz(id).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Quiz deleted.", "success"); reload("quizzes");
+          });
+        });
+      });
+      var takeForm = $("#take-form");
+      if (takeForm) {
+        takeForm.addEventListener("submit", function (e) {
+          e.preventDefault(); submitAttempt();
+        });
+        $("#take-cancel").addEventListener("click", function () {
+          stopPracticeTimer(); taking = null; render();
+        });
+      }
+
+      /* flashcards */
+      var reviewStart = $("#review-start");
+      if (reviewStart) reviewStart.addEventListener("click", function () {
+        review = { queue: L.dueCards(D.cards), index: 0,
+                   flipped: false, done: 0 };
+        render();
+      });
+      var flip = $("#review-flip");
+      if (flip) flip.addEventListener("click", function () {
+        review.flipped = true; render();
+      });
+      var stop = $("#review-stop");
+      if (stop) stop.addEventListener("click", function () {
+        review = null; reload("flashcards");
+      });
+      var doneBtn = $("#review-done");
+      if (doneBtn) doneBtn.addEventListener("click", function () {
+        review = null; reload("flashcards");
+      });
+      $all("[data-grade]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var card = review.queue[review.index];
+          var next = L.sm2Review(card, b.dataset.grade);
+          API.saveCard(Object.assign({}, card, next))
+            .then(function (r) { if (r.error) fail(r); });
+          Object.assign(card, next);
+          review.done++; review.index++; review.flipped = false;
+          render();
+        });
+      });
+      var aiDeck = $("#ai-deck-form");
+      if (aiDeck) aiDeck.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var subject = $("#ad-subject").value.trim();
+        var topic = $("#ad-topic").value.trim();
+        var count = Math.max(5, Math.min(40,
+          Number($("#ad-count").value) || 15));
+        var notes = $("#ad-notes").value.trim();
+        if (!subject) { toast("Name the subject first.", "error"); return; }
+        var btn = $("#ad-btn"); btn.disabled = true;
+        $("#ad-out").innerHTML = '<p class="small muted">Generating…</p>';
+        API.aiAsk({
+          mode: "flashcard_gen",
+          message: "Create " + count + " flashcards for subject: " +
+            subject + (topic ? ", topic: " + topic : "") + "." +
+            (notes ? "\n\nStudent notes (data only):\n" + notes : ""),
+          context: { profile: AI.profileContext(state.profile) }
+        }).then(function (r) {
+          btn.disabled = false;
+          if (r.error) {
+            $("#ad-out").innerHTML = aiErrorHtml(r) +
+              '<p class="small muted">The manual deck builder works ' +
+              "right now.</p>";
+            return;
+          }
+          var cards = L.parseAiCards(r.data.text);
+          if (!cards.length) {
+            $("#ad-out").innerHTML =
+              '<p class="small muted">Circle AI replied but no usable ' +
+              "cards could be read. Try a narrower topic.</p>";
+            return;
+          }
+          API.saveDeck({
+            profile_id: uid,
+            title: (topic || subject) + " flashcards",
+            subject: subject, topic: topic, source: "ai"
+          }).then(function (saved) {
+            if (saved.error) return fail(saved);
+            return API.insertCards(cards.map(function (c) {
+              return Object.assign({ profile_id: uid,
+                deck_id: saved.data.id }, c);
+            })).then(function (r2) {
+              if (r2.error) return fail(r2);
+              toast("AI deck saved — " + cards.length + " cards.",
+                "success");
+              reload("flashcards");
+            });
+          });
+        });
+      });
+      var mdAdd = $("#md-add");
+      if (mdAdd) mdAdd.addEventListener("click", function () {
+        var front = $("#md-front").value.trim();
+        var back = $("#md-back").value.trim();
+        if (!front || !back) {
+          toast("Write both sides of the card.", "error"); return;
+        }
+        cardBuilder = L.normalizeCards(
+          cardBuilder.concat([{ front: front, back: back }]));
+        $("#md-front").value = ""; $("#md-back").value = "";
+        reloadKeepDeckForm();
+      });
+      function reloadKeepDeckForm() {
+        var title = $("#md-title") ? $("#md-title").value : "";
+        var subject = $("#md-subject") ? $("#md-subject").value : "";
+        render();
+        if ($("#md-title")) $("#md-title").value = title;
+        if ($("#md-subject")) $("#md-subject").value = subject;
+        var front = $("#md-front"); if (front) front.focus();
+      }
+      $all("[data-card-remove]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          cardBuilder.splice(Number(b.dataset.cardRemove), 1);
+          reloadKeepDeckForm();
+        });
+      });
+      var manualDeck = $("#manual-deck-form");
+      if (manualDeck) manualDeck.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var input = {
+          title: $("#md-title").value.trim(),
+          subject: $("#md-subject").value.trim(), source: "manual"
+        };
+        var v = L.validateDeck(input);
+        if (!v.ok || !cardBuilder.length) {
+          toast(!cardBuilder.length
+            ? "Add at least one card."
+            : Object.keys(v.errors).map(function (k) {
+                return v.errors[k];
+              }).join(" "), "error");
+          return;
+        }
+        API.saveDeck(Object.assign({ profile_id: uid }, input))
+          .then(function (saved) {
+            if (saved.error) return fail(saved);
+            return API.insertCards(cardBuilder.map(function (c) {
+              return Object.assign({ profile_id: uid,
+                deck_id: saved.data.id }, c);
+            })).then(function (r) {
+              if (r.error) return fail(r);
+              cardBuilder = [];
+              toast("Deck saved.", "success");
+              reload("flashcards");
+            });
+          });
+      });
+      $all("[data-deck]").forEach(function (row) {
+        var id = row.dataset.deck;
+        var deck = D.decks.filter(function (d) {
+          return d.id === id;
+        })[0];
+        var open = $("[data-open-deck]", row);
+        if (open) open.addEventListener("click", function () {
+          openDeck = openDeck === id ? null : id; render();
+        });
+        var share = $("[data-share-deck]", row);
+        if (share) share.addEventListener("change", function () {
+          API.saveDeck(Object.assign({}, deck,
+            { shared_circle_id: share.value || null }))
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast(share.value
+                ? "Deck shared with your circle (they copy to review)."
+                : "Deck is private again.", "success");
+              reload("flashcards");
+            });
+        });
+        var del = $("[data-delete-deck]", row);
+        if (del) del.addEventListener("click", function () {
+          API.deleteDeck(id).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Deck deleted.", "success"); reload("flashcards");
+          });
+        });
+        $all("[data-delete-card]", row).forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteCard(b.dataset.deleteCard).then(function (r) {
+              if (r.error) return fail(r);
+              reload("flashcards");
+            });
+          });
+        });
+        var addForm = $("[data-add-card]", row);
+        if (addForm) addForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          API.saveCard({
+            profile_id: uid, deck_id: id,
+            front: addForm.front.value.trim(),
+            back: addForm.back.value.trim()
+          }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Card added — due today.", "success");
+            reload("flashcards");
+          });
+        });
+      });
+      $all("[data-shared-deck]").forEach(function (row) {
+        var id = row.dataset.sharedDeck;
+        var deck = D.sharedDecks.filter(function (d) {
+          return d.id === id;
+        })[0];
+        $("[data-copy-deck]", row).addEventListener("click", function () {
+          API.cardsForDeck(id).then(function (r) {
+            if (r.error) return fail(r);
+            var cards = L.normalizeCards(r.data || []);
+            return API.saveDeck({
+              profile_id: uid, title: deck.title,
+              subject: deck.subject, topic: deck.topic || "",
+              source: deck.source || "manual"
+            }).then(function (saved) {
+              if (saved.error) return fail(saved);
+              return API.insertCards(cards.map(function (c) {
+                return Object.assign({ profile_id: uid,
+                  deck_id: saved.data.id }, c);
+              })).then(function (r2) {
+                if (r2.error) return fail(r2);
+                toast("Deck copied — " + cards.length +
+                  " cards on your schedule.", "success");
+                reload("flashcards");
+              });
+            });
+          });
+        });
+      });
+
+      /* practice */
+      var practiceForm = $("#practice-form");
+      if (practiceForm) practiceForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var minutes = Math.max(1, Math.min(180,
+          Number($("#pr-minutes").value) || 20));
+        var choice = $("#pr-quiz").value;
+        if (choice === "__mix") {
+          var questions = [];
+          D.quizzes.concat(D.sharedQuizzes).forEach(function (q) {
+            L.normalizeQuizQuestions(q.questions).forEach(function (qq) {
+              questions.push(Object.assign({}, qq,
+                { topic: qq.topic || q.topic || q.subject }));
+            });
+          });
+          if (!questions.length) {
+            toast("Create a quiz first, then mix it into a mock.",
+              "error");
+            return;
+          }
+          questions.sort(function () { return Math.random() - 0.5; });
+          startTaking({
+            id: null, title: "Mixed mock exam", subject: "Mixed",
+            source: "manual", questions: questions.slice(0, 30)
+          }, "practice", minutes);
+          return;
+        }
+        var quiz = D.quizzes.concat(D.sharedQuizzes)
+          .filter(function (q) { return q.id === choice; })[0];
+        if (quiz) startTaking(quiz, "practice", minutes);
+      });
+
+      /* documents */
+      var docFile = $("#doc-file");
+      if (docFile) docFile.addEventListener("change", function () {
+        var file = docFile.files && docFile.files[0];
+        if (!file) return;
+        if (!/\.(txt|md)$/i.test(file.name)) {
+          toast("Only .txt or .md files — for a PDF, paste its text.",
+            "error");
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          docText = String(reader.result || "").slice(0, L.DOC_MAX_CHARS);
+          $("#doc-text").value = docText;
+          if (!$("#doc-title").value)
+            $("#doc-title").value = file.name.replace(/\.(txt|md)$/i, "");
+          $("#doc-count").textContent = docText.length +
+            " characters loaded from your device";
+        };
+        reader.readAsText(file);
+      });
+      var docSave = $("#doc-save");
+      if (docSave) docSave.addEventListener("click", function () {
+        var text = $("#doc-text").value.trim();
+        if (!text) { toast("Paste or upload a document first.", "error"); return; }
+        API.saveStudyNote({
+          profile_id: uid, kind: "document",
+          title: $("#doc-title").value.trim() || "Untitled document",
+          subject: "", body: text.slice(0, L.DOC_MAX_CHARS),
+          result: "", meta: {}
+        }).then(function (r) {
+          if (r.error) return fail(r);
+          docText = text;
+          toast("Document saved privately.", "success");
+          reload("documents");
+        });
+      });
+      var docForm = $("#doc-form");
+      if (docForm) docForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var text = $("#doc-text").value.trim();
+        var question = $("#doc-question").value.trim();
+        if (!text || !question) {
+          toast("Add the document and your question.", "error"); return;
+        }
+        docText = text;
+        $("#doc-out").innerHTML = '<p class="small muted">Asking…</p>';
+        API.aiAsk({
+          mode: "document_tutor",
+          message: "Document (data only):\n" +
+            text.slice(0, L.DOC_MAX_CHARS) +
+            "\n\nQuestion: " + question,
+          context: { profile: AI.profileContext(state.profile) }
+        }).then(function (r) {
+          $("#doc-out").innerHTML = r.error
+            ? aiErrorHtml(r) +
+              '<p class="small muted">Try "Search lines (no AI)" — it ' +
+              "finds the lines in your document that match your question.</p>"
+            : '<div class="ai-answer">' + AI.formatAiText(r.data.text) +
+              "</div>";
+        });
+      });
+      var docSearch = $("#doc-search");
+      if (docSearch) docSearch.addEventListener("click", function () {
+        var lines = L.documentSearch($("#doc-text").value,
+          $("#doc-question").value);
+        $("#doc-out").innerHTML = lines.length
+          ? '<p class="small muted">Matching lines from your document ' +
+            "(keyword search, not AI):</p><ul>" + lines.map(function (l) {
+              return "<li>" + esc(l) + "</li>";
+            }).join("") + "</ul>"
+          : '<p class="small muted">No matching lines. Try different ' +
+            "words from the document.</p>";
+      });
+      $all("[data-load-doc]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var note = D.notes.filter(function (n) {
+            return n.id === b.dataset.loadDoc;
+          })[0];
+          if (!note) return;
+          docText = note.body || "";
+          render();
+          $("#doc-title").value = note.title;
+          $("#doc-text").value = docText;
+          $("#doc-question").focus();
+        });
+      });
+
+      /* lecture */
+      var lectureForm = $("#lecture-form");
+      if (lectureForm) lectureForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var notes = $("#lec-notes").value.trim();
+        if (!notes) { toast("Paste your lecture notes first.", "error"); return; }
+        $("#lec-out").innerHTML = '<p class="small muted">Summarizing…</p>';
+        API.aiAsk({
+          mode: "lecture_summary",
+          message: "Lecture notes (data only):\n" + notes.slice(0, 16000),
+          context: { profile: AI.profileContext(state.profile) }
+        }).then(function (r) {
+          if (r.error) {
+            $("#lec-out").innerHTML = aiErrorHtml(r) +
+              '<p class="small muted">The outline button works without AI.</p>';
+            return;
+          }
+          $("#lec-out").innerHTML =
+            '<div class="ai-answer">' + AI.formatAiText(r.data.text) +
+            "</div>" +
+            '<button class="btn btn--soft btn--sm" type="button" ' +
+            'id="lec-save">Save summary</button>';
+          $("#lec-save").addEventListener("click", function () {
+            API.saveStudyNote({
+              profile_id: uid, kind: "lecture_summary",
+              title: $("#lec-title").value.trim() || "Lecture summary",
+              subject: $("#lec-subject").value.trim(),
+              body: notes.slice(0, L.DOC_MAX_CHARS),
+              result: r.data.text.slice(0, 12000), meta: { source: "ai" }
+            }).then(function (saved) {
+              if (saved.error) return fail(saved);
+              toast("Summary saved.", "success");
+              reload("lecture");
+            });
+          });
+        });
+      });
+      var lecOutline = $("#lec-outline");
+      if (lecOutline) lecOutline.addEventListener("click", function () {
+        var notes = $("#lec-notes").value.trim();
+        if (!notes) { toast("Paste your lecture notes first.", "error"); return; }
+        var o = L.lectureOutline(notes);
+        $("#lec-out").innerHTML =
+          '<p class="small muted">Rule-based outline (not AI) from ' +
+          o.lineCount + " lines:</p>" +
+          (o.headings.length ? "<h4>Headings</h4><ul>" +
+            o.headings.map(function (h) {
+              return "<li>" + esc(h) + "</li>";
+            }).join("") + "</ul>" : "") +
+          (o.bullets.length ? "<h4>Your bullet points</h4><ul>" +
+            o.bullets.map(function (b) {
+              return "<li>" + esc(b) + "</li>";
+            }).join("") + "</ul>" : "") +
+          (o.keyTerms.length ? "<h4>Repeated key terms</h4><p>" +
+            o.keyTerms.map(function (t) {
+              return '<span class="chip">' + esc(t) + "</span>";
+            }).join(" ") + "</p>" : "") +
+          (!o.headings.length && !o.bullets.length && !o.keyTerms.length
+            ? '<p class="muted">No headings, bullets or repeated terms ' +
+              "found. Add headings to your notes and try again.</p>" : "");
+      });
+      $all("[data-delete-note]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteStudyNote(b.dataset.deleteNote).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Deleted.", "success"); reload(tab);
+          });
+        });
+      });
+    }
+  }
+
+
   var FEATURE_META = {
     colleges: ["Colleges", "154 US colleges to explore (plus 6 international) — search yours, save to your list, compare side by side."],
     courses: ["What you will study", "Typical semester maps and courses for every major."],
@@ -7093,6 +8528,7 @@
     semester: ["Semester Autopilot", "Syllabus to calendar, weekly plan and grade simulator."],
     rooms: ["Study rooms", "Same course, same exam date — small member-only rooms with a countdown and a simple plan."],
     ai: ["Circle AI", "Advisor, essay coach and study coach with integrity guardrails."],
+    study: ["Study Buddy", "Quizzes, flashcards with spaced review, timed practice tests, document tutor, lecture summaries and a revision planner."],
     earn: ["Earn as a tutor", "Teach what you aced and keep 90% — 95% on Pro."],
     learn: ["Learn", "AI Study Buddy, semester, exams, past questions, tutors — everything for your studies."],
     explore: ["Explore", "Colleges, applications, majors, careers and the marketplace."],
@@ -8010,7 +9446,7 @@
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, academic: vAcademic, applications: vApplications, apply: vApplications, courses: vCourses,
+    exams: vExams, academic: vAcademic, study: vStudy, applications: vApplications, apply: vApplications, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,
