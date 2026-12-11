@@ -21,8 +21,9 @@ dashboard, real study-buddy matching and requests, tutor listings with
 session booking and an earnings dashboard (tutors keep 90%; payments
 launch with Stripe Connect), synced application tracker and exam
 planner, campus pilot invites, feedback, and an owner admin view.
-Design system: Fraunces + Plus Jakarta Sans, ink-plum/coral/teal,
-dark mode, mobile bottom-nav + desktop sidebar.
+Design system: Plus Jakarta Sans (ExtraBold display), vibrant
+violet→pink→amber gradient identity, bold near-black/cyan dark mode,
+mobile bottom-nav + desktop sidebar.
 
 ClassCircle brings the whole student journey into one place: choosing a
 college, applying without panic, finding study buddies and tutors, picking
@@ -80,7 +81,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (23)
-node --test tests/*.mjs  # logic + backend + product (51)
+node --test tests/*.mjs  # logic + backend + product + design (64)
 ```
 
 ## Data products

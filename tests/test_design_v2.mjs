@@ -9,8 +9,8 @@ const app = readFileSync(new URL("../assets/js/app.js", import.meta.url), "utf8"
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 const NEW_TOKENS = [
-  "--glass", "--glass-border", "--glow-coral", "--glow-amber",
-  "--glow-teal", "--shadow-xl", "--radius-2xl", "--grad-mesh",
+  "--glass", "--glass-border", "--glow-violet", "--glow-pink",
+  "--glow-amber", "--glow-cyan", "--shadow-xl", "--radius-2xl", "--grad-mesh",
   "--grad-text", "--ink-deep",
 ];
 

@@ -80,3 +80,14 @@ user, queries per screen, realtime cost, cost at 100k).
   errors in any stage finish terminally — quota/rate-limit as
   `needs-human`, others `failed` — with factory-problem event and
   error detail recorded. 370 tests.
+- **2026-12-10, design-theme-v3-genz:** owner rejected the v1.1.0
+  plum/coral theme and picked direction A (vibrant gradient) +
+  C-dark from mockups. Spec passed the osf gate (`osf validate` +
+  `osf add`); the factory build attempt hit Gemini free-tier quota
+  (HTTP 429) again, so the retheme was hand-built and labeled as
+  such; item `design-theme-v3-genz` held as needs-human for the next
+  quota window. Positive friction check: osf v0.5.5's fix held —
+  the run ended terminally as `needs-human` with the 429 detail in
+  the report instead of dangling in `running`. (The older
+  design-theme-v2-faq-voices run row still shows `running` from
+  before the fix — cosmetic state debt in .osf, not product code.)

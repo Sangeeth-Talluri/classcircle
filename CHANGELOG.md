@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0 — 2026-12-10
+
+Design theme v3 (specs/design-theme-v3-genz.md): owner rejected the
+v1.1.0 plum/coral theme as bland and picked direction A + C-dark
+from mockups. Light: vibrant gradient identity violet #6d28d9 →
+pink #db2777 → amber #f59e0b on white/light surfaces, gradient
+primary buttons (AA-checked --grad-btn stops; white text ≥4.5:1),
+colorful cards/chips/avatars/match rings, bold Plus Jakarta Sans
+display (Fraunces retired, single font family). Dark: bold
+near-black blue #070b14, cyan #22d3ee glow accents and neon
+primary buttons, gradient identity retained — first-class dark,
+not inverted light. Every screen and component rethemed; zero
+plum/coral/cream tokens remain (test-enforced). AA contrast
+verified numerically in both themes; focus rings and reduced
+motion kept; CSS-first per docs/SCALE.md. Minors gates, auth,
+flows and data untouched. Through the stack honestly: osf spec
+gate passed, factory build quota-blocked (Gemini 429) and held
+needs-human — retheme hand-built and labeled as such in
+TESTBED.md; osf v0.5.5 terminal-state fix verified in the process.
+87 tests green (64 Node + 23 Python).
+
 ## 1.1.0 — 2026-12-10
 
 Design theme v2 (specs/design-theme-v2.md): premium product feel.
