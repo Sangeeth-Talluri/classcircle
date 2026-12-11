@@ -1,4 +1,4 @@
-// v1.24.0 People & Community extras (pillar 4): class activity
+// v1.25.0 People & Community extras (pillar 4): class activity
 // feed, campus events + RSVP, peer mentorship matching,
 // studying-now presence, subject Q&A with accepted answers.
 // Safety: minors gates, blocks, report auto-hide, verified
@@ -21,12 +21,12 @@ const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college" };
 const NOW = "2026-12-11T17:00:00.000Z";
 
-test("version 1.24.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.24.0">'));
+test("version 1.25.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.25.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.24.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.25.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.24.0"));
+  assert.ok(app.includes("v1.25.0"));
 });
 
 test("community route: every persona, Circle door, sidebar, gate", () => {
@@ -60,7 +60,7 @@ test("pillar 4 shipped honestly, remaining gaps named", () => {
   assert.match(p4.shipped, /studying-now/);
   assert.match(p4.missing, /group messaging/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 8, partial: 3, missing: 1 });
+    { shipped: 9, partial: 2, missing: 1 });
   const row = L.FEATURE_MATRIX.find(
     (r) => /Community \(activity feed/.test(r.feature));
   assert.ok(row && /never paywalled/.test(row.free));

@@ -1,4 +1,4 @@
-/* ClassCircle v1.24.0 — real product app.
+/* ClassCircle v1.25.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -5469,6 +5469,1209 @@
       if (catalog.some(function (c) { return c.id === "algorithms"; }))
         $("#chain-course").value = "algorithms";
       drawChain(); drawMinor(); drawOnline();
+    }
+  }
+
+  /* ---------- books & resources (v1.25, pillar 9) ----------
+     Textbook search (Open Library public API, no key, cached in
+     book_cache with freshness; graceful local fallback offline),
+     required reading lists, curated OER library, personal shelf,
+     shared original notes, shelf-checked reviews. Integrity:
+     metadata + links only - never unauthorized textbook copies. */
+  var BOOKS_TABS = [
+    { id: "search", label: "Find a book", icon: "search" },
+    { id: "lists", label: "Reading lists", icon: "clipboard-list" },
+    { id: "open", label: "Open resources", icon: "globe" },
+    { id: "shelf", label: "My shelf", icon: "book" },
+    { id: "notes", label: "Shared notes", icon: "pen-line" },
+    { id: "reviews", label: "Reviews", icon: "star" }
+  ];
+  function vBooks(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Books & resources", "Finish your profile first",
+          "Your shelf, reading lists and reviews save to your profile.") +
+        '<a class="btn btn--primary" href="#/onboarding">Finish profile</a></div>';
+      return;
+    }
+    var tab = BOOKS_TABS.some(function (t) {
+      return t.id === params.tab; }) ? params.tab : "search";
+    var uid = state.profile.id;
+    var persona = L.personaOf(state.profile);
+    var booksDs = DATA.books || {};
+    var oer = booksDs.oer || [];
+    var oerSubjects = booksDs.subjects || [];
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myShelf(uid), API.listReadingLists({ limit: 60 }),
+      API.myReadingListMarks(uid), API.listSharedNotes({ limit: 60 }),
+      API.mySharedNoteVotes(uid), API.mySharedNoteSaves(uid),
+      API.listBookReviews({ limit: 60 }),
+      API.listMarketplace({ limit: 100 })
+    ]).then(function (res) {
+      render({
+        shelf: res[0].data || [], lists: res[1].data || [],
+        marks: res[2].data || [], notes: res[3].data || [],
+        votes: res[4].data || [], saves: res[5].data || [],
+        reviews: res[6].data || [], listings: res[7].data || [],
+        failed: res.some(function (r) { return r.error; })
+      });
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Books & resources", "Could not load just now",
+          "Your shelf is safe — try again in a moment.") +
+        '<a class="btn btn--primary" href="#/books">Try again</a></div>';
+    });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function reload(nextTab, extra) {
+      vBooks(Object.assign({ tab: nextTab || tab }, extra || {}));
+    }
+    function displayName() {
+      return state.profile.display_name || "Student";
+    }
+    function stars(rating) {
+      var out = "";
+      for (var i = 1; i <= 5; i++)
+        out += '<span class="book-star' +
+          (i <= rating ? " book-star--on" : "") + '">' +
+          icon("star", 15) + "</span>";
+      return '<span class="book-stars" role="img" aria-label="' +
+        rating + ' of 5 stars">' + out + "</span>";
+    }
+    function sampleBadge(row) {
+      return row && row.is_sample
+        ? ' <span class="badge badge--demo" title="Sample content from the pilot demo community — not a real student">Sample</span>'
+        : "";
+    }
+    function shelfRowFor(D, book) {
+      var key = L.bookKey(book);
+      return D.shelf.filter(function (s) {
+        return s.book_key === key; })[0] || null;
+    }
+    function addToShelf(D, book, status, owned) {
+      var row = {
+        profile_id: uid, book_key: L.bookKey(book),
+        title: String(book.title || "").slice(0, 300),
+        author: (book.authors || []).join(", ") || book.author || "",
+        isbn13: L.isbn13(book.isbn13 || book.isbn || ""),
+        kind: book.kind || "book",
+        resource_url: book.resource_url || book.url || "",
+        subject: book.subject || (book.subjects || [])[0] || "",
+        status: status || "want", owned: !!owned,
+        progress_pct: L.normalizeShelfProgress(status || "want", 0),
+        notes: ""
+      };
+      if (!row.book_key) { toast("That book has no usable title or ISBN.", "error"); return; }
+      API.saveShelfItem(row).then(function (r) {
+        if (r.error) return fail(r);
+        toast(status === "want"
+          ? "Saved to your wishlist on My shelf."
+          : "Added to My shelf.", "success");
+        reload(tab);
+      });
+    }
+    function reportButton(type, id) {
+      return '<button type="button" class="btn btn--ghost btn--sm" ' +
+        'data-book-report="' + type + ":" + id + '">' +
+        iconLabel("flag", "Report") + "</button>";
+    }
+    function wireReports(D) {
+      $all("[data-book-report]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var parts = b.dataset.bookReport.split(":");
+          API.reportBooksTarget(parts[0], parts[1], uid, "other")
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Reported — thank you. Three reports hide it " +
+                "pending human review.", "success");
+              reload(tab);
+            });
+        });
+      });
+    }
+
+    function render(D) {
+      var framing = persona === "high_school"
+        ? "Find required books without the bookstore markup: check the library, a used copy, or a free open edition first."
+        : persona === "tutor" || persona === "mentor"
+          ? "Point students at the right edition, share your reading lists and original notes, and review books you actually own."
+          : "Your course books in one place: search by ISBN, track what you own, and never pay full price before checking the free options.";
+      view.innerHTML = '<div class="page books-page">' +
+        pageHead("Books & resources",
+          "The right book, the honest way to get it.", framing) +
+        (D.failed ? '<div class="banner banner--warn">' +
+          icon("alert-circle", 16) +
+          "<span>Some of your records could not load. What you see may be incomplete — refresh in a moment.</span></div>" : "") +
+        '<div class="banner banner--info">' + icon("shield", 16) +
+        "<span>" + esc(L.BOOKS_INTEGRITY_NOTE) + "</span></div>" +
+        '<nav class="segmented books-tabs" role="tablist" aria-label="Books and resources">' +
+        BOOKS_TABS.map(function (t) {
+          return '<button type="button" role="tab" data-book-tab="' + t.id + '"' +
+            (t.id === tab ? ' class="active" aria-selected="true"'
+                          : ' aria-selected="false"') + ">" +
+            iconLabel(t.icon, t.label, 15) + "</button>";
+        }).join("") + "</nav>" +
+        '<div id="books-body"></div></div>';
+      $all("[data-book-tab]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          go("books?tab=" + b.dataset.bookTab);
+        });
+      });
+      ({ search: renderSearch, lists: renderLists,
+         open: renderOpen, shelf: renderShelf,
+         notes: renderNotes, reviews: renderReviews })[tab](D);
+    }
+
+    /* ---------- 1. textbook search ---------- */
+    function bookCard(D, book, note) {
+      var key = L.bookKey(book);
+      var onShelf = shelfRowFor(D, book);
+      var listings = L.matchListingsForBook(book, D.listings);
+      var alts = L.oerAlternativesForBook(book, oer);
+      var reviews = D.reviews.filter(function (r) {
+        return r.book_key === key; });
+      var summary = L.reviewSummary(reviews);
+      return '<article class="card book-card">' +
+        '<div class="book-card-main">' +
+        (book.coverUrl
+          ? '<img class="book-cover" src="' + esc(book.coverUrl) +
+            '" alt="Cover of ' + esc(book.title) +
+            '" loading="lazy" onerror="this.remove()">'
+          : '<span class="book-cover book-cover--empty" aria-hidden="true">' +
+            icon("book", 28) + "</span>") +
+        "<div><h3 class=\"card-title\">" + esc(book.title) + "</h3>" +
+        '<p class="small muted">' +
+        esc((book.authors || []).join(", ") || book.author ||
+            "Author not listed") +
+        (book.year ? " · " + book.year : "") +
+        (book.publisher ? " · " + esc(book.publisher) : "") +
+        (book.pages ? " · " + book.pages + " pages" : "") + "</p>" +
+        (book.isbn13
+          ? '<p class="small">ISBN ' + esc(book.isbn13) + "</p>" : "") +
+        (note ? '<p class="small muted">' + esc(note) + "</p>" : "") +
+        '<p class="small muted">' + esc(summary.label) + "</p>" +
+        "</div></div>" +
+        '<div class="book-options">' +
+        "<h4>Get it honestly</h4><ul>" +
+        '<li><a href="' + esc(L.librarySearchUrl(book)) +
+          '" target="_blank" rel="noopener noreferrer">' +
+          "Check a library (WorldCat search)</a>" +
+          ' <span class="small muted">— availability lives there and at your college library; we do not claim a copy is on the shelf.</span></li>' +
+        (listings.length
+          ? listings.slice(0, 3).map(function (l) {
+              return "<li>Marketplace: <strong>" + esc(l.title) +
+                "</strong> · " + esc(L.formatPrice(l.price_cents)) +
+                " · " + esc(l.college) +
+                (l.is_sample ? " (sample listing)" : "") +
+                ' — <a href="#/marketplace?q=' +
+                encodeURIComponent(l.title) + '">see listing</a></li>';
+            }).join("")
+          : '<li class="small muted">No marketplace copy matches yet — ' +
+            '<a href="#/marketplace">post it on the Wanted board</a> or pass-it-on later.</li>') +
+        (alts.length
+          ? alts.map(function (r) {
+              return "<li>Free open alternative to check: " +
+                '<a href="' + esc(r.url) +
+                '" target="_blank" rel="noopener noreferrer">' +
+                esc(r.title) + "</a> (" + esc(r.provider) +
+                ") — a different book on the same subject, not this edition.</li>";
+            }).join("")
+          : "") +
+        (book.sourceUrl
+          ? '<li><a href="' + esc(book.sourceUrl) +
+            '" target="_blank" rel="noopener noreferrer">' +
+            "Book details at Open Library</a></li>" : "") +
+        "</ul></div>" +
+        '<div class="row book-actions">' +
+        (onShelf
+          ? '<span class="badge">' + icon("check", 13) +
+            " On your shelf (" + esc(onShelf.status) +
+            (onShelf.owned ? ", owned" : "") + ")</span>" +
+            '<a class="btn btn--soft btn--sm" href="#/books?tab=shelf">' +
+            iconLabel("book", "Open My shelf") + "</a>"
+          : '<button type="button" class="btn btn--soft btn--sm" data-shelf-want="' +
+            esc(key) + '">' + iconLabel("heart", "Wishlist") + "</button>" +
+            '<button type="button" class="btn btn--soft btn--sm" data-shelf-own="' +
+            esc(key) + '">' + iconLabel("check", "I own it") + "</button>") +
+        '<a class="btn btn--ghost btn--sm" href="#/books?tab=reviews&q=' +
+        encodeURIComponent(book.title) + '">' +
+        iconLabel("star", "Reviews") + "</a>" +
+        "</div></article>";
+    }
+    function wireBookCards(D, books) {
+      var byKey = {};
+      books.forEach(function (b) { byKey[L.bookKey(b)] = b; });
+      $all("[data-shelf-want]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          addToShelf(D, byKey[b.dataset.shelfWant], "want", false);
+        });
+      });
+      $all("[data-shelf-own]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          addToShelf(D, byKey[b.dataset.shelfOwn], "reading", true);
+        });
+      });
+    }
+    function cacheRowToBook(row) {
+      return { title: row.title, authors: row.authors || [],
+        isbn13: row.isbn13, publisher: row.publisher,
+        year: row.publish_year, pages: row.pages,
+        subjects: row.subjects || [], coverUrl: row.cover_url,
+        source: row.source, sourceUrl: row.source_url };
+    }
+    function cacheBook(book) {
+      if (!book.isbn13) return;
+      API.saveBookCache({
+        isbn13: book.isbn13, title: book.title,
+        authors: book.authors || [], publisher: book.publisher || "",
+        publish_year: book.year || null, pages: book.pages || null,
+        subjects: book.subjects || [], cover_url: book.coverUrl || "",
+        source: "Open Library", source_url: book.sourceUrl || "",
+        fetched_by: uid, fetched_at: new Date().toISOString()
+      }).then(function () {});
+    }
+    function fetchJson(url) {
+      var ctrl = typeof AbortController !== "undefined"
+        ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000)
+        : null;
+      return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+        .then(function (r) {
+          if (timer) clearTimeout(timer);
+          if (!r.ok) throw new Error("Open Library " + r.status);
+          return r.json();
+        });
+    }
+    function renderSearch(D) {
+      var body = $("#books-body");
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("search", 18) + " Search by title, author or ISBN</h2>" +
+        '<p class="muted">Book details come from the Open Library ' +
+        "public catalog (no account needed) and are cached here with " +
+        "a freshness date. Offline? We search your shelf, cached " +
+        "books, reading lists and open resources instead.</p>" +
+        '<form id="book-search-form" class="book-search-form">' +
+        '<div class="field"><label class="label" for="book-q">' +
+        "Title, author or ISBN</label>" +
+        '<input class="input" id="book-q" type="search" ' +
+        'placeholder="e.g. Introduction to Algorithms, Cormen, or 9780262033848" value="' +
+        esc(params.q || "") + '"></div>' +
+        '<button class="btn btn--primary" type="submit">' +
+        iconLabel("search", "Search") + "</button></form>" +
+        '<div id="book-results"></div></section>';
+      function showBooks(books, heading, note) {
+        var out = $("#book-results");
+        out.innerHTML = "<h3>" + esc(heading) + "</h3>" +
+          (note ? '<p class="small muted">' + esc(note) + "</p>" : "") +
+          (books.length
+            ? '<div class="grid grid--2">' + books.map(function (b) {
+                return bookCard(D, b, b._note || "");
+              }).join("") + "</div>"
+            : emptyState("No books matched",
+                "Check the spelling or ISBN, or try the author name."));
+        wireBookCards(D, books);
+      }
+      function localFallback(q, why) {
+        var local = [];
+        D.shelf.forEach(function (s) {
+          local.push({ title: s.title,
+            authors: s.author ? [s.author] : [], isbn13: s.isbn13,
+            subject: s.subject, _note: "From your shelf." });
+        });
+        L.filterOer(oer, { query: q }).forEach(function (r) {
+          local.push({ title: r.title, authors: [r.provider],
+            kind: "oer", url: r.url, subject: r.subject,
+            _note: "Free open resource at " + r.provider + "." });
+        });
+        API.searchBookCache(q).then(function (r) {
+          (r.data || []).forEach(function (row) {
+            var b = cacheRowToBook(row);
+            b._note = L.bookCacheLabel(row);
+            local.push(b);
+          });
+          showBooks(L.filterBooks(local, { query: q }),
+            "Local results", why);
+        });
+      }
+      function runSearch(q) {
+        q = String(q || "").trim();
+        if (!q) return;
+        var out = $("#book-results");
+        out.innerHTML = '<p class="muted">Searching Open Library…</p>';
+        if (L.looksLikeIsbn(q)) {
+          if (!L.isValidIsbn(q)) {
+            showBooks([], "That ISBN does not check out",
+              "ISBNs have a check digit — one wrong number fails it. " +
+              "Retype it from the book's back cover or syllabus.");
+            return;
+          }
+          var isbn = L.isbn13(q);
+          API.bookCacheByIsbn(isbn).then(function (r) {
+            var row = r.data;
+            if (row && L.bookCacheFresh(row.fetched_at)) {
+              var b = cacheRowToBook(row);
+              b._note = L.bookCacheLabel(row);
+              showBooks([b], "Found by ISBN", "");
+              return;
+            }
+            fetchJson(L.openLibraryIsbnUrl(isbn)).then(function (json) {
+              var book = L.parseOpenLibraryEdition(json, isbn);
+              if (!book) {
+                showBooks([], "Open Library has no edition for that ISBN",
+                  "Try a title search, or check the ISBN on your syllabus.");
+                return;
+              }
+              cacheBook(book);
+              showBooks([book], "Found by ISBN",
+                "Details from Open Library, just cached for next time.");
+            }).catch(function () {
+              if (row) {
+                var b2 = cacheRowToBook(row);
+                b2._note = L.bookCacheLabel(row);
+                showBooks([b2], "Found by ISBN (cached)",
+                  "Open Library could not be reached, so this is the cached copy.");
+              } else {
+                localFallback(q,
+                  "Open Library could not be reached (offline?) and " +
+                  "this ISBN is not cached yet — local results only.");
+              }
+            });
+          });
+          return;
+        }
+        fetchJson(L.openLibrarySearchUrl(q)).then(function (json) {
+          var books = L.parseOpenLibrarySearch(json);
+          books.forEach(cacheBook);
+          if (!books.length) {
+            localFallback(q,
+              "Open Library found nothing for that search — local results:");
+            return;
+          }
+          showBooks(books, "Results from Open Library",
+            "Editions vary: match the ISBN on your syllabus before buying.");
+        }).catch(function () {
+          localFallback(q,
+            "Open Library could not be reached (offline?) — local results only:");
+        });
+      }
+      $("#book-search-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        runSearch($("#book-q").value);
+      });
+      if (params.q) runSearch(params.q);
+    }
+
+    /* ---------- 2. required reading lists ---------- */
+    function renderLists(D) {
+      var body = $("#books-body");
+      var mine = D.lists.filter(function (l) {
+        return l.owner_id === uid; });
+      var shared = D.lists.filter(function (l) {
+        return l.owner_id !== uid; });
+      function listCard(l) {
+        var own = l.owner_id === uid;
+        return '<article class="card book-list-card" data-list-card="' +
+          l.id + '">' +
+          '<div class="row row--between"><h3 class="card-title">' +
+          esc(l.title) + sampleBadge(l) + "</h3>" +
+          '<span class="badge">' +
+          (l.visibility === "shared" ? "Shared" : "Private") +
+          "</span></div>" +
+          '<p class="small muted">' +
+          esc([l.subject, l.course_code, l.college]
+            .filter(Boolean).join(" · ")) +
+          (l.display_name ? " · by " + esc(l.display_name) : "") +
+          demoBadge(l.owner_id) + "</p>" +
+          (l.description ? "<p>" + esc(l.description) + "</p>" : "") +
+          '<p class="small muted">' + (l.item_count || 0) +
+          " book(s)</p>" +
+          '<div class="row">' +
+          '<button type="button" class="btn btn--soft btn--sm" data-list-open="' +
+          l.id + '">' + iconLabel("book-open", "View books") + "</button>" +
+          (own && !l.is_sample
+            ? '<button type="button" class="btn btn--ghost btn--sm" data-list-vis="' +
+              l.id + '">' +
+              (l.visibility === "shared" ? "Make private" : "Share list") +
+              "</button>" +
+              '<button type="button" class="btn btn--ghost btn--sm" data-list-del="' +
+              l.id + '">' + iconLabel("x", "Delete") + "</button>"
+            : reportButton("reading_list", l.id)) +
+          '</div><div class="book-list-items" id="list-items-' + l.id +
+          '"></div></article>';
+      }
+      body.innerHTML =
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>Required reading lists</h2>" +
+        '<p class="muted">Per course or college, created and shared by ' +
+        "students. Mark each book owned or needed; shared lists are " +
+        "moderated (report hides at three reports).</p></div></div>" +
+        '<div class="card filter-bar"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="list-q">Search lists</label>' +
+        '<input class="input" id="list-q" type="search" placeholder="Course, subject, college…"></div>' +
+        '<div class="field"><label class="label" for="list-subject">Subject</label>' +
+        '<select class="select" id="list-subject"><option value="">Any subject</option>' +
+        oerSubjects.map(function (s) {
+          return '<option value="' + esc(s) + '">' + esc(s) + "</option>";
+        }).join("") + "</select></div></div></div>" +
+        '<div id="lists-out"></div></section>' +
+        '<section class="card"><h2 class="card-title">' +
+        icon("clipboard-list", 18) + " Create a reading list</h2>" +
+        '<form id="list-form"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="lf-title">Title</label>' +
+        '<input class="input" id="lf-title" maxlength="160" placeholder="e.g. CS 201 Data Structures — required books"></div>' +
+        '<div class="field"><label class="label" for="lf-subject">Subject</label>' +
+        '<input class="input" id="lf-subject" maxlength="80" placeholder="Computer Science"></div>' +
+        '<div class="field"><label class="label" for="lf-course">Course code</label>' +
+        '<input class="input" id="lf-course" maxlength="40" placeholder="CS 201"></div>' +
+        '<div class="field"><label class="label" for="lf-college">College</label>' +
+        '<input class="input" id="lf-college" maxlength="160" value="' +
+        esc(state.profile.school || "") + '"></div></div>' +
+        '<div class="field"><label class="label" for="lf-desc">Description</label>' +
+        '<textarea class="textarea" id="lf-desc" rows="2" maxlength="1000" ' +
+        'placeholder="Which term, which professor, edition notes…"></textarea></div>' +
+        '<label class="check-row"><input type="checkbox" id="lf-shared"> ' +
+        "Share with other students (moderated; you can make it private again)</label>" +
+        '<p class="small muted" id="lf-error" role="alert"></p>' +
+        '<button class="btn btn--primary" type="submit">Create list</button>' +
+        "</form></section>";
+      function drawLists() {
+        var q = $("#list-q").value.trim().toLowerCase();
+        var subject = $("#list-subject").value;
+        function keep(l) {
+          if (subject && l.subject.toLowerCase() !==
+              subject.toLowerCase()) return false;
+          if (q && [l.title, l.subject, l.course_code, l.college]
+              .join(" ").toLowerCase().indexOf(q) === -1) return false;
+          return true;
+        }
+        var my = mine.filter(keep), sh = shared.filter(keep);
+        $("#lists-out").innerHTML =
+          (my.length ? "<h3>Your lists</h3>" +
+            '<div class="grid grid--2">' + my.map(listCard).join("") +
+            "</div>" : "") +
+          "<h3>Shared by students</h3>" +
+          (sh.length ? '<div class="grid grid--2">' +
+            sh.map(listCard).join("") + "</div>"
+            : emptyState("No shared lists match yet",
+                "Create the first list for your course and share it."));
+        wireListCards(D);
+        wireReports(D);
+      }
+      function wireListCards(D2) {
+        $all("[data-list-open]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            openList(D2, b.dataset.listOpen);
+          });
+        });
+        $all("[data-list-vis]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var l = D2.lists.filter(function (x) {
+              return x.id === b.dataset.listVis; })[0];
+            API.saveReadingList({ id: l.id,
+              visibility: l.visibility === "shared"
+                ? "private" : "shared" }).then(function (r) {
+              if (r.error) return fail(r);
+              toast("List is now " +
+                (l.visibility === "shared" ? "private." : "shared."),
+                "success");
+              reload("lists");
+            });
+          });
+        });
+        $all("[data-list-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteReadingList(b.dataset.listDel).then(function (r) {
+              if (r.error) return fail(r);
+              toast("Reading list deleted.", "success");
+              reload("lists");
+            });
+          });
+        });
+      }
+      function openList(D2, listId) {
+        var l = D2.lists.filter(function (x) {
+          return x.id === listId; })[0];
+        var box = document.getElementById("list-items-" + listId);
+        if (!box) return;
+        box.innerHTML = '<p class="muted">Loading books…</p>';
+        API.readingListItems(listId).then(function (r) {
+          if (r.error) { box.innerHTML = ""; return fail(r); }
+          var items = r.data || [];
+          var progress = L.readingListProgress(items, D2.marks);
+          var own = l && l.owner_id === uid && !l.is_sample;
+          box.innerHTML =
+            '<p class="small"><strong>Your progress:</strong> ' +
+            esc(progress.label) + " (" + progress.pct + "%)</p>" +
+            (items.length ? "<ul class=\"book-items\">" + items.map(
+              function (it) {
+                var mark = D2.marks.filter(function (m) {
+                  return m.list_item_id === it.id; })[0];
+                return "<li><div><strong>" + esc(it.title) +
+                  "</strong>" + sampleBadge(it) +
+                  '<span class="badge">' + esc(it.requirement) +
+                  "</span>" +
+                  '<div class="small muted">' +
+                  esc([it.author, it.edition,
+                    it.isbn13 ? "ISBN " + it.isbn13 : ""]
+                    .filter(Boolean).join(" · ")) + "</div>" +
+                  (it.note ? '<div class="small">' + esc(it.note) +
+                    "</div>" : "") + "</div>" +
+                  '<div class="row book-mark-row" role="group" aria-label="Mark ' +
+                  esc(it.title) + '">' +
+                  ["needed", "owned", "borrowed"].map(function (s) {
+                    return '<button type="button" class="btn btn--sm ' +
+                      (mark && mark.status === s
+                        ? "btn--primary" : "btn--soft") +
+                      '" data-mark="' + it.id + ":" + s + '">' +
+                      s + "</button>";
+                  }).join("") +
+                  (own ? '<button type="button" class="btn btn--ghost btn--sm" data-item-del="' +
+                    it.id + '">' + iconLabel("x", "Remove") + "</button>"
+                    : "") +
+                  "</div></li>";
+              }).join("") + "</ul>"
+              : '<p class="muted">No books on this list yet.</p>') +
+            (own
+              ? '<form class="book-add-item" data-add-item="' + listId +
+                '"><div class="grid grid--2">' +
+                '<div class="field"><label class="label">Book title</label>' +
+                '<input class="input" name="title" maxlength="300" required></div>' +
+                '<div class="field"><label class="label">Author</label>' +
+                '<input class="input" name="author" maxlength="200"></div>' +
+                '<div class="field"><label class="label">ISBN (optional)</label>' +
+                '<input class="input" name="isbn" placeholder="978…"></div>' +
+                '<div class="field"><label class="label">Requirement</label>' +
+                '<select class="select" name="requirement">' +
+                L.READING_REQUIREMENTS.map(function (x) {
+                  return '<option value="' + x + '">' + x + "</option>";
+                }).join("") + "</select></div></div>" +
+                '<div class="field"><label class="label">Note (edition, chapters…)</label>' +
+                '<input class="input" name="note" maxlength="500"></div>' +
+                '<p class="small muted" role="alert"></p>' +
+                '<button class="btn btn--soft btn--sm" type="submit">' +
+                iconLabel("book", "Add book") + "</button></form>"
+              : "");
+          $all("[data-mark]", box).forEach(function (b) {
+            b.addEventListener("click", function () {
+              var parts = b.dataset.mark.split(":");
+              API.saveReadingListMark({ list_item_id: parts[0],
+                profile_id: uid, status: parts[1] })
+                .then(function (r2) {
+                  if (r2.error) return fail(r2);
+                  toast("Marked " + parts[1] + ".", "success");
+                  reload("lists");
+                });
+            });
+          });
+          $all("[data-item-del]", box).forEach(function (b) {
+            b.addEventListener("click", function () {
+              API.deleteReadingListItem(b.dataset.itemDel)
+                .then(function (r2) {
+                  if (r2.error) return fail(r2);
+                  reload("lists");
+                });
+            });
+          });
+          var form = box.querySelector("[data-add-item]");
+          if (form) form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var fd = new FormData(form);
+            var input = { title: fd.get("title"),
+              author: fd.get("author"), isbn: fd.get("isbn"),
+              requirement: fd.get("requirement"),
+              note: fd.get("note") };
+            var v = L.validateReadingListItem(input);
+            if (!v.ok) {
+              form.querySelector("[role=alert]").textContent =
+                Object.values(v.errors)[0];
+              return;
+            }
+            API.saveReadingListItem({
+              list_id: listId, added_by: uid,
+              title: String(input.title).trim(),
+              author: String(input.author || "").trim(),
+              isbn13: L.isbn13(input.isbn || ""),
+              requirement: input.requirement,
+              note: String(input.note || "").trim(),
+              sort_order: items.length
+            }).then(function (r2) {
+              if (r2.error) return fail(r2);
+              toast("Book added to the list.", "success");
+              reload("lists");
+            });
+          });
+        });
+      }
+      ["list-q", "list-subject"].forEach(function (id) {
+        document.getElementById(id)
+          .addEventListener("input", drawLists);
+      });
+      $("#list-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var input = { title: $("#lf-title").value,
+          subject: $("#lf-subject").value,
+          course_code: $("#lf-course").value,
+          college: $("#lf-college").value,
+          description: $("#lf-desc").value,
+          visibility: $("#lf-shared").checked ? "shared" : "private" };
+        var v = L.validateReadingList(input);
+        if (!v.ok) {
+          $("#lf-error").textContent = Object.values(v.errors)[0];
+          return;
+        }
+        API.saveReadingList(Object.assign({
+          owner_id: uid, display_name: displayName() }, input))
+          .then(function (r) {
+            if (r.error) return fail(r);
+            toast("Reading list created — add its books.", "success");
+            reload("lists");
+          });
+      });
+      drawLists();
+    }
+
+    /* ---------- 3. open educational resources ---------- */
+    function renderOpen(D) {
+      var body = $("#books-body");
+      body.innerHTML =
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>Open educational resources</h2>" +
+        '<p class="muted">Free textbooks and courses from OpenStax, ' +
+        "MIT OpenCourseWare, Khan Academy and friends. We link to " +
+        "the provider — license labels are their usual terms, " +
+        "verify on the provider page before reusing content.</p>" +
+        "</div></div>" +
+        '<div class="card filter-bar"><div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="oer-q">Search</label>' +
+        '<input class="input" id="oer-q" type="search" placeholder="Algebra, anatomy, coding…"></div>' +
+        '<div class="field"><label class="label" for="oer-subject">Subject</label>' +
+        '<select class="select" id="oer-subject"><option value="">Any subject</option>' +
+        oerSubjects.map(function (s) {
+          return '<option value="' + esc(s) + '">' + esc(s) + "</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="oer-level">Level</label>' +
+        '<select class="select" id="oer-level"><option value="">Any level</option>' +
+        '<option value="high_school">High school</option>' +
+        '<option value="college">College</option></select></div>' +
+        "</div></div>" +
+        '<div class="grid grid--3" id="oer-grid"></div>' +
+        '<p class="small muted">' + esc(booksDs.note || "") +
+        " Open resources dataset v" + esc(booksDs.version || "?") +
+        ", updated " +
+        esc((booksDs.freshness || {}).updatedAt || "") + ".</p>" +
+        "</section>";
+      function draw() {
+        var list = L.filterOer(oer, {
+          query: $("#oer-q").value,
+          subject: $("#oer-subject").value || null,
+          level: $("#oer-level").value || null });
+        $("#oer-grid").innerHTML = list.length ? list.map(function (r) {
+          return '<article class="card card--hover">' +
+            '<div class="row row--between"><span class="badge">' +
+            esc(r.subject) + '</span><span class="small muted">' +
+            esc(r.type) + " · " +
+            (r.level === "high_school" ? "high school" : "college") +
+            "</span></div>" +
+            '<h3 class="card-title">' + esc(r.title) + "</h3>" +
+            '<p class="small muted">' + esc(r.provider) + "</p>" +
+            "<p>" + esc(r.note) + "</p>" +
+            '<p class="small muted">' + icon("shield", 13) + " " +
+            esc(r.licenseLabel) + "</p>" +
+            '<div class="row"><a class="btn btn--soft btn--sm" href="' +
+            esc(r.url) + '" target="_blank" rel="noopener noreferrer">' +
+            iconLabel("arrow-right", "Open at provider") + "</a>" +
+            '<button type="button" class="btn btn--ghost btn--sm" data-oer-shelf="' +
+            esc(r.id) + '">' + iconLabel("book", "Add to shelf") +
+            "</button></div></article>";
+        }).join("")
+          : emptyState("No open resources match",
+              "Loosen the filters — or search the Open Textbook Library.");
+        $all("[data-oer-shelf]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var r = oer.filter(function (x) {
+              return x.id === b.dataset.oerShelf; })[0];
+            addToShelf(D, { title: r.title, authors: [r.provider],
+              kind: "oer", url: r.url, subject: r.subject },
+              "reading", false);
+          });
+        });
+      }
+      ["oer-q", "oer-subject", "oer-level"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", draw);
+      });
+      draw();
+    }
+
+    /* ---------- 4. personal shelf ---------- */
+    function renderShelf(D) {
+      var body = $("#books-body");
+      var stats = L.shelfStats(D.shelf);
+      function shelfCard(it) {
+        return '<article class="card shelf-card" data-shelf-card="' +
+          it.id + '">' +
+          '<div class="row row--between"><h3 class="card-title">' +
+          esc(it.title) + "</h3>" +
+          '<span class="badge">' + esc(it.status) +
+          (it.owned ? " · owned" : "") + "</span></div>" +
+          '<p class="small muted">' +
+          esc([it.author, it.subject,
+            it.isbn13 ? "ISBN " + it.isbn13 : "", it.kind]
+            .filter(Boolean).join(" · ")) + "</p>" +
+          (it.resource_url
+            ? '<p class="small"><a href="' + esc(it.resource_url) +
+              '" target="_blank" rel="noopener noreferrer">' +
+              "Open resource</a></p>" : "") +
+          '<div class="agg-row"><span>Progress</span>' +
+          '<span class="agg-track"><span class="agg-fill" style="width:' +
+          it.progress_pct + '%"></span></span><strong>' +
+          it.progress_pct + "%</strong></div>" +
+          (it.notes ? '<p class="small">' + esc(it.notes) + "</p>" : "") +
+          '<form class="shelf-edit" data-shelf-edit="' + it.id + '">' +
+          '<div class="grid grid--3">' +
+          '<div class="field"><label class="label">Status</label>' +
+          '<select class="select" name="status">' +
+          L.SHELF_STATUSES.map(function (s) {
+            return '<option value="' + s + '"' +
+              (it.status === s ? " selected" : "") + ">" + s +
+              "</option>";
+          }).join("") + "</select></div>" +
+          '<div class="field"><label class="label">Progress %</label>' +
+          '<input class="input" name="progress" type="number" min="0" ' +
+          'max="100" value="' + it.progress_pct + '"></div>' +
+          '<label class="check-row"><input type="checkbox" name="owned"' +
+          (it.owned ? " checked" : "") + "> I own this</label></div>" +
+          '<div class="field"><label class="label">My notes</label>' +
+          '<textarea class="textarea" name="notes" rows="2" maxlength="2000">' +
+          esc(it.notes || "") + "</textarea></div>" +
+          '<div class="row"><button class="btn btn--soft btn--sm" type="submit">Save</button>' +
+          '<button type="button" class="btn btn--ghost btn--sm" data-shelf-del="' +
+          it.id + '">' + iconLabel("x", "Remove") + "</button>" +
+          (L.reviewBasisForShelfItem(it)
+            ? '<a class="btn btn--ghost btn--sm" href="#/books?tab=reviews&q=' +
+              encodeURIComponent(it.title) + '">' +
+              iconLabel("star", "Review it") + "</a>"
+            : '<span class="small muted">Mark owned or reading to review it.</span>') +
+          "</div></form></article>";
+      }
+      function group(title, status, emptyText) {
+        var items = D.shelf.filter(function (it) {
+          return it.status === status; });
+        return "<h3>" + esc(title) + " (" + items.length + ")</h3>" +
+          (items.length
+            ? '<div class="grid grid--2">' + items.map(shelfCard)
+                .join("") + "</div>"
+            : '<p class="muted">' + esc(emptyText) + "</p>");
+      }
+      body.innerHTML =
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>My shelf</h2>" +
+        '<p class="muted">Private to you: ' + stats.total +
+        " item(s) · " + stats.want + " on your wishlist · " +
+        stats.reading + " reading · " + stats.done + " done · " +
+        stats.owned + " owned. Your shelf is also what lets you " +
+        "review a book honestly.</p></div></div>" +
+        group("Wishlist — want", "want",
+          "Nothing wished for yet. Search a book and tap Wishlist.") +
+        group("Reading now", "reading", "Nothing in progress.") +
+        group("Done", "done", "Finished books land here.") +
+        "</section>" +
+        '<section class="card"><h2 class="card-title">' +
+        icon("book", 18) + " Add to my shelf</h2>" +
+        '<form id="shelf-form"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="sf-title">Title</label>' +
+        '<input class="input" id="sf-title" maxlength="300" required></div>' +
+        '<div class="field"><label class="label" for="sf-author">Author</label>' +
+        '<input class="input" id="sf-author" maxlength="200"></div>' +
+        '<div class="field"><label class="label" for="sf-isbn">ISBN (optional)</label>' +
+        '<input class="input" id="sf-isbn" placeholder="978…"></div>' +
+        '<div class="field"><label class="label" for="sf-status">Status</label>' +
+        '<select class="select" id="sf-status">' +
+        L.SHELF_STATUSES.map(function (s) {
+          return '<option value="' + s + '">' + s + "</option>";
+        }).join("") + "</select></div></div>" +
+        '<label class="check-row"><input type="checkbox" id="sf-owned"> I own this</label>' +
+        '<p class="small muted" id="sf-error" role="alert"></p>' +
+        '<button class="btn btn--primary" type="submit">Add to shelf</button>' +
+        "</form></section>";
+      $all("[data-shelf-edit]").forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var fd = new FormData(form);
+          var status = fd.get("status");
+          API.saveShelfItem({ id: form.dataset.shelfEdit,
+            status: status, owned: !!fd.get("owned"),
+            progress_pct: L.normalizeShelfProgress(status,
+              fd.get("progress")),
+            notes: String(fd.get("notes") || "") })
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Shelf updated.", "success");
+              reload("shelf");
+            });
+        });
+      });
+      $all("[data-shelf-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteShelfItem(b.dataset.shelfDel).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Removed from your shelf.", "success");
+            reload("shelf");
+          });
+        });
+      });
+      $("#shelf-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var input = { title: $("#sf-title").value,
+          author: $("#sf-author").value, isbn: $("#sf-isbn").value,
+          status: $("#sf-status").value, kind: "book" };
+        var v = L.validateShelfItem(input);
+        if (!v.ok) {
+          $("#sf-error").textContent = Object.values(v.errors)[0];
+          return;
+        }
+        addToShelf(D, { title: input.title,
+          authors: input.author ? [input.author] : [],
+          isbn13: L.isbn13(input.isbn) },
+          input.status, $("#sf-owned").checked);
+      });
+    }
+
+    /* ---------- 5. shared notes library ---------- */
+    function renderNotes(D) {
+      var body = $("#books-body");
+      var voted = {}, saved = {};
+      D.votes.forEach(function (v) { voted[v.note_id] = true; });
+      D.saves.forEach(function (s) { saved[s.note_id] = true; });
+      function noteCard(n) {
+        var own = n.author_id === uid;
+        return '<article class="card note-card">' +
+          '<div class="row row--between"><h3 class="card-title">' +
+          esc(n.title) + sampleBadge(n) + "</h3>" +
+          '<span class="badge">' + esc(n.subject) + "</span></div>" +
+          '<p class="small muted">by ' +
+          esc(n.display_name || "Student") + demoBadge(n.author_id) +
+          " · " + esc([n.course_code, n.college].filter(Boolean)
+            .join(" · ")) + " · " +
+          esc(String(n.created_at).slice(0, 10)) +
+          (n.published ? "" : " · unpublished (only you see this)") +
+          "</p>" +
+          (n.summary ? "<p>" + esc(n.summary) + "</p>" : "") +
+          (n.tags && n.tags.length ? chips(n.tags) : "") +
+          '<p class="small muted">' + esc(L.noteQualityLabel(n)) +
+          "</p>" +
+          '<details class="note-body"><summary>Read notes</summary>' +
+          '<div class="note-text">' +
+          esc(n.body).replace(/\n/g, "<br>") + "</div>" +
+          '<p class="small muted">Original notes by ' +
+          esc(n.display_name || "the author") +
+          ", shared on ClassCircle with attribution. " +
+          "Learn from them; do not submit them as your own work.</p>" +
+          "</details>" +
+          '<div class="row">' +
+          (own && !n.is_sample
+            ? '<button type="button" class="btn btn--soft btn--sm" data-note-pub="' +
+              n.id + '">' +
+              (n.published ? "Unpublish" : "Publish") + "</button>" +
+              '<button type="button" class="btn btn--ghost btn--sm" data-note-del="' +
+              n.id + '">' + iconLabel("x", "Delete") + "</button>"
+            : '<button type="button" class="btn btn--soft btn--sm" data-note-vote="' +
+              n.id + '">' + icon("check", 14) + " " +
+              (voted[n.id] ? "Helpful (voted)" : "Helpful") +
+              " · " + (n.helpful_count || 0) + "</button>" +
+              '<button type="button" class="btn btn--soft btn--sm" data-note-save="' +
+              n.id + '">' + icon("book", 14) + " " +
+              (saved[n.id] ? "Saved" : "Save") +
+              " · " + (n.save_count || 0) + "</button>" +
+              reportButton("shared_note", n.id)) +
+          "</div></article>";
+      }
+      body.innerHTML =
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>Shared notes library</h2>" +
+        '<p class="muted">Students publish their own original notes ' +
+        "and guides with attribution. Helpful votes and saves are " +
+        "the quality signal; reports hide at three, and authors can " +
+        "unpublish or delete anytime. No textbook copies, ever.</p>" +
+        "</div></div>" +
+        '<div class="card filter-bar"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="note-q">Search notes</label>' +
+        '<input class="input" id="note-q" type="search" placeholder="Topic, course, subject…"></div>' +
+        '<div class="field"><label class="label" for="note-subject">Subject</label>' +
+        '<select class="select" id="note-subject"><option value="">Any subject</option>' +
+        oerSubjects.map(function (s) {
+          return '<option value="' + esc(s) + '">' + esc(s) + "</option>";
+        }).join("") + "</select></div></div></div>" +
+        '<div id="notes-out"></div></section>' +
+        '<section class="card"><h2 class="card-title">' +
+        icon("pen-line", 18) + " Publish your notes</h2>" +
+        '<form id="note-form"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="nf-title">Title</label>' +
+        '<input class="input" id="nf-title" maxlength="200" placeholder="e.g. Data structures: trees in plain words"></div>' +
+        '<div class="field"><label class="label" for="nf-subject">Subject</label>' +
+        '<input class="input" id="nf-subject" maxlength="80" placeholder="Computer Science"></div>' +
+        '<div class="field"><label class="label" for="nf-course">Course code</label>' +
+        '<input class="input" id="nf-course" maxlength="40" placeholder="CS 201"></div>' +
+        '<div class="field"><label class="label" for="nf-tags">Tags (comma separated)</label>' +
+        '<input class="input" id="nf-tags" maxlength="200" placeholder="trees, exam prep"></div></div>' +
+        '<div class="field"><label class="label" for="nf-summary">One-line summary</label>' +
+        '<input class="input" id="nf-summary" maxlength="500"></div>' +
+        '<div class="field"><label class="label" for="nf-body">Your notes (your own words)</label>' +
+        '<textarea class="textarea" id="nf-body" rows="8" maxlength="20000"></textarea></div>' +
+        '<label class="check-row"><input type="checkbox" id="nf-attest"> ' +
+        esc(L.SHARED_NOTE_ATTESTATION) + "</label>" +
+        '<p class="small muted" id="nf-error" role="alert"></p>' +
+        '<button class="btn btn--primary" type="submit">Publish notes</button>' +
+        "</form></section>";
+      function draw() {
+        var visible = D.notes.filter(function (n) {
+          return n.published || n.author_id === uid; });
+        var list = L.searchSharedNotes(visible, {
+          query: $("#note-q").value,
+          subject: $("#note-subject").value || null });
+        /* Own unpublished notes stay visible to their author even
+           though searchSharedNotes hides unpublished rows. */
+        var ownDrafts = visible.filter(function (n) {
+          return !n.published && n.author_id === uid &&
+            list.indexOf(n) === -1; });
+        var all = ownDrafts.concat(list);
+        $("#notes-out").innerHTML = all.length
+          ? '<div class="grid grid--2">' + all.map(noteCard).join("") +
+            "</div>"
+          : emptyState("No notes match yet",
+              "Publish the first original notes for this subject.");
+        wireNoteCards();
+        wireReports(D);
+      }
+      function wireNoteCards() {
+        $all("[data-note-vote]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var id = b.dataset.noteVote;
+            var call = voted[id]
+              ? API.unvoteSharedNote(id, uid)
+              : API.voteSharedNote(id, uid);
+            call.then(function (r) {
+              if (r.error) return fail(r);
+              reload("notes");
+            });
+          });
+        });
+        $all("[data-note-save]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var id = b.dataset.noteSave;
+            var call = saved[id]
+              ? API.unsaveSharedNoteBookmark(id, uid)
+              : API.saveSharedNoteBookmark(id, uid);
+            call.then(function (r) {
+              if (r.error) return fail(r);
+              toast(saved[id] ? "Removed from saved notes."
+                : "Saved. Find it here anytime.", "success");
+              reload("notes");
+            });
+          });
+        });
+        $all("[data-note-pub]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var n = D.notes.filter(function (x) {
+              return x.id === b.dataset.notePub; })[0];
+            API.saveSharedNote({ id: n.id, published: !n.published })
+              .then(function (r) {
+                if (r.error) return fail(r);
+                toast(n.published
+                  ? "Unpublished — only you can see it now."
+                  : "Published again.", "success");
+                reload("notes");
+              });
+          });
+        });
+        $all("[data-note-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteSharedNote(b.dataset.noteDel).then(function (r) {
+              if (r.error) return fail(r);
+              toast("Notes deleted.", "success");
+              reload("notes");
+            });
+          });
+        });
+      }
+      ["note-q", "note-subject"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", draw);
+      });
+      $("#note-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var input = { title: $("#nf-title").value,
+          subject: $("#nf-subject").value,
+          course_code: $("#nf-course").value,
+          summary: $("#nf-summary").value,
+          body: $("#nf-body").value,
+          own_work_attested: $("#nf-attest").checked };
+        var v = L.validateSharedNote(input, {
+          is_minor: !!state.profile.is_minor,
+          guardian_consent: !!state.profile.guardian_consent });
+        if (!v.ok) {
+          $("#nf-error").textContent = Object.values(v.errors)[0];
+          return;
+        }
+        API.saveSharedNote({
+          author_id: uid, display_name: displayName(),
+          title: input.title.trim(), subject: input.subject.trim(),
+          course_code: input.course_code.trim(),
+          college: state.profile.school || "",
+          summary: input.summary.trim(), body: input.body.trim(),
+          tags: $("#nf-tags").value.split(",")
+            .map(function (t) { return t.trim(); })
+            .filter(Boolean).slice(0, 8),
+          own_work_attested: true, published: true
+        }).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Notes published with your name on them.", "success");
+          reload("notes");
+        });
+      });
+      draw();
+    }
+
+    /* ---------- 6. book reviews ---------- */
+    function renderReviews(D) {
+      var body = $("#books-body");
+      var eligible = L.reviewableShelfItems(D.shelf);
+      function reviewCard(r) {
+        var own = r.profile_id === uid;
+        return '<article class="card review-card">' +
+          '<div class="row row--between"><h3 class="card-title">' +
+          esc(r.title) + sampleBadge(r) + "</h3>" + stars(r.rating) +
+          "</div>" +
+          '<p class="small muted">' + esc(r.author || "") +
+          (r.isbn13 ? " · ISBN " + esc(r.isbn13) : "") + "</p>" +
+          "<p><strong>" + esc(r.headline) + "</strong></p>" +
+          "<p>" + esc(r.body) + "</p>" +
+          '<p class="small muted">by ' +
+          esc(r.display_name || "Student") + demoBadge(r.profile_id) +
+          " · " + esc(L.REVIEW_BASIS_LABELS[r.basis] || r.basis) +
+          " · " + esc(String(r.created_at).slice(0, 10)) + "</p>" +
+          '<div class="row">' +
+          (own && !r.is_sample
+            ? '<button type="button" class="btn btn--ghost btn--sm" data-review-del="' +
+              r.id + '">' + iconLabel("x", "Delete my review") +
+              "</button>"
+            : reportButton("book_review", r.id)) +
+          "</div></article>";
+      }
+      body.innerHTML =
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>Book reviews</h2>" +
+        '<p class="muted">' + esc(L.REVIEW_HONESTY_NOTE) + "</p>" +
+        "</div></div>" +
+        '<div class="card filter-bar"><div class="field">' +
+        '<label class="label" for="review-q">Search reviews by title or author</label>' +
+        '<input class="input" id="review-q" type="search" value="' +
+        esc(params.q || "") + '" placeholder="e.g. Clean Code"></div></div>' +
+        '<div id="reviews-out"></div></section>' +
+        '<section class="card"><h2 class="card-title">' +
+        icon("star", 18) + " Review a book from your shelf</h2>" +
+        (eligible.length
+          ? '<form id="review-form">' +
+            '<div class="grid grid--2">' +
+            '<div class="field"><label class="label" for="rf-book">Book (owned or read on your shelf)</label>' +
+            '<select class="select" id="rf-book">' +
+            eligible.map(function (it) {
+              return '<option value="' + esc(it.book_key) + '">' +
+                esc(it.title) + " — " +
+                esc(L.REVIEW_BASIS_LABELS[
+                  L.reviewBasisForShelfItem(it)]) + "</option>";
+            }).join("") + "</select></div>" +
+            '<div class="field"><label class="label" for="rf-rating">Rating</label>' +
+            '<select class="select" id="rf-rating">' +
+            [5, 4, 3, 2, 1].map(function (n) {
+              return '<option value="' + n + '">' + n +
+                " star" + (n === 1 ? "" : "s") + "</option>";
+            }).join("") + "</select></div></div>" +
+            '<div class="field"><label class="label" for="rf-headline">Headline</label>' +
+            '<input class="input" id="rf-headline" maxlength="160" placeholder="e.g. Clear examples, tough problem sets"></div>' +
+            '<div class="field"><label class="label" for="rf-body">Your honest take</label>' +
+            '<textarea class="textarea" id="rf-body" rows="4" maxlength="3000" ' +
+            'placeholder="What helped you learn? What should the next student know about this edition?"></textarea></div>' +
+            '<p class="small muted" id="rf-error" role="alert"></p>' +
+            '<button class="btn btn--primary" type="submit">Publish review</button>' +
+            "</form>"
+          : '<p class="muted">No reviewable books yet. Mark a book ' +
+            "<strong>owned</strong> or <strong>reading/done</strong> on " +
+            '<a href="#/books?tab=shelf">My shelf</a> first — reviews ' +
+            "come from students who actually have the book, and the " +
+            "database checks your shelf.</p>") +
+        "</section>";
+      function draw() {
+        var q = $("#review-q").value.trim().toLowerCase();
+        var list = D.reviews.filter(function (r) {
+          return !q || [r.title, r.author].join(" ")
+            .toLowerCase().indexOf(q) !== -1;
+        });
+        var summaryHtml = "";
+        if (q && list.length) {
+          var keys = {};
+          list.forEach(function (r) { keys[r.book_key] = true; });
+          if (Object.keys(keys).length === 1)
+            summaryHtml = '<p class="small"><strong>' +
+              esc(L.reviewSummary(list).label) + "</strong> for " +
+              esc(list[0].title) + "</p>";
+        }
+        $("#reviews-out").innerHTML = summaryHtml +
+          (list.length
+            ? '<div class="grid grid--2">' + list.map(reviewCard)
+                .join("") + "</div>"
+            : emptyState("No reviews match yet",
+                "Be the first shelf-checked reviewer for this book."));
+        $all("[data-review-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteBookReview(b.dataset.reviewDel)
+              .then(function (r) {
+                if (r.error) return fail(r);
+                toast("Review deleted.", "success");
+                reload("reviews");
+              });
+          });
+        });
+        wireReports(D);
+      }
+      $("#review-q").addEventListener("input", draw);
+      var form = $("#review-form");
+      if (form) form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var key = $("#rf-book").value;
+        var shelfRow = eligible.filter(function (it) {
+          return it.book_key === key; })[0];
+        var input = { book_key: key,
+          title: shelfRow ? shelfRow.title : "",
+          rating: Number($("#rf-rating").value),
+          headline: $("#rf-headline").value,
+          body: $("#rf-body").value };
+        var v = L.validateBookReview(input, D.shelf);
+        if (!v.ok) {
+          $("#rf-error").textContent = Object.values(v.errors)[0];
+          return;
+        }
+        var existing = D.reviews.filter(function (r) {
+          return r.profile_id === uid && r.book_key === key; })[0];
+        API.saveBookReview({
+          id: existing ? existing.id : undefined,
+          profile_id: uid, display_name: displayName(),
+          book_key: key, isbn13: shelfRow.isbn13 || "",
+          title: shelfRow.title, author: shelfRow.author || "",
+          rating: input.rating, headline: input.headline.trim(),
+          body: input.body.trim(), basis: v.basis
+        }).then(function (r) {
+          if (r.error) return fail(r);
+          toast(existing ? "Review updated." : "Review published.",
+            "success");
+          reload("reviews", { q: shelfRow.title });
+        });
+      });
+      draw();
     }
   }
 
@@ -14117,6 +15320,7 @@
     lecturers: ["Lecturers", "Structured verified-student ratings — never anonymous toxicity."],
     apply: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
     discover: ["Course & career discovery", "Interest quiz, degree-to-career map, career roadmaps, certifications and open courses — honest labels throughout."],
+    books: ["Books & resources", "Textbook search by ISBN, reading lists, free open editions, your shelf, shared notes and shelf-checked reviews."],
     admissions: ["Scholarships & admissions extras", "Scholarship matching, net-price calculator, interview prep, resume, recommenders and aid-offer comparison."],
     applications: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
     academic: ["Academic Hub", "Homework and assignments, timetable, grades and GPA, attendance, syllabus topics and a progress report — private to you."],
@@ -15047,7 +16251,7 @@
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, courses: vCourses,
+    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,

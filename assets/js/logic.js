@@ -2640,6 +2640,9 @@
     { group: "Learn", feature: "Course & career discovery (assessment, mapping, roadmaps, certifications)",
       free: "Full access — guidance is never paywalled", pro: "Full access",
       gate: "none" },
+    { group: "Learn", feature: "Books & Resources (textbook/ISBN search, reading lists, open resources, shelf, shared notes, reviews)",
+      free: "Full access — your books and reading are never paywalled", pro: "Full access",
+      gate: "none" },
     { group: "Apply", feature: "Deadline reminders",
       free: "In-app reminder center (assignments, exams, sessions, deadlines, habits)",
       pro: "Email/push reminders as they ship — preferences saved, not sending yet",
@@ -4212,21 +4215,21 @@
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions",
+      "marketplace", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions", "books",
       "professions", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "admissions", "circles", "help",
-      "buddies", "community", "tutors", "marketplace", "questions", "exams", "majors", "discover",
+      "buddies", "community", "tutors", "marketplace", "questions", "books", "exams", "majors", "discover",
       "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "semester", "questions", "courses", "lecturers",
+      "marketplace", "semester", "questions", "books", "courses", "lecturers",
       "exams", "majors", "discover", "professions", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
-      "community", "tutors", "semester", "questions", "courses", "lecturers", "exams",
+      "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "exams",
       "professions", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "professions", "discover", "questions", "ai", "academic", "study", "focus", "pricing",
+      "marketplace", "professions", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
   function navForPersona(profile) {
@@ -4377,9 +4380,9 @@
       shipped: "Interest/skills assessment (RIASEC-style, guidance not destiny, saved + retake), degree-to-career mapping explorer with major comparison (workload/math/outcomes labeled), career roadmaps HS to first job with saved checklist, approximate salary bands + growth-outlook labels sourced to BLS OOH, certification discovery (IT/health/business/trades, typical cost ranges, official links), course discovery upgrade (prerequisite chains, major/minor comparison, open online courses) (v1.24)",
       missing: "Live labor-market feed, institution-specific program outcomes (curated typical labels today)" },
     { n: 9, id: "books-resources", title: "Books & Resources", icon: "book",
-      status: "partial", routes: ["questions", "marketplace"],
-      shipped: "Past questions bank, notes/guides/textbooks in marketplace, pass-it-on",
-      missing: "ISBN search, reading lists, open-resource library, personal library, wishlist" },
+      status: "shipped", routes: ["books", "questions", "marketplace"],
+      shipped: "Textbook search by title/author/ISBN (Open Library, cached with freshness, marketplace + library + open-edition options), required reading lists per course/college with owned/needed marks, curated open educational resources library (OpenStax, MIT OCW, Khan and more, license-labeled), personal shelf (want/reading/done, progress, notes, wishlist), shared original notes with attribution, helpful/save signals and report/takedown, shelf-checked book reviews, past questions bank, pass-it-on (v1.25)",
+      missing: "Live library availability, e-book lending (links out to library/Open Library today; never unauthorized copies)" },
     { n: 10, id: "career-future", title: "Career & Future", icon: "briefcase",
       status: "partial", routes: ["professions", "marketplace"],
       shipped: "Professions explorer, mock-interview/resume services in marketplace, mentors",
@@ -4415,7 +4418,7 @@
   ];
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
-    learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "courses",
+    learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
             "tutors", "lecturers"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
@@ -4446,6 +4449,8 @@
       body: "Revision plans that fit the days you actually have." },
     { door: "learn", route: "questions", icon: "pen-line", title: "Past questions",
       body: "Honest practice bank, timed self-check, rights-checked sharing." },
+    { door: "learn", route: "books", icon: "book", title: "Books & resources",
+      body: "Find your textbook by ISBN, reading lists, free open editions, your shelf and shared notes." },
     { door: "learn", route: "courses", icon: "book", title: "What you will study",
       body: "Course maps and typical semester loads for your major." },
     { door: "learn", route: "tutors", icon: "graduation-cap", title: "Tutors & mentors",
@@ -4513,6 +4518,11 @@
       return { route: "tutors", params: { q: q }, kind: "people" };
     if (has(["buddy", "study partner", "study group", "classmate", "friend"]))
       return { route: "buddies", params: { q: q }, kind: "people" };
+    if (has(["isbn", "reading list", "open textbook", "open resources",
+             "oer", "my shelf", "wishlist", "wish list", "shared notes",
+             "book review", "find my textbook", "required reading",
+             "free textbook"]))
+      return { route: "books", params: { q: q }, kind: "books" };
     if (has(["buy", "sell", "book", "textbook", "notes", "dorm", "furniture", "cheap"]))
       return { route: "marketplace", params: { q: q }, kind: "listings" };
     if (has(["scholarship", "net price", "tuition calculator",
@@ -6942,6 +6952,493 @@
     });
   }
 
+  /* ---------- books & resources (v1.25, pillar 9) ----------
+     Textbook search (Open Library public API, no key, client-side;
+     results cached in book_cache with freshness), required reading
+     lists, curated open educational resources, a personal shelf,
+     shared original notes, and book reviews gated on the reviewer's
+     own shelf. Integrity is structural: ClassCircle never hosts or
+     links unauthorized textbook copies - search returns metadata,
+     marketplace links are for physical used copies / pass-it-on,
+     OER links go to the provider, shared notes are the author's
+     own words with an attestation the database also requires. */
+  var BOOKS_INTEGRITY_NOTE =
+    "ClassCircle never hosts unauthorized textbook copies. Search " +
+    "shows book details only; get the book from your college " +
+    "library, a used copy or pass-it-on in the marketplace, or a " +
+    "free open edition where one exists.";
+  var BOOK_CACHE_TTL_DAYS = 30;
+  var READING_LIST_VISIBILITIES = ["private", "shared"];
+  var READING_REQUIREMENTS = ["required", "recommended", "optional"];
+  var READING_MARKS = ["needed", "owned", "borrowed"];
+  var SHELF_STATUSES = ["want", "reading", "done"];
+  var SHELF_KINDS = ["book", "oer", "notes", "other"];
+  var REVIEW_BASES = ["owned", "read", "owned_and_read"];
+  var REVIEW_BASIS_LABELS = {
+    owned: "Owns this book (on their shelf)",
+    read: "Has read this book (on their shelf)",
+    owned_and_read: "Owns and has read this book (on their shelf)"
+  };
+  var REVIEW_HONESTY_NOTE =
+    "Reviews are self-attested: the reviewer must first mark the " +
+    "book owned or read on their own shelf, and the database " +
+    "checks that shelf row. That is not a purchase receipt - " +
+    "read reviews as one student's honest take, not a verified " +
+    "sale.";
+  var SHARED_NOTE_ATTESTATION =
+    "These are my own original notes. They do not copy a textbook, " +
+    "lecture slides, exam questions or anyone else's work.";
+  var OER_LEVELS = ["high_school", "college"];
+  var OER_TYPES = ["textbook", "course", "videos", "simulations"];
+
+  /* ISBN handling: strip separators, validate check digits for
+     ISBN-10 and ISBN-13, convert 10 -> 13 so one canonical key
+     (book_key) identifies a book across search, shelf and reviews. */
+  function normalizeIsbn(raw) {
+    return String(raw || "").replace(/[^0-9Xx]/g, "").toUpperCase();
+  }
+  function isValidIsbn(raw) {
+    var s = normalizeIsbn(raw), i, sum = 0;
+    if (s.length === 10) {
+      for (i = 0; i < 10; i++) {
+        var c = s[i] === "X" ? 10 : Number(s[i]);
+        if (isNaN(c) || (s[i] === "X" && i !== 9)) return false;
+        sum += c * (10 - i);
+      }
+      return sum % 11 === 0;
+    }
+    if (s.length === 13 && /^97[89]/.test(s)) {
+      for (i = 0; i < 13; i++) {
+        if (!/[0-9]/.test(s[i])) return false;
+        sum += Number(s[i]) * (i % 2 === 0 ? 1 : 3);
+      }
+      return sum % 10 === 0;
+    }
+    return false;
+  }
+  function isbn13(raw) {
+    var s = normalizeIsbn(raw);
+    if (!isValidIsbn(s)) return "";
+    if (s.length === 13) return s;
+    var core = "978" + s.slice(0, 9), sum = 0;
+    for (var i = 0; i < 12; i++)
+      sum += Number(core[i]) * (i % 2 === 0 ? 1 : 3);
+    return core + String((10 - (sum % 10)) % 10);
+  }
+  function looksLikeIsbn(query) {
+    var s = normalizeIsbn(query);
+    return (s.length === 10 || s.length === 13) &&
+      /^[0-9X]+$/.test(s) &&
+      String(query || "").replace(/[0-9Xx\- ]/g, "") === "";
+  }
+  /* One stable key per book: ISBN-13 when known, else a title slug.
+     Shelf uniqueness and the review gate both key on this. */
+  function bookKey(book) {
+    book = book || {};
+    var isbn = isbn13(book.isbn || book.isbn13 || book.isbn10 || "");
+    if (isbn) return "isbn:" + isbn;
+    var slug = normalizeSearch(book.title || "").replace(/ /g, "-")
+      .slice(0, 80);
+    return slug ? "title:" + slug : "";
+  }
+
+  /* Open Library public API (no key). URLs are built here so tests
+     pin the exact endpoints; app.js does the fetch with a timeout
+     and falls back to local results when offline. */
+  function openLibrarySearchUrl(query) {
+    return "https://openlibrary.org/search.json?q=" +
+      encodeURIComponent(String(query || "").trim()) +
+      "&limit=12&fields=key,title,author_name,first_publish_year," +
+      "publisher,isbn,cover_i,subject,number_of_pages_median,edition_count";
+  }
+  function openLibraryIsbnUrl(raw) {
+    return "https://openlibrary.org/isbn/" +
+      encodeURIComponent(isbn13(raw) || normalizeIsbn(raw)) + ".json";
+  }
+  function openLibraryCoverUrl(coverId) {
+    return coverId
+      ? "https://covers.openlibrary.org/b/id/" +
+        encodeURIComponent(String(coverId)) + "-M.jpg"
+      : "";
+  }
+  function cleanAuthors(list) {
+    return (Array.isArray(list) ? list : [])
+      .map(function (a) {
+        return String((a && a.name) || a || "").trim();
+      }).filter(Boolean).slice(0, 6);
+  }
+  /* search.json doc -> normalized book (null when unusable). */
+  function parseOpenLibraryDoc(doc) {
+    if (!doc || !String(doc.title || "").trim()) return null;
+    var isbns = (doc.isbn || []).map(isbn13).filter(Boolean);
+    return {
+      title: String(doc.title).trim().slice(0, 300),
+      authors: cleanAuthors(doc.author_name),
+      isbn13: isbns[0] || "",
+      publisher: String((doc.publisher || [])[0] || "").slice(0, 160),
+      year: Number(doc.first_publish_year) || null,
+      pages: Number(doc.number_of_pages_median) || null,
+      subjects: (doc.subject || []).slice(0, 6)
+        .map(function (s) { return String(s).slice(0, 80); }),
+      coverUrl: openLibraryCoverUrl(doc.cover_i),
+      source: "Open Library",
+      sourceUrl: doc.key ? "https://openlibrary.org" + doc.key : ""
+    };
+  }
+  function parseOpenLibrarySearch(json) {
+    return ((json && json.docs) || []).map(parseOpenLibraryDoc)
+      .filter(Boolean);
+  }
+  /* /isbn/{isbn}.json edition -> normalized book. Author names are
+     not in the edition record (only keys), so authors stay empty
+     unless the caller merges a search result; never invented. */
+  function parseOpenLibraryEdition(json, rawIsbn) {
+    if (!json || !String(json.title || "").trim()) return null;
+    var isbn = isbn13(rawIsbn) ||
+      isbn13((json.isbn_13 || [])[0]) ||
+      isbn13((json.isbn_10 || [])[0]);
+    var year = null;
+    var m = String(json.publish_date || "").match(/(1[5-9]|20)\d\d/);
+    if (m) year = Number(m[0]);
+    return {
+      title: String(json.title).trim().slice(0, 300),
+      authors: cleanAuthors(json.authors),
+      isbn13: isbn,
+      publisher: String((json.publishers || [])[0] || "").slice(0, 160),
+      year: year,
+      pages: Number(json.number_of_pages) || null,
+      subjects: (json.subjects || []).slice(0, 6)
+        .map(function (s) { return String(s).slice(0, 80); }),
+      coverUrl: isbn
+        ? "https://covers.openlibrary.org/b/isbn/" + isbn + "-M.jpg"
+        : "",
+      source: "Open Library",
+      sourceUrl: isbn ? "https://openlibrary.org/isbn/" + isbn : ""
+    };
+  }
+  /* Cache freshness: a cached row younger than the TTL is served
+     without a network call; older rows refresh when online and are
+     still shown (labeled) when offline. */
+  function bookCacheFresh(fetchedAt, now) {
+    var t = Date.parse(fetchedAt || "");
+    if (isNaN(t)) return false;
+    var ref = now ? Date.parse(now) : Date.now();
+    if (isNaN(ref)) ref = Date.now();
+    return ref - t <= BOOK_CACHE_TTL_DAYS * 86400000;
+  }
+  function bookCacheLabel(row, now) {
+    if (!row || !row.fetched_at) return "";
+    return bookCacheFresh(row.fetched_at, now)
+      ? "Book details from Open Library, cached " +
+        String(row.fetched_at).slice(0, 10) + "."
+      : "Book details from Open Library, cached " +
+        String(row.fetched_at).slice(0, 10) +
+        " - may be out of date; refresh when online.";
+  }
+  /* Library option: a WorldCat search link (availability lives
+     there and at the college library, never claimed here). */
+  function librarySearchUrl(book) {
+    book = book || {};
+    var isbn = isbn13(book.isbn13 || book.isbn || "");
+    if (isbn)
+      return "https://search.worldcat.org/search?q=bn%3A" + isbn;
+    return "https://search.worldcat.org/search?q=" +
+      encodeURIComponent(String(book.title || "").trim());
+  }
+
+  /* Marketplace listings for the same book: title-token overlap or
+     ISBN mention, textbook/notes/stuff types first. Physical used
+     copies and pass-it-on only - the marketplace's own rules. */
+  function matchListingsForBook(book, listings) {
+    book = book || {};
+    var isbn = isbn13(book.isbn13 || book.isbn || "");
+    var titleTokens = searchTokens(book.title || "")
+      .filter(function (t) { return t.length > 2; });
+    return (listings || []).map(function (l) {
+      var hay = normalizeSearch([l.title, l.description, l.subject,
+        l.course_code].join(" "));
+      var score = 0;
+      if (isbn && hay.replace(/ /g, "").indexOf(isbn) !== -1)
+        score += 10;
+      titleTokens.forEach(function (t) {
+        if (hay.indexOf(t) !== -1) score += 1;
+      });
+      var type = norm(l.listing_type);
+      if (["textbook", "notes", "study_guide"].indexOf(type) !== -1)
+        score += 1;
+      return { listing: l, score: score };
+    }).filter(function (r) {
+      return r.score >= Math.max(2, Math.ceil(titleTokens.length / 2));
+    }).sort(function (a, b) { return b.score - a.score; })
+      .map(function (r) { return r.listing; });
+  }
+  /* Local/offline book search over whatever rows the caller has
+     (cache, shelf, reading-list items): title/author/ISBN/subject. */
+  function filterBooks(books, options) {
+    options = options || {};
+    var q = String(options.query || "").trim();
+    var isbnQ = looksLikeIsbn(q) ? isbn13(q) : "";
+    return (books || []).filter(function (b) {
+      if (!q) return true;
+      if (isbnQ)
+        return isbn13(b.isbn13 || b.isbn || b.isbn10 || "") === isbnQ;
+      var hay = [b.title, (b.authors || []).join(" "), b.author,
+        b.subject, (b.subjects || []).join(" "), b.publisher]
+        .join(" ");
+      return textMatchesQuery(q, hay);
+    });
+  }
+
+  /* ---- reading lists ---- */
+  function validateReadingList(input) {
+    input = input || {}; var errors = {};
+    var title = String(input.title || "").trim();
+    if (title.length < 3) errors.title = "Give the list a title (3+ characters).";
+    if (title.length > 160) errors.title = "Title is too long (160 max).";
+    if (String(input.subject || "").length > 80)
+      errors.subject = "Subject is too long (80 max).";
+    if (String(input.course_code || "").length > 40)
+      errors.course_code = "Course code is too long (40 max).";
+    if (String(input.college || "").length > 160)
+      errors.college = "College is too long (160 max).";
+    if (String(input.description || "").length > 1000)
+      errors.description = "Description is too long (1000 max).";
+    if (READING_LIST_VISIBILITIES.indexOf(norm(input.visibility)) === -1)
+      errors.visibility = "Choose private or shared.";
+    if (containsContactInfo(title) ||
+        containsContactInfo(input.description || ""))
+      errors.title = "Remove contact details - lists stay inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function validateReadingListItem(input) {
+    input = input || {}; var errors = {};
+    var title = String(input.title || "").trim();
+    if (title.length < 2) errors.title = "Book title is needed.";
+    if (title.length > 300) errors.title = "Title is too long (300 max).";
+    if (String(input.author || "").length > 200)
+      errors.author = "Author is too long (200 max).";
+    if (String(input.isbn || "").trim() &&
+        !isValidIsbn(input.isbn))
+      errors.isbn = "That ISBN does not check out - retype it or leave it blank.";
+    if (READING_REQUIREMENTS.indexOf(norm(input.requirement)) === -1)
+      errors.requirement = "Mark it required, recommended or optional.";
+    if (String(input.note || "").length > 500)
+      errors.note = "Note is too long (500 max).";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Owned/needed progress for one student over one list's items. */
+  function readingListProgress(items, marks) {
+    var byItem = {};
+    (marks || []).forEach(function (m) { byItem[m.list_item_id] = m.status; });
+    var total = (items || []).length, owned = 0, borrowed = 0,
+      needed = 0, unmarked = 0;
+    (items || []).forEach(function (it) {
+      var s = byItem[it.id];
+      if (s === "owned") owned++;
+      else if (s === "borrowed") borrowed++;
+      else if (s === "needed") needed++;
+      else unmarked++;
+    });
+    var have = owned + borrowed;
+    return { total: total, owned: owned, borrowed: borrowed,
+      needed: needed, unmarked: unmarked,
+      pct: total ? Math.round(have / total * 100) : 0,
+      label: total
+        ? have + " of " + total + " sorted (" + owned + " owned" +
+          (borrowed ? ", " + borrowed + " borrowed" : "") + ")"
+        : "No books on this list yet" };
+  }
+
+  /* ---- open educational resources ---- */
+  function filterOer(resources, options) {
+    options = options || {};
+    return (resources || []).filter(function (r) {
+      if (options.subject &&
+          norm(r.subject) !== norm(options.subject)) return false;
+      if (options.level && norm(r.level) !== norm(options.level))
+        return false;
+      if (options.type && norm(r.type) !== norm(options.type))
+        return false;
+      if (options.provider &&
+          norm(r.provider) !== norm(options.provider)) return false;
+      var q = String(options.query || "").trim();
+      if (q && !textMatchesQuery(q, [r.title, r.provider, r.subject,
+          r.note].join(" "))) return false;
+      return true;
+    });
+  }
+  /* OER options that plausibly cover the same subject as a book -
+     labeled as alternatives to check, never as the same book. */
+  function oerAlternativesForBook(book, resources) {
+    book = book || {};
+    var hay = normalizeSearch([book.title,
+      (book.subjects || []).join(" ")].join(" "));
+    return (resources || []).filter(function (r) {
+      return hay.indexOf(normalizeSearch(r.subject)) !== -1 ||
+        searchTokens(r.title).some(function (t) {
+          return t.length > 3 && hay.indexOf(t) !== -1;
+        });
+    }).slice(0, 4);
+  }
+
+  /* ---- personal shelf ---- */
+  function normalizeShelfProgress(status, pct) {
+    var s = norm(status);
+    var p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    if (s === "done") return 100;
+    if (s === "want") return 0;
+    return p;
+  }
+  function validateShelfItem(input) {
+    input = input || {}; var errors = {};
+    var title = String(input.title || "").trim();
+    if (title.length < 2) errors.title = "Title is needed.";
+    if (title.length > 300) errors.title = "Title is too long (300 max).";
+    if (SHELF_STATUSES.indexOf(norm(input.status)) === -1)
+      errors.status = "Choose want, reading or done.";
+    if (SHELF_KINDS.indexOf(norm(input.kind || "book")) === -1)
+      errors.kind = "Choose a kind.";
+    if (String(input.isbn || "").trim() && !isValidIsbn(input.isbn))
+      errors.isbn = "That ISBN does not check out - retype it or leave it blank.";
+    var url = String(input.resource_url || "").trim();
+    if (url && !/^https:\/\//.test(url))
+      errors.resource_url = "Links must start with https://";
+    if (String(input.notes || "").length > 2000)
+      errors.notes = "Notes are too long (2000 max).";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function shelfStats(items) {
+    var stats = { total: 0, want: 0, reading: 0, done: 0, owned: 0 };
+    (items || []).forEach(function (it) {
+      stats.total++;
+      if (stats[norm(it.status)] != null) stats[norm(it.status)]++;
+      if (it.owned) stats.owned++;
+    });
+    return stats;
+  }
+  /* Shelf rows a student may review from: owned, or reading/done.
+     A wishlist (want, not owned) never qualifies. */
+  function reviewableShelfItems(items) {
+    return (items || []).filter(function (it) {
+      return !!it.owned || norm(it.status) === "reading" ||
+        norm(it.status) === "done";
+    });
+  }
+  function reviewBasisForShelfItem(item) {
+    if (!item) return "";
+    var read = norm(item.status) === "reading" ||
+      norm(item.status) === "done";
+    if (item.owned && read) return "owned_and_read";
+    if (item.owned) return "owned";
+    if (read) return "read";
+    return "";
+  }
+
+  /* ---- shared notes ---- */
+  function validateSharedNote(input, me) {
+    input = input || {}; var errors = {};
+    var title = String(input.title || "").trim();
+    var body = String(input.body || "").trim();
+    if (title.length < 5) errors.title = "Give your notes a clear title (5+ characters).";
+    if (title.length > 200) errors.title = "Title is too long (200 max).";
+    if (!String(input.subject || "").trim())
+      errors.subject = "Subject is needed so students can find these.";
+    if (String(input.subject || "").length > 80)
+      errors.subject = "Subject is too long (80 max).";
+    if (body.length < 100)
+      errors.body = "Notes need real substance (100+ characters of your own words).";
+    if (body.length > 20000)
+      errors.body = "Notes are too long (20000 max) - split them by topic.";
+    if (!input.own_work_attested)
+      errors.attestation =
+        "Attest these are your own original notes before publishing.";
+    if (containsContactInfo(title) || containsContactInfo(body))
+      errors.body = "Remove contact details - notes stay inside ClassCircle.";
+    if (me && me.is_minor && !me.guardian_consent)
+      errors.guardian =
+        "Guardian consent on record is needed before publishing notes.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function searchSharedNotes(notes, options) {
+    options = options || {};
+    var q = String(options.query || "").trim();
+    return (notes || []).filter(function (n) {
+      if ((n.report_count || 0) >= 3) return false;
+      if (n.published === false) return false;
+      if (options.subject &&
+          norm(n.subject) !== norm(options.subject)) return false;
+      if (options.course &&
+          norm(n.course_code).indexOf(norm(options.course)) === -1)
+        return false;
+      if (q && !textMatchesQuery(q, [n.title, n.subject,
+          n.course_code, n.summary, (n.tags || []).join(" ")]
+          .join(" "))) return false;
+      return true;
+    }).sort(function (a, b) {
+      var qa = (a.helpful_count || 0) * 2 + (a.save_count || 0);
+      var qb = (b.helpful_count || 0) * 2 + (b.save_count || 0);
+      if (qb !== qa) return qb - qa;
+      return String(b.created_at).localeCompare(String(a.created_at));
+    });
+  }
+  function noteQualityLabel(note) {
+    var helpful = Number(note && note.helpful_count) || 0;
+    var saves = Number(note && note.save_count) || 0;
+    if (!helpful && !saves) return "New - no student signals yet";
+    return helpful + " found helpful · " + saves + " saved";
+  }
+
+  /* ---- book reviews ---- */
+  function validateBookReview(input, shelfItems) {
+    input = input || {}; var errors = {};
+    var rating = Number(input.rating);
+    if (!(rating >= 1 && rating <= 5) || rating !== Math.round(rating))
+      errors.rating = "Pick a rating from 1 to 5.";
+    if (String(input.headline || "").trim().length < 3)
+      errors.headline = "Add a short headline.";
+    if (String(input.headline || "").length > 160)
+      errors.headline = "Headline is too long (160 max).";
+    if (String(input.body || "").trim().length < 20)
+      errors.body = "Say a little more (20+ characters) - what helped, what did not.";
+    if (String(input.body || "").length > 3000)
+      errors.body = "Review is too long (3000 max).";
+    if (containsContactInfo(input.headline || "") ||
+        containsContactInfo(input.body || ""))
+      errors.body = "Remove contact details - reviews stay inside ClassCircle.";
+    /* The gate: the book must be on the reviewer's shelf as owned
+       or read. The database enforces the same rule. */
+    var key = String(input.book_key || "") ||
+      bookKey({ title: input.title, isbn: input.isbn });
+    var shelfRow = (shelfItems || []).filter(function (it) {
+      return it.book_key === key;
+    })[0];
+    var basis = reviewBasisForShelfItem(shelfRow);
+    if (!basis)
+      errors.basis =
+        "Mark this book owned or read on your shelf first - " +
+        "reviews come from students who actually have the book.";
+    return { ok: Object.keys(errors).length === 0, errors: errors,
+      basis: basis, bookKey: key };
+  }
+  function reviewSummary(reviews) {
+    var rows = (reviews || []).filter(function (r) {
+      return (r.report_count || 0) < 3;
+    });
+    var dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, sum = 0;
+    rows.forEach(function (r) {
+      var v = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 0)));
+      dist[v]++; sum += v;
+    });
+    return { count: rows.length,
+      average: rows.length ? Math.round(sum / rows.length * 10) / 10 : null,
+      distribution: dist,
+      label: rows.length
+        ? (Math.round(sum / rows.length * 10) / 10) + " / 5 from " +
+          rows.length + " shelf-checked review" +
+          (rows.length === 1 ? "" : "s")
+        : "No shelf-checked reviews yet" };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -7275,7 +7772,44 @@
     filterPresence: filterPresence,
     validateQaQuestion: validateQaQuestion,
     validateQaAnswer: validateQaAnswer,
-    sortQaAnswers: sortQaAnswers, searchQa: searchQa
+    sortQaAnswers: sortQaAnswers, searchQa: searchQa,
+    BOOKS_INTEGRITY_NOTE: BOOKS_INTEGRITY_NOTE,
+    BOOK_CACHE_TTL_DAYS: BOOK_CACHE_TTL_DAYS,
+    READING_LIST_VISIBILITIES: READING_LIST_VISIBILITIES,
+    READING_REQUIREMENTS: READING_REQUIREMENTS,
+    READING_MARKS: READING_MARKS,
+    SHELF_STATUSES: SHELF_STATUSES, SHELF_KINDS: SHELF_KINDS,
+    REVIEW_BASES: REVIEW_BASES,
+    REVIEW_BASIS_LABELS: REVIEW_BASIS_LABELS,
+    REVIEW_HONESTY_NOTE: REVIEW_HONESTY_NOTE,
+    SHARED_NOTE_ATTESTATION: SHARED_NOTE_ATTESTATION,
+    OER_LEVELS: OER_LEVELS, OER_TYPES: OER_TYPES,
+    normalizeIsbn: normalizeIsbn, isValidIsbn: isValidIsbn,
+    isbn13: isbn13, looksLikeIsbn: looksLikeIsbn, bookKey: bookKey,
+    openLibrarySearchUrl: openLibrarySearchUrl,
+    openLibraryIsbnUrl: openLibraryIsbnUrl,
+    openLibraryCoverUrl: openLibraryCoverUrl,
+    parseOpenLibraryDoc: parseOpenLibraryDoc,
+    parseOpenLibrarySearch: parseOpenLibrarySearch,
+    parseOpenLibraryEdition: parseOpenLibraryEdition,
+    bookCacheFresh: bookCacheFresh, bookCacheLabel: bookCacheLabel,
+    librarySearchUrl: librarySearchUrl,
+    matchListingsForBook: matchListingsForBook,
+    filterBooks: filterBooks,
+    validateReadingList: validateReadingList,
+    validateReadingListItem: validateReadingListItem,
+    readingListProgress: readingListProgress,
+    filterOer: filterOer,
+    oerAlternativesForBook: oerAlternativesForBook,
+    normalizeShelfProgress: normalizeShelfProgress,
+    validateShelfItem: validateShelfItem, shelfStats: shelfStats,
+    reviewableShelfItems: reviewableShelfItems,
+    reviewBasisForShelfItem: reviewBasisForShelfItem,
+    validateSharedNote: validateSharedNote,
+    searchSharedNotes: searchSharedNotes,
+    noteQualityLabel: noteQualityLabel,
+    validateBookReview: validateBookReview,
+    reviewSummary: reviewSummary
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

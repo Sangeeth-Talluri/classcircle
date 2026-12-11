@@ -1961,3 +1961,43 @@ button.door { font: inherit; color: inherit; background: var(--surface); cursor:
   background: var(--accent-soft); }
 .disc-chain-arrow { align-self: center; color: var(--muted);
   display: inline-flex; }
+
+/* Books & resources (v1.25) */
+.books-page .card { margin-bottom: 1rem; }
+.books-tabs { flex-wrap: wrap; margin-bottom: 1rem; }
+.book-search-form { display: flex; gap: .8rem; align-items: end;
+  flex-wrap: wrap; }
+.book-search-form .field { flex: 1 1 320px; }
+.book-card-main { display: flex; gap: 1rem; align-items: flex-start; }
+.book-cover { width: 72px; height: 104px; object-fit: cover;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); flex: none; }
+.book-cover--empty { display: inline-flex; align-items: center;
+  justify-content: center; color: var(--muted); }
+.book-options { border-top: 1px solid var(--border);
+  margin-top: .8rem; padding-top: .6rem; }
+.book-options h4 { margin: 0 0 .4rem; font-size: .95rem; }
+.book-options ul { margin: 0; padding-left: 1.1rem; }
+.book-options li { margin: .3rem 0; }
+.book-actions { margin-top: .8rem; flex-wrap: wrap; }
+.book-items { list-style: none; margin: .6rem 0; padding: 0; }
+.book-items li { display: flex; justify-content: space-between;
+  gap: 1rem; flex-wrap: wrap; padding: .6rem 0;
+  border-top: 1px solid var(--border); }
+.book-mark-row { align-items: center; }
+.book-add-item { border-top: 1px solid var(--border);
+  margin-top: .6rem; padding-top: .8rem; }
+.shelf-edit { border-top: 1px solid var(--border);
+  margin-top: .8rem; padding-top: .8rem; }
+.note-body { margin: .6rem 0; }
+.note-body summary { cursor: pointer; font-weight: 600;
+  color: var(--accent); }
+.note-text { margin-top: .6rem; line-height: 1.6;
+  white-space: normal; }
+.book-stars { display: inline-flex; gap: .1rem; color: var(--muted); }
+.book-star { display: inline-flex; opacity: .35; }
+.book-star--on { opacity: 1; color: var(--amber, #d97706); }
+@media (max-width: 640px) {
+  .book-card-main { flex-direction: row; }
+  .book-cover { width: 56px; height: 82px; }
+}

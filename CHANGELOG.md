@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.25.0 — 2026-12-11
+
+Books & Resources complete (pillar 9 shipped; now
+9 shipped · 2 partial · 1 missing). Docs in docs/BOOKS.md.
+Hand-built release (factory/harness code generation remains
+quota-bound; labelled honestly). 365 tests (336 Node + 29 Python).
+
+Shipped, one page `#/books` with six tabs, every persona:
+**Textbook search** by title/author/ISBN — ISBN check-digit
+validation (ISBN-10 converts to ISBN-13), Open Library public API
+client-side (no key, 8-second timeout), results cached in
+`book_cache` with a freshness date (30-day TTL, stale labeled),
+graceful local fallback offline (shelf, cache, open resources).
+Each result links to a WorldCat library search (availability
+never claimed), matching marketplace used copies/pass-it-on, and
+free open alternatives labeled as a different book.
+**Required reading lists** per course/college, private or shared
+(moderated: report auto-hide at three), items with
+required/recommended/optional, per-student owned/needed/borrowed
+marks with progress. **Open educational resources** — 26 curated
+links (OpenStax, MIT OpenCourseWare, Khan Academy, LibreTexts,
+CK-12, PhET, Saylor, Open Textbook Library, Project Gutenberg)
+with subject/level search and license labels to verify on the
+provider page. **Personal shelf** — want (wishlist)/reading/done,
+owned flag, progress %, private notes. **Shared notes library**
+— original student notes with attribution, subject/course tags,
+helpful votes + saves as quality signals, report/takedown,
+own-work attestation required by UI, logic, check constraint and
+insert policy. **Book reviews** — shelf-checked in the database:
+the reviewer must own or have read the book on their shelf and
+the claimed basis must match that row; honestly labeled
+self-attested, not a purchase receipt. Integrity is structural:
+no table can hold a textbook copy (metadata-only cache, text-only
+notes, no file column) — never unauthorized textbook
+distribution. Schema (migration 25, applied live): ten tables
+with RLS, no anon access (anon 401 verified), minors gate on
+publishing shared content. Demo seed: Maya + Jordan shelves,
+lists, notes and reviews plus labeled samples. Honest gaps: no
+live library availability or e-book lending (link-out today).
+
 ## 1.24.0 — 2026-12-11
 
 Course & Career Discovery complete (pillar 8 shipped; now

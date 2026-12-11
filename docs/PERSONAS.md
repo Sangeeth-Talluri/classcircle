@@ -54,6 +54,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 | Semester plan | — | ✓ | ✓ | — |
 | Courses / lecturers | — | ✓ | ✓ | — |
 | Past questions | ✓ | ✓ | ✓ | ✓ |
+| Books & resources (ISBN search, reading lists, open resources, shelf, shared notes, reviews) | ✓ | ✓ | ✓ | ✓ |
 | Exams | SAT/ACT/AP windows | midterm/final windows | midterm/final | midterm/final |
 | Majors / professions / discovery (quiz, mapping, roadmaps, certifications, courses preview) | ✓ | ✓ | ✓ | ✓ |
 | Study Buddy | quizzes/flashcards/practice, weak topics | same, course-framed | same | same |

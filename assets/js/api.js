@@ -721,6 +721,250 @@
         .eq("id", id));
     },
 
+
+    /* ---- v1.25 books & resources (migration 25): metadata cache,
+       reading lists + marks, personal shelf, shared notes with
+       helpful/save signals, shelf-checked reviews, reports.
+       report_count / attestation columns are never requested
+       (no client grant). No anon access anywhere. ---- */
+    bookCacheByIsbn: function (isbn13) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("book_cache")
+        .select("isbn13,title,authors,publisher,publish_year,pages,subjects,cover_url,source,source_url,fetched_at")
+        .eq("isbn13", isbn13).maybeSingle());
+    },
+    searchBookCache: function (query) {
+      if (!client) return Promise.resolve(off());
+      var safe = String(query || "").replace(/[%_,()]/g, " ").trim();
+      if (!safe) return Promise.resolve({ data: [], error: null });
+      return wrap(client.from("book_cache")
+        .select("isbn13,title,authors,publisher,publish_year,pages,subjects,cover_url,source,source_url,fetched_at")
+        .ilike("title", "%" + safe + "%")
+        .order("fetched_at", { ascending: false }).limit(20));
+    },
+    saveBookCache: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("book_cache")
+        .upsert(row, { onConflict: "isbn13" })
+        .select("isbn13,title,authors,publisher,publish_year,pages,subjects,cover_url,source,source_url,fetched_at")
+        .single());
+    },
+    listReadingLists: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("reading_lists")
+        .select("id,owner_id,display_name,title,subject,course_code,college,description,visibility,is_sample,item_count,created_at,updated_at")
+        .order("created_at", { ascending: false });
+      if (opts.subject) q = q.ilike("subject", String(opts.subject).replace(/[%_]/g, " ").trim());
+      if (opts.query) {
+        var safe = String(opts.query).replace(/[%_,()]/g, " ").trim();
+        if (safe) q = q.or("title.ilike.%" + safe + "%,subject.ilike.%" +
+          safe + "%,course_code.ilike.%" + safe + "%,college.ilike.%" +
+          safe + "%");
+      }
+      var lim = Math.min(opts.limit || 60, 100);
+      return wrap(q.range(0, lim - 1));
+    },
+    saveReadingList: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.owner_id; delete patch.is_sample;
+        delete patch.item_count; delete patch.created_at;
+        return wrap(client.from("reading_lists").update(patch)
+          .eq("id", row.id)
+          .select("id,owner_id,display_name,title,subject,course_code,college,description,visibility,is_sample,item_count,created_at,updated_at")
+          .single());
+      }
+      return wrap(client.from("reading_lists").insert(row)
+        .select("id,owner_id,display_name,title,subject,course_code,college,description,visibility,is_sample,item_count,created_at,updated_at")
+        .single());
+    },
+    deleteReadingList: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("reading_lists").delete().eq("id", id));
+    },
+    readingListItems: function (listId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("reading_list_items")
+        .select("id,list_id,added_by,title,author,isbn13,edition,requirement,note,sort_order,is_sample,created_at")
+        .eq("list_id", listId)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }).limit(100));
+    },
+    saveReadingListItem: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.list_id; delete patch.added_by;
+        delete patch.is_sample; delete patch.created_at;
+        return wrap(client.from("reading_list_items").update(patch)
+          .eq("id", row.id)
+          .select("id,list_id,added_by,title,author,isbn13,edition,requirement,note,sort_order,is_sample,created_at")
+          .single());
+      }
+      return wrap(client.from("reading_list_items").insert(row)
+        .select("id,list_id,added_by,title,author,isbn13,edition,requirement,note,sort_order,is_sample,created_at")
+        .single());
+    },
+    deleteReadingListItem: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("reading_list_items").delete()
+        .eq("id", id));
+    },
+    myReadingListMarks: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("reading_list_marks").select("*")
+        .eq("profile_id", uid)
+        .order("updated_at", { ascending: false }).limit(200));
+    },
+    saveReadingListMark: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("reading_list_marks")
+        .upsert(row, { onConflict: "list_item_id,profile_id" })
+        .select().single());
+    },
+    deleteReadingListMark: function (itemId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("reading_list_marks").delete()
+        .eq("list_item_id", itemId).eq("profile_id", uid));
+    },
+    myShelf: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("personal_library").select("*")
+        .eq("profile_id", uid)
+        .order("updated_at", { ascending: false }).limit(200));
+    },
+    saveShelfItem: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.book_key; delete patch.created_at;
+        return wrap(client.from("personal_library").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("personal_library")
+        .upsert(row, { onConflict: "profile_id,book_key" })
+        .select().single());
+    },
+    deleteShelfItem: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("personal_library").delete()
+        .eq("id", id));
+    },
+    listSharedNotes: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("shared_notes")
+        .select("id,author_id,display_name,title,subject,course_code,college,summary,body,tags,published,is_sample,helpful_count,save_count,created_at,updated_at")
+        .order("helpful_count", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (opts.subject) q = q.ilike("subject", String(opts.subject).replace(/[%_]/g, " ").trim());
+      if (opts.query) {
+        var safe = String(opts.query).replace(/[%_,()]/g, " ").trim();
+        if (safe) q = q.or("title.ilike.%" + safe + "%,subject.ilike.%" +
+          safe + "%,course_code.ilike.%" + safe + "%");
+      }
+      var lim = Math.min(opts.limit || 60, 100);
+      return wrap(q.range(0, lim - 1));
+    },
+    saveSharedNote: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.author_id;
+        delete patch.is_sample; delete patch.helpful_count;
+        delete patch.save_count; delete patch.created_at;
+        delete patch.own_work_attested;
+        return wrap(client.from("shared_notes").update(patch)
+          .eq("id", row.id)
+          .select("id,author_id,display_name,title,subject,course_code,college,summary,body,tags,published,is_sample,helpful_count,save_count,created_at,updated_at")
+          .single());
+      }
+      return wrap(client.from("shared_notes").insert(row)
+        .select("id,author_id,display_name,title,subject,course_code,college,summary,body,tags,published,is_sample,helpful_count,save_count,created_at,updated_at")
+        .single());
+    },
+    deleteSharedNote: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("shared_notes").delete().eq("id", id));
+    },
+    mySharedNoteVotes: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("shared_note_votes").select("*")
+        .eq("voter_id", uid).limit(200));
+    },
+    voteSharedNote: function (noteId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("shared_note_votes")
+        .insert({ note_id: noteId, voter_id: uid }).select().single());
+    },
+    unvoteSharedNote: function (noteId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("shared_note_votes").delete()
+        .eq("note_id", noteId).eq("voter_id", uid));
+    },
+    mySharedNoteSaves: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("shared_note_saves").select("*")
+        .eq("profile_id", uid).limit(200));
+    },
+    saveSharedNoteBookmark: function (noteId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("shared_note_saves")
+        .insert({ note_id: noteId, profile_id: uid })
+        .select().single());
+    },
+    unsaveSharedNoteBookmark: function (noteId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("shared_note_saves").delete()
+        .eq("note_id", noteId).eq("profile_id", uid));
+    },
+    listBookReviews: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("book_reviews")
+        .select("id,profile_id,display_name,book_key,isbn13,title,author,rating,headline,body,basis,is_sample,created_at,updated_at")
+        .order("created_at", { ascending: false });
+      if (opts.bookKey) q = q.eq("book_key", opts.bookKey);
+      if (opts.query) {
+        var safe = String(opts.query).replace(/[%_,()]/g, " ").trim();
+        if (safe) q = q.or("title.ilike.%" + safe + "%,author.ilike.%" +
+          safe + "%");
+      }
+      var lim = Math.min(opts.limit || 60, 100);
+      return wrap(q.range(0, lim - 1));
+    },
+    saveBookReview: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.book_key; delete patch.isbn13;
+        delete patch.title; delete patch.author;
+        delete patch.is_sample; delete patch.created_at;
+        return wrap(client.from("book_reviews").update(patch)
+          .eq("id", row.id)
+          .select("id,profile_id,display_name,book_key,isbn13,title,author,rating,headline,body,basis,is_sample,created_at,updated_at")
+          .single());
+      }
+      return wrap(client.from("book_reviews").insert(row)
+        .select("id,profile_id,display_name,book_key,isbn13,title,author,rating,headline,body,basis,is_sample,created_at,updated_at")
+        .single());
+    },
+    deleteBookReview: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("book_reviews").delete().eq("id", id));
+    },
+    reportBooksTarget: function (targetType, targetId, uid, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("books_reports").insert({
+        target_type: targetType, target_id: targetId,
+        reporter_id: uid, reason: reason || "other"
+      }));
+    },
+
     /* ---- applications & exams ---- */
     myApplications: function (uid) {
       if (!client) return Promise.resolve(off());

@@ -99,3 +99,11 @@ tests/test_v114_personas.mjs with demo-shaped profiles.
 `tools/seed-discovery-demo.sql` gives Maya (HS) and Jordan
 (college) saved interest-quiz results and roadmap checklists at
 different stages, so `#/discover` can be seen working end to end.
+
+## Books demo rows (v1.25)
+
+`tools/seed-books-demo.sql` gives Maya (HS) and Jordan (college)
+shelves (wishlist/reading/done), reading lists, shared original
+notes with helpful/save signals and shelf-checked reviews, plus
+labeled sample rows and cached Open Library metadata, so
+`#/books` can be seen working end to end.

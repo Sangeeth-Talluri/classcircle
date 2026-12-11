@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-350%20passing-brightgreen.svg" alt="Tests: 350 passing">
+  <img src="https://img.shields.io/badge/tests-365%20passing-brightgreen.svg" alt="Tests: 365 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -172,6 +172,22 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   official provider links); course discovery upgrade —
   prerequisite chains, major/minor comparison, open online
   courses. Every persona; records owner-only.
+- **Books & Resources** (v1.25, `#/books`, docs/BOOKS.md) —
+  pillar 9 complete: textbook search by title/author/ISBN (Open
+  Library public API, no key, cached in the database with a
+  freshness date, graceful local fallback offline) linking to
+  library search, matching marketplace used copies/pass-it-on and
+  free open alternatives; required reading lists per
+  course/college with owned/needed marks (moderated when shared);
+  curated open educational resources library (26 OpenStax, MIT
+  OCW, Khan, LibreTexts and more, license-labeled, verify on the
+  provider page); personal shelf (want/wishlist, reading, done,
+  progress %, notes); shared original notes with attribution,
+  helpful/save quality signals, report/takedown and a database-
+  required own-work attestation; shelf-checked book reviews (the
+  database verifies the reviewer owns or has read the book —
+  self-attested, not a purchase receipt). ClassCircle never hosts
+  unauthorized textbook copies. Every persona.
 - **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
 - **Exam planner** — revision plan from days left and your confidence.
@@ -228,7 +244,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (321)
+node --test tests/*.mjs  # logic + backend + product + design (336)
 ```
 
 ## Data products
