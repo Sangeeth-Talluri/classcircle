@@ -2233,6 +2233,8 @@
   var FEATURE_MATRIX = [
     { group: "Belong", feature: "Circles, feed, help board, kudos, streaks",
       free: "Full access", pro: "Full access", gate: "none — belonging is never paywalled" },
+    { group: "Belong", feature: "Community (activity feed, events, mentorship, studying now, Q&A)",
+      free: "Full access — belonging is never paywalled", pro: "Full access", gate: "none" },
     { group: "Belong", feature: "Buddy matching",
       free: "Matching + requests", pro: "Same-course priority + unlimited AI match explanations",
       gate: "AI daily cap" },
@@ -2661,21 +2663,21 @@
      index.html. Guests keep full discovery (signup wall handles
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
-    guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "tutors",
+    guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "community", "tutors",
       "marketplace", "apply", "exams", "majors", "lecturers", "questions",
       "professions", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "circles", "help",
-      "buddies", "tutors", "marketplace", "questions", "exams", "majors",
+      "buddies", "community", "tutors", "marketplace", "questions", "exams", "majors",
       "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "tutors",
+    college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "community", "tutors",
       "marketplace", "semester", "questions", "courses", "lecturers",
       "exams", "majors", "professions", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
-      "tutors", "semester", "questions", "courses", "lecturers", "exams",
+      "community", "tutors", "semester", "questions", "courses", "lecturers", "exams",
       "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "tutors",
+    mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
       "marketplace", "professions", "questions", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
@@ -2806,9 +2808,9 @@
       shipped: "Habit tracker, in-app smart reminder center, daily/weekly planner, distraction journal, 7/14/30-day personal + circle challenges, accountability partners, focus analytics, gentle burnout signals, daily question + today's challenge (v1.20); daily goals + Pomodoro timer + streaks in My Day",
       missing: "Email/push reminder delivery (preferences saved, email-ready structure documented, not sending yet), calendar sync" },
     { n: 4, id: "community", title: "People & Community", icon: "users",
-      status: "shipped", routes: ["circles", "buddies", "rooms", "help"],
-      shipped: "Circles + feed, study buddies + healthy chat, study rooms, help board, kudos",
-      missing: "Campus events, subject communities at scale, group messaging" },
+      status: "shipped", routes: ["circles", "buddies", "rooms", "help", "community"],
+      shipped: "Circles + class activity feed, study buddies + healthy chat, study rooms, help board, kudos, campus events with RSVP, peer mentorship matching with goals/check-ins, studying-now presence, subject Q&A with accepted answers (v1.21)",
+      missing: "Subject communities at scale, group messaging" },
     { n: 5, id: "tutors-mentors", title: "Tutors & Mentors", icon: "graduation-cap",
       status: "partial", routes: ["tutors", "earn"],
       shipped: "Tutor directory, requests, completed-session ratings, earnings ledger, Ask a Senior surface (v1.16)",
@@ -2866,7 +2868,7 @@
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "courses",
             "tutors", "lecturers"],
-    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "invite", "class"],
+    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "majors",
               "professions", "careers", "marketplace", "seller", "earn"],
     profile: ["profile", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
@@ -2909,6 +2911,8 @@
       body: "Same-course partners, accountability, healthy chat after both accept." },
     { door: "circle", route: "help", icon: "heart", title: "Help board",
       body: "Ask for help, offer help. Small kindness, compounding." },
+    { door: "circle", route: "community", icon: "calendar", title: "Community",
+      body: "Class activity feed, campus events, peer mentors, studying now and subject Q&A." },
     { door: "circle", route: "tutors", icon: "lightbulb", title: "Ask a Senior",
       body: "Mentors and seniors who already walked your path — ask before you guess." },
     { door: "explore", route: "colleges", icon: "school", title: "Colleges",
@@ -2948,6 +2952,10 @@
              "mock exam", "revision plan", "summarize my lecture",
              "document tutor"]))
       return { route: "study", params: {}, kind: "study" };
+    if (has(["campus event", "events board", "rsvp", "activity feed",
+             "studying now", "peer mentor", "mentorship", "q&a",
+             "ask a question"]))
+      return { route: "community", params: {}, kind: "community" };
     if (has(["tutor", "mentor", "senior", "teach me", "help with"]))
       return { route: "tutors", params: { q: q }, kind: "people" };
     if (has(["buddy", "study partner", "study group", "classmate", "friend"]))
@@ -4884,6 +4892,440 @@
   }
 
 
+  /* ---------- People & Community extras (v1.21) ----------
+     Class activity feed, campus events, peer mentorship,
+     studying-now presence and subject Q&A. Pure helpers mirror
+     migration 21 so UI and DB agree: minors gates, blocks,
+     report auto-hide, capacity, coarse presence. Belonging and
+     safety are never paywalled. */
+
+  var EVENT_TYPES = [
+    { id: "study_session", label: "Study session", icon: "book-open" },
+    { id: "workshop", label: "Workshop", icon: "lightbulb" },
+    { id: "club", label: "Club", icon: "users" },
+    { id: "career", label: "Career", icon: "briefcase" },
+    { id: "social", label: "Social", icon: "heart" }
+  ];
+  var EVENT_VISIBILITIES = ["college", "circle", "community"];
+  var FEED_FILTERS = [
+    { id: "all", label: "All" },
+    { id: "posts", label: "Posts & wins" },
+    { id: "questions", label: "Questions" },
+    { id: "resources", label: "Resources" },
+    { id: "help", label: "Help board" },
+    { id: "events", label: "Events" },
+    { id: "listings", label: "New listings" }
+  ];
+  var PRESENCE_MODES = [
+    { id: "quiet_focus", label: "Quiet focus" },
+    { id: "quiet_then_discuss", label: "Quiet, then discuss" },
+    { id: "problem_solving", label: "Problem-solving together" },
+    { id: "teach_back", label: "Teach-back" }
+  ];
+  var MENTOR_TOPICS = ["First semester", "Choosing courses",
+    "Study skills", "Majors & careers", "Internships",
+    "Transferring", "Grad school", "Belonging & clubs"];
+  var FEED_PAGE_SIZE = 20;
+
+  function communityTextOk(text) {
+    return !containsContactInfo(text) &&
+      !moderateMessage(text || "").flagged;
+  }
+
+  /* Unified class activity feed: a read model over rows the
+     caller already fetched under RLS (member circle posts, open
+     help, relevant listings, visible events, recent Q&A).
+     Blocked authors never appear; auto-hidden (3+ reports) rows
+     never appear; relevance = my circles, my college, my
+     subjects. Bounded pagination: page is 0-based, size capped. */
+  function buildActivityFeed(data, me, options) {
+    data = data || {}; me = me || {}; options = options || {};
+    var blocked = {};
+    (options.blockedIds || []).forEach(function (id) {
+      blocked[id] = true; });
+    var myCircles = {};
+    (options.myCircleIds || []).forEach(function (id) {
+      myCircles[id] = true; });
+    var mySubjects = (me.subjects || []).map(norm);
+    var myCollege = norm(me.school || me.college);
+    var items = [];
+    function push(item) {
+      if (item.authorId && blocked[item.authorId]) return;
+      if ((item.reportCount || 0) >= 3) return;
+      items.push(item);
+    }
+    (data.posts || []).forEach(function (p) {
+      if (!p.is_sample && !myCircles[p.circle_id] &&
+          p.author_id !== me.id) return;
+      push({ id: "post-" + p.id, source: "post", kind: p.kind || "post",
+        filter: p.kind === "question" ? "questions"
+          : p.kind === "resource" ? "resources" : "posts",
+        title: p.title || "", body: p.body || "",
+        authorId: p.author_id, authorName: p.display_name || "",
+        isSample: !!p.is_sample, circleId: p.circle_id,
+        reportCount: p.report_count || 0,
+        at: p.created_at, route: "circle?id=" + p.circle_id });
+    });
+    (data.help || []).forEach(function (h) {
+      if (h.status && h.status !== "open") return;
+      var relevant = h.is_sample || h.profile_id === me.id ||
+        (myCollege && norm(h.college) === myCollege) ||
+        mySubjects.indexOf(norm(h.subject)) !== -1;
+      if (!relevant) return;
+      push({ id: "help-" + h.id, source: "help", kind: h.kind,
+        filter: "help", title: h.title || "", body: h.body || "",
+        subject: h.subject || "", authorId: h.profile_id,
+        authorName: h.display_name || "", isSample: !!h.is_sample,
+        reportCount: h.report_count || 0,
+        at: h.created_at, route: "help" });
+    });
+    (data.listings || []).forEach(function (l) {
+      if (l.active === false) return;
+      var relevant = l.is_sample || l.seller_id === me.id ||
+        (myCollege && norm(l.college) === myCollege) ||
+        mySubjects.indexOf(norm(l.subject)) !== -1;
+      if (!relevant) return;
+      push({ id: "listing-" + l.id, source: "listing",
+        kind: l.listing_type || "listing", filter: "listings",
+        title: l.title || "", body: l.description || "",
+        subject: l.subject || "", authorId: l.seller_id,
+        authorName: l.display_name || "", isSample: !!l.is_sample,
+        priceCents: l.price_cents,
+        reportCount: l.report_count || 0,
+        at: l.created_at, route: "marketplace" });
+    });
+    (data.events || []).forEach(function (e) {
+      if (e.status && e.status !== "published") return;
+      push({ id: "event-" + e.id, source: "event",
+        kind: e.event_type || "study_session", filter: "events",
+        title: e.title || "", body: e.description || "",
+        subject: e.subject || "", authorId: e.creator_id,
+        authorName: e.display_name || "", isSample: !!e.is_sample,
+        startsAt: e.starts_at, reportCount: e.report_count || 0,
+        at: e.created_at, route: "community?tab=events" });
+    });
+    (data.questions || []).forEach(function (q) {
+      var relevant = q.is_sample || q.author_id === me.id ||
+        (myCollege && norm(q.college) === myCollege) ||
+        mySubjects.indexOf(norm(q.subject)) !== -1;
+      if (!relevant) return;
+      push({ id: "qa-" + q.id, source: "qa", kind: q.status || "open",
+        filter: "questions", title: q.title || "",
+        body: q.body || "", subject: q.subject || "",
+        authorId: q.author_id, authorName: q.display_name || "",
+        isSample: !!q.is_sample, reportCount: q.report_count || 0,
+        at: q.created_at, route: "community?tab=qa" });
+    });
+    var filter = norm(options.filter || "all");
+    if (filter && filter !== "all")
+      items = items.filter(function (i) { return i.filter === filter; });
+    items.sort(function (a, b) {
+      return String(b.at || "").localeCompare(String(a.at || ""));
+    });
+    var size = Math.max(1, Math.min(FEED_PAGE_SIZE,
+      Number(options.pageSize) || FEED_PAGE_SIZE));
+    var page = Math.max(0, Number(options.page) || 0);
+    var total = items.length;
+    return { items: items.slice(page * size, page * size + size),
+      total: total, page: page, pageSize: size,
+      hasMore: (page + 1) * size < total };
+  }
+
+  function validateEvent(input, me, now) {
+    input = input || {}; var errors = {};
+    var title = String(input.title || "").trim();
+    if (title.length < 3) errors.title = "Give the event a title.";
+    else if (title.length > 160) errors.title = "Title is too long (160 max).";
+    if (EVENT_TYPES.every(function (t) {
+          return t.id !== norm(input.event_type); }))
+      errors.event_type = "Choose study session, workshop, club, career or social.";
+    if (EVENT_VISIBILITIES.indexOf(norm(input.visibility)) === -1)
+      errors.visibility = "Choose who can see it: your college, a circle, or the community.";
+    if (norm(input.visibility) === "college" &&
+        !String(input.college || "").trim())
+      errors.college = "Name the college for a college event.";
+    if (norm(input.visibility) === "circle" && !input.circle_id)
+      errors.circle_id = "Pick the circle for a circle event.";
+    var starts = Date.parse(input.starts_at || "");
+    if (!starts) errors.starts_at = "Pick a date and time.";
+    else if (starts < (now ? Date.parse(now) : Date.now()) - 3600000)
+      errors.starts_at = "Events start in the future.";
+    if (input.ends_at && Date.parse(input.ends_at) <= starts)
+      errors.ends_at = "End time must be after the start.";
+    var cap = Number(input.capacity);
+    if (!(cap >= 2 && cap <= 500))
+      errors.capacity = "Capacity is 2 to 500 people.";
+    if (norm(input.location_kind) === "online") {
+      if (!/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(
+            String(input.online_url || "")))
+        errors.online_url = "Online events need an https meeting link.";
+    } else if (!String(input.location_label || "").trim()) {
+      errors.location_label =
+        "Name a public place, like \"Library, main floor\".";
+    }
+    /* Minors: guardian consent to create, coarse public location
+       only — no room numbers or street addresses, ever. */
+    if (me && me.is_minor && !me.guardian_consent)
+      errors.guardian =
+        "Guardian consent on record is needed before creating an event.";
+    if (me && me.is_minor &&
+        (/(room|rm\.?|apt|suite|ste\.?)\s*[0-9]/i.test(
+           String(input.location_label || "")) ||
+         /[0-9]{2,}\s+[A-Za-z]+\s+(st|street|ave|avenue|rd|road|blvd|dr|drive)\b/i
+           .test(String(input.location_label || ""))))
+      errors.location_label =
+        "Keep it coarse and public, like \"School library\" — no room numbers or addresses.";
+    if (!communityTextOk(title) ||
+        !communityTextOk(input.description) ||
+        !communityTextOk(input.location_label))
+      errors.description =
+        "Remove contact details — events stay inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  function eventState(event, rsvps, me, now) {
+    event = event || {};
+    var mine = (rsvps || []).filter(function (r) {
+      return r.event_id === event.id && me && r.profile_id === me.id;
+    })[0];
+    var going = event.rsvp_count != null ? event.rsvp_count
+      : (rsvps || []).filter(function (r) {
+          return r.event_id === event.id && r.status === "going";
+        }).length;
+    var starts = Date.parse(event.starts_at || "");
+    var nowMs = now ? Date.parse(now) : Date.now();
+    return { going: going, capacity: event.capacity || 0,
+      spotsLeft: Math.max(0, (event.capacity || 0) - going),
+      full: going >= (event.capacity || 0),
+      past: !!starts && starts < nowMs,
+      cancelled: event.status === "cancelled",
+      myStatus: mine ? mine.status : null,
+      isCreator: !!(me && event.creator_id === me.id) };
+  }
+
+  function filterEvents(events, options, now) {
+    options = options || {};
+    var q = norm(options.query);
+    var nowMs = now ? Date.parse(now) : Date.now();
+    return (events || []).filter(function (e) {
+      if (e.status === "cancelled" && !options.includeCancelled)
+        return false;
+      if (!options.includePast &&
+          Date.parse(e.starts_at || "") < nowMs - 3600000)
+        return false;
+      if (options.type && norm(e.event_type) !== norm(options.type))
+        return false;
+      if (options.college &&
+          norm(e.college) !== norm(options.college)) return false;
+      if (options.circleId && e.circle_id !== options.circleId)
+        return false;
+      if (q && norm([e.title, e.description, e.subject, e.college,
+          e.location_label].join(" ")).indexOf(q) === -1) return false;
+      return true;
+    }).sort(function (a, b) {
+      return String(a.starts_at).localeCompare(String(b.starts_at));
+    });
+  }
+
+  function validateMentorOffer(input, me) {
+    input = input || {}; var errors = {};
+    if (!String(input.college || "").trim())
+      errors.college = "Name your college — juniors match by college first.";
+    if (String(input.headline || "").length > 160)
+      errors.headline = "Headline is too long (160 max).";
+    var cap = Number(input.capacity == null ? 3 : input.capacity);
+    if (!(cap >= 1 && cap <= 10))
+      errors.capacity = "Mentor 1 to 10 students at a time.";
+    if (me && me.is_minor)
+      errors.mentor = "Peer mentors are adult students.";
+    else if (me && !me.verified_student)
+      errors.mentor =
+        "Mentors must be verified students — verification keeps juniors safe.";
+    if (!communityTextOk(input.headline))
+      errors.headline = "Remove contact details — mentoring stays inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Structured matching: same college first, then same major,
+     shared subjects and goal topics. Reasons are shown, never a
+     hidden score for a person. */
+  function mentorMatch(me, offer, goalTopics) {
+    me = me || {}; offer = offer || {};
+    var reasons = [], score = 0;
+    if (norm(me.school || me.college) &&
+        norm(me.school || me.college) === norm(offer.college)) {
+      score += 40; reasons.push("Same college");
+    }
+    if (norm(me.major) && norm(me.major) === norm(offer.major)) {
+      score += 25; reasons.push("Same major");
+    }
+    var mine = (me.subjects || []).map(norm);
+    var shared = (offer.subjects || []).filter(function (s) {
+      return mine.indexOf(norm(s)) !== -1; });
+    if (shared.length) {
+      score += Math.min(20, shared.length * 10);
+      reasons.push("Shares " + shared.join(", "));
+    }
+    var goals = (goalTopics || []).map(norm);
+    var topicHits = (offer.topics || []).filter(function (t) {
+      return goals.indexOf(norm(t)) !== -1; });
+    if (topicHits.length) {
+      score += Math.min(15, topicHits.length * 8);
+      reasons.push("Helps with " + topicHits.join(", "));
+    }
+    return { score: score, reasons: reasons };
+  }
+
+  function rankMentors(me, offers, options) {
+    options = options || {};
+    var blocked = {};
+    (options.blockedIds || []).forEach(function (id) {
+      blocked[id] = true; });
+    return (offers || []).filter(function (o) {
+      return o.active !== false && o.profile_id !== (me && me.id) &&
+        !blocked[o.profile_id];
+    }).map(function (o) {
+      var m = mentorMatch(me, o, options.goalTopics);
+      return { offer: o, score: m.score, reasons: m.reasons };
+    }).sort(function (a, b) { return b.score - a.score; });
+  }
+
+  function validateMentorshipRequest(input, me, mentorOffer) {
+    input = input || {}; var errors = {};
+    var goal = String(input.goal || "").trim();
+    if (goal.length < 3)
+      errors.goal = "Say what you want help with — one honest sentence.";
+    else if (goal.length > 500) errors.goal = "Goal is too long (500 max).";
+    if (!mentorOffer || mentorOffer.active === false)
+      errors.mentor = "That mentor is not taking students right now.";
+    if (me && me.is_minor && !me.guardian_consent)
+      errors.guardian =
+        "Guardian consent on record is needed before requesting a mentor.";
+    if (!communityTextOk(goal))
+      errors.goal = "Remove contact details — mentoring stays inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  function validatePresence(input, me, now) {
+    input = input || {}; var errors = {};
+    if (!String(input.subject || "").trim())
+      errors.subject = "What are you studying?";
+    if (PRESENCE_MODES.every(function (m) {
+          return m.id !== norm(input.mode); }))
+      errors.mode = "Choose how you like to study.";
+    var until = Date.parse(input.visible_until || "");
+    var nowMs = now ? Date.parse(now) : Date.now();
+    if (input.opt_in && (!until || until <= nowMs))
+      errors.visible_until = "Pick how long you are studying.";
+    else if (until && until > nowMs + 4 * 3600000 + 60000)
+      errors.visible_until =
+        "Presence is time-boxed to 4 hours — renew if you keep going.";
+    if (me && me.is_minor && !me.guardian_consent)
+      errors.guardian =
+        "Guardian consent on record is needed before sharing studying-now presence.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Coarse label only: subject + mode + a rough time bucket.
+     Never an exact start, never a location. A minor's presence
+     is labelled as verified-only so the UI can say so honestly. */
+  function presenceStudyLabel(row, now) {
+    if (!row || !row.opt_in) return null;
+    var until = Date.parse(row.visible_until || "");
+    var nowMs = now ? Date.parse(now) : Date.now();
+    if (!until || until <= nowMs) return null;
+    var mins = Math.round((until - nowMs) / 60000);
+    var bucket = mins <= 30 ? "for a little while"
+      : mins <= 90 ? "for about an hour" : "for a few hours";
+    var mode = PRESENCE_MODES.filter(function (m) {
+      return m.id === row.mode; })[0];
+    return { subject: row.subject,
+      courseCode: row.course_code || "",
+      modeLabel: mode ? mode.label : "Studying",
+      bucket: bucket,
+      text: "Studying " + row.subject +
+        (row.course_code ? " (" + row.course_code + ")" : "") +
+        " now, " + bucket };
+  }
+
+  function filterPresence(rows, options, now) {
+    options = options || {};
+    var blocked = {};
+    (options.blockedIds || []).forEach(function (id) {
+      blocked[id] = true; });
+    var q = norm(options.query);
+    return (rows || []).filter(function (r) {
+      if (blocked[r.profile_id]) return false;
+      if (options.excludeId && r.profile_id === options.excludeId)
+        return false;
+      if (!presenceStudyLabel(r, now)) return false;
+      if (q && norm(r.subject + " " + (r.course_code || ""))
+          .indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+
+  function validateQaQuestion(input, me) {
+    input = input || {}; var errors = {};
+    if (!String(input.subject || "").trim())
+      errors.subject = "Pick a subject.";
+    var title = String(input.title || "").trim();
+    if (title.length < 5)
+      errors.title = "Ask a clear question (at least 5 characters).";
+    else if (title.length > 200) errors.title = "Title is too long (200 max).";
+    if (String(input.body || "").length > 3000)
+      errors.body = "Details are too long (3000 max).";
+    if (me && me.is_minor && !me.guardian_consent)
+      errors.guardian =
+        "Guardian consent on record is needed before posting a question.";
+    if (!communityTextOk(title) || !communityTextOk(input.body))
+      errors.body = "Remove contact details — Q&A stays inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  function validateQaAnswer(input, me) {
+    input = input || {}; var errors = {};
+    var body = String(input.body || "").trim();
+    if (!body) errors.body = "Write your answer first.";
+    else if (body.length > 3000) errors.body = "Answer is too long (3000 max).";
+    if (me && me.is_minor && !me.guardian_consent)
+      errors.guardian =
+        "Guardian consent on record is needed before answering.";
+    if (!communityTextOk(body))
+      errors.body = "Remove contact details — Q&A stays inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Accepted answer first, then helpful votes, then oldest.
+     Helpful votes rate the answer, never the person. */
+  function sortQaAnswers(answers, acceptedAnswerId) {
+    return (answers || []).slice().sort(function (a, b) {
+      var aa = a.id === acceptedAnswerId ? 0 : 1;
+      var bb = b.id === acceptedAnswerId ? 0 : 1;
+      if (aa !== bb) return aa - bb;
+      var byHelpful = (b.helpful_count || 0) - (a.helpful_count || 0);
+      if (byHelpful) return byHelpful;
+      return String(a.created_at).localeCompare(String(b.created_at));
+    });
+  }
+
+  function searchQa(questions, options) {
+    options = options || {};
+    var q = norm(options.query);
+    return (questions || []).filter(function (x) {
+      if ((x.report_count || 0) >= 3) return false;
+      if (options.subject &&
+          norm(x.subject) !== norm(options.subject)) return false;
+      if (options.status && norm(x.status) !== norm(options.status))
+        return false;
+      if (q && norm([x.title, x.body, x.subject, x.course_code]
+          .join(" ")).indexOf(q) === -1) return false;
+      return true;
+    }).sort(function (a, b) {
+      return String(b.created_at).localeCompare(String(a.created_at));
+    });
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -5118,7 +5560,22 @@
     todaysChallenge: todaysChallenge,
     focusAnalytics: focusAnalytics,
     weeklyProgress: weeklyProgress,
-    burnoutSignals: burnoutSignals
+    burnoutSignals: burnoutSignals,
+    EVENT_TYPES: EVENT_TYPES, EVENT_VISIBILITIES: EVENT_VISIBILITIES,
+    FEED_FILTERS: FEED_FILTERS, FEED_PAGE_SIZE: FEED_PAGE_SIZE,
+    PRESENCE_MODES: PRESENCE_MODES, MENTOR_TOPICS: MENTOR_TOPICS,
+    buildActivityFeed: buildActivityFeed,
+    validateEvent: validateEvent, eventState: eventState,
+    filterEvents: filterEvents,
+    validateMentorOffer: validateMentorOffer,
+    mentorMatch: mentorMatch, rankMentors: rankMentors,
+    validateMentorshipRequest: validateMentorshipRequest,
+    validatePresence: validatePresence,
+    presenceStudyLabel: presenceStudyLabel,
+    filterPresence: filterPresence,
+    validateQaQuestion: validateQaQuestion,
+    validateQaAnswer: validateQaAnswer,
+    sortQaAnswers: sortQaAnswers, searchQa: searchQa
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

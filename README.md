@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-296%20passing-brightgreen.svg" alt="Tests: 296 passing">
+  <img src="https://img.shields.io/badge/tests-306%20passing-brightgreen.svg" alt="Tests: 306 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -94,6 +94,24 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   signals with wellbeing support; daily question + today's
   challenge and weekly progress summary on My Day. Daily goals
   and Pomodoro sessions now sync to the account.
+- **People & Community** (v1.21, `#/community`,
+  docs/COMMUNITY.md) — pillar 4 extras: class activity feed
+  (circle posts/questions/resources/wins, help, relevant
+  listings, events and Q&A merged with filters and bounded
+  pagination; blocked authors never appear, reports auto-hide
+  at 3); campus events board (study session/workshop/club/
+  career/social by college or circle, RSVP with database
+  capacity, public-place or online locations only, minors need
+  guardian consent and coarse locations); peer mentorship
+  matching (verified senior mentors matched by college/major/
+  subjects/goals with reasons shown, request/accept flow,
+  shared goals and weekly check-ins inside the accepted pair);
+  find someone studying now (opt-in coarse presence by
+  subject/course, default off, max 4 hours, never a location,
+  minors visible only to verified students with guardian
+  consent; join a study room or propose a session); subject
+  Q&A (accepted-answer marking, helpful votes on answers never
+  people, search). Belonging is free, always.
 - **Growth engine** (v1.17, docs/STRATEGY.md) — Invite Your Class
   (one link per community, `#/class/<code>`), referral attribution
   with activation-based circle points (non-cash), Campus
@@ -165,7 +183,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (267)
+node --test tests/*.mjs  # logic + backend + product + design (277)
 ```
 
 ## Data products

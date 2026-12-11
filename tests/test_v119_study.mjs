@@ -1,4 +1,4 @@
-// v1.20.0 AI Study Buddy complete (pillar 2): quiz generator +
+// v1.21.0 AI Study Buddy complete (pillar 2): quiz generator +
 // manual builder, flashcards with SM-2-lite spaced review, timed
 // practice tests, document tutor, lecture summarizer, weak
 // topics, revision planner, explain-like-15. AI through /api/ai
@@ -21,12 +21,12 @@ const migration = read(
 const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college" };
 
-test("version 1.20.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.20.0">'));
+test("version 1.21.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.21.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.20.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.21.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.20.0"));
+  assert.ok(app.includes("v1.21.0"));
 });
 
 test("study route: every persona, Learn door, sidebar, gate copy", () => {

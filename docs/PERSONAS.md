@@ -47,6 +47,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 |---|---|---|---|---|
 | Colleges / Apply | ✓ | opt-in only | opt-in only | opt-in only |
 | Circles, help board, buddies | ✓ | ✓ | ✓ | ✓ |
+| Community (feed, events, mentors, studying now, Q&A) | ✓ | ✓ | ✓ | ✓ |
 | Tutors | ✓ | ✓ | ✓ | ✓ |
 | Marketplace | buy / wanted / pass-it-on | buy + sell | buy + sell | buy + sell |
 | Earn & listings | — | ✓ | ✓ front | ✓ front |

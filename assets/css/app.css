@@ -1870,3 +1870,17 @@ button.door { font: inherit; color: inherit; background: var(--surface); cursor:
 .focus-chart-value { fill: var(--ink-2); font-size: 13px; font-weight: 800; }
 .focus-partner { margin-bottom: 1rem; }
 .focus-partner h4 { margin: 1rem 0 .4rem; }
+
+/* People & Community extras (v1.21) */
+.community-tabs { flex-wrap: wrap; margin-bottom: 1rem; }
+.community-filters { flex-wrap: wrap; margin-top: .7rem; }
+.community-item { margin-bottom: 1rem; }
+.community-item h4 { margin: 1rem 0 .4rem; }
+.community-item form { margin-top: .7rem; }
+.community-item form .input { margin-bottom: .5rem; }
+.community-pager { align-items: center; gap: .7rem; margin: 1rem 0; }
+.community-answer { align-items: flex-start; gap: .7rem; }
+.community-answer--accepted {
+  border-left: 4px solid var(--success);
+  padding-left: .7rem;
+}

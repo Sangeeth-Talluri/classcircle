@@ -1398,6 +1398,312 @@
         .order("starts_at", { ascending: false }).limit(100));
     },
 
+    /* ---- v1.21 People & Community extras ----
+       Feed is a read model over existing RLS-scoped sources;
+       events/mentorship/presence/Q&A are migration-21 tables.
+       Every list is bounded (docs/SCALE.md rule 1); safety flags
+       and moderation counters are never requested or written. */
+    feedCirclePosts: function (circleIds) {
+      if (!client) return Promise.resolve(off());
+      var ids = (circleIds || []).slice(0, 100);
+      var q = client.from("circle_posts")
+        .select("id,circle_id,author_id,display_name,kind,title,body,is_sample,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (ids.length) q = q.in("circle_id", ids);
+      else q = q.eq("is_sample", true);
+      return wrap(q);
+    },
+    listEvents: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("community_events")
+        .select("id,creator_id,display_name,title,description,event_type,visibility,college,circle_id,subject,starts_at,ends_at,location_kind,location_label,online_url,capacity,status,is_sample,rsvp_count,created_at")
+        .order("starts_at", { ascending: true })
+        .limit(Math.min(opts.limit || 100, 100));
+      if (!opts.includePast)
+        q = q.gte("starts_at",
+          new Date(Date.now() - 3600000).toISOString());
+      if (opts.type) q = q.eq("event_type", opts.type);
+      if (opts.college) q = q.ilike("college",
+        String(opts.college).replace(/[%_]/g, " ").trim());
+      if (opts.circleId) q = q.eq("circle_id", opts.circleId);
+      return wrap(q);
+    },
+    createEvent: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("community_events").insert(row)
+        .select().single());
+    },
+    updateEvent: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.creator_id; delete patch.is_sample;
+      delete patch.report_count; delete patch.creator_minor;
+      delete patch.rsvp_count;
+      return wrap(client.from("community_events")
+        .update(patch).eq("id", id));
+    },
+    deleteEvent: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("community_events")
+        .delete().eq("id", id));
+    },
+    myEventRsvps: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("community_event_rsvps")
+        .select("event_id,profile_id,status,created_at")
+        .eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    eventRsvps: function (eventId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("community_event_rsvps")
+        .select("event_id,profile_id,status,created_at")
+        .eq("event_id", eventId).limit(500));
+    },
+    rsvpEvent: function (eventId, uid, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("community_event_rsvps").upsert({
+        event_id: eventId, profile_id: uid,
+        status: status || "going",
+        updated_at: new Date().toISOString()
+      }, { onConflict: "event_id,profile_id" }).select().single());
+    },
+    reportEvent: function (eventId, reporterId, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("community_event_reports").insert({
+        event_id: eventId, reporter_id: reporterId,
+        reason: reason || "other"
+      }));
+    },
+    listMentorOffers: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("mentorship_offers")
+        .select("profile_id,display_name,college,major,subjects,topics,headline,capacity,active,is_sample,created_at")
+        .eq("active", true)
+        .order("created_at", { ascending: false }).limit(100);
+      if (opts.college) q = q.ilike("college",
+        String(opts.college).replace(/[%_]/g, " ").trim());
+      return wrap(q);
+    },
+    myMentorOffer: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_offers")
+        .select("profile_id,display_name,college,major,subjects,topics,headline,capacity,active,is_sample,created_at")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveMentorOffer: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      delete row.is_sample;
+      return wrap(client.from("mentorship_offers").upsert(row,
+        { onConflict: "profile_id" }).select().single());
+    },
+    deleteMentorOffer: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_offers")
+        .delete().eq("profile_id", uid));
+    },
+    myMentorshipRequests: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_requests").select("*")
+        .or("mentor_id.eq." + uid + ",mentee_id.eq." + uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    requestMentorship: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_requests").insert(row)
+        .select().single());
+    },
+    respondMentorship: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_requests")
+        .update({ status: status,
+                  updated_at: new Date().toISOString() })
+        .eq("id", id));
+    },
+    withdrawMentorship: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_requests")
+        .delete().eq("id", id));
+    },
+    mentorshipGoals: function (requestIds) {
+      if (!client) return Promise.resolve(off());
+      var ids = (requestIds || []).slice(0, 50);
+      if (!ids.length) return Promise.resolve({ data: [], error: null });
+      return wrap(client.from("mentorship_goals").select("*")
+        .in("request_id", ids)
+        .order("created_at", { ascending: true }).limit(200));
+    },
+    saveMentorshipGoal: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id)
+        return wrap(client.from("mentorship_goals")
+          .update({ title: row.title, status: row.status,
+                    updated_at: new Date().toISOString() })
+          .eq("id", row.id));
+      return wrap(client.from("mentorship_goals").insert(row)
+        .select().single());
+    },
+    deleteMentorshipGoal: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_goals")
+        .delete().eq("id", id));
+    },
+    mentorshipCheckins: function (requestIds) {
+      if (!client) return Promise.resolve(off());
+      var ids = (requestIds || []).slice(0, 50);
+      if (!ids.length) return Promise.resolve({ data: [], error: null });
+      return wrap(client.from("mentorship_checkins").select("*")
+        .in("request_id", ids)
+        .order("created_at", { ascending: false }).limit(200));
+    },
+    addMentorshipCheckin: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_checkins").insert(row)
+        .select().single());
+    },
+    deleteMentorshipCheckin: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mentorship_checkins")
+        .delete().eq("id", id));
+    },
+    listStudyPresence: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_presence")
+        .select("profile_id,display_name,subject,course_code,mode,circle_id,opt_in,visible_until,updated_at")
+        .eq("opt_in", true)
+        .gt("visible_until", new Date().toISOString())
+        .order("visible_until", { ascending: true }).limit(100));
+    },
+    myStudyPresence: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_presence")
+        .select("profile_id,display_name,subject,course_code,mode,circle_id,opt_in,visible_until,updated_at")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveStudyPresence: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      delete row.owner_minor; delete row.owner_consent;
+      return wrap(client.from("study_presence").upsert(row,
+        { onConflict: "profile_id" }).select().single());
+    },
+    clearStudyPresence: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_presence")
+        .update({ opt_in: false,
+                  visible_until: new Date().toISOString(),
+                  updated_at: new Date().toISOString() })
+        .eq("profile_id", uid));
+    },
+    myStudyProposals: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_proposals").select("*")
+        .or("from_id.eq." + uid + ",to_id.eq." + uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    proposeStudy: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_proposals").insert(row)
+        .select().single());
+    },
+    respondStudyProposal: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_proposals")
+        .update({ status: status,
+                  updated_at: new Date().toISOString() })
+        .eq("id", id));
+    },
+    listQaQuestions: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("qa_questions")
+        .select("id,author_id,display_name,subject,course_code,college,title,body,status,accepted_answer_id,is_sample,answer_count,created_at")
+        .order("created_at", { ascending: false })
+        .limit(Math.min(opts.limit || 100, 100));
+      if (opts.subject) q = q.eq("subject", opts.subject);
+      if (opts.status) q = q.eq("status", opts.status);
+      if (opts.query) {
+        var safe = String(opts.query).replace(/[%_,()]/g, " ").trim();
+        if (safe) q = q.or("title.ilike.%" + safe +
+          "%,body.ilike.%" + safe + "%,subject.ilike.%" + safe +
+          "%,course_code.ilike.%" + safe + "%");
+      }
+      return wrap(q);
+    },
+    createQaQuestion: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("qa_questions").insert(row)
+        .select().single());
+    },
+    updateQaQuestion: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.author_id; delete patch.is_sample;
+      delete patch.report_count; delete patch.answer_count;
+      return wrap(client.from("qa_questions")
+        .update(patch).eq("id", id));
+    },
+    deleteQaQuestion: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("qa_questions")
+        .delete().eq("id", id));
+    },
+    qaAnswers: function (questionIds) {
+      if (!client) return Promise.resolve(off());
+      var ids = (questionIds || []).slice(0, 100);
+      if (!ids.length) return Promise.resolve({ data: [], error: null });
+      return wrap(client.from("qa_answers")
+        .select("id,question_id,author_id,display_name,body,is_sample,helpful_count,created_at")
+        .in("question_id", ids)
+        .order("created_at", { ascending: true }).limit(500));
+    },
+    createQaAnswer: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("qa_answers").insert(row)
+        .select().single());
+    },
+    deleteQaAnswer: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("qa_answers").delete().eq("id", id));
+    },
+    myQaVotes: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("qa_votes")
+        .select("answer_id,created_at").eq("voter_id", uid)
+        .limit(500));
+    },
+    voteQaAnswer: function (answerId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("qa_votes")
+        .insert({ answer_id: answerId, voter_id: uid }));
+    },
+    unvoteQaAnswer: function (answerId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("qa_votes").delete()
+        .eq("answer_id", answerId).eq("voter_id", uid));
+    },
+    reportHelp: function (helpId, reporterId, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("help_reports").insert({
+        help_id: helpId, reporter_id: reporterId,
+        reason: reason || "other"
+      }));
+    },
+    reportQa: function (targetType, targetId, reporterId, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("qa_reports").insert({
+        target_type: targetType, target_id: targetId,
+        reporter_id: reporterId, reason: reason || "other"
+      }));
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

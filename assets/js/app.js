@@ -1,4 +1,4 @@
-/* ClassCircle v1.20.0 — real product app.
+/* ClassCircle v1.21.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -10114,6 +10114,1162 @@
   }
 
 
+  /* ---------- People & Community extras (v1.21, pillar 4) ----------
+     Class activity feed, campus events board, peer mentorship,
+     studying-now presence, subject Q&A. Real rows (migration 21)
+     plus a feed read model over circles/help/listings/events/Q&A.
+     Safety is in the database: minors gates, blocks, report
+     auto-hide, verified mentors, coarse opt-in presence.
+     Belonging is free, always — nothing here is paywalled. */
+  var COMMUNITY_TABS = [
+    { id: "feed", icon: "layers", label: "Activity feed" },
+    { id: "events", icon: "calendar", label: "Campus events" },
+    { id: "mentors", icon: "graduation-cap", label: "Peer mentors" },
+    { id: "now", icon: "clock", label: "Studying now" },
+    { id: "qa", icon: "help-circle", label: "Subject Q&A" }
+  ];
+
+  function vCommunity(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("People & Community", "Your people are here",
+          "Finish your profile first so your circles, events and " +
+          "mentors can find you.") +
+        '<a class="btn btn--primary" href="#/onboarding">Finish profile</a></div>';
+      return;
+    }
+    var me = state.profile, uid = me.id;
+    var tab = COMMUNITY_TABS.some(function (t) {
+      return t.id === params.tab; }) ? params.tab : "feed";
+    var feedFilter = "all", feedPage = 0;
+    var eventType = "", eventQuery = "";
+    var qaQuery = "", qaSubject = "";
+    var presenceQuery = "", goalTopic = "";
+    var D = null;
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myMemberships(uid), API.listCircles({ limit: 100 }),
+      API.myBlocks(uid), API.listProfiles({ limit: 100 }),
+      API.listEvents({}), API.myEventRsvps(uid),
+      API.listMentorOffers({}), API.myMentorOffer(uid),
+      API.myMentorshipRequests(uid),
+      API.listStudyPresence(), API.myStudyPresence(uid),
+      API.myStudyProposals(uid),
+      API.listQaQuestions({}), API.myQaVotes(uid),
+      API.listHelpRequests({ limit: 100 }),
+      API.listMarketplace({ limit: 100 })
+    ]).then(function (res) {
+      var memberIds = (res[0].data || []).map(function (m) {
+        return m.circle_id; });
+      var mentorReqs = res[8].data || [];
+      var acceptedIds = mentorReqs.filter(function (r) {
+        return r.status === "accepted"; }).map(function (r) {
+        return r.id; });
+      var qa = res[12].data || [];
+      return Promise.all([
+        API.feedCirclePosts(memberIds),
+        API.qaAnswers(qa.map(function (q) { return q.id; })),
+        API.mentorshipGoals(acceptedIds),
+        API.mentorshipCheckins(acceptedIds)
+      ]).then(function (res2) {
+        D = {
+          memberIds: memberIds, circles: res[1].data || [],
+          blockedIds: (res[2].data || []).map(function (b) {
+            return b.blocked_id; }),
+          profiles: res[3].data || [],
+          events: res[4].data || [], rsvps: res[5].data || [],
+          offers: res[6].data || [], myOffer: res[7].data || null,
+          mentorReqs: mentorReqs,
+          presence: res[9].data || [],
+          myPresence: res[10].data || null,
+          proposals: res[11].data || [],
+          qa: qa,
+          myVotes: (res[13].data || []).map(function (v) {
+            return v.answer_id; }),
+          help: res[14].data || [], listings: res[15].data || [],
+          posts: res2[0].data || [], answers: res2[1].data || [],
+          goals: res2[2].data || [], checkins: res2[3].data || [],
+          failed: res.concat(res2).some(function (r) {
+            return r && r.error; })
+        };
+        render();
+      });
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("People & Community", "Could not load just now",
+          "Your community is safe — try again in a moment.") +
+        '<a class="btn btn--primary" href="#/community">Try again</a></div>';
+    });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function reload(nextTab) { vCommunity({ tab: nextTab || tab }); }
+    function profileName(id, fallback) {
+      var p = D.profiles.filter(function (x) {
+        return x.id === id; })[0];
+      return (p && p.display_name) || fallback || "A student";
+    }
+    function fmtWhen(iso) {
+      if (!iso) return "";
+      var d = new Date(iso);
+      return d.toLocaleDateString(undefined,
+        { weekday: "short", month: "short", day: "numeric" }) +
+        " · " + d.toLocaleTimeString(undefined,
+        { hour: "numeric", minute: "2-digit" });
+    }
+    function subjectOptions(selected, blankLabel) {
+      return '<option value="">' + esc(blankLabel) + "</option>" +
+        SUBJECTS.map(function (s) {
+          return '<option' + (s === selected ? " selected" : "") +
+            ">" + esc(s) + "</option>"; }).join("");
+    }
+    function sampleBadge(row) {
+      return row && row.is_sample
+        ? ' <span class="badge badge--sample">Sample</span>' : "";
+    }
+
+    /* ---------------- activity feed ---------------- */
+    function feedHtml() {
+      var feed = L.buildActivityFeed(
+        { posts: D.posts, help: D.help, listings: D.listings,
+          events: D.events, questions: D.qa },
+        me, { blockedIds: D.blockedIds, myCircleIds: D.memberIds,
+              filter: feedFilter, page: feedPage });
+      var kindLabel = { post: "Circle post", question: "Question",
+        win: "Win", resource: "Resource", ask: "Help wanted",
+        offer: "Help offered", study_session: "Event",
+        workshop: "Event", club: "Event", career: "Event",
+        social: "Event", open: "Q&A", answered: "Q&A",
+        solved: "Q&A solved" };
+      var cards = feed.items.map(function (i) {
+        var rawId = i.id.split("-").slice(1).join("-");
+        var canReport = !i.isSample && i.authorId && i.authorId !== uid &&
+          ["post", "listing", "event", "qa", "help"].indexOf(i.source) !== -1;
+        return '<article class="card community-item">' +
+          '<div class="row row--between"><span class="badge">' +
+          esc(kindLabel[i.kind] || i.source) + "</span>" +
+          '<span class="small muted">' + esc(fmtWhen(i.at)) +
+          "</span></div>" +
+          (i.title ? '<h3 class="card-title">' + esc(i.title) +
+            "</h3>" : "") +
+          (i.body ? "<p>" + esc(i.body.slice(0, 400)) + "</p>" : "") +
+          '<p class="small muted">' +
+          esc(profileName(i.authorId, i.authorName)) +
+          demoBadge(i.authorId) +
+          (i.isSample
+            ? ' <span class="badge badge--sample">Sample</span>' : "") +
+          (i.subject ? " · " + esc(i.subject) : "") +
+          (i.priceCents != null ? " · " +
+            (i.priceCents === 0 ? "Free"
+              : L.formatMoney(i.priceCents / 100)) : "") +
+          (i.startsAt ? " · starts " + esc(fmtWhen(i.startsAt)) : "") +
+          "</p>" +
+          '<div class="row"><a class="btn btn--soft btn--sm" href="#/' +
+          esc(i.route) + '">Open</a>' +
+          (canReport
+            ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-feed-report="' + esc(i.source) + ":" +
+              esc(rawId) + '">Report</button>' : "") +
+          (!i.isSample && i.authorId && i.authorId !== uid
+            ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-feed-block="' + esc(i.authorId) +
+              '">Block author</button>' : "") +
+          "</div></article>";
+      }).join("");
+      return '<section class="card"><h3 class="card-title">' +
+        icon("layers", 20) + " Class activity feed</h3>" +
+        '<p class="small muted">Posts, questions, resources and wins ' +
+        "from your circles, help requests, new listings, events and " +
+        "Q&amp;A relevant to your college and subjects. Blocked " +
+        "authors never appear; reported content auto-hides at 3 " +
+        "reports. Join more circles to widen your feed.</p>" +
+        '<div class="segmented community-filters" role="group" ' +
+        'aria-label="Feed filter">' +
+        L.FEED_FILTERS.map(function (f) {
+          return '<button type="button" data-feed-filter="' + f.id +
+            '"' + (feedFilter === f.id ? ' class="active"' : "") +
+            ">" + esc(f.label) + "</button>";
+        }).join("") + "</div></section>" +
+        (cards || emptyState("Nothing here yet",
+          "Join a circle, ask for help, or create the first event — " +
+          "your feed grows with your people.", "circles",
+          "Find your circles")) +
+        '<div class="row community-pager">' +
+        (feedPage > 0
+          ? '<button class="btn btn--soft btn--sm" type="button" ' +
+            'id="feed-prev">Newer</button>' : "") +
+        '<span class="small muted">' + feed.total +
+        " item(s) · page " + (feed.page + 1) + "</span>" +
+        (feed.hasMore
+          ? '<button class="btn btn--soft btn--sm" type="button" ' +
+            'id="feed-next">Older</button>' : "") + "</div>";
+    }
+
+    /* ---------------- campus events ---------------- */
+    function eventCard(e) {
+      var st = L.eventState(e, D.rsvps, me);
+      var type = L.EVENT_TYPES.filter(function (t) {
+        return t.id === e.event_type; })[0];
+      var circle = D.circles.filter(function (c) {
+        return c.id === e.circle_id; })[0];
+      return '<article class="card community-item">' +
+        '<div class="row row--between"><span class="badge">' +
+        icon(type ? type.icon : "calendar", 13) + "<span>" +
+        esc(type ? type.label : e.event_type) + "</span></span>" +
+        '<span class="small muted">' + esc(fmtWhen(e.starts_at)) +
+        "</span></div>" +
+        '<h3 class="card-title">' + esc(e.title) + sampleBadge(e) +
+        "</h3>" +
+        (e.description ? "<p>" + esc(e.description) + "</p>" : "") +
+        '<p class="small muted">' +
+        esc(profileName(e.creator_id, e.display_name)) +
+        demoBadge(e.creator_id) +
+        (e.college ? " · " + esc(e.college) : "") +
+        (circle ? " · " + esc(circle.name) : "") +
+        (e.subject ? " · " + esc(e.subject) : "") + "</p>" +
+        '<p class="small">' + icon(e.location_kind === "online"
+            ? "globe" : "map-pin", 14) + " " +
+        (e.location_kind === "online"
+          ? '<a href="' + esc(e.online_url) +
+            '" target="_blank" rel="noopener noreferrer">Online — join link</a>'
+          : esc(e.location_label || "Public campus place")) +
+        " · " + st.going + "/" + st.capacity + " going" +
+        (st.full ? " · full" : " · " + st.spotsLeft + " spot(s) left") +
+        "</p>" +
+        '<div class="row">' +
+        (st.isCreator
+          ? '<span class="badge">You host this</span>' +
+            (e.status === "published"
+              ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+                'data-event-cancel="' + esc(e.id) +
+                '">Cancel event</button>' : "")
+          : st.myStatus === "going"
+            ? '<span class="badge badge--pro">You are going</span>' +
+              '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-rsvp="' + esc(e.id) +
+              ':cancelled">Cancel RSVP</button>'
+            : '<button class="btn btn--primary btn--sm" type="button" ' +
+              'data-rsvp="' + esc(e.id) + ':going"' +
+              (st.full ? " disabled" : "") + ">" +
+              (st.full ? "Full" : "RSVP — I am going") + "</button>" +
+              '<button class="btn btn--soft btn--sm" type="button" ' +
+              'data-rsvp="' + esc(e.id) +
+              ':interested">Interested</button>') +
+        (!e.is_sample && !st.isCreator
+          ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+            'data-event-report="' + esc(e.id) + '">Report</button>'
+          : "") +
+        "</div></article>";
+    }
+    function eventsHtml() {
+      var list = L.filterEvents(D.events,
+        { type: eventType, query: eventQuery });
+      var myCircles = D.circles.filter(function (c) {
+        return D.memberIds.indexOf(c.id) !== -1; });
+      return '<section class="card"><h3 class="card-title">' +
+        icon("calendar", 20) + " Campus events board</h3>" +
+        '<p class="small muted">Study sessions, workshops, clubs, ' +
+        "career and social events at your college or in your " +
+        "circles. Locations are public places or an online link — " +
+        "never a private address. Minors need guardian consent on " +
+        "record to create or RSVP, and minor-created events carry " +
+        "only a coarse public location.</p>" +
+        '<div class="row"><input class="input" id="event-search" ' +
+        'type="search" placeholder="Search events" value="' +
+        esc(eventQuery) + '" aria-label="Search events">' +
+        '<select class="input" id="event-type" aria-label="Event type">' +
+        '<option value="">All types</option>' +
+        L.EVENT_TYPES.map(function (t) {
+          return '<option value="' + t.id + '"' +
+            (eventType === t.id ? " selected" : "") + ">" +
+            esc(t.label) + "</option>"; }).join("") +
+        "</select></div></section>" +
+        (list.length ? list.map(eventCard).join("")
+          : emptyState("No upcoming events",
+              "Create the first study session or workshop for your " +
+              "college — small and regular beats big and rare.",
+              "community?tab=events", "Create an event")) +
+        '<section class="card"><h3 class="card-title">' +
+        icon("pen-line", 20) + " Create an event</h3>" +
+        '<form id="event-form" class="form-grid">' +
+        '<label>Title<input class="input" id="ev-title" maxlength="160" ' +
+        'placeholder="Calculus problem-set session" required></label>' +
+        '<label>Type<select class="input" id="ev-type">' +
+        L.EVENT_TYPES.map(function (t) {
+          return '<option value="' + t.id + '">' + esc(t.label) +
+            "</option>"; }).join("") + "</select></label>" +
+        '<label>Who can see it<select class="input" id="ev-visibility">' +
+        '<option value="college">My college</option>' +
+        '<option value="circle">One of my circles</option>' +
+        '<option value="community">Whole community</option>' +
+        "</select></label>" +
+        '<label>Circle (for circle events)<select class="input" ' +
+        'id="ev-circle"><option value="">Choose a circle</option>' +
+        myCircles.map(function (c) {
+          return '<option value="' + esc(c.id) + '">' + esc(c.name) +
+            "</option>"; }).join("") + "</select></label>" +
+        '<label>Subject<select class="input" id="ev-subject">' +
+        subjectOptions("", "Any subject") + "</select></label>" +
+        '<label>Starts<input class="input" id="ev-starts" ' +
+        'type="datetime-local" required></label>' +
+        '<label>Ends (optional)<input class="input" id="ev-ends" ' +
+        'type="datetime-local"></label>' +
+        '<label>Capacity<input class="input" id="ev-capacity" ' +
+        'type="number" min="2" max="500" value="30"></label>' +
+        '<label>Where<select class="input" id="ev-location-kind">' +
+        '<option value="campus_public">Public campus place</option>' +
+        '<option value="online">Online</option></select></label>' +
+        '<label>Public place<input class="input" id="ev-location" ' +
+        'maxlength="160" placeholder="Library, main floor"></label>' +
+        '<label>Online link (https)<input class="input" id="ev-url" ' +
+        'placeholder="https://meet.example.com/study"></label>' +
+        '<label class="form-wide">About<textarea class="input" ' +
+        'id="ev-description" maxlength="2000" rows="3" ' +
+        'placeholder="What will you do together? Who is it for?">' +
+        "</textarea></label>" +
+        '<button class="btn btn--primary" type="submit">' +
+        "Publish event</button></form></section>";
+    }
+
+    /* ---------------- peer mentorship ---------------- */
+    function mentorRequestCard(r) {
+      var iAmMentor = r.mentor_id === uid;
+      var otherId = iAmMentor ? r.mentee_id : r.mentor_id;
+      var goals = D.goals.filter(function (g) {
+        return g.request_id === r.id; });
+      var checkins = D.checkins.filter(function (c) {
+        return c.request_id === r.id; });
+      var h = '<article class="card community-item">' +
+        '<div class="row row--between"><span class="badge">' +
+        (iAmMentor ? "You mentor" : "Your mentor") + "</span>" +
+        '<span class="badge">' + esc(r.status) + "</span></div>" +
+        '<h3 class="card-title">' +
+        esc(profileName(otherId)) + demoBadge(otherId) + "</h3>" +
+        "<p>" + esc(r.goal) + "</p>" +
+        (r.focus_area ? '<p class="small muted">Focus: ' +
+          esc(r.focus_area) + "</p>" : "");
+      if (r.status === "requested" && iAmMentor)
+        h += '<div class="row">' +
+          '<button class="btn btn--primary btn--sm" type="button" ' +
+          'data-mentor-accept="' + esc(r.id) + '">Accept</button>' +
+          '<button class="btn btn--ghost btn--sm" type="button" ' +
+          'data-mentor-decline="' + esc(r.id) + '">Decline</button></div>';
+      if (r.status === "requested" && !iAmMentor)
+        h += '<button class="btn btn--ghost btn--sm" type="button" ' +
+          'data-mentor-withdraw="' + esc(r.id) +
+          '">Withdraw request</button>';
+      if (r.status === "accepted") {
+        h += '<h4>Mentorship goals</h4>' +
+          (goals.length ? goals.map(function (g) {
+            return '<div class="list-item"><span>' +
+              icon(g.status === "done" ? "check-circle" : "target",
+                15) + " " + esc(g.title) + "</span>" +
+              (g.author_id === uid
+                ? '<span class="row">' +
+                  '<button class="btn btn--ghost btn--sm" type="button" ' +
+                  'data-goal-toggle="' + esc(g.id) + '">' +
+                  (g.status === "done" ? "Reopen" : "Mark done") +
+                  "</button>" +
+                  '<button class="btn btn--ghost btn--sm" type="button" ' +
+                  'data-goal-delete="' + esc(g.id) +
+                  '">Delete</button></span>' : "") + "</div>";
+          }).join("")
+          : '<p class="small muted">No goals yet — set one small, ' +
+            "kind goal together.</p>") +
+          '<form class="row" data-goal-form="' + esc(r.id) + '">' +
+          '<input class="input" name="title" maxlength="200" ' +
+          'placeholder="Goal, e.g. Plan next semester courses" ' +
+          'aria-label="Mentorship goal">' +
+          '<button class="btn btn--soft btn--sm" type="submit">' +
+          "Add goal</button></form>" +
+          "<h4>Check-ins</h4>" +
+          (checkins.length ? checkins.slice(0, 10).map(function (c) {
+            return '<div class="list-item"><span><strong>' +
+              esc(profileName(c.author_id)) + "</strong> · " +
+              esc(fmtWhen(c.created_at)) + "<br>" + esc(c.note) +
+              "</span>" +
+              (c.author_id === uid
+                ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+                  'data-checkin-delete="' + esc(c.id) +
+                  '">Delete</button>' : "") + "</div>";
+          }).join("")
+          : '<p class="small muted">No check-ins yet. A short weekly ' +
+            "note keeps momentum.</p>") +
+          '<form class="row" data-checkin-form="' + esc(r.id) + '">' +
+          '<input class="input" name="note" maxlength="1000" ' +
+          'placeholder="Weekly check-in note" ' +
+          'aria-label="Mentorship check-in">' +
+          '<button class="btn btn--soft btn--sm" type="submit">' +
+          "Check in</button></form>" +
+          '<button class="btn btn--ghost btn--sm" type="button" ' +
+          'data-mentor-end="' + esc(r.id) +
+          '">End mentorship</button>';
+      }
+      return h + "</article>";
+    }
+    function mentorsHtml() {
+      var ranked = L.rankMentors(me, D.offers,
+        { blockedIds: D.blockedIds,
+          goalTopics: goalTopic ? [goalTopic] : [] });
+      var cards = ranked.map(function (x) {
+        var o = x.offer;
+        var existing = D.mentorReqs.filter(function (r) {
+          return r.mentor_id === o.profile_id &&
+            r.mentee_id === uid &&
+            (r.status === "requested" || r.status === "accepted");
+        })[0];
+        return '<article class="card community-item">' +
+          '<div class="row row--between"><span class="badge">' +
+          icon("graduation-cap", 13) +
+          "<span>Verified peer mentor</span></span>" +
+          (o.is_sample
+            ? '<span class="badge badge--sample">Sample</span>' : "") +
+          "</div>" +
+          '<h3 class="card-title">' +
+          esc(profileName(o.profile_id, o.display_name)) +
+          demoBadge(o.profile_id) + "</h3>" +
+          (o.headline ? "<p>" + esc(o.headline) + "</p>" : "") +
+          '<p class="small muted">' + esc(o.college) +
+          (o.major ? " · " + esc(o.major) : "") +
+          " · mentors up to " + o.capacity + " student(s)</p>" +
+          chips((o.subjects || []).concat(o.topics || [])) +
+          (x.reasons.length
+            ? '<p class="small">' + icon("check-circle", 14) + " " +
+              esc(x.reasons.join(" · ")) + "</p>" : "") +
+          (existing
+            ? '<p class="small">Your request is ' +
+              esc(existing.status) + " — see below.</p>"
+            : '<form data-mentor-form="' + esc(o.profile_id) + '">' +
+              '<label>Your goal<input class="input" name="goal" ' +
+              'maxlength="500" placeholder="e.g. Survive first ' +
+              'semester and pick courses wisely" required></label>' +
+              '<label>Focus area<select class="input" ' +
+              'name="focus_area">' +
+              subjectOptions("", "Any focus") + "</select></label>" +
+              '<button class="btn btn--primary btn--sm" ' +
+              'type="submit">Request mentorship</button></form>') +
+          "</article>";
+      }).join("");
+      var offer = D.myOffer || {};
+      return '<section class="card"><h3 class="card-title">' +
+        icon("graduation-cap", 20) + " Peer mentorship matching</h3>" +
+        '<p class="small muted">A senior at your college or in your ' +
+        "major, matched on college, major, subjects and goals — " +
+        "reasons shown, no hidden person score. Mentors are " +
+        "verified adult students. A request opens nothing until " +
+        "the mentor accepts; then you share goals and weekly " +
+        "check-ins inside ClassCircle. Minors need guardian " +
+        "consent on record.</p>" +
+        '<label>What do you want help with?<select class="input" ' +
+        'id="goal-topic"><option value="">Any goal</option>' +
+        L.MENTOR_TOPICS.map(function (t) {
+          return '<option' + (goalTopic === t ? " selected" : "") +
+            ">" + esc(t) + "</option>"; }).join("") +
+        "</select></label></section>" +
+        (cards || emptyState("No mentors yet",
+          "Verified seniors at your college will appear here. " +
+          "Ask a Senior in Tutors is open meanwhile.", "tutors",
+          "Ask a Senior")) +
+        (D.mentorReqs.length
+          ? '<section><h3 class="section-title">Your mentorships</h3>' +
+            D.mentorReqs.map(mentorRequestCard).join("") + "</section>"
+          : "") +
+        '<section class="card"><h3 class="card-title">' +
+        icon("hand", 20) + " Offer to mentor</h3>" +
+        '<p class="small muted">Verified adult students only — ' +
+        "that gate is enforced in the database, because juniors " +
+        "trust this list.</p>" +
+        '<form id="offer-form" class="form-grid">' +
+        '<label>College<input class="input" id="of-college" ' +
+        'maxlength="160" value="' +
+        esc(offer.college || me.school || "") + '" required></label>' +
+        '<label>Major<input class="input" id="of-major" ' +
+        'maxlength="80" value="' +
+        esc(offer.major || me.major || "") + '"></label>' +
+        '<label>Subjects (comma separated)<input class="input" ' +
+        'id="of-subjects" value="' +
+        esc((offer.subjects || me.subjects || []).join(", ")) +
+        '"></label>' +
+        '<label>Topics (comma separated)<input class="input" ' +
+        'id="of-topics" placeholder="First semester, Study skills" ' +
+        'value="' + esc((offer.topics || []).join(", ")) + '"></label>' +
+        '<label>Capacity<input class="input" id="of-capacity" ' +
+        'type="number" min="1" max="10" value="' +
+        (offer.capacity || 3) + '"></label>' +
+        '<label class="form-wide">Headline<input class="input" ' +
+        'id="of-headline" maxlength="160" placeholder="Senior CS ' +
+        'student — happy to help with first-year courses" value="' +
+        esc(offer.headline || "") + '"></label>' +
+        '<label class="row"><input type="checkbox" id="of-active"' +
+        (offer.active === false ? "" : " checked") +
+        "> Taking students</label>" +
+        '<button class="btn btn--primary" type="submit">' +
+        (D.myOffer ? "Update my offer" : "Publish my offer") +
+        "</button></form></section>";
+    }
+
+    /* ---------------- studying now ---------------- */
+    function nowHtml() {
+      var mine = D.myPresence;
+      var mineLabel = mine ? L.presenceStudyLabel(mine) : null;
+      var others = L.filterPresence(D.presence,
+        { blockedIds: D.blockedIds, excludeId: uid,
+          query: presenceQuery });
+      var myCircles = D.circles.filter(function (c) {
+        return D.memberIds.indexOf(c.id) !== -1; });
+      var cards = others.map(function (r) {
+        var label = L.presenceStudyLabel(r);
+        var circle = D.circles.filter(function (c) {
+          return c.id === r.circle_id; })[0];
+        return '<article class="card community-item">' +
+          '<div class="row row--between"><span class="badge">' +
+          icon("clock", 13) + "<span>Studying now</span></span>" +
+          '<span class="small muted">' + esc(label.bucket) +
+          "</span></div>" +
+          '<h3 class="card-title">' +
+          esc(profileName(r.profile_id, r.display_name)) +
+          demoBadge(r.profile_id) + "</h3>" +
+          "<p>" + esc(label.text) + "</p>" +
+          '<p class="small muted">' + esc(label.modeLabel) +
+          (circle ? " · in " + esc(circle.name) : "") + "</p>" +
+          '<div class="row">' +
+          (circle
+            ? '<a class="btn btn--soft btn--sm" href="#/circle?id=' +
+              esc(circle.id) + '">Join study room</a>' : "") +
+          '<button class="btn btn--primary btn--sm" type="button" ' +
+          'data-propose="' + esc(r.profile_id) + ":" +
+          esc(r.subject) + '">Propose a session</button>' +
+          '<button class="btn btn--ghost btn--sm" type="button" ' +
+          'data-feed-block="' + esc(r.profile_id) +
+          '">Block</button></div></article>';
+      }).join("");
+      var proposals = D.proposals.map(function (p) {
+        var incoming = p.to_id === uid;
+        var otherId = incoming ? p.from_id : p.to_id;
+        return '<div class="list-item"><span><strong>' +
+          esc(profileName(otherId)) + "</strong>" +
+          demoBadge(otherId) + " · " + esc(p.subject) + " · " +
+          esc(p.status) +
+          (p.message ? "<br>" + esc(p.message) : "") + "</span>" +
+          (p.status === "requested" && incoming
+            ? '<span class="row">' +
+              '<button class="btn btn--primary btn--sm" type="button" ' +
+              'data-proposal-accept="' + esc(p.id) +
+              '">Accept</button>' +
+              '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-proposal-decline="' + esc(p.id) +
+              '">Decline</button></span>'
+            : p.status === "requested" || p.status === "accepted"
+              ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+                'data-proposal-cancel="' + esc(p.id) +
+                '">Cancel</button>' : "") + "</div>";
+      }).join("");
+      return '<section class="card"><h3 class="card-title">' +
+        icon("clock", 20) + " Find someone studying now</h3>" +
+        '<p class="small muted">Opt-in and coarse: subject and ' +
+        "study style for a time you pick (max 4 hours), never a " +
+        "location, never an exact start. Default is off. A " +
+        "minor's presence is visible only to verified students " +
+        "and only with guardian consent on record.</p>" +
+        (mineLabel
+          ? '<p class="small">' + icon("check-circle", 14) +
+            " You are visible: " + esc(mineLabel.text) + ".</p>" +
+            '<button class="btn btn--ghost btn--sm" type="button" ' +
+            'id="presence-off">Turn off my presence</button>'
+          : '<p class="small muted">Your presence is off — nobody ' +
+            "sees you here until you turn it on.</p>") +
+        '<form id="presence-form" class="form-grid">' +
+        '<label>Subject<select class="input" id="pr-subject">' +
+        subjectOptions(mine ? mine.subject : "", "Pick a subject") +
+        "</select></label>" +
+        '<label>Course code (optional)<input class="input" ' +
+        'id="pr-course" maxlength="40" placeholder="MATH 1113" ' +
+        'value="' + esc(mine ? mine.course_code || "" : "") +
+        '"></label>' +
+        '<label>How you study<select class="input" id="pr-mode">' +
+        L.PRESENCE_MODES.map(function (m) {
+          return '<option value="' + m.id + '"' +
+            (mine && mine.mode === m.id ? " selected" : "") + ">" +
+            esc(m.label) + "</option>"; }).join("") + "</select></label>" +
+        '<label>For how long<select class="input" id="pr-hours">' +
+        '<option value="0.5">About 30 minutes</option>' +
+        '<option value="1" selected>About an hour</option>' +
+        '<option value="2">About 2 hours</option>' +
+        '<option value="4">Up to 4 hours</option></select></label>' +
+        '<label>Study room (optional)<select class="input" ' +
+        'id="pr-circle"><option value="">No room — just presence</option>' +
+        myCircles.map(function (c) {
+          return '<option value="' + esc(c.id) + '"' +
+            (mine && mine.circle_id === c.id ? " selected" : "") +
+            ">" + esc(c.name) + "</option>"; }).join("") +
+        "</select></label>" +
+        '<button class="btn btn--primary" type="submit">' +
+        "I am studying now — show me</button></form>" +
+        '<div class="row"><input class="input" id="presence-search" ' +
+        'type="search" placeholder="Search by subject or course" ' +
+        'value="' + esc(presenceQuery) +
+        '" aria-label="Search studying now"></div></section>' +
+        (cards || emptyState("Nobody is studying visibly right now",
+          "Turn on your own presence, or check study rooms for " +
+          "your course and exam date.", "rooms", "Open study rooms")) +
+        (proposals
+          ? '<section class="card"><h3 class="card-title">' +
+            icon("message", 20) + " Session proposals</h3>" +
+            proposals + "</section>" : "");
+    }
+
+    /* ---------------- subject Q&A ---------------- */
+    function qaCard(q) {
+      var answers = L.sortQaAnswers(D.answers.filter(function (a) {
+        return a.question_id === q.id; }), q.accepted_answer_id);
+      var h = '<article class="card community-item">' +
+        '<div class="row row--between"><span class="badge">' +
+        esc(q.subject) +
+        (q.course_code ? " · " + esc(q.course_code) : "") +
+        '</span><span class="badge">' + esc(q.status) + "</span></div>" +
+        '<h3 class="card-title">' + esc(q.title) + sampleBadge(q) +
+        "</h3>" +
+        (q.body ? "<p>" + esc(q.body) + "</p>" : "") +
+        '<p class="small muted">Asked by ' +
+        esc(profileName(q.author_id, q.display_name)) +
+        demoBadge(q.author_id) + " · " + esc(fmtWhen(q.created_at)) +
+        " · " + answers.length + " answer(s)</p>";
+      h += answers.map(function (a) {
+        var accepted = a.id === q.accepted_answer_id;
+        var voted = D.myVotes.indexOf(a.id) !== -1;
+        return '<div class="list-item community-answer' +
+          (accepted ? " community-answer--accepted" : "") + '">' +
+          "<span>" + (accepted
+            ? '<span class="badge badge--pro">' +
+              icon("check-circle", 13) +
+              "<span>Accepted answer</span></span><br>" : "") +
+          esc(a.body) + '<br><span class="small muted">' +
+          esc(profileName(a.author_id, a.display_name)) +
+          demoBadge(a.author_id) +
+          (a.is_sample
+            ? ' <span class="badge badge--sample">Sample</span>' : "") +
+          " · " + (a.helpful_count || 0) + " helpful</span></span>" +
+          '<span class="row">' +
+          (a.author_id !== uid && !a.is_sample
+            ? '<button class="btn btn--' + (voted ? "primary" : "soft") +
+              ' btn--sm" type="button" data-qa-vote="' + esc(a.id) +
+              '">' + (voted ? "Helpful — thanks" : "Helpful") +
+              "</button>" : "") +
+          (q.author_id === uid && !accepted
+            ? '<button class="btn btn--soft btn--sm" type="button" ' +
+              'data-qa-accept="' + esc(q.id) + ":" + esc(a.id) +
+              '">Accept answer</button>' : "") +
+          (a.author_id === uid
+            ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-qa-delete-answer="' + esc(a.id) +
+              '">Delete</button>'
+            : !a.is_sample
+              ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+                'data-qa-report-answer="' + esc(a.id) +
+                '">Report</button>' : "") +
+          "</span></div>";
+      }).join("");
+      if (q.status === "open" || q.status === "answered")
+        h += '<form class="row" data-answer-form="' + esc(q.id) + '">' +
+          '<input class="input" name="body" maxlength="3000" ' +
+          'placeholder="Explain the method — teach, do not just ' +
+          'give the answer" aria-label="Your answer">' +
+          '<button class="btn btn--primary btn--sm" type="submit">' +
+          "Answer</button></form>";
+      h += '<div class="row">' +
+        (q.author_id === uid
+          ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+            'data-qa-delete-question="' + esc(q.id) +
+            '">Delete question</button>'
+          : !q.is_sample
+            ? '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-qa-report-question="' + esc(q.id) +
+              '">Report</button>' : "") + "</div>";
+      return h + "</article>";
+    }
+    function qaHtml() {
+      var list = L.searchQa(D.qa,
+        { query: qaQuery, subject: qaSubject });
+      return '<section class="card"><h3 class="card-title">' +
+        icon("help-circle", 20) + " Subject Q&amp;A</h3>" +
+        '<p class="small muted">Ask, answer, mark the accepted ' +
+        "answer. Helpful votes rate an answer, never a person — " +
+        "there is no anonymous person-rating here. Explain the " +
+        "method; completed assignments and exam answers do not " +
+        "belong. Reported content auto-hides at 3 reports.</p>" +
+        '<div class="row"><input class="input" id="qa-search" ' +
+        'type="search" placeholder="Search questions" value="' +
+        esc(qaQuery) + '" aria-label="Search questions">' +
+        '<select class="input" id="qa-subject" ' +
+        'aria-label="Subject">' +
+        subjectOptions(qaSubject, "All subjects") +
+        "</select></div></section>" +
+        (list.length ? list.map(qaCard).join("")
+          : emptyState("No questions match",
+              "Ask the first one for your subject — someone in " +
+              "your circle has been stuck on it too.",
+              "community?tab=qa", "Ask a question")) +
+        '<section class="card"><h3 class="card-title">' +
+        icon("pen-line", 20) + " Ask a question</h3>" +
+        '<form id="qa-form" class="form-grid">' +
+        '<label>Subject<select class="input" id="qa-new-subject">' +
+        subjectOptions("", "Pick a subject") + "</select></label>" +
+        '<label>Course code (optional)<input class="input" ' +
+        'id="qa-course" maxlength="40" placeholder="MATH 1113">' +
+        "</label>" +
+        '<label class="form-wide">Question<input class="input" ' +
+        'id="qa-title" maxlength="200" placeholder="Why does the ' +
+        'chain rule need the inner derivative?" required></label>' +
+        '<label class="form-wide">What you tried<textarea ' +
+        'class="input" id="qa-body" maxlength="3000" rows="3" ' +
+        'placeholder="Show your attempt — answers teach the ' +
+        'method from there."></textarea></label>' +
+        '<button class="btn btn--primary" type="submit">' +
+        "Post question</button></form></section>";
+    }
+
+    function render() {
+      var body = { feed: feedHtml, events: eventsHtml,
+        mentors: mentorsHtml, now: nowHtml, qa: qaHtml }[tab]();
+      view.innerHTML = '<div class="page">' +
+        pageHead("People & Community · Circle",
+          "Grow together, in the open",
+          "Your class activity feed, campus events, peer mentors, " +
+          "studying-now presence and subject Q&A — healthy " +
+          "community, moderated, belonging free for everyone.") +
+        (D.failed
+          ? '<div class="banner">' + icon("info", 16) +
+            "<span>Some community data could not load — what you " +
+            "see may be incomplete. Try again in a moment.</span></div>"
+          : "") +
+        '<div class="segmented community-tabs" role="group" ' +
+        'aria-label="Community sections">' +
+        COMMUNITY_TABS.map(function (t) {
+          return '<button type="button" data-community-tab="' + t.id +
+            '"' + (tab === t.id ? ' class="active"' : "") + ">" +
+            icon(t.icon, 15) + "<span>" + esc(t.label) +
+            "</span></button>";
+        }).join("") + "</div>" + body + "</div>";
+      bind();
+    }
+
+    function bind() {
+      $all("[data-community-tab]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          tab = b.dataset.communityTab; render();
+        });
+      });
+      /* feed */
+      $all("[data-feed-filter]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          feedFilter = b.dataset.feedFilter; feedPage = 0; render();
+        });
+      });
+      var prev = $("#feed-prev"), next = $("#feed-next");
+      if (prev) prev.addEventListener("click", function () {
+        feedPage = Math.max(0, feedPage - 1); render(); });
+      if (next) next.addEventListener("click", function () {
+        feedPage += 1; render(); });
+      $all("[data-feed-report]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var parts = b.dataset.feedReport.split(":");
+          var source = parts[0], id = parts.slice(1).join(":");
+          var p = source === "post"
+            ? API.reportCirclePost(id, uid, "other")
+            : source === "listing"
+              ? API.reportMarketplace(id, uid, "other")
+              : source === "event"
+                ? API.reportEvent(id, uid, "other")
+                : source === "help"
+                  ? API.reportHelp(id, uid, "other")
+                  : API.reportQa("question", id, uid, "other");
+          p.then(function (r) {
+            if (r.error) return fail(r);
+            toast("Reported — thank you. Content auto-hides at " +
+              "3 reports.", "success"); reload(tab);
+          });
+        });
+      });
+      $all("[data-feed-block]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.blockBuddy(uid, b.dataset.feedBlock).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Blocked. They disappear from your feed, " +
+              "presence and requests.", "success"); reload(tab);
+          });
+        });
+      });
+      /* events */
+      var es = $("#event-search"), et = $("#event-type");
+      if (es) es.addEventListener("input", function () {
+        eventQuery = es.value;
+        var pos = es.selectionStart; render();
+        var again = $("#event-search");
+        if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+      });
+      if (et) et.addEventListener("change", function () {
+        eventType = et.value; render(); });
+      $all("[data-rsvp]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var parts = b.dataset.rsvp.split(":");
+          API.rsvpEvent(parts[0], uid, parts[1]).then(function (r) {
+            if (r.error) return fail(r);
+            toast(parts[1] === "going"
+              ? "RSVP saved — see you there."
+              : "RSVP updated.", "success"); reload("events");
+          });
+        });
+      });
+      $all("[data-event-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateEvent(b.dataset.eventCancel,
+            { status: "cancelled" }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Event cancelled.", "success"); reload("events");
+          });
+        });
+      });
+      $all("[data-event-report]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.reportEvent(b.dataset.eventReport, uid, "other")
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Reported — thank you.", "success");
+              reload("events");
+            });
+        });
+      });
+      var evForm = $("#event-form");
+      if (evForm) evForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          creator_id: uid, display_name: me.display_name,
+          title: $("#ev-title").value.trim(),
+          description: $("#ev-description").value.trim(),
+          event_type: $("#ev-type").value,
+          visibility: $("#ev-visibility").value,
+          college: $("#ev-visibility").value === "college"
+            ? (me.school || "") : null,
+          circle_id: $("#ev-visibility").value === "circle"
+            ? ($("#ev-circle").value || null) : null,
+          subject: $("#ev-subject").value,
+          starts_at: $("#ev-starts").value
+            ? new Date($("#ev-starts").value).toISOString() : "",
+          ends_at: $("#ev-ends").value
+            ? new Date($("#ev-ends").value).toISOString() : null,
+          location_kind: $("#ev-location-kind").value,
+          location_label: $("#ev-location").value.trim(),
+          online_url: $("#ev-location-kind").value === "online"
+            ? $("#ev-url").value.trim() : null,
+          capacity: Number($("#ev-capacity").value)
+        };
+        var v = L.validateEvent(row, me);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.createEvent(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Event published.", "success"); reload("events");
+        });
+      });
+      /* mentors */
+      var gt = $("#goal-topic");
+      if (gt) gt.addEventListener("change", function () {
+        goalTopic = gt.value; render(); });
+      $all("[data-mentor-form]").forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var offer = D.offers.filter(function (o) {
+            return o.profile_id === form.dataset.mentorForm; })[0];
+          var row = { mentor_id: form.dataset.mentorForm,
+            mentee_id: uid,
+            goal: form.goal.value.trim(),
+            focus_area: form.focus_area.value };
+          var v = L.validateMentorshipRequest(row, me, offer);
+          if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+          API.requestMentorship(row).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Request sent — nothing opens until your " +
+              "mentor accepts.", "success"); reload("mentors");
+          });
+        });
+      });
+      function mentorStatus(attr, status, msg) {
+        $all("[" + attr + "]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.respondMentorship(b.getAttribute(attr), status)
+              .then(function (r) {
+                if (r.error) return fail(r);
+                toast(msg, "success"); reload("mentors");
+              });
+          });
+        });
+      }
+      mentorStatus("data-mentor-accept", "accepted",
+        "Mentorship accepted — set a goal together.");
+      mentorStatus("data-mentor-decline", "declined",
+        "Declined kindly. No hard feelings.");
+      mentorStatus("data-mentor-end", "ended",
+        "Mentorship ended — sharing stopped.");
+      $all("[data-mentor-withdraw]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.withdrawMentorship(b.dataset.mentorWithdraw)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Request withdrawn.", "success");
+              reload("mentors");
+            });
+        });
+      });
+      $all("[data-goal-form]").forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          API.saveMentorshipGoal({
+            request_id: form.dataset.goalForm, author_id: uid,
+            title: form.title.value.trim()
+          }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Goal added.", "success"); reload("mentors");
+          });
+        });
+      });
+      $all("[data-goal-toggle]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var g = D.goals.filter(function (x) {
+            return x.id === b.dataset.goalToggle; })[0];
+          API.saveMentorshipGoal({ id: g.id, title: g.title,
+            status: g.status === "done" ? "active" : "done" })
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("mentors");
+            });
+        });
+      });
+      $all("[data-goal-delete]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteMentorshipGoal(b.dataset.goalDelete)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("mentors");
+            });
+        });
+      });
+      $all("[data-checkin-form]").forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          API.addMentorshipCheckin({
+            request_id: form.dataset.checkinForm, author_id: uid,
+            note: form.note.value.trim()
+          }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Check-in shared with your mentorship pair.",
+              "success"); reload("mentors");
+          });
+        });
+      });
+      $all("[data-checkin-delete]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteMentorshipCheckin(b.dataset.checkinDelete)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("mentors");
+            });
+        });
+      });
+      var offerForm = $("#offer-form");
+      if (offerForm) offerForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        function list(id) {
+          return $(id).value.split(",").map(function (s) {
+            return s.trim(); }).filter(Boolean).slice(0, 8);
+        }
+        var row = { profile_id: uid,
+          display_name: me.display_name,
+          college: $("#of-college").value.trim(),
+          major: $("#of-major").value.trim(),
+          subjects: list("#of-subjects"), topics: list("#of-topics"),
+          headline: $("#of-headline").value.trim(),
+          capacity: Number($("#of-capacity").value),
+          active: $("#of-active").checked };
+        var v = L.validateMentorOffer(row, me);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveMentorOffer(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Mentor offer saved.", "success"); reload("mentors");
+        });
+      });
+      /* studying now */
+      var ps = $("#presence-search");
+      if (ps) ps.addEventListener("input", function () {
+        presenceQuery = ps.value;
+        var pos = ps.selectionStart; render();
+        var again = $("#presence-search");
+        if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+      });
+      var prForm = $("#presence-form");
+      if (prForm) prForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var hours = Number($("#pr-hours").value) || 1;
+        var row = { profile_id: uid,
+          display_name: me.display_name,
+          subject: $("#pr-subject").value,
+          course_code: $("#pr-course").value.trim(),
+          mode: $("#pr-mode").value,
+          circle_id: $("#pr-circle").value || null,
+          opt_in: true,
+          visible_until: new Date(
+            Date.now() + hours * 3600000).toISOString() };
+        var v = L.validatePresence(row, me);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveStudyPresence(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("You are visible as studying now — coarse and " +
+            "time-boxed, turn it off any time.", "success");
+          reload("now");
+        });
+      });
+      var off = $("#presence-off");
+      if (off) off.addEventListener("click", function () {
+        API.clearStudyPresence(uid).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Presence off. Nobody sees you here now.", "success");
+          reload("now");
+        });
+      });
+      $all("[data-propose]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var parts = b.dataset.propose.split(":");
+          API.proposeStudy({ from_id: uid, to_id: parts[0],
+            subject: parts.slice(1).join(":"),
+            message: "Study together for a while?" })
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Session proposed — they choose whether to " +
+                "accept.", "success"); reload("now");
+            });
+        });
+      });
+      function proposalStatus(attr, status, msg) {
+        $all("[" + attr + "]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.respondStudyProposal(b.getAttribute(attr), status)
+              .then(function (r) {
+                if (r.error) return fail(r);
+                toast(msg, "success"); reload("now");
+              });
+          });
+        });
+      }
+      proposalStatus("data-proposal-accept", "accepted",
+        "Session accepted — study well together.");
+      proposalStatus("data-proposal-decline", "declined",
+        "Declined. No hard feelings.");
+      proposalStatus("data-proposal-cancel", "cancelled",
+        "Proposal cancelled.");
+      /* Q&A */
+      var qs = $("#qa-search"), qsub = $("#qa-subject");
+      if (qs) qs.addEventListener("input", function () {
+        qaQuery = qs.value;
+        var pos = qs.selectionStart; render();
+        var again = $("#qa-search");
+        if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+      });
+      if (qsub) qsub.addEventListener("change", function () {
+        qaSubject = qsub.value; render(); });
+      var qaForm = $("#qa-form");
+      if (qaForm) qaForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { author_id: uid, display_name: me.display_name,
+          subject: $("#qa-new-subject").value,
+          course_code: $("#qa-course").value.trim(),
+          college: me.school || null,
+          title: $("#qa-title").value.trim(),
+          body: $("#qa-body").value.trim() };
+        var v = L.validateQaQuestion(row, me);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.createQaQuestion(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Question posted.", "success"); reload("qa");
+        });
+      });
+      $all("[data-answer-form]").forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var row = { question_id: form.dataset.answerForm,
+            author_id: uid, display_name: me.display_name,
+            body: form.body.value.trim() };
+          var v = L.validateQaAnswer(row, me);
+          if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+          API.createQaAnswer(row).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Answer posted — thank you for teaching.",
+              "success"); reload("qa");
+          });
+        });
+      });
+      $all("[data-qa-vote]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.qaVote;
+          var voted = D.myVotes.indexOf(id) !== -1;
+          (voted ? API.unvoteQaAnswer(id, uid)
+                 : API.voteQaAnswer(id, uid)).then(function (r) {
+            if (r.error) return fail(r);
+            reload("qa");
+          });
+        });
+      });
+      $all("[data-qa-accept]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var parts = b.dataset.qaAccept.split(":");
+          API.updateQaQuestion(parts[0],
+            { accepted_answer_id: parts[1] }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Accepted answer marked — question solved.",
+              "success"); reload("qa");
+          });
+        });
+      });
+      $all("[data-qa-delete-answer]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteQaAnswer(b.dataset.qaDeleteAnswer)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("qa");
+            });
+        });
+      });
+      $all("[data-qa-delete-question]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteQaQuestion(b.dataset.qaDeleteQuestion)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Question deleted.", "success"); reload("qa");
+            });
+        });
+      });
+      $all("[data-qa-report-question]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.reportQa("question", b.dataset.qaReportQuestion,
+            uid, "other").then(function (r) {
+            if (r.error) return fail(r);
+            toast("Reported — thank you.", "success"); reload("qa");
+          });
+        });
+      });
+      $all("[data-qa-report-answer]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.reportQa("answer", b.dataset.qaReportAnswer,
+            uid, "other").then(function (r) {
+            if (r.error) return fail(r);
+            toast("Reported — thank you.", "success"); reload("qa");
+          });
+        });
+      });
+    }
+  }
+
+
   var FEATURE_META = {
     colleges: ["Colleges", "154 US colleges to explore (plus 6 international) — search yours, save to your list, compare side by side."],
     courses: ["What you will study", "Typical semester maps and courses for every major."],
@@ -10129,6 +11285,7 @@
     academic: ["Academic Hub", "Homework and assignments, timetable, grades and GPA, attendance, syllabus topics and a progress report — private to you."],
     exams: ["Exam planner", "Confidence-aware revision plans that fit your real week."],
     semester: ["Semester Autopilot", "Syllabus to calendar, weekly plan and grade simulator."],
+    community: ["People & Community", "Class activity feed, campus events, peer mentors, studying now and subject Q&A — belonging is free."],
     rooms: ["Study rooms", "Same course, same exam date — small member-only rooms with a countdown and a simple plan."],
     ai: ["Circle AI", "Advisor, essay coach and study coach with integrity guardrails."],
     focus: ["Focus & Productivity", "Habits, smart reminders, planner, challenges, accountability partner and honest focus analytics — no worth score."],
@@ -11056,7 +12213,7 @@
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,
-    circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp,
+    circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp, community: vCommunity,
     profile: vProfile, ai: vAI,
     tour: vTour, signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
     onboarding: vOnboarding, admin: vAdmin,

@@ -1,5 +1,61 @@
 # Changelog
 
+## 1.21.0 — 2026-12-11
+
+People & Community extras (pillar 4 deepened; still 5 shipped ·
+6 partial · 1 missing). One Community surface at `#/community`
+(Circle door + sidebar, every persona) with five tabs, docs in
+docs/COMMUNITY.md. Hand-built release (factory/harness code
+generation remains quota-bound; labelled honestly). 306 tests
+(277 Node + 29 Python).
+
+Shipped: **Class activity feed** — unified read model over
+member circle posts (posts/questions/resources/wins), open help
+requests, relevant new listings, upcoming events and recent Q&A,
+merged newest-first with college/subject relevance, filters and
+bounded pagination (20/page). Each source keeps its own RLS;
+blocked authors never appear; report + auto-hide at 3 (help
+reports added). **Campus events board** — study session,
+workshop, club, career and social events by college, circle or
+community; RSVP going/interested/cancelled with capacity as a
+database fact (row-lock trigger, trigger-maintained count);
+attendee lists private (own + creator, count for everyone
+else); locations are public-place labels or an https online
+link only — no private/home location kind exists. Minors need
+guardian consent to create/RSVP and minor-created events carry
+only a coarse public location (trigger-enforced). Report +
+auto-hide at 3. **Peer mentorship matching** — verified adult
+senior mentors matched by same college, same major, shared
+subjects and goal topics with reasons shown (no hidden person
+score); request/accept flow reusing the contact rules (blocks,
+minors gate, mentor-only accept, capacity, either side ends);
+mentorship goals and weekly check-ins visible only to the
+accepted pair, moderation-flagged text refused. **Find someone
+studying now** — opt-in coarse presence by subject/course,
+default off, time-boxed to 4 hours, no location column, rough
+time bucket only; join a study room or propose a session
+(recipient accepts; contact gates in both directions). A
+minor's presence is visible only to verified students and only
+with guardian consent — never publicly. **Subject Q&A upgrade**
+— ask/answer by subject and course, accepted-answer marking
+(question solved, accepted sorts first), helpful votes on
+answers never people (one per student, never your own), search
+and subject filter, report + auto-hide at 3.
+
+Backend: migration 21 applied live — 14 tables (events, RSVPs,
+event reports, mentorship offers/requests/goals/check-ins,
+study presence/proposals, Q&A questions/answers/votes/reports,
+help reports), RLS on, no anon grants (anon 401 verified),
+column grants keep moderation counters and safety flags
+client-unwritable, indexes on college/circle/subject + time
+orderings, bounded lists, no realtime. Demo seed
+(`tools/seed-community-demo.sql`): badged demo members host 3
+events with RSVPs, Grace mentors Jordan (accepted, goals +
+check-ins), Jordan and Daniel studying now (presence expires
+in 2 hours; re-run seed to refresh), solved calculus Q&A with
+a helpful vote. Still missing, named in VISION: subject
+communities at scale and group messaging.
+
 ## 1.20.0 — 2026-12-11
 
 Focus & Productivity complete (pillar 3, docs/VISION.md:
