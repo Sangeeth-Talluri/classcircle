@@ -16,7 +16,7 @@
 **Live:** https://classcircle-ten.vercel.app (Vercel) ·
 mirror https://sangeeth-talluri.github.io/classcircle/
 
-**v1.4.0 — a real product:** accounts (email + Google-ready), onboarding,
+**v1.4.1 — a real product:** accounts (email + Google-ready), onboarding,
 dashboard, real study-buddy matching and requests, tutor listings with
 session booking and an earnings dashboard (tutors keep 90%; payments
 launch with Stripe Connect), synced application tracker and exam

@@ -23,7 +23,7 @@ def render() -> str:
     ]
     for name in DATASETS:
         data = json.loads((ROOT / "data" / f"{name}.json").read_text(encoding="utf-8"))
-        parts.append(f"window.CC_DATA.{name} = {json.dumps(data, ensure_ascii=False)};")
+        parts.append(f"window.CC_DATA[{json.dumps(name)}] = {json.dumps(data, ensure_ascii=False)};")
     return "\n".join(parts) + "\n"
 
 

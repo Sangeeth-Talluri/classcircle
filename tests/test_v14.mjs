@@ -1,4 +1,4 @@
-// v1.4.0 application command center.
+// v1.4.1 application command center.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -98,8 +98,8 @@ test("api + app wiring, official-portal honesty", () => {
   for (const r of ["apply", "courses"]) assert.ok(index.includes(`data-route="${r}"`), r);
 });
 
-test("version 1.4.0 in meta and asset refs", () => {
-  assert.ok(index.includes('<meta name="version" content="1.4.0">'));
+test("version 1.4.1 in meta and asset refs", () => {
+  assert.ok(index.includes('<meta name="version" content="1.4.1">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.4.0"), refs.join(","));
+  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.4.1"), refs.join(","));
 });

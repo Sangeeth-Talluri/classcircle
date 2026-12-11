@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1 — 2026-12-10
+
+Fix generated data wrapper: hyphenated dataset keys now use bracket notation (`window.CC_DATA["past-questions"]`), so `assets/js/data.js` is valid JavaScript and all datasets load. Regression covered by syntax/data tests.
+
 ## 1.4.0 — 2026-12-10
 
 College Application Command Center (`#/apply`, `#/applications`
