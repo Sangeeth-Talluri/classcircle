@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-320%20passing-brightgreen.svg" alt="Tests: 320 passing">
+  <img src="https://img.shields.io/badge/tests-336%20passing-brightgreen.svg" alt="Tests: 336 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -140,6 +140,23 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   keep 90%/95%) and a combined earnings ledger — no money
   moves until payments launch. Minors cannot tutor; a minor
   booking needs guardian consent, in the database.
+- **Admissions extras** (v1.23, `#/admissions`,
+  docs/ADMISSIONS.md) — pillar 7 complete: scholarship search
+  over a curated 42-program dataset (typical amount/deadline
+  labels + official links, never fabricated dates) with filters
+  and eligibility matching from GPA/state/major/first-gen and an
+  optional device-only income band; save + deadline tracker
+  merged into application deadlines and reminders; tuition vs
+  estimated net-price calculator with saved-college comparison
+  and fee-waiver guidance (estimate, not an offer); interview
+  prep (18-question bank, timed practice, self-review checklist,
+  AI feedback via the existing endpoint, college prep notes);
+  resume builder with templates, saved versions and print/PDF;
+  recommendation tracker with next steps and a thank-you note
+  helper; financial-aid offer comparison where only gift aid
+  lowers cost and loans/work-study stay separate. Persona rule
+  matches Apply: high schoolers always, college students via
+  the scholarships/transfer/grad opt-in. All records owner-only.
 - **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
 - **Exam planner** — revision plan from days left and your confidence.
@@ -196,7 +213,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (291)
+node --test tests/*.mjs  # logic + backend + product + design (307)
 ```
 
 ## Data products

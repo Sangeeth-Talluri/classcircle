@@ -77,8 +77,8 @@ test("UI copy: guided journey, banned jargon gone from Apply surface", () => {
     assert.ok(!app.includes(banned), banned);
 });
 
-test("version 1.22.0 in meta and asset refs", () => {
-  assert.ok(index.includes('<meta name="version" content="1.22.0">'));
+test("version 1.23.0 in meta and asset refs", () => {
+  assert.ok(index.includes('<meta name="version" content="1.23.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.22.0"), refs.join(","));
+  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.23.0"), refs.join(","));
 });

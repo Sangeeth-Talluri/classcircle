@@ -1,4 +1,4 @@
-// v1.22.0 vision blueprint: 12 pillars mapped honestly, 5-door
+// v1.23.0 vision blueprint: 12 pillars mapped honestly, 5-door
 // nav, My Day command center, Ask Class Circle, Ask a Senior,
 // focus timer + daily goals, Pro Plus future tier.
 // Run: node --test tests/test_v116_vision.mjs
@@ -19,11 +19,11 @@ const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college", school: "Georgia State University" };
 const TUTOR = { role: "tutor", level: "college", school: "Georgia State University" };
 
-test("version 1.22.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.22.0">'));
+test("version 1.23.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.23.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.22.0"), refs.join(","));
-  assert.ok(app.includes("v1.22.0"));
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.23.0"), refs.join(","));
+  assert.ok(app.includes("v1.23.0"));
 });
 
 test("12 pillars, honest status, every pillar mapped to routes", () => {

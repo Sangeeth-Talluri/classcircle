@@ -92,6 +92,13 @@
       placeholder: "Paste lecture notes…",
       prompts: ["Summarize these lecture notes"]
     },
+    interview_coach: {
+      label: "Interview coach",
+      title: "Interview practice feedback",
+      sub: "Feedback on your own practice answer — structure, specificity and timing. Circle AI will not script answers for you to memorize.",
+      placeholder: "Paste your practice answer and the question…",
+      prompts: ["Give feedback on my practice answer"]
+    },
     match_explain: {
       label: "Match explainer",
       title: "Why this match?",

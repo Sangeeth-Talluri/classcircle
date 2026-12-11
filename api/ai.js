@@ -45,6 +45,12 @@ const MODES = {
     maxInput: 8000,
     maxOutputTokens: 1100,
   },
+  interview_coach: {
+    label: "Interview coach",
+    model: "gemini-4-hydrogen",
+    maxInput: 8000,
+    maxOutputTokens: 800,
+  },
   match_explain: {
     label: "Match explainer",
     // Short, structured explanation: the cheap tier is enough.
@@ -357,6 +363,12 @@ function buildSystemPrompt(mode, today) {
       "You may explain concepts directly, create original practice questions, and build revision plans. Label generated questions as AI-generated practice, not past-paper or official exam questions.",
       "When generating practice, put answers after a clear 'Answers — try first' separator so the student can attempt before checking.",
       "Use supplied past-question topics and exam dates to personalize the plan; keep sessions realistic and include retrieval practice and rest.",
+    ],
+    interview_coach: [
+      "You are an admissions interview COACH. Give feedback on the student's own practice answer: structure, specificity, evidence, timing/length, and how it lands for the named college if supplied.",
+      "Do not write or rewrite a script for the student to memorize, and do not invent experiences for them. Ask questions that help them find their own true examples and words.",
+      "Organize feedback as: strongest part, top 3 improvements, one follow-up question an interviewer might ask, and a 2-minute practice drill.",
+      "Never promise admission outcomes or claim knowledge of a college's interview policy; tell the student to verify interview format on the official admissions page.",
     ],
     match_explain: [
       "Explain a study-buddy or tutor match using only the supplied public/profile facts and rule-based reasons.",

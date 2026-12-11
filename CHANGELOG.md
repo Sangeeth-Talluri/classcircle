@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.23.0 — 2026-12-11
+
+College/Admissions extras complete (pillar 7 shipped; now
+7 shipped · 4 partial · 1 missing). Docs in docs/ADMISSIONS.md.
+Hand-built release (factory/harness code generation remains
+quota-bound; labelled honestly). 336 tests (307 Node + 29 Python).
+
+Shipped, one page `#/admissions` with six tabs, persona-gated
+like Apply (high schoolers always; college students via the
+transfer/grad/scholarships opt-in): **Scholarship search** over a
+curated, versioned 42-program dataset (`data/scholarships.json`)
+— federal grants, national need/merit, field/identity programs,
+graduate fellowships, eight state programs — with filters
+(level/state/major/need-merit/first-gen) and eligibility matching
+from GPA/state/major/first-gen plus an optional income band that
+stays on the device and is never stored server-side. Amounts and
+deadlines are typical/approximate labels with official-site links;
+no precise current deadline is ever stated. Save + deadline
+tracker (the date the student verified) merged into the Apply
+deadline calendar and the reminder center. **Tuition/net-price
+calculator** — sticker band vs estimated net range by income
+band, four-year projection at +3%/yr, saved/application colleges
+compared side by side, fee-waiver guidance; labeled estimate, not
+an offer. **Interview prep** — 18-question bank, timed practice
+with typed answers, self-review checklist, AI feedback via the
+existing endpoint (new `interview_coach` mode, honest
+not-configured state, never scripts answers), college-specific
+prep notes, saved attempts. **Resume builder** — education,
+activities, awards, experience, skills; three clean templates,
+completeness checklist, saved versions with one primary,
+print/PDF via browser print CSS, plain-text copy; shared asset
+for the career pillar next. **Recommendation tracker** —
+recommenders with asked/agreed/reminded/received/thanked status,
+per-college deadlines in the same calendar/reminders, next-step
+guidance and a thank-you note helper the student sends
+themselves. **Financial-aid comparison** — student-entered offer
+letters compared by net cost where only gift aid lowers cost and
+loans/work-study stay separate, four-year net and loan totals,
+honest flags. Schema (migration 23): five owner-only tables
+(`saved_scholarships`, `interview_practice`, `student_resumes`,
+`recommenders`, `aid_offers`), RLS, no anon access. Demo seed:
+Maya Chen tracked scholarships, resume versions, recommenders,
+interview practice and two aid offers. Honest gaps: no live
+scholarship deadline feed, no institution-verified aid data,
+state coverage is eight states.
+
 ## 1.22.0 — 2026-12-11
 
 Tutors & Mentors complete (pillar 5 shipped; now 6 shipped ·

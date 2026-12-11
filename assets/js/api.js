@@ -555,6 +555,128 @@
         .createSignedUrl(path, 300));
     },
 
+    /* ---- v1.23 admissions extras (migration 23): saved
+       scholarships, interview practice, resumes, recommenders,
+       aid offers. All owner-only tables; RLS decides. Income band
+       and eligibility inputs never reach this layer. ---- */
+    mySavedScholarships: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("saved_scholarships").select("*")
+        .eq("profile_id", uid)
+        .order("deadline", { ascending: true, nullsFirst: false })
+        .limit(200));
+    },
+    saveSavedScholarship: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.scholarship_id; delete patch.created_at;
+        return wrap(client.from("saved_scholarships").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("saved_scholarships")
+        .upsert(row, { onConflict: "profile_id,scholarship_id" })
+        .select().single());
+    },
+    deleteSavedScholarship: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("saved_scholarships").delete()
+        .eq("id", id));
+    },
+    myInterviewPractice: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("interview_practice").select("*")
+        .eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    saveInterviewPractice: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.question_id; delete patch.question;
+        delete patch.created_at;
+        return wrap(client.from("interview_practice").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("interview_practice").insert(row)
+        .select().single());
+    },
+    deleteInterviewPractice: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("interview_practice").delete()
+        .eq("id", id));
+    },
+    myResumes: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("student_resumes").select("*")
+        .eq("profile_id", uid)
+        .order("updated_at", { ascending: false }).limit(50));
+    },
+    saveResume: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.created_at;
+        return wrap(client.from("student_resumes").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("student_resumes").insert(row)
+        .select().single());
+    },
+    deleteResume: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("student_resumes").delete().eq("id", id));
+    },
+    myRecommenders: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("recommenders").select("*")
+        .eq("profile_id", uid)
+        .order("deadline", { ascending: true, nullsFirst: false })
+        .limit(100));
+    },
+    saveRecommender: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.created_at;
+        return wrap(client.from("recommenders").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("recommenders").insert(row)
+        .select().single());
+    },
+    deleteRecommender: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("recommenders").delete().eq("id", id));
+    },
+    myAidOffers: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("aid_offers").select("*")
+        .eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    saveAidOffer: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.created_at;
+        return wrap(client.from("aid_offers").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("aid_offers")
+        .upsert(row, { onConflict: "profile_id,college_name" })
+        .select().single());
+    },
+    deleteAidOffer: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("aid_offers").delete().eq("id", id));
+    },
+
     /* ---- applications & exams ---- */
     myApplications: function (uid) {
       if (!client) return Promise.resolve(off());

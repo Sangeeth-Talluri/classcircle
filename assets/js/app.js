@@ -1,4 +1,4 @@
-/* ClassCircle v1.22.0 — real product app.
+/* ClassCircle v1.23.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -3045,7 +3045,16 @@
     var loadDocs = state.profile && API.myApplicationDocuments
       ? API.myApplicationDocuments(state.profile.id, { limit: 100, offset: 0 })
       : Promise.resolve({ data: [], error: null });
-    Promise.all([loadApps, loadComponents, loadDocs]).then(function (results) {
+    /* v1.23: scholarship + recommender deadlines join this
+       calendar (and the reminder center). */
+    var loadSavedSch = state.profile && API.mySavedScholarships
+      ? API.mySavedScholarships(state.profile.id)
+      : Promise.resolve({ data: [], error: null });
+    var loadRecs = state.profile && API.myRecommenders
+      ? API.myRecommenders(state.profile.id)
+      : Promise.resolve({ data: [], error: null });
+    Promise.all([loadApps, loadComponents, loadDocs,
+      loadSavedSch, loadRecs]).then(function (results) {
       var apps = L.sortApplications(results[0].data || []);
       var components = results[1].data || [];
       var documents = results[2].data || [];
@@ -3055,12 +3064,12 @@
       var trackName = localGet("cc-track-college", null);
       var trackCollege = collegeById(trackId) || collegeByName(trackName);
       var summary = L.applicationCostSummary(apps);
-      var calendar = L.deadlineCalendar(apps, components.concat(
+      var calendar = L.admissionsCalendar(apps, components.concat(
         apps.reduce(function (all, a) {
           return all.concat((a.components || []).map(function (c) {
             return Object.assign({}, c, { application_id: a.id || a.college_name });
           }));
-        }, [])));
+        }, [])), results[3].data || [], results[4].data || []);
       var upcoming = calendar.filter(function (e) { return L.daysUntil(e.date) >= -7; }).slice(0, 12);
 
       function componentsFor(app) {
@@ -3128,8 +3137,11 @@
         '<nav class="doors doors--apply" aria-label="Application doors">' +
         [["graduation-cap", "Find colleges", "colleges"], ["clipboard-list", "Build my list", "build-list"],
          ["pen-line", "Essays", "my-colleges"], ["alarm-clock", "Deadlines", "deadlines"],
-         ["banknote", "Money & aid", "money"], ["check-circle", "Decide", "money"]].map(function (d) {
-          return d[2] === "colleges"
+         ["banknote", "Money & aid", "money"], ["trophy", "Scholarships & extras", "admissions"], ["check-circle", "Decide", "money"]].map(function (d) {
+          return d[2] === "admissions"
+            ? '<a class="door" href="#/admissions"><span class="door-icon" aria-hidden="true">' + icon(d[0], 22) +
+              '</span><strong>' + d[1] + '</strong></a>'
+            : d[2] === "colleges"
             ? '<a class="door" href="#/colleges"><span class="door-icon" aria-hidden="true">' + icon(d[0], 22) +
               '</span><strong>' + d[1] + '</strong></a>'
             : '<button class="door" data-scroll-to="' + d[2] + '"><span class="door-icon" aria-hidden="true">' +
@@ -3267,7 +3279,7 @@
             var d = L.daysUntil(e.date);
             return '<div class="deadline-item"><span class="date-chip">' + esc(e.date.slice(5)) + '</span>' +
               '<div style="flex:1"><strong>' + esc(e.title) + '</strong><p class="small muted">' +
-              esc(e.kind.replace(/_/g, " ")) + " · " + esc(L.componentStatusLabel(e.status)) + '</p></div>' +
+              esc(e.kind.replace(/_/g, " ")) + " · " + esc(e.kind === "scholarship" ? L.savedScholarshipStatusLabel(e.status) : e.kind === "recommendation" ? L.recommenderStatusLabel(e.status) : L.componentStatusLabel(e.status)) + '</p></div>' +
               '<span class="countdown' + (d <= 7 ? " countdown--soon" : "") + '">' +
               (d < 0 ? Math.abs(d) + "d overdue" : d === 0 ? "Today" : d + " days") + '</span></div>';
           }).join("") + '</div>';
@@ -3284,7 +3296,10 @@
           money(summary.averageNetPriceCents) + '</strong>. Net price is what families like yours actually pay after aid — compare that, not tuition.</p></div>' +
         '<div class="card"><h3 class="card-title">Aid forms</h3><p class="muted">FAFSA opens the door to federal aid; some colleges also want the CSS Profile. ' +
           'File early, keep copies in your private documents, and confirm each college’s aid deadline on its official site.</p></div>' +
-        '</div><p class="small muted">Estimates are guidance from public bands — always confirm fees, aid and deadlines on the official college site. ClassCircle prepares you; you submit on the official portal.</p></section>' +
+        '</div><div class="row"><a class="btn btn--soft btn--sm" href="#/admissions?tab=cost">Net-price calculator</a>' +
+        '<a class="btn btn--soft btn--sm" href="#/admissions?tab=scholarships">Find scholarships</a>' +
+        '<a class="btn btn--soft btn--sm" href="#/admissions?tab=aid">Compare aid offers</a></div>' +
+        '<p class="small muted">Estimates are guidance from public bands — always confirm fees, aid and deadlines on the official college site. ClassCircle prepares you; you submit on the official portal.</p></section>' +
 
         '<section class="section apply-section"><div class="section-head"><div><h2>What you will study</h2>' +
         '<p class="muted">Curious what a major actually looks like, semester by semester? Peek before you pick.</p></div>' +
@@ -3511,6 +3526,1284 @@
         });
       }); });
     });
+  }
+
+  /* ---------- admissions extras (v1.23, pillar 7 complete) ----------
+     Scholarships + eligibility matching, net-price calculator,
+     interview prep, resume builder, recommendation tracker and
+     aid-offer comparison. Persona rule matches Apply: high
+     schoolers always; college students only via an opt-in path
+     (transfer / grad school / scholarships). Income band and
+     eligibility inputs stay in this browser only. */
+  var interviewTimer = null;
+  function stopInterviewTimer() {
+    if (interviewTimer) { clearInterval(interviewTimer);
+      interviewTimer = null; }
+  }
+  var ADMISSIONS_TABS = [
+    { id: "scholarships", label: "Scholarships", icon: "trophy" },
+    { id: "cost", label: "Cost calculator", icon: "banknote" },
+    { id: "interview", label: "Interview prep", icon: "mic" },
+    { id: "resume", label: "Resume", icon: "file-text" },
+    { id: "recommenders", label: "Recommenders", icon: "pen-line" },
+    { id: "aid", label: "Aid offers", icon: "wallet" }
+  ];
+  function vAdmissions(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Admissions extras", "Finish your profile first",
+          "Scholarships, cost, interviews, resume, recommenders " +
+          "and aid offers live with your applications.") +
+        '<a class="btn btn--primary" href="#/onboarding">' +
+        "Finish profile</a></div>";
+      return;
+    }
+    var tab = ADMISSIONS_TABS.some(function (t) {
+      return t.id === params.tab; }) ? params.tab : "scholarships";
+    var uid = state.profile.id;
+    var colleges = (DATA.colleges && DATA.colleges.colleges) || [];
+    var majors = (DATA.majors && DATA.majors.majors) || [];
+    var dataset = DATA.scholarships || {};
+    var scholarships = dataset.scholarships || [];
+    /* Eligibility inputs: device-only, seeded from the Apply
+       profile the student already filled in. */
+    var applyProfile = localGet("cc-apply-profile", {});
+    var elig = localGet("cc-admissions-profile", null) || {
+      level: L.personaOf(state.profile) === "high_school"
+        ? "high_school" : "college",
+      gpa: applyProfile.gpa || "", state: "",
+      major: (applyProfile.majors || [])[0] || "",
+      firstGen: !!applyProfile.firstGen, incomeBand: ""
+    };
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myApplications(uid), API.mySavedScholarships(uid),
+      API.myInterviewPractice(uid), API.myResumes(uid),
+      API.myRecommenders(uid), API.myAidOffers(uid)
+    ]).then(function (res) {
+      var D = {
+        apps: res[0].data || [], saved: res[1].data || [],
+        practice: res[2].data || [], resumes: res[3].data || [],
+        recommenders: res[4].data || [], offers: res[5].data || [],
+        failed: res.some(function (r) { return r.error; })
+      };
+      render(D);
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Admissions extras", "Could not load just now",
+          "Your records are safe — try again in a moment.") +
+        '<a class="btn btn--primary" href="#/admissions">' +
+        "Try again</a></div>";
+    });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function reload(nextTab) {
+      vAdmissions({ tab: nextTab || tab });
+    }
+    function dollars(centsValue) { return money(centsValue); }
+    function dollarsPlain(n) {
+      return n == null ? "—" : "$" + Number(n).toLocaleString("en-US");
+    }
+    function savedFor(id) {
+      return D_saved.filter(function (s) {
+        return s.scholarship_id === id; })[0] || null;
+    }
+    var D_saved = [];
+
+    function render(D) {
+      D_saved = D.saved;
+      var calendar = L.admissionsCalendar(D.apps, [], D.saved,
+        D.recommenders).filter(function (e) {
+          return L.daysUntil(e.date) >= -7; }).slice(0, 5);
+      view.innerHTML = '<div class="page admissions-page">' +
+        pageHead("Admissions extras",
+          "Money, interviews and the people who vouch for you.",
+          "Scholarships matched to you, honest cost estimates, " +
+          "interview practice, a clean resume, recommender " +
+          "tracking and aid-offer comparison — next to your " +
+          "applications, never instead of the official portals.") +
+        (D.failed ? '<div class="banner banner--warn">' +
+          icon("alert-circle", 16) +
+          "<span>Some of your records could not load. What you " +
+          "see may be incomplete — refresh in a moment.</span></div>"
+          : "") +
+        '<nav class="segmented admissions-tabs" role="tablist" ' +
+        'aria-label="Admissions extras">' +
+        ADMISSIONS_TABS.map(function (t) {
+          return '<button type="button" role="tab" data-adm-tab="' +
+            t.id + '"' + (t.id === tab ? ' class="active" ' +
+            'aria-selected="true"' : ' aria-selected="false"') +
+            ">" + iconLabel(t.icon, t.label, 15) + "</button>";
+        }).join("") + "</nav>" +
+        (calendar.length && tab === "scholarships"
+          ? '<section class="card"><h2 class="card-title">' +
+            icon("alarm-clock", 18) +
+            " Coming up across admissions</h2>" +
+            '<div class="stack stack--sm">' +
+            calendar.map(function (e) {
+              var d = L.daysUntil(e.date);
+              return '<div class="deadline-item">' +
+                '<span class="date-chip">' + esc(e.date.slice(5)) +
+                '</span><div style="flex:1"><strong>' +
+                esc(e.title) + '</strong><p class="small muted">' +
+                esc(e.kind.replace(/_/g, " ")) + "</p></div>" +
+                '<span class="countdown' +
+                (d <= 7 ? " countdown--soon" : "") + '">' +
+                (d < 0 ? Math.abs(d) + "d overdue"
+                  : d === 0 ? "Today" : d + " days") +
+                "</span></div>";
+            }).join("") + "</div>" +
+            '<p class="small muted">These also appear in your ' +
+            '<a href="#/apply">application deadlines</a> and ' +
+            'reminder center.</p></section>' : "") +
+        '<div id="adm-body"></div></div>';
+      $all("[data-adm-tab]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          go("admissions?tab=" + b.dataset.admTab);
+        });
+      });
+      ({ scholarships: renderScholarships, cost: renderCost,
+         interview: renderInterview, resume: renderResume,
+         recommenders: renderRecommenders, aid: renderAid
+       })[tab](D);
+    }
+
+    /* ---------- 1. scholarships ---------- */
+    function renderScholarships(D) {
+      var body = $("#adm-body");
+      var states = Array.from(new Set(colleges.map(function (c) {
+        return c.state; }).filter(Boolean))).sort();
+      var filters = { query: "", level: elig.level || "",
+        state: elig.state || "", major: elig.major || "",
+        basis: "", firstGenOnly: false };
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("target", 18) + " Match scholarships to you</h2>" +
+        '<p class="muted">Tell us the basics once. Matching is ' +
+        "guidance from typical published rules — the official " +
+        "program site decides eligibility. Your income band is " +
+        "optional and <strong>stays on this device</strong>; it " +
+        "is never sent to our servers.</p>" +
+        '<form id="elig-form"><div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="el-level">' +
+        'I am a</label><select class="select" id="el-level">' +
+        L.SCHOLARSHIP_LEVELS.map(function (l) {
+          return '<option value="' + l.id + '"' +
+            (elig.level === l.id ? " selected" : "") + ">" +
+            esc(l.label) + "</option>"; }).join("") +
+        "</select></div>" +
+        '<div class="field"><label class="label" for="el-gpa">' +
+        'GPA (optional)</label><input class="input" id="el-gpa" ' +
+        'type="number" min="0" max="4.5" step="0.01" ' +
+        'placeholder="3.6" value="' + esc(elig.gpa || "") +
+        '"></div>' +
+        '<div class="field"><label class="label" for="el-state">' +
+        'Home state</label><select class="select" id="el-state">' +
+        '<option value="">Any / not set</option>' +
+        states.map(function (s) {
+          return "<option" + (elig.state === s ? " selected" : "") +
+            ">" + esc(s) + "</option>"; }).join("") +
+        "</select></div>" +
+        '<div class="field"><label class="label" for="el-major">' +
+        'Major</label><select class="select" id="el-major">' +
+        '<option value="">Any major</option>' +
+        majors.map(function (m) {
+          return "<option" +
+            (elig.major === m.name ? " selected" : "") + ">" +
+            esc(m.name) + "</option>"; }).join("") +
+        "</select></div>" +
+        '<div class="field"><label class="label" for="el-income">' +
+        "Family income band (optional, device-only)</label>" +
+        '<select class="select" id="el-income">' +
+        '<option value="">Prefer not to say</option>' +
+        L.INCOME_BANDS.map(function (b) {
+          return '<option value="' + b.id + '"' +
+            (elig.incomeBand === b.id ? " selected" : "") + ">" +
+            esc(b.label) + "</option>"; }).join("") +
+        "</select></div>" +
+        '<label class="check-row apply-check">' +
+        '<input type="checkbox" id="el-firstgen"' +
+        (elig.firstGen ? " checked" : "") +
+        "> First-generation student</label>" +
+        "</div>" +
+        '<button class="btn btn--primary" type="submit">' +
+        "Update my matches</button></form></section>" +
+
+        '<section class="card filter-bar"><div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="sch-q">' +
+        'Search</label><input class="input" id="sch-q" ' +
+        'type="search" placeholder="Gates, engineering, Georgia…">' +
+        "</div>" +
+        '<div class="field"><label class="label" for="sch-basis">' +
+        'Basis</label><select class="select" id="sch-basis">' +
+        '<option value="">Need or merit</option>' +
+        L.SCHOLARSHIP_BASES.map(function (b) {
+          return '<option value="' + b.id + '">' + esc(b.label) +
+            "</option>"; }).join("") + "</select></div>" +
+        '<label class="check-row apply-check">' +
+        '<input type="checkbox" id="sch-firstgen"> ' +
+        "First-generation focus only</label>" +
+        "</div>" +
+        '<p class="small muted" id="sch-count"></p></section>' +
+        '<div class="grid grid--2" id="sch-grid"></div>' +
+
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>My scholarship tracker</h2>" +
+        '<p class="muted">Save programs, set the deadline YOU ' +
+        "verified on the official site, and they join your " +
+        "application deadlines and reminders.</p></div></div>" +
+        '<div class="stack" id="sch-saved"></div></section>' +
+        '<p class="small muted">' +
+        esc(L.freshnessLabel(dataset.freshness || {})) +
+        " · dataset v" + esc(dataset.version || "?") + ". " +
+        esc(dataset.note || "") + "</p>";
+
+      function matchProfile() {
+        return { level: elig.level,
+          gpa: Number(elig.gpa) || null, state: elig.state || null,
+          major: elig.major || null, firstGen: !!elig.firstGen,
+          incomeBand: elig.incomeBand || null };
+      }
+      function card(item) {
+        var s = item.scholarship;
+        var saved = savedFor(s.id);
+        var fitLabel = { likely: "Likely fit", check: "Check rules",
+          unlikely: "Probably not" }[item.fit];
+        return '<article class="card card--hover">' +
+          '<div class="row row--between"><span class="badge">' +
+          esc(fitLabel) + ' · ' + item.score + ' match</span>' +
+          '<span class="small muted">' +
+          esc(L.SCHOLARSHIP_BASES.filter(function (b) {
+            return b.id === s.basis; })[0].label) +
+          (s.firstGen === "preferred" ? " · first-gen focus" : "") +
+          "</span></div>" +
+          '<h3 class="card-title">' + esc(s.name) + "</h3>" +
+          '<p class="small muted">' + esc(s.sponsor) + " · " +
+          esc((s.levels || []).join(", ").replace(/_/g, " ")) +
+          ((s.states || ["any"])[0] !== "any"
+            ? " · " + esc(s.states.join("/")) + " only" : "") +
+          "</p>" +
+          '<p class="muted">' + esc(s.summary) + "</p>" +
+          '<p class="small"><strong>Amount (typical):</strong> ' +
+          esc(s.amountLabel) + "<br><strong>Deadline (typical):" +
+          "</strong> " + esc(s.deadlineLabel) +
+          (s.minGpaTypical != null
+            ? "<br><strong>Typical GPA minimum:</strong> " +
+              s.minGpaTypical : "") + "</p>" +
+          '<ul class="reason-list">' +
+          item.reasons.slice(0, 3).map(function (r) {
+            return "<li>" + esc(r) + "</li>"; }).join("") +
+          item.blockers.map(function (r) {
+            return '<li class="reason-blocker">' + esc(r) +
+              "</li>"; }).join("") + "</ul>" +
+          '<div class="row">' +
+          '<button class="btn ' + (saved ? "btn--soft"
+            : "btn--primary") + ' btn--sm" data-save-sch="' +
+          esc(s.id) + '"' + (saved ? " disabled" : "") + ">" +
+          (saved ? iconLabel("check", "Tracking")
+            : "Save & track") + "</button>" +
+          '<a class="btn btn--ghost btn--sm" href="' +
+          esc(s.officialUrl) + '" target="_blank" ' +
+          'rel="noopener noreferrer">Official site ' +
+          icon("arrow-right", 13) + "</a></div>" +
+          '<p class="small muted">Verify amount, eligibility ' +
+          "and deadline on the official site before applying. " +
+          "Never pay anyone to apply.</p></article>";
+      }
+      function draw() {
+        var list = L.filterScholarships(scholarships, filters);
+        var ranked = L.rankScholarships(matchProfile(), list);
+        $("#sch-count").textContent = ranked.length +
+          " programs · ranked by fit for your profile · " +
+          "amounts/deadlines are typical labels, verify official";
+        $("#sch-grid").innerHTML = ranked.map(card).join("") ||
+          emptyState("No programs match those filters",
+            "Loosen a filter — national programs and your state " +
+            "programs are all in the full list.");
+        $all("[data-save-sch]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var s = scholarships.filter(function (x) {
+              return x.id === b.dataset.saveSch; })[0];
+            API.saveSavedScholarship({ profile_id: uid,
+              scholarship_id: s.id, scholarship_name: s.name,
+              status: "saved", deadline: null,
+              amount_label: s.amountLabel,
+              official_url: s.officialUrl, notes: null
+            }).then(function (r) {
+              if (r.error) fail(r);
+              else { toast(s.name + " saved — set your verified " +
+                "deadline below.", "success"); reload("scholarships"); }
+            });
+          });
+        });
+      }
+      function drawSaved() {
+        $("#sch-saved").innerHTML = D.saved.length
+          ? D.saved.map(function (s, i) {
+              var d = s.deadline ? L.daysUntil(s.deadline) : null;
+              return '<article class="card"><div class="row ' +
+                'row--between row--top"><div><h3 class="card-title">' +
+                esc(s.scholarship_name) + '</h3><p class="small ' +
+                'muted">' + esc(s.amount_label || "") + "</p></div>" +
+                (d != null ? '<span class="countdown' +
+                  (d <= 14 ? " countdown--soon" : "") + '">' +
+                  (d < 0 ? Math.abs(d) + "d overdue"
+                    : d === 0 ? "Due today" : d + " days left") +
+                  "</span>" : "") + "</div>" +
+                '<div class="grid grid--4 apply-controls">' +
+                '<div class="field"><label class="label">Status' +
+                '</label><select class="select" data-sch-status="' +
+                i + '">' + L.SAVED_SCHOLARSHIP_STATUSES.map(
+                  function (st) {
+                    return '<option value="' + st.id + '"' +
+                      (st.id === s.status ? " selected" : "") + ">" +
+                      esc(st.label) + "</option>"; }).join("") +
+                "</select></div>" +
+                '<div class="field"><label class="label">Deadline ' +
+                'you verified</label><input class="input" ' +
+                'type="date" data-sch-deadline="' + i + '" value="' +
+                esc(s.deadline || "") + '"></div>' +
+                '<div class="field"><label class="label">Notes' +
+                '</label><input class="input" data-sch-notes="' + i +
+                '" value="' + esc(s.notes || "") +
+                '" placeholder="Essay angle, documents…"></div>' +
+                '<div class="field"><label class="label">&nbsp;' +
+                '</label><span class="row">' +
+                '<button class="btn btn--soft btn--sm" ' +
+                'data-sch-save="' + i + '">Save</button>' +
+                '<button class="btn btn--ghost btn--sm" ' +
+                'data-sch-del="' + i + '">Remove</button>' +
+                (s.official_url
+                  ? '<a class="btn btn--ghost btn--sm" href="' +
+                    esc(s.official_url) + '" target="_blank" ' +
+                    'rel="noopener noreferrer">Official</a>' : "") +
+                "</span></div></div></article>";
+            }).join("")
+          : emptyState("Nothing tracked yet",
+              "Save a program above and its deadline joins your " +
+              "application calendar and reminders.");
+        $all("[data-sch-save]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var i = Number(b.dataset.schSave);
+            var s = D.saved[i];
+            var row = Object.assign({}, s, {
+              status: $("[data-sch-status='" + i + "']").value,
+              deadline: $("[data-sch-deadline='" + i + "']").value ||
+                null,
+              notes: $("[data-sch-notes='" + i + "']").value || null
+            });
+            var v = L.validateSavedScholarship(row);
+            if (!v.ok) { toast(Object.values(v.errors)[0], "error");
+              return; }
+            API.saveSavedScholarship(row).then(function (r) {
+              if (r.error) fail(r);
+              else { toast("Saved.", "success");
+                reload("scholarships"); }
+            });
+          });
+        });
+        $all("[data-sch-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteSavedScholarship(
+              D.saved[Number(b.dataset.schDel)].id)
+              .then(function (r) {
+                if (r.error) fail(r); else reload("scholarships");
+              });
+          });
+        });
+      }
+      $("#elig-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        elig = { level: $("#el-level").value,
+          gpa: $("#el-gpa").value, state: $("#el-state").value,
+          major: $("#el-major").value,
+          firstGen: $("#el-firstgen").checked,
+          incomeBand: $("#el-income").value };
+        localSet("cc-admissions-profile", elig);
+        filters.level = elig.level; filters.state = elig.state;
+        filters.major = elig.major;
+        draw();
+        toast("Matches updated.", "success");
+      });
+      $("#sch-q").addEventListener("input", function () {
+        filters.query = this.value; draw(); });
+      $("#sch-basis").addEventListener("change", function () {
+        filters.basis = this.value; draw(); });
+      $("#sch-firstgen").addEventListener("change", function () {
+        filters.firstGenOnly = this.checked; draw(); });
+      draw(); drawSaved();
+    }
+
+    /* ---------- 2. tuition / net-price calculator ---------- */
+    function renderCost(D) {
+      var body = $("#adm-body");
+      var savedIds = localGet("cc-saved-colleges", []);
+      var compareIds = {};
+      D.apps.forEach(function (a) {
+        if (a.college_id) compareIds[a.college_id] = true; });
+      savedIds.forEach(function (id) { compareIds[id] = true; });
+      var income = elig.incomeBand || "";
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("banknote", 18) + " Sticker price vs estimated net " +
+        "price</h2>" +
+        '<p class="muted">Sticker tuition is not what most ' +
+        "families pay. This calculator estimates a net-price " +
+        "range from each college's cost bands" +
+        (income ? " for your income band" : "") +
+        " — an <strong>estimate for comparing colleges, not an " +
+        "offer</strong>. The college's own net price calculator " +
+        "and your real aid letter are the truth.</p>" +
+        '<div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="cost-income">' +
+        "Family income band (optional, device-only)</label>" +
+        '<select class="select" id="cost-income">' +
+        '<option value="">Prefer not to say</option>' +
+        L.INCOME_BANDS.map(function (b) {
+          return '<option value="' + b.id + '"' +
+            (income === b.id ? " selected" : "") + ">" +
+            esc(b.label) + "</option>"; }).join("") +
+        "</select></div>" +
+        '<div class="field"><label class="label" for="cost-college">' +
+        'Add a college to compare</label><input class="input" ' +
+        'id="cost-college" list="cost-college-list" ' +
+        'placeholder="Start typing a college name">' +
+        '<datalist id="cost-college-list">' +
+        collegeNames().map(function (n) {
+          return '<option value="' + esc(n) + '">'; }).join("") +
+        "</datalist></div>" +
+        '<div class="field"><label class="label">&nbsp;</label>' +
+        '<button class="btn btn--primary btn--block" ' +
+        'id="cost-add" type="button">Add to comparison</button>' +
+        "</div></div>" +
+        '<p class="small muted">Your application list and saved ' +
+        "colleges are compared automatically. Four-year totals " +
+        "assume costs rise 3% a year.</p></section>" +
+        '<div id="cost-table"></div>' +
+        '<section class="card"><h2 class="card-title">' +
+        icon("wallet", 18) + " Fee waivers, plainly</h2>" +
+        '<ul class="reason-list" id="cost-waivers"></ul></section>';
+
+      function draw() {
+        var list = colleges.filter(function (c) {
+          return compareIds[c.id]; });
+        var rows = L.compareNetPrice(list, income || null);
+        $("#cost-table").innerHTML = rows.length
+          ? '<section class="card"><div class="table-wrap">' +
+            '<table class="matrix"><thead><tr><th>College</th>' +
+            "<th>Sticker tuition band</th>" +
+            "<th>Estimated net / yr</th><th>4-year estimate</th>" +
+            "<th>Application fee</th><th></th></tr></thead>" +
+            "<tbody>" + rows.map(function (r) {
+              return "<tr><td><strong>" + esc(r.collegeName) +
+                '</strong><br><span class="small muted">net band ' +
+                esc(r.netBandLabel) + "</span></td><td>" +
+                esc(r.stickerBandLabel) + "<br>" +
+                '<span class="small muted">mid ' +
+                dollarsPlain(r.stickerMid) + "</span></td><td>" +
+                "<strong>" + dollarsPlain(r.estNetLow) + "–" +
+                dollarsPlain(r.estNetHigh) + "</strong><br>" +
+                '<span class="small muted">mid ' +
+                dollarsPlain(r.estNetMid) + " · " +
+                esc(r.incomeLabel) + "</span></td><td>" +
+                dollarsPlain(r.fourYearLow) + "–" +
+                dollarsPlain(r.fourYearHigh) + "<br>" +
+                '<span class="small muted">mid ' +
+                dollarsPlain(r.fourYearMid) + "</span></td><td>" +
+                esc(r.applicationFeeBand) + "<br>" +
+                '<span class="small muted">waiver: ' +
+                esc(r.feeWaiver) + "</span></td>" +
+                '<td><button class="btn btn--ghost btn--sm" ' +
+                'data-cost-remove="' + esc(r.collegeId) +
+                '">Remove</button></td></tr>';
+            }).join("") + "</tbody></table></div>" +
+            '<p class="small muted">' + esc(rows[0].method) +
+            "</p></section>"
+          : emptyState("No colleges to compare yet",
+              "Add colleges above, save colleges, or build your " +
+              "application list — then compare real estimated " +
+              "cost side by side.", "colleges", "Explore colleges");
+        var first = list[0] || {};
+        $("#cost-waivers").innerHTML = L.feeWaiverGuidance(
+          { incomeBand: income || null, firstGen: !!elig.firstGen },
+          first).map(function (g) {
+            return "<li>" + esc(g) + "</li>"; }).join("");
+        $all("[data-cost-remove]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            delete compareIds[b.dataset.costRemove]; draw();
+          });
+        });
+      }
+      $("#cost-income").addEventListener("change", function () {
+        income = this.value;
+        elig.incomeBand = income;
+        localSet("cc-admissions-profile", elig);
+        draw();
+      });
+      collegeAC($("#cost-college"));
+      $("#cost-add").addEventListener("click", function () {
+        var c = collegeByName($("#cost-college").value.trim());
+        if (!c) { toast("Pick a college from the list.", "error");
+          return; }
+        compareIds[c.id] = true;
+        $("#cost-college").value = "";
+        draw();
+      });
+      draw();
+    }
+
+    /* ---------- 3. interview prep ---------- */
+    function renderInterview(D) {
+      var body = $("#adm-body");
+      var current = L.INTERVIEW_QUESTIONS[0];
+      var startedAt = null, elapsed = 0;
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("mic", 18) + " Practice out loud, then type it</h2>" +
+        '<p class="muted">Pick a question, start the timer, ' +
+        "answer out loud, then type what you said. Self-review " +
+        "checks structure honestly. Circle AI feedback coaches " +
+        "your words — it will not script answers to memorize.</p>" +
+        '<div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="iv-cat">' +
+        'Category</label><select class="select" id="iv-cat">' +
+        '<option value="">All categories</option>' +
+        L.INTERVIEW_CATEGORIES.map(function (c) {
+          return '<option value="' + c.id + '">' + esc(c.label) +
+            "</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="iv-college">' +
+        'College (optional)</label><input class="input" ' +
+        'id="iv-college" list="iv-college-list" ' +
+        'placeholder="College you are preparing for">' +
+        '<datalist id="iv-college-list">' +
+        collegeNames().map(function (n) {
+          return '<option value="' + esc(n) + '">'; }).join("") +
+        "</datalist></div></div>" +
+        '<div class="stack stack--sm" id="iv-questions"></div>' +
+        "</section>" +
+        '<section class="card" id="iv-practice"></section>' +
+        '<section class="card" id="iv-notes"></section>' +
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>Saved practice</h2>" +
+        '<p class="muted">Your attempts, private to you.</p>' +
+        '</div></div><div class="stack" id="iv-saved"></div>' +
+        "</section>";
+
+      function drawQuestions() {
+        var cat = $("#iv-cat").value;
+        $("#iv-questions").innerHTML =
+          L.interviewQuestions(cat || null).map(function (q) {
+            return '<button type="button" class="list-item ' +
+              'iv-question' + (q.id === current.id
+                ? " iv-question--active" : "") +
+              '" data-iv-q="' + esc(q.id) + '"><span><strong>' +
+              esc(q.question) + '</strong><br><span class="small ' +
+              'muted">' + esc(q.tip) + " · aim " +
+              Math.round(q.seconds / 60 * 10) / 10 +
+              " min</span></span></button>";
+          }).join("");
+        $all("[data-iv-q]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            current = L.INTERVIEW_QUESTIONS.filter(function (q) {
+              return q.id === b.dataset.ivQ; })[0];
+            stopInterviewTimer(); elapsed = 0; startedAt = null;
+            drawQuestions(); drawPractice();
+          });
+        });
+      }
+      function drawNotes() {
+        var c = collegeByName($("#iv-college").value.trim());
+        $("#iv-notes").innerHTML = '<h2 class="card-title">' +
+          icon("school", 18) + " Prep notes" +
+          (c ? " for " + esc(c.name) : "") + "</h2>" +
+          '<ul class="reason-list">' +
+          L.collegeInterviewNotes(c || {}).map(function (n) {
+            return "<li>" + esc(n) + "</li>"; }).join("") + "</ul>";
+      }
+      function drawPractice() {
+        $("#iv-practice").innerHTML =
+          '<h2 class="card-title">' + esc(current.question) +
+          "</h2>" +
+          '<p class="muted">' + esc(current.tip) + "</p>" +
+          '<div class="row"><span class="countdown" ' +
+          'id="iv-timer">0:00</span>' +
+          '<button class="btn btn--soft btn--sm" id="iv-start" ' +
+          'type="button">Start timer</button>' +
+          '<button class="btn btn--ghost btn--sm" id="iv-stop" ' +
+          'type="button">Stop</button>' +
+          '<span class="small muted">Aim: about ' +
+          Math.round(current.seconds / 60 * 10) / 10 +
+          " minutes</span></div>" +
+          '<div class="field"><label class="label" ' +
+          'for="iv-answer">Your answer, as you said it</label>' +
+          '<textarea class="textarea" id="iv-answer" rows="7" ' +
+          'maxlength="6000" placeholder="Type your practice ' +
+          'answer here"></textarea></div>' +
+          '<div class="row">' +
+          '<button class="btn btn--primary btn--sm" ' +
+          'id="iv-review" type="button">Self-review</button>' +
+          '<button class="btn btn--soft btn--sm" id="iv-ai" ' +
+          'type="button">' + iconLabel("sparkles",
+            "AI feedback", 14) + "</button>" +
+          '<button class="btn btn--ghost btn--sm" id="iv-save" ' +
+          'type="button">Save attempt</button></div>' +
+          '<div id="iv-out" aria-live="polite"></div>';
+        function fmt(sec) {
+          return Math.floor(sec / 60) + ":" +
+            ("0" + (sec % 60)).slice(-2);
+        }
+        $("#iv-start").addEventListener("click", function () {
+          stopInterviewTimer();
+          startedAt = Date.now() - elapsed * 1000;
+          interviewTimer = setInterval(function () {
+            elapsed = Math.floor((Date.now() - startedAt) / 1000);
+            var el = $("#iv-timer");
+            if (!el) { stopInterviewTimer(); return; }
+            el.textContent = fmt(elapsed);
+            el.classList.toggle("countdown--soon",
+              elapsed > current.seconds);
+          }, 500);
+        });
+        $("#iv-stop").addEventListener("click", function () {
+          stopInterviewTimer();
+        });
+        function answer() { return $("#iv-answer").value.trim(); }
+        function reviewHtml() {
+          var r = L.interviewSelfReview(answer(), elapsed || null);
+          return '<div class="stack stack--sm"><p><strong>' +
+            r.ready + " of " + r.total + " checks</strong> · " +
+            r.words + ' words</p><ul class="reason-list">' +
+            r.checks.map(function (c) {
+              return "<li>" + icon(c.ok ? "check-circle" : "info",
+                14) + " <strong>" + esc(c.label) + "</strong> — " +
+                esc(c.hint) + "</li>"; }).join("") + "</ul></div>";
+        }
+        $("#iv-review").addEventListener("click", function () {
+          if (!answer()) { toast("Type your answer first.");
+            return; }
+          $("#iv-out").innerHTML = reviewHtml();
+        });
+        $("#iv-ai").addEventListener("click", function () {
+          if (!answer()) { toast("Type your answer first.");
+            return; }
+          var btn = this;
+          btn.disabled = true;
+          $("#iv-out").innerHTML = reviewHtml() +
+            '<p class="small muted">Circle AI is reading your ' +
+            "practice answer…</p>";
+          API.aiAsk({ mode: "interview_coach",
+            message: "Interview question: " + current.question +
+              "\n\nMy practice answer:\n" + answer(),
+            context: { college: $("#iv-college").value.trim() ||
+                null,
+              profile: AI.profileContext(state.profile) }
+          }).then(function (r) {
+            btn.disabled = false;
+            $("#iv-out").innerHTML = reviewHtml() + (r.error
+              ? '<div class="banner banner--warn">' +
+                esc(r.error.message) + "</div>"
+              : '<div class="ai-answer">' +
+                AI.formatAiText(r.data.text) + "</div>");
+            if (!r.error) {
+              var saveBtn = $("#iv-save");
+              if (saveBtn) saveBtn.dataset.aiFeedback =
+                r.data.text;
+            }
+          });
+        });
+        $("#iv-save").addEventListener("click", function () {
+          var row = { profile_id: uid, question_id: current.id,
+            question: current.question,
+            college_name: $("#iv-college").value.trim() || null,
+            answer: answer(), seconds_used: elapsed || null,
+            self_review: L.interviewSelfReview(answer(),
+              elapsed || null),
+            ai_feedback: this.dataset.aiFeedback || null };
+          var v = L.validateInterviewPractice(row);
+          if (!v.ok) { toast(Object.values(v.errors)[0], "error");
+            return; }
+          API.saveInterviewPractice(row).then(function (r) {
+            if (r.error) fail(r);
+            else { toast("Practice saved.", "success");
+              reload("interview"); }
+          });
+        });
+      }
+      function drawSaved() {
+        $("#iv-saved").innerHTML = D.practice.length
+          ? D.practice.map(function (p, i) {
+              var r = p.self_review || {};
+              return '<article class="card"><div class="row ' +
+                'row--between"><h3 class="card-title">' +
+                esc(p.question) + '</h3><span class="small muted">' +
+                esc(String(p.created_at || "").slice(0, 10)) +
+                (p.college_name ? " · " + esc(p.college_name) : "") +
+                (p.seconds_used ? " · " + p.seconds_used + "s" : "") +
+                (r.total ? " · " + r.ready + "/" + r.total +
+                  " checks" : "") + "</span></div>" +
+                '<p class="muted">' + esc(p.answer) + "</p>" +
+                (p.ai_feedback ? '<details class="apply-details">' +
+                  "<summary>AI feedback</summary>" +
+                  '<div class="ai-answer">' +
+                  AI.formatAiText(p.ai_feedback) +
+                  "</div></details>" : "") +
+                '<button class="btn btn--ghost btn--sm" ' +
+                'data-iv-del="' + i + '">Delete</button></article>';
+            }).join("")
+          : emptyState("No saved practice yet",
+              "One timed answer a day beats a panicked night " +
+              "before the interview.");
+        $all("[data-iv-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteInterviewPractice(
+              D.practice[Number(b.dataset.ivDel)].id)
+              .then(function (r) {
+                if (r.error) fail(r); else reload("interview");
+              });
+          });
+        });
+      }
+      $("#iv-cat").addEventListener("change", drawQuestions);
+      $("#iv-college").addEventListener("input", drawNotes);
+      collegeAC($("#iv-college"));
+      drawQuestions(); drawPractice(); drawNotes(); drawSaved();
+    }
+
+    /* ---------- 4. resume builder ---------- */
+    function renderResume(D) {
+      var body = $("#adm-body");
+      var editing = D.resumes.filter(function (r) {
+        return r.is_primary; })[0] || D.resumes[0] || null;
+      var content = L.cleanResume(editing ? editing.content : {
+        name: state.profile.display_name || "" });
+      var sectionMeta = [
+        { id: "education", label: "Education",
+          hint: "School, graduation year, GPA if strong, relevant coursework" },
+        { id: "activities", label: "Activities",
+          hint: "Clubs, teams, faith/community roles — depth over list length" },
+        { id: "awards", label: "Awards & honors", hint: "Name, level, year" },
+        { id: "experience", label: "Experience",
+          hint: "Work, volunteering, caregiving, projects — paid or not" }
+      ];
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("file-text", 18) + " Your student resume</h2>" +
+        '<p class="muted">One clean page for applications, ' +
+        "scholarships, recommenders and (later) internships. " +
+        "Saved versions stay private. Print or save as PDF " +
+        "from your browser.</p>" +
+        '<div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="rs-version">' +
+        'Saved versions</label><select class="select" ' +
+        'id="rs-version"><option value="">New version…</option>' +
+        D.resumes.map(function (r) {
+          return '<option value="' + esc(r.id) + '"' +
+            (editing && r.id === editing.id ? " selected" : "") +
+            ">" + esc(r.title) + (r.is_primary ? " (primary)" : "") +
+            "</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="rs-title">' +
+        'Version name</label><input class="input" id="rs-title" ' +
+        'value="' + esc(editing ? editing.title
+          : "College applications") + '"></div>' +
+        '<div class="field"><label class="label" for="rs-template">' +
+        'Template</label><select class="select" id="rs-template">' +
+        L.RESUME_TEMPLATES.map(function (t) {
+          return '<option value="' + t.id + '"' +
+            (editing && editing.template === t.id ? " selected" : "") +
+            ">" + esc(t.label) + "</option>"; }).join("") +
+        "</select></div>" +
+        '<div class="field"><label class="label">Completeness' +
+        '</label><p id="rs-complete"></p></div></div>' +
+        '<div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="rs-name">' +
+        'Full name</label><input class="input" id="rs-name" ' +
+        'value="' + esc(content.name) + '"></div>' +
+        '<div class="field"><label class="label" for="rs-headline">' +
+        'Headline</label><input class="input" id="rs-headline" ' +
+        'placeholder="Senior · robotics captain · future engineer" ' +
+        'value="' + esc(content.headline) + '"></div>' +
+        '<div class="field"><label class="label" for="rs-email">' +
+        'Email</label><input class="input" id="rs-email" ' +
+        'type="email" value="' + esc(content.email) + '"></div>' +
+        '<div class="field"><label class="label" for="rs-city">' +
+        'City, state</label><input class="input" id="rs-city" ' +
+        'value="' + esc(content.city) + '"></div></div>' +
+        sectionMeta.map(function (sec) {
+          return '<h3>' + esc(sec.label) + '</h3>' +
+            '<p class="small muted">' + esc(sec.hint) +
+            ". One entry per line: Title | Organization | Dates " +
+            "| Detail</p>" +
+            '<div class="field"><textarea class="textarea" ' +
+            'id="rs-' + sec.id + '" rows="4" placeholder="' +
+            esc(sec.id === "education"
+              ? "Riverside High School | Class of 2027 | 2023–2027 | GPA 3.8, AP Calculus"
+              : "Robotics Club Captain | Riverside HS | 2025–present | Led 14 students to state finals") +
+            '">' + esc(content[sec.id].map(function (r) {
+              return [r.title, r.org, r.dates, r.detail]
+                .filter(Boolean).join(" | ");
+            }).join("\n")) + "</textarea></div>";
+        }).join("") +
+        '<h3>Skills</h3><p class="small muted">Comma-separated: ' +
+        "languages, tools, instruments, certifications.</p>" +
+        '<div class="field"><input class="input" id="rs-skills" ' +
+        'placeholder="Python, Spanish (fluent), CPR certified" ' +
+        'value="' + esc(content.skills.join(", ")) + '"></div>' +
+        '<div class="row">' +
+        '<button class="btn btn--primary btn--sm" id="rs-save" ' +
+        'type="button">Save version</button>' +
+        '<button class="btn btn--soft btn--sm" id="rs-primary" ' +
+        'type="button">Save as primary</button>' +
+        '<button class="btn btn--soft btn--sm" id="rs-print" ' +
+        'type="button">Print / PDF</button>' +
+        '<button class="btn btn--ghost btn--sm" id="rs-copy" ' +
+        'type="button">Copy plain text</button>' +
+        (editing ? '<button class="btn btn--ghost btn--sm" ' +
+          'id="rs-delete" type="button">Delete version</button>'
+          : "") + "</div></section>" +
+        '<section class="card resume-preview-card">' +
+        '<h2 class="card-title">Preview</h2>' +
+        '<div id="rs-preview"></div></section>';
+
+      function readContent() {
+        var out = { name: $("#rs-name").value,
+          headline: $("#rs-headline").value,
+          email: $("#rs-email").value, city: $("#rs-city").value,
+          skills: $("#rs-skills").value.split(",")
+            .map(function (s) { return s.trim(); }).filter(Boolean) };
+        sectionMeta.forEach(function (sec) {
+          out[sec.id] = $("#rs-" + sec.id).value.split("\n")
+            .map(function (line) { return line.trim(); })
+            .filter(Boolean).map(function (line) {
+              var parts = line.split("|").map(function (p) {
+                return p.trim(); });
+              return { title: parts[0] || "", org: parts[1] || "",
+                dates: parts[2] || "",
+                detail: parts.slice(3).join(" | ") };
+            });
+        });
+        return L.cleanResume(out);
+      }
+      function preview() {
+        var c = readContent();
+        var template = $("#rs-template").value;
+        var comp = L.resumeCompleteness(c);
+        $("#rs-complete").innerHTML = "<strong>" + comp.percent +
+          "%</strong>" + (comp.done < comp.total
+            ? " · add: " + comp.parts.filter(function (p) {
+                return !p.done; }).map(function (p) {
+                  return esc(p.label); }).join(", ")
+            : " · complete");
+        var titles = { education: "Education",
+          activities: "Activities", awards: "Awards & honors",
+          experience: "Experience", skills: "Skills" };
+        $("#rs-preview").innerHTML =
+          '<article class="resume-print resume--' +
+          esc(template) + '"><h2>' +
+          esc(c.name || "Your name") + "</h2>" +
+          (c.headline ? '<p class="resume-headline">' +
+            esc(c.headline) + "</p>" : "") +
+          '<p class="resume-contact">' +
+          esc([c.email, c.city].filter(Boolean).join(" · ")) +
+          "</p>" +
+          L.RESUME_SECTIONS.map(function (sec) {
+            if (!c[sec].length) return "";
+            if (sec === "skills")
+              return "<h3>" + titles[sec] + "</h3><p>" +
+                esc(c.skills.join(", ")) + "</p>";
+            return "<h3>" + titles[sec] + "</h3>" +
+              c[sec].map(function (r) {
+                return '<div class="resume-entry"><div class="row ' +
+                  'row--between"><strong>' + esc(r.title) +
+                  (r.org ? " — " + esc(r.org) : "") +
+                  '</strong><span>' + esc(r.dates) +
+                  "</span></div>" +
+                  (r.detail ? "<p>" + esc(r.detail) + "</p>" : "") +
+                  "</div>";
+              }).join("");
+          }).join("") + "</article>";
+      }
+      function save(primary) {
+        var row = { profile_id: uid,
+          title: $("#rs-title").value.trim(),
+          template: $("#rs-template").value,
+          content: readContent(), is_primary: !!primary };
+        var versionId = $("#rs-version").value;
+        if (versionId && !primary) row.id = versionId;
+        if (versionId && primary) row.id = versionId;
+        var v = L.validateResume(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error");
+          return; }
+        row.content = v.content;
+        function write() {
+          API.saveResume(row).then(function (r) {
+            if (r.error) fail(r);
+            else { toast("Resume saved.", "success");
+              reload("resume"); }
+          });
+        }
+        if (primary) {
+          /* One primary only (unique index): clear the old one. */
+          var old = D.resumes.filter(function (r) {
+            return r.is_primary && r.id !== row.id; })[0];
+          if (old) {
+            API.saveResume(Object.assign({}, old,
+              { is_primary: false })).then(write);
+            return;
+          }
+        }
+        write();
+      }
+      $("#rs-version").addEventListener("change", function () {
+        var r = D.resumes.filter(function (x) {
+          return x.id === this.value; })[0];
+        editing = r || null;
+        content = L.cleanResume(r ? r.content : {
+          name: state.profile.display_name || "" });
+        renderResume(D);
+      }.bind($("#rs-version")));
+      $all("#adm-body input, #adm-body textarea, #rs-template")
+        .forEach(function (el) {
+          el.addEventListener("input", preview);
+          el.addEventListener("change", preview);
+        });
+      $("#rs-save").addEventListener("click", function () {
+        save(false); });
+      $("#rs-primary").addEventListener("click", function () {
+        save(true); });
+      $("#rs-print").addEventListener("click", function () {
+        preview();
+        document.body.classList.add("printing-resume");
+        window.print();
+        setTimeout(function () {
+          document.body.classList.remove("printing-resume");
+        }, 500);
+      });
+      $("#rs-copy").addEventListener("click", function () {
+        var text = L.resumePlainText(readContent());
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(function () {
+            toast("Resume copied as plain text.", "success");
+          });
+        } else toast(text);
+      });
+      var del = $("#rs-delete");
+      if (del) del.addEventListener("click", function () {
+        API.deleteResume(editing.id).then(function (r) {
+          if (r.error) fail(r); else reload("resume");
+        });
+      });
+      preview();
+    }
+
+    /* ---------- 5. recommendation tracker ---------- */
+    function renderRecommenders(D) {
+      var body = $("#adm-body");
+      var appDeadlines = D.apps.filter(function (a) {
+        return a.deadline; }).map(function (a) {
+          return a.college_name + " (" + a.deadline + ")"; });
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("pen-line", 18) + " Who is vouching for you?</h2>" +
+        '<p class="muted">Ask early, make it easy, thank ' +
+        "properly. Deadlines here join your application calendar " +
+        "and reminders." +
+        (appDeadlines.length ? " Your college deadlines: " +
+          esc(appDeadlines.join(" · ")) + "." : "") + "</p>" +
+        '<form id="rec-form"><div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="rec-name">' +
+        'Recommender name</label><input class="input" ' +
+        'id="rec-name" required placeholder="Ms. Johnson"></div>' +
+        '<div class="field"><label class="label" for="rec-role">' +
+        'Role / subject</label><input class="input" id="rec-role" ' +
+        'placeholder="AP English teacher"></div>' +
+        '<div class="field"><label class="label" for="rec-email">' +
+        'Email (optional, private)</label><input class="input" ' +
+        'id="rec-email" type="email"></div>' +
+        '<div class="field"><label class="label" ' +
+        'for="rec-deadline">Earliest deadline</label>' +
+        '<input class="input" id="rec-deadline" type="date"></div>' +
+        '<div class="field"><label class="label" ' +
+        'for="rec-colleges">Colleges (comma-separated)</label>' +
+        '<input class="input" id="rec-colleges" placeholder="' +
+        esc(D.apps.map(function (a) {
+          return a.college_name; }).join(", ")) + '"></div>' +
+        '<div class="field"><label class="label">&nbsp;</label>' +
+        '<button class="btn btn--primary btn--block" ' +
+        'type="submit">Add recommender</button></div>' +
+        "</div></form></section>" +
+        '<div class="stack" id="rec-list"></div>';
+
+      function draw() {
+        $("#rec-list").innerHTML = D.recommenders.length
+          ? D.recommenders.map(function (r, i) {
+              var step = L.recommenderNextStep(r);
+              var d = r.deadline ? L.daysUntil(r.deadline) : null;
+              return '<article class="card"><div class="row ' +
+                'row--between row--top"><div><h3 class="card-title">' +
+                esc(r.name) + '</h3><p class="small muted">' +
+                esc(r.role || "") +
+                ((r.colleges || []).length
+                  ? " · " + esc(r.colleges.join(", ")) : "") +
+                "</p></div>" +
+                '<span class="badge">' +
+                esc(L.recommenderStatusLabel(r.status)) + "</span>" +
+                "</div>" +
+                '<p><strong>Next:</strong> ' + esc(step.action) +
+                '</p><p class="muted">' + esc(step.detail) + "</p>" +
+                '<div class="grid grid--4 apply-controls">' +
+                '<div class="field"><label class="label">Status' +
+                '</label><select class="select" data-rec-status="' +
+                i + '">' + L.RECOMMENDER_STATUSES.map(function (s) {
+                  return '<option value="' + s.id + '"' +
+                    (s.id === r.status ? " selected" : "") + ">" +
+                    esc(s.label) + "</option>"; }).join("") +
+                "</select></div>" +
+                '<div class="field"><label class="label">Asked on' +
+                '</label><input class="input" type="date" ' +
+                'data-rec-asked="' + i + '" value="' +
+                esc(r.asked_on || "") + '"></div>' +
+                '<div class="field"><label class="label">Remind on' +
+                '</label><input class="input" type="date" ' +
+                'data-rec-remind="' + i + '" value="' +
+                esc(r.remind_on || "") + '"></div>' +
+                '<div class="field"><label class="label">Deadline' +
+                (d != null ? " (" + (d < 0 ? Math.abs(d) +
+                  "d overdue" : d + " days") + ")" : "") +
+                '</label><input class="input" type="date" ' +
+                'data-rec-deadline="' + i + '" value="' +
+                esc(r.deadline || "") + '"></div></div>' +
+                '<div class="row">' +
+                '<button class="btn btn--soft btn--sm" ' +
+                'data-rec-save="' + i + '">Save</button>' +
+                '<button class="btn btn--ghost btn--sm" ' +
+                'data-rec-thanks="' + i + '">Thank-you note</button>' +
+                '<button class="btn btn--ghost btn--sm" ' +
+                'data-rec-del="' + i + '">Remove</button></div>' +
+                '<div data-rec-note="' + i + '"></div></article>';
+            }).join("")
+          : emptyState("No recommenders yet",
+              "Most selective colleges want 1–2 teacher letters " +
+              "plus a counselor report. Ask 3–4 weeks early.");
+        $all("[data-rec-save]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var i = Number(b.dataset.recSave);
+            var row = Object.assign({}, D.recommenders[i], {
+              status: $("[data-rec-status='" + i + "']").value,
+              asked_on: $("[data-rec-asked='" + i + "']").value ||
+                null,
+              remind_on: $("[data-rec-remind='" + i + "']").value ||
+                null,
+              deadline: $("[data-rec-deadline='" + i + "']").value ||
+                null,
+              thank_you_sent:
+                $("[data-rec-status='" + i + "']").value ===
+                  "thanked"
+            });
+            var v = L.validateRecommender(row);
+            if (!v.ok) { toast(Object.values(v.errors)[0], "error");
+              return; }
+            API.saveRecommender(row).then(function (r) {
+              if (r.error) fail(r);
+              else { toast("Saved.", "success");
+                reload("recommenders"); }
+            });
+          });
+        });
+        $all("[data-rec-thanks]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var i = Number(b.dataset.recThanks);
+            var r = D.recommenders[i];
+            var note = L.thankYouNote(r,
+              state.profile.display_name,
+              (r.colleges || [])[0] || null);
+            $("[data-rec-note='" + i + "']").innerHTML =
+              '<div class="field"><label class="label">Your ' +
+              "thank-you note — make it yours, then send it " +
+              'yourself</label><textarea class="textarea" rows="8" ' +
+              'data-rec-note-text="' + i + '">' + esc(note) +
+              "</textarea></div>" +
+              '<button class="btn btn--soft btn--sm" ' +
+              'data-rec-copy="' + i + '">Copy note</button>';
+            $("[data-rec-copy='" + i + "']")
+              .addEventListener("click", function () {
+                var text = $("[data-rec-note-text='" + i + "']")
+                  .value;
+                if (navigator.clipboard)
+                  navigator.clipboard.writeText(text)
+                    .then(function () {
+                      toast("Note copied.", "success"); });
+              });
+          });
+        });
+        $all("[data-rec-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteRecommender(
+              D.recommenders[Number(b.dataset.recDel)].id)
+              .then(function (r) {
+                if (r.error) fail(r);
+                else reload("recommenders");
+              });
+          });
+        });
+      }
+      $("#rec-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { profile_id: uid,
+          name: $("#rec-name").value.trim(),
+          role: $("#rec-role").value.trim() || null,
+          email: $("#rec-email").value.trim() || null,
+          status: "to_ask", asked_on: null, remind_on: null,
+          deadline: $("#rec-deadline").value || null,
+          colleges: $("#rec-colleges").value.split(",")
+            .map(function (s) { return s.trim(); }).filter(Boolean),
+          thank_you_sent: false, notes: null };
+        var v = L.validateRecommender(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error");
+          return; }
+        API.saveRecommender(row).then(function (r) {
+          if (r.error) fail(r);
+          else { toast(row.name + " added.", "success");
+            reload("recommenders"); }
+        });
+      });
+      draw();
+    }
+
+    /* ---------- 6. financial-aid offer comparison ---------- */
+    function renderAid(D) {
+      var body = $("#adm-body");
+      function moneyField(id, label) {
+        return '<div class="field"><label class="label" for="' +
+          id + '">' + label + ' ($/yr)</label>' +
+          '<input class="input" id="' + id + '" type="number" ' +
+          'min="0" step="100" placeholder="0"></div>';
+      }
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("wallet", 18) + " Compare real aid offers</h2>" +
+        '<p class="muted">Type the numbers from each offer ' +
+        "letter exactly as written. Gift aid (grants + " +
+        "scholarships) lowers your cost; <strong>loans and " +
+        "work-study do not</strong> — they are shown separately " +
+        "so a big loan never looks like a discount. Your numbers " +
+        "stay private; we never contact colleges.</p>" +
+        '<form id="aid-form"><div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="aid-college">' +
+        'College</label><input class="input" id="aid-college" ' +
+        'list="aid-college-list" required placeholder="College name">' +
+        '<datalist id="aid-college-list">' +
+        collegeNames().map(function (n) {
+          return '<option value="' + esc(n) + '">'; }).join("") +
+        "</datalist></div>" +
+        moneyField("aid-cost", "Cost of attendance") +
+        moneyField("aid-grants", "Grants (gift)") +
+        moneyField("aid-scholarships", "Scholarships (gift)") +
+        moneyField("aid-loans", "Loans offered") +
+        moneyField("aid-work", "Work-study") +
+        moneyField("aid-other", "Other gift aid") +
+        '<div class="field"><label class="label">&nbsp;</label>' +
+        '<button class="btn btn--primary btn--block" ' +
+        'type="submit">Add / update offer</button></div>' +
+        "</div></form></section>" +
+        '<div id="aid-table"></div>' +
+        '<section class="card"><h2 class="card-title">' +
+        icon("info", 18) + " Reading an offer honestly</h2>" +
+        '<ul class="reason-list">' +
+        "<li>Compare <strong>net cost</strong> (cost minus gift " +
+        "aid), not the biggest scholarship headline.</li>" +
+        "<li>Ask what renews for four years and what GPA keeps " +
+        "each scholarship.</li>" +
+        "<li>Loans must be repaid with interest; a common guide " +
+        "is to keep total borrowing near or below your expected " +
+        "first-year salary.</li>" +
+        "<li>Work-study is a job you must find and work — budget " +
+        "it as earnings, not a discount.</li>" +
+        "<li>You can politely ask a college to reconsider aid " +
+        "with a better competing offer or changed family " +
+        "circumstances — ask admissions how.</li>" +
+        "<li>Confirm every figure on the official offer letter " +
+        "and with the financial aid office before depositing." +
+        "</li></ul></section>";
+
+      function draw() {
+        var rows = L.compareAidOffers(D.offers);
+        $("#aid-table").innerHTML = rows.length
+          ? '<section class="card"><div class="table-wrap">' +
+            '<table class="matrix"><thead><tr><th>#</th>' +
+            "<th>College</th><th>Cost</th><th>Gift aid</th>" +
+            "<th>Net cost / yr</th><th>Loans / yr</th>" +
+            "<th>Work-study</th><th>4-yr net</th>" +
+            "<th>4-yr loans</th><th></th></tr></thead><tbody>" +
+            rows.map(function (r) {
+              var s = r.summary;
+              return "<tr><td>" + r.rank + "</td><td><strong>" +
+                esc(s.collegeName) + '</strong><br><span class=' +
+                '"small muted">gift covers ' + s.giftShare +
+                "%</span></td><td>" + dollars(s.costCents) +
+                "</td><td>" + dollars(s.giftAidCents) +
+                "</td><td><strong>" + dollars(s.netCostCents) +
+                "</strong></td><td>" + dollars(s.loansCents) +
+                "</td><td>" + dollars(s.workStudyCents) +
+                "</td><td>" + dollars(s.fourYearNetCents) +
+                "</td><td>" + dollars(s.fourYearLoansCents) +
+                '</td><td><button class="btn btn--ghost btn--sm" ' +
+                'data-aid-del="' + esc(r.offer.id) +
+                '">Remove</button></td></tr>' +
+                (s.flags.length
+                  ? '<tr><td></td><td colspan="9">' +
+                    '<ul class="reason-list">' +
+                    s.flags.map(function (f) {
+                      return "<li>" + esc(f) + "</li>"; }).join("") +
+                    "</ul></td></tr>" : "");
+            }).join("") + "</tbody></table></div>" +
+            '<p class="small muted">Ranked by net cost, then ' +
+            "four-year loans. Four-year figures assume the same " +
+            "offer renews — verify renewability and GPA rules " +
+            "with each aid office.</p></section>"
+          : emptyState("No offers yet",
+              "When decisions arrive, enter each offer letter " +
+              "here and compare the real net cost — calmly, " +
+              "side by side.");
+        $all("[data-aid-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteAidOffer(b.dataset.aidDel).then(function (r) {
+              if (r.error) fail(r); else reload("aid");
+            });
+          });
+        });
+      }
+      collegeAC($("#aid-college"));
+      $("#aid-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        function centsOf(id) {
+          return Math.round((Number($(id).value) || 0) * 100);
+        }
+        var name = $("#aid-college").value.trim();
+        var college = collegeByName(name);
+        var row = { profile_id: uid,
+          college_id: college ? college.id : null,
+          college_name: name,
+          cost_of_attendance_cents: centsOf("#aid-cost"),
+          grants_cents: centsOf("#aid-grants"),
+          scholarships_cents: centsOf("#aid-scholarships"),
+          loans_cents: centsOf("#aid-loans"),
+          work_study_cents: centsOf("#aid-work"),
+          other_cents: centsOf("#aid-other"), notes: null };
+        var v = L.validateAidOffer(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error");
+          return; }
+        API.saveAidOffer(row).then(function (r) {
+          if (r.error) fail(r);
+          else { toast("Offer saved for " + name + ".", "success");
+            reload("aid"); }
+        });
+      });
+      draw();
+    }
   }
 
   function vCourses(params) {
@@ -9610,7 +10903,8 @@
       API.myMemberships(uid), API.listCircles({ limit: 100 }),
       API.listProfiles({ limit: 60 }), API.myCheckins(uid),
       API.listGroupSessions(), API.myGroupJoins(uid),
-      API.mySessionRatings(uid)
+      API.mySessionRatings(uid),
+      API.mySavedScholarships(uid), API.myRecommenders(uid)
     ]).then(function (res) {
       var memberIds = {};
       (res[22].data || []).forEach(function (m) {
@@ -9649,6 +10943,8 @@
         ratedSessionIds: (res[28].data || []).map(function (r) {
           return r.session_id;
         }),
+        savedScholarships: res[29].data || [],
+        recommenders: res[30].data || [],
         failed: res.slice(0, 15).some(function (r) { return r.error; })
       };
       render();
@@ -9685,6 +10981,8 @@
         sessionRequests: D.sessionRequests, apps: D.apps,
         groupSessions: D.groupSessions,
         ratedSessionIds: D.ratedSessionIds,
+        savedScholarships: D.savedScholarships,
+        recommenders: D.recommenders,
         planBlocks: D.planBlocks, habits: D.habits,
         habitCheckins: D.habitCheckins,
         challenges: D.challenges.filter(function (c) {
@@ -12152,6 +13450,7 @@
     questions: ["Past questions", "Practice bank with timed self-check, shared honestly."],
     lecturers: ["Lecturers", "Structured verified-student ratings — never anonymous toxicity."],
     apply: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
+    admissions: ["Scholarships & admissions extras", "Scholarship matching, net-price calculator, interview prep, resume, recommenders and aid-offer comparison."],
     applications: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
     academic: ["Academic Hub", "Homework and assignments, timetable, grades and GPA, attendance, syllabus topics and a progress report — private to you."],
     exams: ["Exam planner", "Confidence-aware revision plans that fit your real week."],
@@ -13050,7 +14349,8 @@
   function personaGate(name) {
     if (!state.profile) return false;
     var persona = L.personaOf(state.profile);
-    if ((name === "apply" || name === "applications") &&
+    if ((name === "apply" || name === "applications" ||
+         name === "admissions") &&
         !L.showsApply(state.profile)) { vApplyOptIn(); return true; }
     if (persona === "high_school" && name === "semester") {
       vPersonaExplainer("Semester plan",
@@ -13080,7 +14380,7 @@
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, courses: vCourses,
+    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,
@@ -13093,6 +14393,7 @@
   function route() {
     stopPracticeTimer();
     stopFocusTimer();
+    stopInterviewTimer();
     var hash = location.hash.replace(/^#\/?/, "");
     var parts = hash.split("?");
     var name = parts[0].split("/")[0];

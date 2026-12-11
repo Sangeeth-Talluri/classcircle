@@ -2634,6 +2634,9 @@
     { group: "Learn", feature: "Focus & Productivity (habits, planner, challenges, analytics)",
       free: "Full access — focus tools are never paywalled",
       pro: "Full access", gate: "none" },
+    { group: "Apply", feature: "Admissions extras (scholarships, net-price calculator, interview prep, resume, recommenders, aid comparison)",
+      free: "Full access — your own applications are never paywalled",
+      pro: "Full access", gate: "none" },
     { group: "Apply", feature: "Deadline reminders",
       free: "In-app reminder center (assignments, exams, sessions, deadlines, habits)",
       pro: "Email/push reminders as they ship — preferences saved, not sending yet",
@@ -2971,6 +2974,744 @@
              proposedCount: proposed.length, sharedGoal: goal };
   }
 
+  /* ---- v1.23: College/Admissions extras (pillar 7 complete) ----
+     Scholarship search + eligibility matching, tuition/net-price
+     calculator, interview prep, resume builder, recommendation
+     tracker and financial-aid comparison. Honest rules throughout:
+     scholarship amounts/deadlines are typical labels from the
+     curated dataset (data/scholarships.json) — verify on the
+     official site; net-price figures are band-based estimates,
+     never offers; aid comparison uses only numbers the student
+     typed from their own offer letters. Income band is optional
+     and stays on the student's device (never sent to the server). */
+
+  var SCHOLARSHIP_LEVELS = [
+    { id: "high_school", label: "High school senior" },
+    { id: "college", label: "College student" },
+    { id: "transfer", label: "Transfer student" },
+    { id: "graduate", label: "Graduate student" }
+  ];
+  var SCHOLARSHIP_BASES = [
+    { id: "need", label: "Need-based" },
+    { id: "merit", label: "Merit-based" },
+    { id: "both", label: "Need + merit" }
+  ];
+  /* Optional, coarse, device-only. factor scales the college
+     net-price band midpoint/range for the estimate; it is a
+     planning assumption, stated in the UI, not an aid formula. */
+  var INCOME_BANDS = [
+    { id: "under_30k", label: "Under $30k", factor: 0.5 },
+    { id: "30_60k", label: "$30k–$60k", factor: 0.7 },
+    { id: "60_100k", label: "$60k–$100k", factor: 0.9 },
+    { id: "100_150k", label: "$100k–$150k", factor: 1.1 },
+    { id: "over_150k", label: "Over $150k", factor: 1.35 }
+  ];
+  function incomeBand(id) {
+    return INCOME_BANDS.filter(function (b) { return b.id === id; })[0] ||
+      null;
+  }
+  var SAVED_SCHOLARSHIP_STATUSES = [
+    { id: "saved", label: "Saved" },
+    { id: "applying", label: "Applying" },
+    { id: "submitted", label: "Submitted" },
+    { id: "awarded", label: "Awarded" },
+    { id: "not_awarded", label: "Not awarded" }
+  ];
+  function savedScholarshipStatusLabel(status) {
+    var hit = SAVED_SCHOLARSHIP_STATUSES.filter(function (s) {
+      return s.id === norm(status); })[0];
+    return hit ? hit.label : "Saved";
+  }
+
+  function scholarshipStates(s) {
+    return (s && s.states && s.states.length) ? s.states : ["any"];
+  }
+  function scholarshipMajors(s) {
+    return (s && s.majors && s.majors.length) ? s.majors : ["any"];
+  }
+  /* Hard filters for the search page. Empty filter = no constraint.
+     state: a state program matches only its state; national ("any")
+     programs always match. firstGenOnly keeps first-gen-focus
+     programs. */
+  function filterScholarships(list, filters) {
+    filters = filters || {};
+    var q = norm(filters.query);
+    return (list || []).filter(function (s) {
+      if (q && !textMatchesQuery(q,
+          [s.name, s.sponsor, s.summary].join(" "))) return false;
+      if (filters.level &&
+          (s.levels || []).indexOf(filters.level) === -1) return false;
+      if (filters.state) {
+        var states = scholarshipStates(s);
+        if (states.indexOf("any") === -1 &&
+            states.indexOf(String(filters.state).toUpperCase()) === -1)
+          return false;
+      }
+      if (filters.major) {
+        var majors = scholarshipMajors(s);
+        if (majors.indexOf("any") === -1 &&
+            !overlap([filters.major], majors).length) return false;
+      }
+      if (filters.basis && norm(s.basis) !== norm(filters.basis) &&
+          !(filters.basis !== "both" && norm(s.basis) === "both"))
+        return false;
+      if (filters.firstGenOnly && norm(s.firstGen) !== "preferred")
+        return false;
+      return true;
+    });
+  }
+
+  /* Eligibility matching from the student's own profile inputs:
+     {level, gpa, state, major, firstGen, incomeBand}. Returns
+     {score, fit: likely|check|unlikely, reasons, blockers}.
+     "likely" means nothing known rules them out — it is never a
+     promise of an award. Unknown inputs are named as checks, not
+     silently assumed. */
+  function scholarshipMatch(profile, s) {
+    profile = profile || {}; s = s || {};
+    var reasons = [], blockers = [], score = 50;
+    if (profile.level) {
+      if ((s.levels || []).indexOf(profile.level) !== -1) {
+        score += 15; reasons.push("Open to your level");
+      } else {
+        score -= 45;
+        blockers.push("Not open to your level (" +
+          (s.levels || []).join(", ").replace(/_/g, " ") + ")");
+      }
+    }
+    var states = scholarshipStates(s);
+    if (states.indexOf("any") !== -1) {
+      score += 5; reasons.push("National program");
+    } else if (profile.state) {
+      if (states.indexOf(String(profile.state).toUpperCase()) !== -1) {
+        score += 15; reasons.push("For " + states.join("/") +
+          " residents — that is you");
+      } else {
+        score -= 45;
+        blockers.push("Limited to " + states.join("/") + " residents");
+      }
+    } else {
+      reasons.push("State-limited (" + states.join("/") +
+        ") — add your state to check");
+    }
+    var majors = scholarshipMajors(s);
+    if (majors.indexOf("any") !== -1) {
+      score += 5; reasons.push("Open to all majors");
+    } else if (profile.major) {
+      if (overlap([profile.major], majors).length) {
+        score += 15; reasons.push("For " + majors.join(", ") +
+          " — matches your major");
+      } else {
+        score -= 35;
+        blockers.push("For " + majors.join(", ") + " majors");
+      }
+    } else {
+      reasons.push("Major-specific (" + majors.join(", ") +
+        ") — add your major to check");
+    }
+    var gpa = Number(profile.gpa);
+    if (s.minGpaTypical != null) {
+      if (gpa > 0) {
+        if (gpa >= s.minGpaTypical) {
+          score += 10;
+          reasons.push("Your GPA clears the typical " +
+            s.minGpaTypical + " minimum");
+        } else {
+          score -= 30;
+          blockers.push("Typical minimum GPA is " + s.minGpaTypical +
+            " (verify — some programs flex)");
+        }
+      } else {
+        reasons.push("Typical minimum GPA " + s.minGpaTypical +
+          " — add your GPA to check");
+      }
+    }
+    if (norm(s.firstGen) === "preferred") {
+      if (profile.firstGen) {
+        score += 12;
+        reasons.push("First-generation students are a focus — that is you");
+      } else {
+        reasons.push("First-generation students are a focus");
+      }
+    }
+    var band = incomeBand(profile.incomeBand);
+    if (norm(s.basis) === "need" || norm(s.basis) === "both") {
+      if (band && (band.id === "under_30k" || band.id === "30_60k")) {
+        score += 12;
+        reasons.push("Need-based — your income band is the group " +
+          "these programs aim at");
+      } else if (band && band.id === "over_150k" &&
+                 norm(s.basis) === "need") {
+        score -= 18;
+        blockers.push("Need-based — higher-income families rarely " +
+          "qualify; verify the income rules");
+      } else if (!band) {
+        reasons.push("Need-based — add an income band (stays on " +
+          "this device) for a sharper match");
+      } else {
+        reasons.push("Need is part of the decision");
+      }
+    } else {
+      reasons.push("Merit-based — achievement leads, income does not");
+    }
+    score = Math.max(0, Math.min(100, Math.round(score)));
+    var fit = blockers.length && score < 45 ? "unlikely"
+      : blockers.length ? "check"
+      : score >= 65 ? "likely" : "check";
+    return { scholarship: s, score: score, fit: fit,
+             reasons: reasons, blockers: blockers };
+  }
+  function rankScholarships(profile, list) {
+    return (list || []).map(function (s) {
+      return scholarshipMatch(profile, s);
+    }).sort(function (a, b) {
+      return b.score - a.score ||
+        String(a.scholarship.name).localeCompare(
+          String(b.scholarship.name));
+    });
+  }
+  function validateSavedScholarship(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.scholarship_id || input.scholarshipId || "").trim())
+      errors.scholarship = "Pick a scholarship to save.";
+    if (!String(input.scholarship_name || input.scholarshipName || "")
+        .trim())
+      errors.scholarship = "Pick a scholarship to save.";
+    var status = norm(input.status || "saved");
+    if (!SAVED_SCHOLARSHIP_STATUSES.some(function (s) {
+          return s.id === status; }))
+      errors.status = "Unknown status.";
+    if (input.deadline &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(input.deadline)))
+      errors.deadline = "Use a date like 2027-01-15 — the date YOU " +
+        "verified on the official site.";
+    if (input.official_url &&
+        !/^https:\/\//i.test(String(input.official_url)))
+      errors.official_url = "Official link must start with https://";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* ---- tuition / net-price calculator (estimate, not an offer) ---- */
+  function moneyBandRange(value) {
+    var nums = bandNumbers(value);
+    if (!nums.length) return null;
+    var scaled = nums.map(function (n) {
+      return /k/i.test(String(value)) && n < 1000 ? n * 1000 : n;
+    }).sort(function (a, b) { return a - b; });
+    if (scaled.length === 1) {
+      if (/\+|over|more|>/i.test(String(value)))
+        return { low: scaled[0], high: Math.round(scaled[0] * 1.2) };
+      if (/under|less|below|</i.test(String(value)))
+        return { low: 0, high: scaled[0] };
+      return { low: scaled[0], high: scaled[0] };
+    }
+    return { low: scaled[0], high: scaled[scaled.length - 1] };
+  }
+  /* Sticker tuition band vs estimated net-price range for an income
+     band, from the college's curated bands. The estimate scales the
+     net-price band by the income-band factor (a stated planning
+     assumption) and projects four years at +3%/yr. It is guidance
+     for comparing colleges — the college's own net price calculator
+     and, later, the real aid offer are the truth. */
+  function netPriceEstimate(college, incomeBandId, opts) {
+    college = college || {}; opts = opts || {};
+    var band = incomeBand(incomeBandId);
+    var factor = band ? band.factor : 1;
+    var sticker = moneyBandRange(college.tuitionBand);
+    var net = moneyBandRange(college.netPriceBand);
+    if (!net) return null;
+    var estLow = Math.round(net.low * factor / 100) * 100;
+    var estHigh = Math.round(net.high * factor / 100) * 100;
+    var estMid = Math.round((estLow + estHigh) / 2 / 100) * 100;
+    var growth = 1 + 1.03 + Math.pow(1.03, 2) + Math.pow(1.03, 3);
+    return {
+      collegeId: college.id || null, collegeName: college.name || "",
+      stickerBandLabel: college.tuitionBand || "verify",
+      stickerMid: sticker
+        ? Math.round((sticker.low + sticker.high) / 2) : null,
+      netBandLabel: college.netPriceBand || "verify",
+      incomeBand: band ? band.id : null,
+      incomeLabel: band ? band.label : "not set (band midpoint shown)",
+      estNetLow: estLow, estNetHigh: estHigh, estNetMid: estMid,
+      fourYearLow: Math.round(estLow * growth / 100) * 100,
+      fourYearHigh: Math.round(estHigh * growth / 100) * 100,
+      fourYearMid: Math.round(estMid * growth / 100) * 100,
+      feeWaiver: college.feeWaiver || "varies",
+      applicationFeeBand: college.applicationFeeBand || "verify",
+      method: "Estimate from ClassCircle cost bands" +
+        (band ? " scaled for the " + band.label + " income band" : "") +
+        "; four-year total assumes +3% a year. Not an offer — run " +
+        "the college's own net price calculator for your family."
+    };
+  }
+  function compareNetPrice(colleges, incomeBandId) {
+    return (colleges || []).map(function (c) {
+      return netPriceEstimate(c, incomeBandId);
+    }).filter(Boolean).sort(function (a, b) {
+      return a.estNetMid - b.estNetMid;
+    });
+  }
+  /* Plain fee-waiver guidance. Never a determination — the college
+     and the application system decide. */
+  function feeWaiverGuidance(profile, college) {
+    profile = profile || {}; college = college || {};
+    var out = [];
+    var band = incomeBand(profile.incomeBand);
+    if (band && (band.id === "under_30k" || band.id === "30_60k"))
+      out.push("Your income band often qualifies for application " +
+        "fee waivers — ask your counselor to confirm and submit " +
+        "the waiver in Common App / Coalition / the college portal.");
+    else if (!band)
+      out.push("If application fees are a stretch, ask your " +
+        "counselor about fee waivers — it is normal and free to ask.");
+    else
+      out.push("Fee waivers are usually income-based; if your " +
+        "family situation changed, your counselor can still ask.");
+    if (profile.firstGen)
+      out.push("First-generation students: mention it when you ask " +
+        "— many colleges and programs prioritize waiver help for you.");
+    if (norm(college.feeWaiver) === "yes")
+      out.push((college.name || "This college") +
+        " commonly accepts fee waivers for eligible students (verify).");
+    else if (college.name)
+      out.push("Waiver policy at " + college.name +
+        " varies — check its admissions page or email admissions.");
+    out.push("CSS Profile (where required) is typically free for " +
+      "lower-income families; FAFSA is always free — never pay to " +
+      "file either.");
+    return out;
+  }
+
+  /* ---- interview prep ---- */
+  var INTERVIEW_CATEGORIES = [
+    { id: "about_you", label: "About you" },
+    { id: "why_college", label: "Why this college" },
+    { id: "academics", label: "Academics & major" },
+    { id: "activities", label: "Activities & community" },
+    { id: "challenge", label: "Challenge & growth" },
+    { id: "future", label: "Future & fit" }
+  ];
+  var INTERVIEW_QUESTIONS = [
+    { id: "tell-about-yourself", category: "about_you", seconds: 120,
+      question: "Tell me about yourself.",
+      tip: "Past, present, future in about two minutes: where you come from, what you care about now, where you are heading." },
+    { id: "three-words", category: "about_you", seconds: 90,
+      question: "What three words would your friends use to describe you?",
+      tip: "Pick words you can prove with a small story each." },
+    { id: "proudest", category: "about_you", seconds: 120,
+      question: "What are you most proud of, and why?",
+      tip: "Choose effort over trophies; say what it cost you and what changed." },
+    { id: "why-us", category: "why_college", seconds: 120,
+      question: "Why do you want to attend this college?",
+      tip: "Name specific programs, classes, clubs or people — things you could not say about every college." },
+    { id: "contribute", category: "why_college", seconds: 90,
+      question: "What will you contribute to our campus community?",
+      tip: "Connect something you already do to something real on this campus." },
+    { id: "visit-impression", category: "why_college", seconds: 90,
+      question: "What have you learned about us that excites you?",
+      tip: "Show homework: a course, a lab, a tradition, a professor's work." },
+    { id: "major-why", category: "academics", seconds: 120,
+      question: "Why this major? What sparked it?",
+      tip: "Tell the origin story, then what you have done since to explore it." },
+    { id: "favorite-class", category: "academics", seconds: 90,
+      question: "Tell me about a class or book that changed how you think.",
+      tip: "Be specific about the idea, not just the grade." },
+    { id: "academic-challenge", category: "academics", seconds: 120,
+      question: "What is the hardest academic challenge you have faced?",
+      tip: "Name the struggle honestly, then the system you built to handle it." },
+    { id: "activity-deep", category: "activities", seconds: 120,
+      question: "Tell me about an activity that matters to you.",
+      tip: "Depth beats a list: your role, a hard moment, what you learned." },
+    { id: "leadership", category: "activities", seconds: 90,
+      question: "Describe a time you led — or helped a team succeed without leading.",
+      tip: "Small real examples beat titles." },
+    { id: "community", category: "activities", seconds: 90,
+      question: "How do you spend time in your community or family?",
+      tip: "Work, caregiving and faith/community roles count — say them plainly." },
+    { id: "failure", category: "challenge", seconds: 120,
+      question: "Tell me about a time you failed or fell short.",
+      tip: "Own your part, skip blaming others, land on what you do differently now." },
+    { id: "disagreement", category: "challenge", seconds: 90,
+      question: "How do you handle disagreement with people you work with?",
+      tip: "Show listening first, then a concrete example." },
+    { id: "obstacle", category: "challenge", seconds: 120,
+      question: "What obstacle has shaped who you are?",
+      tip: "Only share what you are comfortable sharing; focus on response, not pity." },
+    { id: "ten-years", category: "future", seconds: 90,
+      question: "Where do you hope to be in ten years?",
+      tip: "A direction with reasons is fine — nobody expects a fixed plan." },
+    { id: "questions-for-us", category: "future", seconds: 60,
+      question: "What questions do you have for me?",
+      tip: "Always ask two or three real questions: advising, first-year support, research access, community." },
+    { id: "anything-else", category: "future", seconds: 90,
+      question: "Is there anything else you want us to know?",
+      tip: "One true thing your application could not show." }
+  ];
+  function interviewQuestions(category) {
+    if (!category) return INTERVIEW_QUESTIONS.slice();
+    return INTERVIEW_QUESTIONS.filter(function (q) {
+      return q.category === category; });
+  }
+  /* Honest self-review checklist from the typed answer itself —
+     structure signals only, never a score of the student. */
+  function interviewSelfReview(answer, secondsUsed) {
+    var text = String(answer || "").trim();
+    var words = text ? text.split(/\s+/).length : 0;
+    var lower = " " + text.toLowerCase() + " ";
+    function has(list) {
+      return list.some(function (w) { return lower.indexOf(w) !== -1; });
+    }
+    var checks = [
+      { id: "length", label: "About 1–2 minutes spoken (roughly 130–300 words)",
+        ok: words >= 90 && words <= 340,
+        hint: words < 90 ? "Too short — add one concrete example."
+          : words > 340 ? "Long — cut to the strongest example."
+          : "Good length." },
+      { id: "example", label: "A specific example or story",
+        ok: has([" when ", " once ", " last year", " for example",
+                 " i remember", " one time", " during "]),
+        hint: "Anchor it: 'When I…' beats general claims." },
+      { id: "action", label: "What YOU did (not just what happened)",
+        ok: has([" i decided", " i started", " i built", " i led",
+                 " i asked", " i learned", " i changed", " i joined",
+                 " i created", " i helped"]),
+        hint: "Use 'I' verbs so your role is clear." },
+      { id: "reflection", label: "What it taught you / why it matters",
+        ok: has([" taught me", " learned", " realized", " now i",
+                 " because", " that is why", " it showed me"]),
+        hint: "End with the lesson or the link to this college." },
+      { id: "no_cliches", label: "No empty filler ('passionate', 'since I was little')",
+        ok: !has(["passionate about", "since i was little",
+                  "ever since i was", "dream school", "perfect fit"]),
+        hint: "Replace filler with one true detail." }
+    ];
+    if (secondsUsed != null && Number(secondsUsed) > 0)
+      checks.push({ id: "timing", label: "Finished inside the practice timer",
+        ok: Number(secondsUsed) <= 150,
+        hint: "Practice again aiming to land the ending before time." });
+    return { words: words, checks: checks,
+             ready: checks.filter(function (c) { return c.ok; }).length,
+             total: checks.length };
+  }
+  /* College-specific prep notes from the curated college row —
+     prompts to research, not claims about interview policy. */
+  function collegeInterviewNotes(college) {
+    college = college || {};
+    var notes = [];
+    var strengths = (college.strengths || college.notablePrograms || [])
+      .slice(0, 3);
+    if (strengths.length)
+      notes.push("Be ready to talk about " + strengths.join(", ") +
+        " — why they draw you, with one thing you have already done " +
+        "in that direction.");
+    if (college.type)
+      notes.push("It is a " + String(college.type).toLowerCase() +
+        (college.size ? ", " + college.size + " campus" : "") +
+        " — prepare one honest sentence on why that setting fits you.");
+    if (college.city)
+      notes.push("Know where " + (college.name || "the college") +
+        " is (" + college.city +
+        (college.state ? ", " + college.state : "") +
+        ") and one real thing about student life there.");
+    notes.push("Check the official admissions page: many colleges " +
+      "offer optional or alumni interviews, some offer none — " +
+      "never assume, and missing an optional interview is rarely " +
+      "held against you.");
+    notes.push("Prepare your questions for them: advising, first-year " +
+      "support, research/internship access, and how students like " +
+      "you find community.");
+    return notes;
+  }
+  function validateInterviewPractice(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.question || "").trim())
+      errors.question = "Pick a question to practice.";
+    if (String(input.answer || "").trim().length < 20)
+      errors.answer = "Write your practice answer first (a few " +
+        "sentences at least).";
+    if (String(input.answer || "").length > 6000)
+      errors.answer = "Answer is too long (6000 characters max).";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* ---- resume builder ---- */
+  var RESUME_TEMPLATES = [
+    { id: "classic", label: "Classic" },
+    { id: "modern", label: "Modern" },
+    { id: "compact", label: "Compact" }
+  ];
+  var RESUME_SECTIONS = ["education", "activities", "awards",
+                         "experience", "skills"];
+  function emptyResume() {
+    return { name: "", headline: "", email: "", city: "",
+             education: [], activities: [], awards: [],
+             experience: [], skills: [] };
+  }
+  function cleanResume(content) {
+    content = content || {};
+    var out = emptyResume();
+    ["name", "headline", "email", "city"].forEach(function (k) {
+      out[k] = String(content[k] || "").slice(0, 160);
+    });
+    RESUME_SECTIONS.forEach(function (sec) {
+      var rows = Array.isArray(content[sec]) ? content[sec] : [];
+      out[sec] = rows.slice(0, 20).map(function (r) {
+        if (sec === "skills")
+          return String((r && r.title) || r || "").slice(0, 80);
+        r = r || {};
+        return { title: String(r.title || "").slice(0, 160),
+                 org: String(r.org || "").slice(0, 160),
+                 dates: String(r.dates || "").slice(0, 60),
+                 detail: String(r.detail || "").slice(0, 500) };
+      }).filter(function (r) {
+        return sec === "skills" ? !!r : !!(r.title || r.org);
+      });
+    });
+    return out;
+  }
+  function validateResume(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.title || "").trim())
+      errors.title = "Name this version (e.g. 'College applications').";
+    var template = norm(input.template || "classic");
+    if (!RESUME_TEMPLATES.some(function (t) { return t.id === template; }))
+      errors.template = "Pick a template.";
+    var content = cleanResume(input.content);
+    if (!content.name) errors.name = "Add your name.";
+    if (content.email &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(content.email))
+      errors.email = "That email does not look complete.";
+    return { ok: Object.keys(errors).length === 0, errors: errors,
+             content: content };
+  }
+  function resumeCompleteness(content) {
+    var c = cleanResume(content);
+    var parts = [
+      { id: "name", label: "Name", done: !!c.name },
+      { id: "headline", label: "One-line headline", done: !!c.headline },
+      { id: "education", label: "Education", done: c.education.length > 0 },
+      { id: "activities", label: "Activities", done: c.activities.length > 0 },
+      { id: "awards", label: "Awards / honors", done: c.awards.length > 0 },
+      { id: "experience", label: "Experience / work / service",
+        done: c.experience.length > 0 },
+      { id: "skills", label: "Skills", done: c.skills.length >= 3 }
+    ];
+    var done = parts.filter(function (p) { return p.done; }).length;
+    return { parts: parts, done: done, total: parts.length,
+             percent: Math.round(done / parts.length * 100) };
+  }
+  function resumePlainText(content) {
+    var c = cleanResume(content);
+    var lines = [c.name || "Your name"];
+    if (c.headline) lines.push(c.headline);
+    var contact = [c.email, c.city].filter(Boolean).join(" · ");
+    if (contact) lines.push(contact);
+    var titles = { education: "EDUCATION", activities: "ACTIVITIES",
+                   awards: "AWARDS & HONORS",
+                   experience: "EXPERIENCE", skills: "SKILLS" };
+    RESUME_SECTIONS.forEach(function (sec) {
+      if (!c[sec].length) return;
+      lines.push("", titles[sec]);
+      if (sec === "skills") { lines.push(c.skills.join(", ")); return; }
+      c[sec].forEach(function (r) {
+        lines.push([r.title, r.org].filter(Boolean).join(" — ") +
+          (r.dates ? " (" + r.dates + ")" : ""));
+        if (r.detail) lines.push("  " + r.detail);
+      });
+    });
+    return lines.join("\n");
+  }
+
+  /* ---- recommendation tracker ---- */
+  var RECOMMENDER_STATUSES = [
+    { id: "to_ask", label: "To ask" },
+    { id: "asked", label: "Asked" },
+    { id: "agreed", label: "Agreed" },
+    { id: "reminded", label: "Reminded" },
+    { id: "received", label: "Received / submitted" },
+    { id: "thanked", label: "Thanked" }
+  ];
+  function recommenderStatusLabel(status) {
+    var hit = RECOMMENDER_STATUSES.filter(function (s) {
+      return s.id === norm(status); })[0];
+    return hit ? hit.label : "To ask";
+  }
+  function validateRecommender(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.name || "").trim())
+      errors.name = "Who is writing for you?";
+    var status = norm(input.status || "to_ask");
+    if (!RECOMMENDER_STATUSES.some(function (s) { return s.id === status; }))
+      errors.status = "Unknown status.";
+    ["asked_on", "remind_on", "deadline"].forEach(function (k) {
+      if (input[k] && !/^\d{4}-\d{2}-\d{2}$/.test(String(input[k])))
+        errors[k] = "Use a date like 2027-01-15.";
+    });
+    if (input.email &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(input.email)))
+      errors.email = "That email does not look complete.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* The one next step for a recommender, from status + dates.
+     today: ISO day string. */
+  function recommenderNextStep(rec, today) {
+    rec = rec || {};
+    var day = isoDay(today);
+    var status = norm(rec.status || "to_ask");
+    var name = rec.name || "your recommender";
+    if (status === "to_ask")
+      return { action: "Ask " + name + " in person if you can",
+        detail: "Ask at least 3–4 weeks before the deadline; bring " +
+          "your resume and a short list of what you hope they can " +
+          "speak to. Always give them an easy 'no'.",
+        urgency: rec.deadline && daysBetween(day, rec.deadline) <= 21
+          ? "high" : "low" };
+    if (status === "asked")
+      return { action: "Send " + name + " the details",
+        detail: "Colleges, deadlines, submission links (Common App " +
+          "invite), and your resume/brag sheet — one tidy message.",
+        urgency: "medium" };
+    if (status === "agreed" || status === "reminded") {
+      var d = rec.deadline ? daysBetween(day, rec.deadline) : null;
+      if (d != null && d < 0)
+        return { action: "Deadline passed — check the portal today",
+          detail: "If it is missing, politely ask " + name +
+            " and email admissions about a short grace period.",
+          urgency: "high" };
+      if (d != null && d <= 7)
+        return { action: "Gentle reminder to " + name,
+          detail: "Due in " + d + " day(s). Thank them, restate the " +
+            "deadline and link, and offer anything they need.",
+          urgency: "high" };
+      return { action: "Waiting on " + name,
+        detail: "One polite reminder about a week before the " +
+          "deadline is enough; do not chase daily.",
+        urgency: "low" };
+    }
+    if (status === "received")
+      return { action: "Thank " + name,
+        detail: "A short, specific thank-you note within a week — " +
+          "and tell them your decision when it comes.",
+        urgency: "medium" };
+    return { action: "All done with " + name,
+      detail: "Share your final college choice with them — " +
+        "recommenders love hearing the ending.",
+      urgency: "low" };
+  }
+  function thankYouNote(rec, studentName, collegeName) {
+    rec = rec || {};
+    var who = rec.name || "Teacher";
+    var me = studentName || "Your student";
+    return "Dear " + who + ",\n\n" +
+      "Thank you for writing a letter of recommendation for me" +
+      (collegeName ? " for " + collegeName : "") +
+      ". I know your time is valuable, and I am grateful you " +
+      "spoke to my work and character.\n\n" +
+      "I will let you know my decision as soon as I hear. " +
+      "Thank you again for believing in me.\n\n" +
+      "With gratitude,\n" + me;
+  }
+
+  /* ---- financial-aid offer comparison (student-entered numbers) ---- */
+  function cents(v) {
+    var n = Math.round(Number(v));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+  function validateAidOffer(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.college_name || input.collegeName || "").trim())
+      errors.college_name = "Which college made this offer?";
+    if (!(cents(input.cost_of_attendance_cents) > 0))
+      errors.cost_of_attendance_cents =
+        "Enter the yearly cost of attendance from the offer letter.";
+    ["grants_cents", "scholarships_cents", "loans_cents",
+     "work_study_cents", "other_cents"].forEach(function (k) {
+      var v = Number(input[k] || 0);
+      if (!isFinite(v) || v < 0) errors[k] = "Amounts cannot be negative.";
+    });
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Net cost counts only gift aid (grants + scholarships + other
+     gift) against cost. Loans and work-study are shown separately —
+     they are not discounts. Four-year figures assume the same offer
+     renews; the guidance says to verify renewability. */
+  function aidOfferSummary(offer) {
+    offer = offer || {};
+    var cost = cents(offer.cost_of_attendance_cents);
+    var gift = cents(offer.grants_cents) +
+      cents(offer.scholarships_cents) + cents(offer.other_cents);
+    var loans = cents(offer.loans_cents);
+    var work = cents(offer.work_study_cents);
+    var net = Math.max(0, cost - gift);
+    var flags = [];
+    if (cost > 0 && loans > net && net > 0)
+      flags.push("Loans would cover more than the net cost — check " +
+        "whether you need to borrow that much.");
+    if (loans * 4 > 4000000)
+      flags.push("Four years of these loans passes $40,000 — " +
+        "compare the monthly payment against likely first-job pay " +
+        "for your major before deciding.");
+    if (work > 0)
+      flags.push("Work-study is earned, not given — it depends on " +
+        "finding a campus job and hours.");
+    if (gift > 0)
+      flags.push("Ask which grants/scholarships renew for four " +
+        "years and what GPA keeps them.");
+    return { collegeName: offer.college_name || "",
+             costCents: cost, giftAidCents: gift, loansCents: loans,
+             workStudyCents: work, netCostCents: net,
+             outOfPocketAfterLoansWorkCents:
+               Math.max(0, net - loans - work),
+             fourYearNetCents: net * 4,
+             fourYearLoansCents: loans * 4,
+             giftShare: cost ? Math.round(gift / cost * 100) : 0,
+             flags: flags };
+  }
+  function compareAidOffers(offers) {
+    var rows = (offers || []).map(function (o) {
+      return { offer: o, summary: aidOfferSummary(o) };
+    }).sort(function (a, b) {
+      return a.summary.netCostCents - b.summary.netCostCents ||
+        a.summary.fourYearLoansCents - b.summary.fourYearLoansCents;
+    });
+    rows.forEach(function (r, i) { r.rank = i + 1; });
+    return rows;
+  }
+
+  /* One merged admissions calendar: application deadlines (from
+     deadlineCalendar) plus saved-scholarship deadlines the student
+     verified and recommender deadlines. */
+  function admissionsCalendar(apps, components, savedScholarships,
+                              recommenders) {
+    var events = deadlineCalendar(apps || [], components || []);
+    (savedScholarships || []).forEach(function (s) {
+      if (s.deadline &&
+          ["submitted", "awarded", "not_awarded"].indexOf(
+            norm(s.status)) === -1)
+        events.push({ date: s.deadline,
+          title: (s.scholarship_name || "Scholarship") + " deadline",
+          kind: "scholarship", status: s.status || "saved",
+          route: "admissions", tab: "scholarships" });
+    });
+    (recommenders || []).forEach(function (r) {
+      if (r.deadline &&
+          ["received", "thanked"].indexOf(norm(r.status)) === -1)
+        events.push({ date: r.deadline,
+          title: "Recommendation from " + (r.name || "recommender") +
+            " due",
+          kind: "recommendation", status: r.status || "to_ask",
+          route: "admissions", tab: "recommenders" });
+    });
+    return events.sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date));
+    });
+  }
+
   /* ---------- personas: relevance by who you are (v1.14) ----------
      Owner point, Dec 11 2026: applications are for high schoolers.
      A student already in college should not carry a high-school
@@ -3043,10 +3784,10 @@
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "apply", "exams", "majors", "lecturers", "questions",
+      "marketplace", "apply", "admissions", "exams", "majors", "lecturers", "questions",
       "professions", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
-    high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "circles", "help",
+    high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "admissions", "circles", "help",
       "buddies", "community", "tutors", "marketplace", "questions", "exams", "majors",
       "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "community", "tutors",
@@ -3067,6 +3808,7 @@
     if (profile && showsApply(profile) &&
         personaOf(profile) !== "high_school") {
       if (routes.indexOf("apply") === -1) routes.push("apply");
+      if (routes.indexOf("admissions") === -1) routes.push("admissions");
       if (routes.indexOf("colleges") === -1) routes.push("colleges");
     }
     return routes;
@@ -3199,9 +3941,9 @@
       shipped: "154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections",
       missing: "Live Scorecard data, virtual tours, student/alumni reviews, accommodation data" },
     { n: 7, id: "admissions", title: "Admissions & Scholarships", icon: "clipboard-list",
-      status: "partial", routes: ["apply"],
-      shipped: "Guided apply journey, checklists, deadlines, essay coach, money/aid + net price, document vault",
-      missing: "Scholarship search/matching, interview prep, resume builder, aid-offer comparison" },
+      status: "shipped", routes: ["apply", "admissions"],
+      shipped: "Guided apply journey, checklists, deadlines, essay coach, money/aid, document vault, scholarship search + eligibility matching with deadline tracker, tuition/net-price calculator with saved-college comparison, interview prep (question bank, timed practice, self-review, AI feedback), resume builder with print/PDF, recommendation tracker, financial-aid offer comparison (v1.23)",
+      missing: "Live scholarship deadline feed, institution-verified aid data (estimates and student-entered offers today)" },
     { n: 8, id: "course-career-discovery", title: "Course & Career Discovery", icon: "compass",
       status: "partial", routes: ["majors", "courses", "professions"],
       shipped: "Majors, course maps, professions with salary bands, degree-to-career mapping",
@@ -3213,7 +3955,7 @@
     { n: 10, id: "career-future", title: "Career & Future", icon: "briefcase",
       status: "partial", routes: ["professions", "marketplace"],
       shipped: "Professions explorer, mock-interview/resume services in marketplace, mentors",
-      missing: "Internship/job discovery + tracker, resume builder, portfolio, alumni network" },
+      missing: "Internship/job discovery + tracker, portfolio, alumni network (resume builder shipped v1.23 under Admissions, shared here next)" },
     { n: 11, id: "marketplace", title: "Student Marketplace", icon: "shopping-bag",
       status: "shipped", routes: ["marketplace", "earn"],
       shipped: "Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions",
@@ -3248,7 +3990,7 @@
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "courses",
             "tutors", "lecturers"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "invite", "class"],
-    explore: ["explore", "colleges", "apply", "applications", "majors",
+    explore: ["explore", "colleges", "apply", "applications", "admissions", "majors",
               "professions", "careers", "marketplace", "seller", "earn"],
     profile: ["profile", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
@@ -3296,6 +4038,8 @@
       body: "Mentors and seniors who already walked your path — ask before you guess." },
     { door: "explore", route: "colleges", icon: "school", title: "Colleges",
       body: "154 US colleges, real cost and fit — no recruiter spam, no data sale." },
+    { door: "explore", route: "admissions", icon: "trophy", title: "Scholarships & admissions extras",
+      body: "Scholarship matching, net-price calculator, interview prep, resume, recommenders and aid comparison." },
     { door: "explore", route: "apply", icon: "clipboard-list", title: "Apply",
       body: "List, essays, deadlines and money — one guided journey." },
     { door: "explore", route: "majors", icon: "compass", title: "Majors",
@@ -3341,7 +4085,14 @@
       return { route: "buddies", params: { q: q }, kind: "people" };
     if (has(["buy", "sell", "book", "textbook", "notes", "dorm", "furniture", "cheap"]))
       return { route: "marketplace", params: { q: q }, kind: "listings" };
-    if (has(["college", "university", "school", "admission", "apply", "scholarship"]))
+    if (has(["scholarship", "net price", "tuition calculator",
+             "interview prep", "mock interview", "resume builder",
+             "recommendation letter", "recommender", "aid offer",
+             "financial aid comparison"]))
+      return showsApply(profile)
+        ? { route: "admissions", params: {}, kind: "admissions" }
+        : { route: "ai", params: { prompt: q }, kind: "ai" };
+    if (has(["college", "university", "school", "admission", "apply"]))
       return showsApply(profile)
         ? { route: "colleges", params: { q: q }, kind: "colleges" }
         : { route: "ai", params: { prompt: q }, kind: "ai" };
@@ -4629,6 +5380,33 @@
       });
     }
     if (p.deadlines && showsApply(data.profile)) {
+      (data.savedScholarships || []).forEach(function (s) {
+        if (!s.deadline || ["submitted", "awarded", "not_awarded"]
+            .indexOf(norm(s.status)) !== -1) return;
+        var sd = daysBetween(day, String(s.deadline).slice(0, 10));
+        if (sd < -7 || sd > p.deadline_lead_days) return;
+        push({ key: "scholarship:" + (s.id || s.scholarship_id) + ":" +
+            s.deadline,
+          kind: "deadlines", icon: "trophy",
+          title: (s.scholarship_name || "Scholarship") + " deadline",
+          detail: sd < 0 ? "Deadline passed " + (-sd) + " day(s) ago"
+            : sd === 0 ? "Due today" : "Due in " + sd + " day(s)",
+          days: sd, route: "admissions",
+          params: { tab: "scholarships" } });
+      });
+      (data.recommenders || []).forEach(function (r) {
+        if (!r.deadline || ["received", "thanked"]
+            .indexOf(norm(r.status)) !== -1) return;
+        var rd = daysBetween(day, String(r.deadline).slice(0, 10));
+        if (rd < -7 || rd > p.deadline_lead_days) return;
+        push({ key: "recommender:" + (r.id || r.name) + ":" + r.deadline,
+          kind: "deadlines", icon: "pen-line",
+          title: "Recommendation from " + (r.name || "recommender"),
+          detail: rd < 0 ? "Deadline passed " + (-rd) + " day(s) ago"
+            : rd === 0 ? "Due today" : "Due in " + rd + " day(s)",
+          days: rd, route: "admissions",
+          params: { tab: "recommenders" } });
+      });
       (data.apps || []).forEach(function (a) {
         if (!a.deadline || a.status === "submitted" ||
             a.status === "decision") return;
@@ -5813,6 +6591,42 @@
     componentProgress: componentProgress,
     applicationCostSummary: applicationCostSummary,
     deadlineCalendar: deadlineCalendar,
+    SCHOLARSHIP_LEVELS: SCHOLARSHIP_LEVELS,
+    SCHOLARSHIP_BASES: SCHOLARSHIP_BASES,
+    INCOME_BANDS: INCOME_BANDS,
+    incomeBand: incomeBand,
+    SAVED_SCHOLARSHIP_STATUSES: SAVED_SCHOLARSHIP_STATUSES,
+    savedScholarshipStatusLabel: savedScholarshipStatusLabel,
+    filterScholarships: filterScholarships,
+    scholarshipMatch: scholarshipMatch,
+    rankScholarships: rankScholarships,
+    validateSavedScholarship: validateSavedScholarship,
+    moneyBandRange: moneyBandRange,
+    netPriceEstimate: netPriceEstimate,
+    compareNetPrice: compareNetPrice,
+    feeWaiverGuidance: feeWaiverGuidance,
+    INTERVIEW_CATEGORIES: INTERVIEW_CATEGORIES,
+    INTERVIEW_QUESTIONS: INTERVIEW_QUESTIONS,
+    interviewQuestions: interviewQuestions,
+    interviewSelfReview: interviewSelfReview,
+    collegeInterviewNotes: collegeInterviewNotes,
+    validateInterviewPractice: validateInterviewPractice,
+    RESUME_TEMPLATES: RESUME_TEMPLATES,
+    RESUME_SECTIONS: RESUME_SECTIONS,
+    emptyResume: emptyResume,
+    cleanResume: cleanResume,
+    validateResume: validateResume,
+    resumeCompleteness: resumeCompleteness,
+    resumePlainText: resumePlainText,
+    RECOMMENDER_STATUSES: RECOMMENDER_STATUSES,
+    recommenderStatusLabel: recommenderStatusLabel,
+    validateRecommender: validateRecommender,
+    recommenderNextStep: recommenderNextStep,
+    thankYouNote: thankYouNote,
+    validateAidOffer: validateAidOffer,
+    aidOfferSummary: aidOfferSummary,
+    compareAidOffers: compareAidOffers,
+    admissionsCalendar: admissionsCalendar,
     filterCourses: filterCourses,
     MARKETPLACE_TYPES: MARKETPLACE_TYPES,
     MARKETPLACE_CATEGORIES: MARKETPLACE_CATEGORIES,

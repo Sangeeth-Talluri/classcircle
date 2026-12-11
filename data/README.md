@@ -12,6 +12,7 @@ keep the honesty notes attached.
 | `lecturers.json` | How-to-choose guidance + example lecturer cards | Examples are **fictional** |
 | `majors.json` | Interests → subjects → careers guidance cards | Editorial guidance, not statistics |
 | `past-questions.json` | Practice questions by subject/course/exam type/year | **Sample** originals written for ClassCircle — not real exam papers |
+| `scholarships.json` | 42 curated well-known US scholarship/grant programs: levels, states, major families, need/merit basis, first-gen focus, typical GPA minimum, typical amount + deadline labels, official URL | Amounts/deadlines are **typical/approximate labels only** — verify on the official program site; see `../docs/ADMISSIONS.md` |
 | `professions.json` | Professions from majors: day in life, skills, entry path, salary band | Salary bands **approximate** US, summarized from BLS Occupational Outlook Handbook — verify at bls.gov/ooh |
 
 Rules for contributors (human or agent):

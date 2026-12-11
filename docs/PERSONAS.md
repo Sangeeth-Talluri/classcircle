@@ -45,7 +45,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 
 | Surface | HS | College | Tutor | Mentor |
 |---|---|---|---|---|
-| Colleges / Apply | ✓ | opt-in only | opt-in only | opt-in only |
+| Colleges / Apply / Admissions extras (scholarships, cost, interview, resume, recommenders, aid) | ✓ | opt-in only | opt-in only | opt-in only |
 | Circles, help board, buddies | ✓ | ✓ | ✓ | ✓ |
 | Community (feed, events, mentors, studying now, Q&A) | ✓ | ✓ | ✓ | ✓ |
 | Tutors | ✓ book + group seats | ✓ book + group seats | ✓ book + availability/groups/packages/verification on Earn | ✓ book; mentor matching in Community |

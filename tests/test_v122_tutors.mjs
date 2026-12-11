@@ -1,4 +1,4 @@
-// v1.22.0 Tutors & Mentors complete (pillar 5): availability
+// v1.23.0 Tutors & Mentors complete (pillar 5): availability
 // calendar + exceptions, slot booking with confirm/decline and
 // meeting link or campus place, cancel/reschedule rules, group
 // tutoring with DB capacity, session history + notes + rating
@@ -24,12 +24,12 @@ const seed = read("tools/seed-tutors-demo.sql");
 // Monday 2026-12-14 09:00 local.
 const NOW = new Date(2026, 11, 14, 9, 0, 0);
 
-test("version 1.22.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.22.0">'));
+test("version 1.23.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.23.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.22.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.23.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.22.0"));
+  assert.ok(app.includes("v1.23.0"));
 });
 
 test("pillar 5 shipped honestly, remaining gaps named", () => {
@@ -42,7 +42,7 @@ test("pillar 5 shipped honestly, remaining gaps named", () => {
   assert.match(p5.missing, /built-in video/);
   assert.match(p5.missing, /background checks/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 6, partial: 5, missing: 1 });
+    { shipped: 7, partial: 4, missing: 1 });
   const row = L.FEATURE_MATRIX.find(
     (r) => /Tutors & mentors \(availability/.test(r.feature));
   assert.ok(row && /never paywalled/.test(row.free));
