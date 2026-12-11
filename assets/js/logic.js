@@ -2654,20 +2654,20 @@
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "apply", "exams", "majors", "lecturers", "questions",
       "professions", "courses", "ai", "semester", "earn", "pricing",
-      "dashboard", "pilot", "tour", "signup", "login"],
+      "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "circles", "help",
       "buddies", "tutors", "marketplace", "questions", "exams", "majors",
-      "professions", "ai", "pricing", "dashboard", "pilot", "tour"],
+      "professions", "ai", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "semester", "questions", "courses", "lecturers",
       "exams", "majors", "professions", "ai", "earn", "pricing",
-      "dashboard", "pilot", "tour"],
+      "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
       "tutors", "semester", "questions", "courses", "lecturers", "exams",
-      "professions", "ai", "pricing", "dashboard", "pilot", "tour"],
+      "professions", "ai", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "professions", "questions", "ai", "pricing",
-      "dashboard", "pilot", "tour"]
+      "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
   function navForPersona(profile) {
     var routes = (PERSONA_NAV[personaOf(profile)] || PERSONA_NAV.guest).slice();
@@ -2856,10 +2856,10 @@
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "semester", "exams", "questions", "courses",
             "tutors", "lecturers"],
-    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help"],
+    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "majors",
               "professions", "careers", "marketplace", "seller", "earn"],
-    profile: ["profile", "pricing", "onboarding", "admin", "signup", "login"]
+    profile: ["profile", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
     var r = norm(route) || "home";
@@ -3017,6 +3017,63 @@
     { id: "pro_plus", name: "Circle Pro Plus", monthly: 14.99, yearly: 119,
       status: "future", tagline: "A personal academic ecosystem — coming later" }
   ];
+
+  /* ---------- growth engine (v1.17, docs/STRATEGY.md) ----------
+     Acquisition -> engagement -> retention -> monetization, built
+     on the network effect. Points are non-cash recognition only:
+     badges now, Pro trial days when payments launch. Points are
+     earned for activated referrals (profile + first real action),
+     never for raw signups — no spam, no fake accounts. */
+  var GROWTH = {
+    pointsPerActivatedReferral: 10,
+    pointsPerAmbassador: 50,
+    activationDefinition: "profile created + first real action " +
+      "(buddy/session/marketplace request, circle join or post, " +
+      "help post, application, study check-in, listing)",
+    adsPolicy: "Contextual and clearly labeled sponsored placements " +
+      "only, later. Never in AI chat, private messages, grades, " +
+      "wellbeing or financial surfaces. Minors: no behavioral " +
+      "advertising, no profiling. No pay-to-rank in organic results."
+  };
+  function referralPoints(activated, isAmbassador) {
+    var n = Math.max(0, Math.floor(Number(activated) || 0));
+    return n * GROWTH.pointsPerActivatedReferral +
+      (isAmbassador ? GROWTH.pointsPerAmbassador : 0);
+  }
+  function retentionPct(retained, eligible) {
+    var e = Number(eligible) || 0;
+    if (e <= 0) return null;
+    return Math.round(1000 * (Number(retained) || 0) / e) / 10;
+  }
+  /* Invite Your Class link: one link per community, personal
+     attribution rides along when the inviter is known. */
+  function classInvitePath(circleCode, inviterCode) {
+    if (!circleCode) return "pilot";
+    return "class/" + encodeURIComponent(circleCode) +
+      (inviterCode ? "/" + encodeURIComponent(inviterCode) : "");
+  }
+  function ambassadorEligible(profile) {
+    if (!profile) return { ok: false, reason: "Join free first." };
+    if (profile.is_minor)
+      return { ok: false, reason: "Ambassadors represent ClassCircle " +
+        "on campus, so the role is for students 18 and over." };
+    if (profile.is_ambassador)
+      return { ok: false, reason: "You already are a Campus Ambassador." };
+    return { ok: true, reason: "" };
+  }
+  function validateAmbassadorApplication(input) {
+    input = input || {};
+    var errors = {};
+    var campus = String(input.campus || "").trim();
+    var pitch = String(input.pitch || "").trim();
+    if (campus.length < 2 || campus.length > 160)
+      errors.campus = "Name your school or college.";
+    if (pitch.length < 20 || pitch.length > 1000)
+      errors.pitch = "Tell us your plan in a sentence or two (20+ characters).";
+    if (containsContactInfo(pitch))
+      errors.pitch = "No contact details in the pitch — we reach you in-app.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
 
 
   var api = {
@@ -3177,7 +3234,13 @@
     normalizeDailyGoals: normalizeDailyGoals,
     toggleDailyGoal: toggleDailyGoal,
     focusPlan: focusPlan,
-    PRICING_TIERS: PRICING_TIERS
+    PRICING_TIERS: PRICING_TIERS,
+    GROWTH: GROWTH,
+    referralPoints: referralPoints,
+    retentionPct: retentionPct,
+    classInvitePath: classInvitePath,
+    ambassadorEligible: ambassadorEligible,
+    validateAmbassadorApplication: validateAmbassadorApplication
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

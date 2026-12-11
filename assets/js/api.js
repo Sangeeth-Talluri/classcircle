@@ -942,6 +942,65 @@
                 { onConflict: "profile_id,day" }).select().single());
     },
 
+    /* ---- v1.17 growth engine: invite your class, referrals,
+       ambassadors, founder metrics (docs/STRATEGY.md) ---- */
+    circleInviteCode: function (circleId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("circle_invite_code", { circle_id: circleId }));
+    },
+    resolveCircleInvite: function (circleCode, inviterCode) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("resolve_circle_invite", {
+        circle_code: circleCode, inviter_code: inviterCode || null
+      })).then(function (r) {
+        return { data: (r.data && r.data[0]) || null, error: r.error };
+      });
+    },
+    recordReferral: function (inviterId, circleId, source) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("record_referral", {
+        inviter: inviterId, circle: circleId || null,
+        src: source || "invite_link"
+      }));
+    },
+    myReferralStats: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("my_referral_stats"));
+    },
+    myPointsLedger: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("points_ledger")
+        .select("kind,points,created_at").eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    myAmbassadorApplication: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("ambassador_applications")
+        .select("id,campus,pitch,status,created_at,reviewed_at")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    applyAmbassador: function (campus, pitch) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("reapply_ambassador", {
+        campus_name: campus, pitch_text: pitch
+      }));
+    },
+    ambassadorQueue: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("ambassador_queue"));
+    },
+    reviewAmbassador: function (applicationId, approve) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("review_ambassador", {
+        application_id: applicationId, approve: !!approve
+      }));
+    },
+    founderMetrics: function (includeDemo) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("founder_metrics",
+        { include_demo: !!includeDemo }));
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

@@ -1,4 +1,4 @@
-/* ClassCircle v1.16.0 — real product app.
+/* ClassCircle v1.17.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -506,7 +506,7 @@
       '<p class="small muted">Loading My Day…</p></section></div>' : "") +
     /* ---- hero v2 with CSS product-preview illustration ---- */
     '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
-      '<span class="hero-badge">Free for students · No ads</span>' +
+      '<span class="hero-badge">Free for students · No targeted ads</span>' +
       '<h1 class="hero-title">College is hard.<br>Your <span class="accent">circle</span> makes it lighter.</h1>' +
       '<p class="hero-sub">Find study buddies in your classes, tutors who actually get it, ' +
       'deadlines that never sneak up on you — and earn by teaching what you know.</p>' +
@@ -665,7 +665,7 @@
     '<div class="faq">' +
       faqItem("Is ClassCircle really free?",
         "Yes — free for students, forever: colleges, buddies, tutors, applications and exam planning. " +
-        "No card to join, and no ads. The only planned charge is the published 10% tutor fee, " +
+        "No card to join, and no targeted ads. The only planned charge is the published 10% tutor fee, " +
         "and only when payments launch.") +
       faqItem("How does tutor earning work?",
         "List your subject free today and get booked. When payments launch, you keep 90% of every " +
@@ -676,7 +676,7 @@
         "in the database, not just promised in the interface. Buddy contact starts with a request, " +
         "never open stranger messaging, and tutor earning opens at 18.") +
       faqItem("Do you sell my data or show ads?",
-        "No ads, and no selling your data to recruiters or lead buyers — that is how college-search " +
+        "No targeted ads, and no selling your data to recruiters or lead buyers — that is how college-search " +
         "sites elsewhere make money, and it is exactly what we refuse to do. Sample data is labeled " +
         "wherever it appears.") +
       faqItem("Which colleges are supported?",
@@ -815,7 +815,7 @@
     localSet("cc-next", next);
     if (state.session) { go(state.profile ? "dashboard" : "onboarding"); return; }
     view.innerHTML = authShell("Join your circle",
-      "Free forever for students. Two minutes, no card, no ads.",
+      "Free forever for students. Two minutes, no card, no targeted ads.",
       (state.invite ? '<div class="banner banner--info">Invited by <strong>' +
         esc(state.invite.display_name) + "</strong>" +
         (state.invite.school ? " · " + esc(state.invite.school) : "") + "</div>" : "") +
@@ -1148,13 +1148,19 @@
           err.textContent = L.authErrorMessage(r.error);
           err.classList.remove("hidden"); return;
         }
+        if (state.invite && state.invite.id)
+          API.recordReferral(state.invite.id, null, "invite_link")
+            .catch(function () {});
         loadProfile().then(function () {
           renderChrome();
+          processPendingClassInvite().then(function (handled) {
+            if (handled) return;
           if (L.isMinor(input.birthDate)) {
             toast("Welcome! Your profile is private until guardian consent is recorded.", "success");
           } else toast("Welcome to your circle!", "success");
           localSet("cc-next", "dashboard");
           go(next && next !== "dashboard" ? next : (role === "tutor" ? "earn" : "dashboard"));
+          });
         });
       });
     });
@@ -5587,7 +5593,7 @@
       '<p class="page-sub">' + esc(L.personaLabel(p)) + " · " +
       esc(p.school || (L.personaOf(p) === "high_school" ? "no school set" : "no college set")) +
       (p.verified_student ? ' · <span class="badge badge--verified">Verified student</span>' : "") +
-      proBadge(p) +
+      proBadge(p) + ambassadorBadge(p) +
       "</p></div></div>" +
       '<form id="profile-form">' +
       '<div class="grid grid--2">' +
@@ -5662,7 +5668,9 @@
       (isPro() ? "See plan details" : "Explore Pro") + '</a></div>' +
       '<div class="section"><h3 class="card-title">Your invite link</h3>' +
       '<p class="small muted">' + esc(inviteLink()) + "</p>" +
-      '<button class="btn btn--soft" id="profile-invite">Copy / share invite</button></div>' +
+      '<button class="btn btn--soft" id="profile-invite">Copy / share invite</button> ' +
+      '<a class="btn btn--ghost" href="#/invite">Invite dashboard</a> ' +
+      '<a class="btn btn--ghost" href="#/ambassador">Campus Ambassador</a></div>' +
       "</div></div>";
     wireSubjectPicker();
     collegeAC($("#p-school"));
@@ -5726,9 +5734,116 @@
         }).join("") : '<p class="muted">No signups yet.</p>') +
         "</section>" +
         '<section class="widget"><h2 class="widget-title">' +
+        icon("target", 20) + ' Founder metrics</h2>' +
+        '<p class="small muted">Honest proxies from real activity. ' +
+        'WAU/MAU = distinct students with a core action in 7/30 days. ' +
+        'Retention = cohort old enough for the window, active on/after ' +
+        'that day. D30 is the number that matters most.</p>' +
+        '<label class="label"><input type="checkbox" id="fm-demo"> ' +
+        'Include demo members</label>' +
+        '<div id="founder-metrics"><p class="small muted">Loading…</p></div>' +
+        "</section>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("trophy", 20) + ' Ambassador applications</h2>' +
+        '<div id="amb-queue"><p class="small muted">Loading…</p></div>' +
+        "</section>" +
+        '<section class="widget"><h2 class="widget-title">' +
         icon("shield", 20) + ' Chat moderation queue</h2><div id="mod-queue">' +
         '<p class="small muted">Loading held + reported messages…</p>' +
         "</div></section></div>";
+
+      function statCell(num, label) {
+        return '<div class="stat"><div class="stat-num">' + num +
+          '</div><div class="stat-label">' + label + "</div></div>";
+      }
+      function retentionCell(retained, eligible, label) {
+        var pct = L.retentionPct(retained, eligible);
+        return statCell(pct === null ? "—" : pct + "%",
+          label + " retention (" + (retained || 0) + "/" +
+          (eligible || 0) + " eligible)");
+      }
+      function loadFounderMetrics() {
+        var includeDemo = $("#fm-demo") && $("#fm-demo").checked;
+        API.founderMetrics(includeDemo).then(function (r) {
+          var box = $("#founder-metrics");
+          if (!box) return;
+          if (r.error || !r.data) {
+            box.innerHTML = '<p class="small muted">Could not load: ' +
+              esc(L.authErrorMessage(r.error || "not authorized")) + "</p>";
+            return;
+          }
+          var m = r.data;
+          box.innerHTML = '<div class="stat-row">' +
+            statCell(m.signups_total || 0, "signups" +
+              (m.include_demo ? " (incl. demo)" : " (demo excluded)")) +
+            statCell((m.signups_7d || 0) + " / " + (m.signups_30d || 0),
+              "signups 7d / 30d") +
+            statCell(m.wau_proxy || 0, "WAU proxy") +
+            statCell(m.mau_proxy || 0, "MAU proxy") +
+            statCell(m.activated_total || 0, "activated students") +
+            statCell((m.community_join_pct || 0) + "%",
+              "joined a community") +
+            statCell((m.referrals_activated || 0) + " / " +
+              (m.referrals_total || 0), "referrals activated / total") +
+            statCell(m.invites_per_active || 0,
+              "invites per active student (30d)") +
+            statCell((m.free_to_pro_waitlist_pct || 0) + "%",
+              "free to Pro waitlist (" + (m.pro_waitlist || 0) + ")") +
+            statCell(m.ambassadors || 0, "ambassadors (" +
+              (m.ambassador_pending || 0) + " pending)") +
+            "</div>" + '<div class="stat-row">' +
+            retentionCell(m.d1_retained, m.d1_eligible, "D1") +
+            retentionCell(m.d7_retained, m.d7_eligible, "D7") +
+            retentionCell(m.d30_retained, m.d30_eligible, "D30") +
+            "</div>";
+        });
+      }
+      loadFounderMetrics();
+      var fmToggle = $("#fm-demo");
+      if (fmToggle) fmToggle.addEventListener("change", loadFounderMetrics);
+      API.ambassadorQueue().then(function (r) {
+        var box = $("#amb-queue");
+        if (!box) return;
+        if (r.error) {
+          box.innerHTML = '<p class="small muted">Could not load: ' +
+            esc(L.authErrorMessage(r.error)) + "</p>";
+          return;
+        }
+        var apps = r.data || [];
+        box.innerHTML = apps.length ? apps.map(function (a) {
+          return '<div class="list-item"><span><strong>' +
+            esc(a.display_name) + "</strong>" +
+            (a.is_demo ? ' <span class="badge badge--demo">Demo member</span>' : "") +
+            " · " + esc(a.campus) + " · <strong>" + esc(a.status) +
+            "</strong><br><span class=\"small\">" + esc(a.pitch) +
+            "</span></span>" +
+            (a.status === "pending"
+              ? '<span class="row"><button class="btn btn--primary btn--sm" ' +
+                'data-amb-approve="' + esc(a.id) + '">Approve + free Pro</button>' +
+                '<button class="btn btn--ghost btn--sm" data-amb-reject="' +
+                esc(a.id) + '">Reject</button></span>' : "") +
+            "</div>";
+        }).join("")
+          : '<p class="muted">No ambassador applications yet.</p>';
+        $all("[data-amb-approve]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.reviewAmbassador(b.dataset.ambApprove, true).then(function (r2) {
+              if (r2.error || r2.data === false)
+                toast("Could not approve.", "error");
+              else { toast("Ambassador approved — badge + free Pro on.", "success"); vAdmin(); }
+            });
+          });
+        });
+        $all("[data-amb-reject]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.reviewAmbassador(b.dataset.ambReject, false).then(function (r2) {
+              if (r2.error || r2.data === false)
+                toast("Could not reject.", "error");
+              else { toast("Application rejected.", "success"); vAdmin(); }
+            });
+          });
+        });
+      });
       API.moderationQueue().then(function (mq) {
         var box = $("#mod-queue");
         if (!box) return;
@@ -5767,6 +5882,309 @@
     });
   }
 
+  /* ---------- growth engine (v1.17, docs/STRATEGY.md) ----------
+     Invite Your Class, referral dashboard, campus ambassadors.
+     Points are non-cash recognition for activated referrals only
+     (profile + first real action) — never for raw signups. */
+  function ambassadorBadge(profile) {
+    return profile && profile.is_ambassador
+      ? ' <span class="badge badge--pro" title="Campus Ambassador — ' +
+        'builds their campus community">' + icon("trophy", 13) +
+        "Campus Ambassador</span>" : "";
+  }
+  function shareUrl(url, title) {
+    if (navigator.share) {
+      navigator.share({ title: title || "Join my ClassCircle", url: url })
+        .catch(function () {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(function () {
+        toast("Link copied: " + url, "success");
+      });
+    } else { toast(url); }
+  }
+  function classInviteUrl(circleCode) {
+    var mine = state.profile && state.profile.invite_code;
+    return location.origin + location.pathname + "#/" +
+      L.classInvitePath(circleCode, mine);
+  }
+  function copyClassInvite(circleId) {
+    API.circleInviteCode(circleId).then(function (r) {
+      if (r.error || !r.data) {
+        toast("Join the circle first — then you can invite your class.",
+          "error");
+        return;
+      }
+      shareUrl(classInviteUrl(r.data), "Join our class on ClassCircle");
+    });
+  }
+  /* A pending Invite Your Class landing survives signup/onboarding:
+     once a profile exists we join the circle and record who
+     invited them, then land them in the community that waited. */
+  function processPendingClassInvite() {
+    var pending = localGet("cc-class-invite", null);
+    if (!pending || !state.profile) return Promise.resolve(false);
+    localSet("cc-class-invite", null);
+    var jobs = [];
+    if (pending.circle_id)
+      jobs.push(API.joinCircle(pending.circle_id, state.profile.id)
+        .catch(function () { return null; }));
+    if (pending.inviter_id && pending.inviter_id !== state.profile.id)
+      jobs.push(API.recordReferral(pending.inviter_id,
+        pending.circle_id || null, "invite_your_class")
+        .catch(function () { return null; }));
+    return Promise.all(jobs).then(function () {
+      toast("Welcome — your class community was waiting for you.", "success");
+      if (pending.circle_id) go("circle?id=" + pending.circle_id);
+      return true;
+    });
+  }
+
+  function vClassInvite(circleCode, inviterCode) {
+    view.innerHTML = skeleton(3);
+    API.resolveCircleInvite(circleCode, inviterCode).then(function (r) {
+      var c = r.data;
+      if (!c) {
+        view.innerHTML = '<div class="page">' + emptyState(
+          "That class link is old",
+          "The community may have moved. Browse circles and find yours.",
+          "circles", "Browse circles") + "</div>";
+        return;
+      }
+      localSet("cc-class-invite", {
+        circle_id: c.circle_id, inviter_id: c.inviter_id || null
+      });
+      var subjects = [c.topic, c.college].filter(Boolean).join(" · ");
+      var cta = state.session && state.profile
+        ? '<button class="btn btn--primary btn--lg btn--glow" id="class-join">' +
+          "Join this circle</button>"
+        : '<a class="btn btn--primary btn--lg btn--glow" href="#/signup">' +
+          "Join free — 2 minutes</a>" +
+          '<a class="btn btn--soft btn--lg" href="#/login">Log in</a>';
+      view.innerHTML = '<div class="page gate-page">' +
+        '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
+        '<span class="hero-badge">Invite your class · free forever</span>' +
+        '<h1 class="hero-title">' + esc(c.circle_name) +
+        ' is <span class="accent">waiting for you</span>.</h1>' +
+        '<p class="hero-sub">' +
+        (c.inviter_name
+          ? "<strong>" + esc(c.inviter_name) + "</strong>" +
+            (c.inviter_school ? " (" + esc(c.inviter_school) + ")" : "") +
+            " invited you. "
+          : "") +
+        esc(c.description || "Grow together, learn together, earn together.") +
+        "</p>" +
+        '<p class="small muted">' + (c.member_count || 0) +
+        " member(s) already in" + (subjects ? " · " + esc(subjects) : "") +
+        (c.is_sample ? " · sample circle" : "") +
+        " · member-only feed · no open DMs</p>" +
+        (joined
+          ? '<p><button class="btn btn--soft btn--sm" id="circle-invite">' +
+            icon("users", 15) + " Invite your class</button></p>" : "") +
+        '<div class="row gate-cta">' + cta + "</div>" +
+        '<p class="small muted">Free forever: study buddies, circles, ' +
+        'tutors, marketplace and Circle AI. Safety and belonging are ' +
+        'never paywalled. <a href="#/tour">See how it works</a></p>' +
+        "</div></section></div>";
+      var join = $("#class-join");
+      if (join) join.addEventListener("click", function () {
+        processPendingClassInvite();
+      });
+    });
+  }
+
+  function vInvite() {
+    if (!requireAuth("invite")) return;
+    if (!state.profile) { go("onboarding?next=invite"); return; }
+    var me = state.profile;
+    view.innerHTML = skeleton(4);
+    Promise.all([
+      API.myReferralStats(),
+      API.myPointsLedger(me.id),
+      API.listCircles({ limit: 100 }),
+      API.myMemberships(me.id)
+    ]).then(function (res) {
+      var s = res[0].data || { invited: 0, activated: 0, points: 0 };
+      var ledger = res[1].data || [];
+      var mine = {};
+      (res[3].data || []).forEach(function (m) { mine[m.circle_id] = 1; });
+      var myCircles = (res[2].data || []).filter(function (c) {
+        return mine[c.id] || c.created_by === me.id; });
+      view.innerHTML = '<div class="page">' +
+        pageHead("Grow your circle", "Invite your class",
+          "ClassCircle gets better with every classmate: more study " +
+          "groups, notes, answers and opportunities. One link per " +
+          "community — when they join, their circle is already waiting.") +
+        '<div class="stat-row">' +
+        '<div class="stat"><div class="stat-num">' + (s.invited || 0) +
+        '</div><div class="stat-label">joined from your invites</div></div>' +
+        '<div class="stat"><div class="stat-num">' + (s.activated || 0) +
+        '</div><div class="stat-label">activated (first real action)</div></div>' +
+        '<div class="stat"><div class="stat-num">' + (s.points || 0) +
+        '</div><div class="stat-label">circle points</div></div>' +
+        "</div>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("link", 20) + ' Your personal invite link</h2>' +
+        '<p class="small muted">' + esc(inviteLink()) + "</p>" +
+        '<button class="btn btn--primary" id="inv-personal">' +
+        "Copy / share invite</button>" +
+        '<p class="small muted">You earn ' +
+        L.GROWTH.pointsPerActivatedReferral +
+        " points when a friend activates — profile plus a first real " +
+        "action, not a bare signup. Points unlock badges now and Pro " +
+        "trial days when payments launch. Never cash, never spam.</p>" +
+        "</section>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("users", 20) + ' Invite your class, course or circle</h2>' +
+        (myCircles.length ? myCircles.map(function (c) {
+          return '<div class="list-item"><span><strong>' + esc(c.name) +
+            "</strong><br><span class=\"small muted\">" +
+            (c.member_count || 0) + " member(s)" +
+            (c.college ? " · " + esc(c.college) : "") +
+            (c.topic ? " · " + esc(c.topic) : "") +
+            '</span></span><button class="btn btn--soft btn--sm" ' +
+            'data-class-invite="' + esc(c.id) + '">' +
+            "Copy class link</button></div>";
+        }).join("")
+          : '<p class="muted">Join or create a circle first — then ' +
+            'its link invites your whole class.</p>' +
+            '<a class="btn btn--primary btn--sm" href="#/circles">' +
+            "Browse circles</a>") +
+        "</section>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("trophy", 20) + ' Points ledger</h2>' +
+        (ledger.length ? ledger.map(function (row) {
+          return '<div class="list-item"><span>' +
+            (row.kind === "ambassador_approved"
+              ? "Campus Ambassador approved" : "Friend activated") +
+            '<br><span class="small muted">' +
+            esc(String(row.created_at || "").slice(0, 10)) +
+            "</span></span><strong>+" + row.points + "</strong></div>";
+        }).join("")
+          : '<p class="muted">No points yet — your first activated ' +
+            "friend earns " + L.GROWTH.pointsPerActivatedReferral +
+            ".</p>") +
+        "</section>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        icon("school", 20) + ' Lead your campus</h2>' +
+        "<p>Campus Ambassadors build their school or college " +
+        "community and get free founding Pro, a badge and " +
+        L.GROWTH.pointsPerAmbassador + " points.</p>" +
+        '<a class="btn btn--soft" href="#/ambassador">' +
+        (me.is_ambassador ? "Your ambassador dashboard"
+                          : "Become a Campus Ambassador") + "</a></section>" +
+        "</div>";
+      $("#inv-personal").addEventListener("click", copyInvite);
+      $all("[data-class-invite]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          copyClassInvite(b.dataset.classInvite);
+        });
+      });
+    });
+  }
+
+  function vAmbassador() {
+    if (!requireAuth("ambassador")) return;
+    if (!state.profile) { go("onboarding?next=ambassador"); return; }
+    var me = state.profile;
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myAmbassadorApplication(me.id),
+      API.myReferralStats()
+    ]).then(function (res) {
+      var app = res[0].data;
+      var s = res[1].data || { invited: 0, activated: 0, points: 0 };
+      var elig = L.ambassadorEligible(me);
+      var statusHtml = "";
+      if (me.is_ambassador) {
+        statusHtml = '<div class="banner banner--info"><strong>' +
+          "You are a Campus Ambassador.</strong> Free founding Pro is " +
+          "on your account, your badge shows on your profile, and " +
+          "your invites below measure real activated students — " +
+          "not bare signups.</div>";
+      } else if (app && app.status === "pending") {
+        statusHtml = '<div class="banner banner--info"><strong>' +
+          "Application received.</strong> The maintainer reviews " +
+          "ambassadors by hand — you will see the badge here when " +
+          "approved.</div>";
+      } else if (app && app.status === "rejected") {
+        statusHtml = '<div class="banner banner--info"><strong>' +
+          "Not this time.</strong> Strengthen the plan and apply " +
+          "again — building your circle first is the best proof.</div>";
+      }
+      var formHtml = me.is_ambassador ? "" :
+        (!elig.ok
+          ? '<p class="muted">' + esc(elig.reason) + "</p>"
+          : '<form class="card form-card" id="amb-form">' +
+            '<div class="field"><label class="label" for="amb-campus">' +
+            "Your school or college</label>" +
+            '<input class="input" id="amb-campus" maxlength="160" ' +
+            'value="' + esc((app && app.campus) || me.school || "") +
+            '" placeholder="Georgia State University"></div>' +
+            '<div class="field"><label class="label" for="amb-pitch">' +
+            "Your plan</label>" +
+            '<textarea class="textarea" id="amb-pitch" rows="3" ' +
+            'maxlength="1000" placeholder="I will start our Class of ' +
+            '2029 circle, invite my calculus class, and host a weekly ' +
+            'study room.">' + esc((app && app.pitch) || "") +
+            "</textarea></div>" +
+            '<div class="field-error hidden" id="amb-err" role="alert"></div>' +
+            '<button class="btn btn--primary btn--block" type="submit">' +
+            (app ? "Update application" : "Apply to be an ambassador") +
+            "</button>" +
+            '<p class="small muted">Adults only. Approved ambassadors ' +
+            "get free founding Pro, a profile badge and " +
+            L.GROWTH.pointsPerAmbassador + " circle points.</p></form>");
+      view.innerHTML = '<div class="page">' +
+        pageHead("Campus Ambassadors", "Build the circle at your campus",
+          "Introduce ClassCircle to your school or college, start " +
+          "class communities, organize study groups and bring real " +
+          "students in. We measure activated referrals, not signups.") +
+        statusHtml +
+        '<div class="stat-row">' +
+        '<div class="stat"><div class="stat-num">' + (s.invited || 0) +
+        '</div><div class="stat-label">joined from your invites</div></div>' +
+        '<div class="stat"><div class="stat-num">' + (s.activated || 0) +
+        '</div><div class="stat-label">activated referrals</div></div>' +
+        '<div class="stat"><div class="stat-num">' + (s.points || 0) +
+        '</div><div class="stat-label">circle points</div></div></div>' +
+        '<section class="grid grid--3">' +
+        '<article class="card"><h3 class="card-title">' +
+        icon("sparkles", 20) + ' Free founding Pro</h3>' +
+        '<p class="muted">The full Pro tier while you lead your ' +
+        "campus — no card, no checkout.</p></article>" +
+        '<article class="card"><h3 class="card-title">' +
+        icon("trophy", 20) + ' Badge + recognition</h3>' +
+        '<p class="muted">A Campus Ambassador badge on your profile ' +
+        "and leadership worth putting on a resume.</p></article>" +
+        '<article class="card"><h3 class="card-title">' +
+        icon("users", 20) + ' A community that lasts</h3>' +
+        '<p class="muted">Class, course and college circles that ' +
+        "keep helping students after you graduate.</p></article>" +
+        "</section>" + formHtml +
+        '<p class="small muted"><a href="#/invite">Your invite ' +
+        "dashboard</a> · <a href=\"#/circles\">Start a circle</a></p></div>";
+      var form = $("#amb-form");
+      if (form) form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var input = { campus: $("#amb-campus").value,
+                      pitch: $("#amb-pitch").value };
+        var v = L.validateAmbassadorApplication(input);
+        var err = $("#amb-err");
+        if (!v.ok) {
+          err.textContent = Object.keys(v.errors).map(function (k) {
+            return v.errors[k]; }).join(" ");
+          err.classList.remove("hidden"); return;
+        }
+        API.applyAmbassador(input.campus.trim(), input.pitch.trim())
+          .then(function (r) {
+            if (r.error || r.data === false)
+              toast("Could not apply — ambassadors must be 18+.", "error");
+            else { toast("Application sent.", "success"); vAmbassador(); }
+          });
+      });
+    });
+  }
+
   /* ---------- pricing & signup wall (v1.7 freemium) ---------- */
   var FEATURE_META = {
     colleges: ["Colleges", "154 US colleges to explore (plus 6 international) — search yours, save to your list, compare side by side."],
@@ -5788,10 +6206,12 @@
     learn: ["Learn", "AI Study Buddy, semester, exams, past questions, tutors — everything for your studies."],
     explore: ["Explore", "Colleges, applications, majors, careers and the marketplace."],
     mycircle: ["Your circle", "Buddies, circles, study rooms and Ask a Senior."],
+    invite: ["Invite your class", "One link per community — your classmates join a circle that is already waiting."],
+    ambassador: ["Campus Ambassadors", "Build your campus community, earn free founding Pro and a badge."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
-    login: 1, forgot: 1, reset: 1, join: 1 };
+    login: 1, forgot: 1, reset: 1, join: 1, class: 1 };
 
   function vGate(name, params) {
     var meta = FEATURE_META[name] || ["ClassCircle", "Your circle for college life."];
@@ -5907,7 +6327,7 @@
         '<section class="section"><div class="section-head"><h2>Pricing questions</h2></div>' +
         '<details class="faq"><summary>Why not free everything?</summary><p class="muted">' +
         'AI, storage and moderation cost real money. A fair student price — below Spotify Student ' +
-        'and Quizlet Plus — keeps ClassCircle independent: no ads, no lead-selling, no data sale.</p></details>' +
+        'and Quizlet Plus — keeps ClassCircle independent: no targeted ads, no lead-selling, no data sale.</p></details>' +
         '<details class="faq"><summary>When do payments start?</summary><p class="muted">' +
         'When Stripe billing, tax handling and our Vercel commercial plan are ready. Founding-list ' +
         'members get the founding offer first; nobody is charged by joining the list.</p></details>' +
@@ -6233,6 +6653,9 @@
         (circle.college ? " · " + esc(circle.college) : "") +
         (circle.is_sample ? " · Sample circle — join or create your real one" : "") +
         " · member-only feed · no open DMs</p>" +
+        (joined
+          ? '<p><button class="btn btn--soft btn--sm" id="circle-invite">' +
+            icon("users", 15) + " Invite your class</button></p>" : "") +
         (joined || circle.is_sample
           ? '<form class="card form-card" id="post-form">' +
             '<div class="grid grid--2">' +
@@ -6257,6 +6680,9 @@
               "Be the first to ask, share a win, or drop a resource.",
               "circles", "Browse circles")) +
         "</div></div>";
+      var circleInviteBtn = $("#circle-invite");
+      if (circleInviteBtn) circleInviteBtn.addEventListener("click",
+        function () { copyClassInvite(id); });
       var joinBtn = $("#join-this");
       if (joinBtn) joinBtn.addEventListener("click", function () {
         if (!me) { go("onboarding?next=circles"); return; }
@@ -6700,7 +7126,8 @@
     circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp,
     profile: vProfile, ai: vAI,
     tour: vTour, signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
-    onboarding: vOnboarding, admin: vAdmin
+    onboarding: vOnboarding, admin: vAdmin,
+    invite: vInvite, ambassador: vAmbassador
   };
   function route() {
     stopPracticeTimer();
@@ -6712,6 +7139,10 @@
     (parts[1] || "").split("&").forEach(function (kv) {
       var p = kv.split("="); if (p[0]) params[p[0]] = decodeURIComponent(p[1] || "");
     });
+    if (name === "class") {
+      var segs = hash.split("/");
+      if (segs[1]) { vClassInvite(segs[1], segs[2] || null); return; }
+    }
     if (name === "join") {
       var code = hash.split("/")[1];
       if (code) {
@@ -6768,7 +7199,9 @@
     }).then(function () {
       state.ready = true;
       renderChrome();
-      route();
+      if (state.profile && localGet("cc-class-invite", null))
+        processPendingClassInvite();
+      else route();
       if (state.session && state.profile) {
         API.subscribeRequests(state.profile.id, function () {
           toast("New activity in your circle — check your dashboard.", "success");

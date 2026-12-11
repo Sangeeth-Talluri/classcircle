@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.17.0 — 2026-12-11
+
+Growth engine slice (owner strategy: a business, not just an app —
+acquisition, engagement, retention, monetization, network effect).
+`docs/STRATEGY.md`: growth flywheel, acquisition channels ranked
+(institution communities, ambassadors, SEO, referral rewards,
+social, partnerships, seasonal campaigns), three businesses
+(Student / Marketplace / Campus), revenue-mix hypothesis, ads
+policy (contextual and clearly labeled only, later; never in AI
+chat, DMs, grades, wellbeing or financial surfaces; minors never
+behaviorally profiled; no pay-to-rank; counsel review before
+launch), founder metrics, 90-day MVP checklist mapped to shipped
+state. Renunciations preserved; copy now says "no targeted ads".
+
+Shipped: **Invite Your Class** — one link per circle/class/course
+community (`#/class/<circle-code>/<inviter-code>`), public landing
+showing the community waiting (members, college, topic), pending
+invite survives signup/onboarding, then auto-joins and records
+attribution. **Referral dashboard** (`#/invite`): personal + class
+links with share/copy, invited/activated counts, non-cash points
+ledger (10 per activated referral — profile + first real action,
+never bare signups; badges now, Pro trial days when payments
+launch). **Campus Ambassadors** (`#/ambassador`): adults-only
+apply flow, owner approval queue in admin, approval grants badge +
+free founding Pro + 50 points (flag/plan not user-writable).
+**Founder metrics** in owner admin: signups, WAU/MAU activity
+proxies, activation, community join %, invites per active,
+free-to-Pro waitlist conversion, D1/D7/D30 retention cohorts,
+demo excluded by default with toggle — aggregates only, owner-only
+RPC. **SEO guides**: three genuinely useful public pages under
+`guides/` (CS colleges in Georgia from inventory, how to choose a
+college, scholarship guide) with meta/OG/canonical, linked from
+the footer; no thin programmatic pages.
+
+Migration 17 applied live (201): referrals, points_ledger,
+ambassador_applications, circle invite codes, activity/activation
+helpers, founder_metrics. Live anon verification:
+resolve_circle_invite 200 with community facts; founder_metrics,
+referrals, points_ledger, ambassador_applications and
+circles.invite_code all 401. Hand-built; 254 tests green
+(225 Node + 29 Python).
+
 ## 1.16.0 — 2026-12-11
 
 Vision blueprint adopted (owner, Dec 11): one student, one

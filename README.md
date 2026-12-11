@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-244%20passing-brightgreen.svg" alt="Tests: 244 passing">
+  <img src="https://img.shields.io/badge/tests-254%20passing-brightgreen.svg" alt="Tests: 254 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -49,6 +49,13 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   study-focused starters, flagged messages held for review,
   report/block, study-session planning, shared goals, kudos and
   streak check-ins. Not dating, not open social chat.
+- **Growth engine** (v1.17, docs/STRATEGY.md) — Invite Your Class
+  (one link per community, `#/class/<code>`), referral attribution
+  with activation-based circle points (non-cash), Campus
+  Ambassadors (owner-approved, free founding Pro), founder metrics
+  with D1/D7/D30 retention in the owner admin, and public SEO
+  guides under `guides/`. Ads policy: contextual and clearly
+  labeled later, never targeted at minors, no pay-to-rank.
 - **Study rooms** (v1.15, `#/rooms`) — small member-only rooms for
   one course facing one exam date: countdown, a simple plan for the
   days left, duplicate-room detection so the group stays together.
