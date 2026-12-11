@@ -10,10 +10,11 @@ keep the honesty notes attached.
 | `buddies.json` | Study-buddy profiles for matching | **Sample/fictional** - shows the schema |
 | `tutors.json` | Tutor & mentor profiles | **Sample/fictional** - shows the schema |
 | `lecturers.json` | How-to-choose guidance + example lecturer cards | Examples are **fictional** |
-| `majors.json` | Interests → subjects → careers guidance cards | Editorial guidance, not statistics |
+| `majors.json` | Interests → subjects → careers guidance cards + RIASEC codes, strengths/work styles, workload/math levels, outcomes labels, minor pairings (v1.1.0) | Editorial guidance, not statistics; outcomes are typical labels — verify at bls.gov/ooh |
 | `past-questions.json` | Practice questions by subject/course/exam type/year | **Sample** originals written for ClassCircle — not real exam papers |
 | `scholarships.json` | 42 curated well-known US scholarship/grant programs: levels, states, major families, need/merit basis, first-gen focus, typical GPA minimum, typical amount + deadline labels, official URL | Amounts/deadlines are **typical/approximate labels only** — verify on the official program site; see `../docs/ADMISSIONS.md` |
-| `professions.json` | Professions from majors: day in life, skills, entry path, salary band | Salary bands **approximate** US, summarized from BLS Occupational Outlook Handbook — verify at bls.gov/ooh |
+| `professions.json` | Professions from majors: day in life, skills, entry path, salary band, growth-outlook label, typical courses, 5-step roadmap, official BLS link (v1.1.0) | Salary bands + outlook **approximate** US, summarized from BLS Occupational Outlook Handbook — verify at bls.gov/ooh; never precise current figures |
+| `discovery.json` | 24 curated certifications (IT/health/business/trades: provider, level, typical cost range, official URL) + 12 open online courses (v1.0.0) | Costs are **typical ranges only** — verify current fee/terms on the official provider page; see `../docs/DISCOVERY.md` |
 
 Rules for contributors (human or agent):
 

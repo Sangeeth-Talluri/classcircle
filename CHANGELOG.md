@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.24.0 — 2026-12-11
+
+Course & Career Discovery complete (pillar 8 shipped; now
+8 shipped · 3 partial · 1 missing). Docs in docs/DISCOVERY.md.
+Hand-built release (factory/harness code generation remains
+quota-bound; labelled honestly). 350 tests (321 Node + 29 Python).
+
+Shipped, one page `#/discover` with five tabs, every persona
+(HS choosing a direction, college confirming/adding/pivoting,
+tutors/mentors guiding): **Interest + skills assessment** —
+22 statements (RIASEC-style interests, strengths, work style),
+scored profile with top codes, majors/careers mapped **with
+reasons**, saved privately to the journey profile, retakes
+append; labeled guidance, not diagnosis or destiny.
+**Degree-to-career mapping explorer** — major to careers and
+career to majors, skills needed, typical courses, browse/search/
+filter (interest type, math intensity) and compare up to three
+majors (workload, math, outcomes as typical-pattern labels).
+**Career roadmaps** — per-career five steps HS to first job
+(subjects, experiences, internships, certifications) with a
+personal saved checklist, progress, next step and private notes.
+**Salary/demand** — approximate bands + growth-outlook labels
+editorially summarized from the BLS Occupational Outlook
+Handbook with per-career official verify links; never precise
+fabricated current figures. **Certification discovery** — 24
+curated certs (IT, health, business, trades) with provider,
+level, typical cost-range labels and official links. **Course
+discovery upgrade** — prerequisite chains visual (ordered steps
++ what a course unlocks), major/minor comparison (overlap,
+added credits, load label), 12 open online courses labeled
+free/open with provider links. Datasets versioned with freshness
+(majors/professions v1.1.0, discovery v1.0.0). Schema
+(migration 24, applied live): two owner-only tables
+(`career_assessments`, `career_roadmap_progress`), RLS, no anon
+access (anon 401 verified). Demo seed: Maya + Jordan quiz
+results and roadmaps. Honest gaps: no live labor-market feed,
+no institution-specific program outcomes.
+
 ## 1.23.0 — 2026-12-11
 
 College/Admissions extras complete (pillar 7 shipped; now

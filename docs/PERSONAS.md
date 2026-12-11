@@ -55,7 +55,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 | Courses / lecturers | — | ✓ | ✓ | — |
 | Past questions | ✓ | ✓ | ✓ | ✓ |
 | Exams | SAT/ACT/AP windows | midterm/final windows | midterm/final | midterm/final |
-| Majors / professions | ✓ | ✓ | professions | ✓ |
+| Majors / professions / discovery (quiz, mapping, roadmaps, certifications, courses preview) | ✓ | ✓ | ✓ | ✓ |
 | Study Buddy | quizzes/flashcards/practice, weak topics | same, course-framed | same | same |
 | Focus & Productivity | habits/planner/reminders, HS daily questions, deadline reminders | same, college daily questions, no application reminders unless opted in | same, own study/teaching week | same |
 | Circle AI | college-fit + essay | study + week plan | session prep | guidance |

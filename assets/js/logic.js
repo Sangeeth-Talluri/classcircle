@@ -2637,6 +2637,9 @@
     { group: "Apply", feature: "Admissions extras (scholarships, net-price calculator, interview prep, resume, recommenders, aid comparison)",
       free: "Full access — your own applications are never paywalled",
       pro: "Full access", gate: "none" },
+    { group: "Learn", feature: "Course & career discovery (assessment, mapping, roadmaps, certifications)",
+      free: "Full access — guidance is never paywalled", pro: "Full access",
+      gate: "none" },
     { group: "Apply", feature: "Deadline reminders",
       free: "In-app reminder center (assignments, exams, sessions, deadlines, habits)",
       pro: "Email/push reminders as they ship — preferences saved, not sending yet",
@@ -3712,6 +3715,431 @@
     });
   }
 
+
+  /* ---- v1.24: Course & Career Discovery (pillar 8 complete) ----
+     Interest/skills assessment (RIASEC-style), degree-to-career
+     mapping, career roadmaps, salary/demand labels, certification
+     and course discovery. Honesty rules: the assessment is GUIDANCE
+     for exploration — never a diagnosis, aptitude verdict or
+     destiny; salary/growth/cost figures are typical ranges/labels
+     summarized from BLS OOH / provider pages, never precise current
+     figures (verify on the official site linked per row). */
+
+  var RIASEC_TYPES = [
+    { code: "R", label: "Realistic", body: "Hands-on: building, fixing, outdoors, machines" },
+    { code: "I", label: "Investigative", body: "Curious: science, data, how things work" },
+    { code: "A", label: "Artistic", body: "Creative: design, writing, music, ideas" },
+    { code: "S", label: "Social", body: "People: helping, teaching, caring, guiding" },
+    { code: "E", label: "Enterprising", body: "Leading: persuading, selling, starting things" },
+    { code: "C", label: "Conventional", body: "Organized: detail, systems, accuracy, order" }
+  ];
+  var ASSESSMENT_STRENGTHS = [
+    { id: "analytical", label: "Analytical thinking" },
+    { id: "creative", label: "Creativity" },
+    { id: "people", label: "Working with people" },
+    { id: "communication", label: "Communication" },
+    { id: "hands-on", label: "Hands-on / practical" },
+    { id: "organized", label: "Organization & detail" }
+  ];
+  var ASSESSMENT_WORK_STYLES = [
+    { id: "independent", label: "Independent deep work" },
+    { id: "team", label: "Team collaboration" },
+    { id: "structured", label: "Structured, predictable days" },
+    { id: "flexible", label: "Flexible, varied days" },
+    { id: "people-facing", label: "People-facing all day" }
+  ];
+  /* 22 short statements, rated 1 (not me) .. 5 (very me). Two per
+     RIASEC type, one per strength, four work-style. Short on
+     purpose: a starting compass, not a clinical instrument. */
+  var ASSESSMENT_QUESTIONS = [
+    { id: "r1", kind: "riasec", key: "R", text: "I enjoy building, fixing or working with my hands." },
+    { id: "r2", kind: "riasec", key: "R", text: "I would rather be outdoors or in a workshop than at a desk all day." },
+    { id: "i1", kind: "riasec", key: "I", text: "I love figuring out how things work and asking why." },
+    { id: "i2", kind: "riasec", key: "I", text: "Puzzles, experiments or data problems pull me in." },
+    { id: "a1", kind: "riasec", key: "A", text: "I express myself through design, writing, music or art." },
+    { id: "a2", kind: "riasec", key: "A", text: "I prefer open-ended projects over step-by-step instructions." },
+    { id: "s1", kind: "riasec", key: "S", text: "Helping, teaching or caring for people energizes me." },
+    { id: "s2", kind: "riasec", key: "S", text: "Friends come to me when they need advice or support." },
+    { id: "e1", kind: "riasec", key: "E", text: "I enjoy leading a team, pitching ideas or selling." },
+    { id: "e2", kind: "riasec", key: "E", text: "Starting my own project or business sounds exciting." },
+    { id: "c1", kind: "riasec", key: "C", text: "I like order: lists, systems, accurate records." },
+    { id: "c2", kind: "riasec", key: "C", text: "I am careful with details and finish what I start." },
+    { id: "st-analytical", kind: "strength", key: "analytical", text: "Math, logic or analysis is a strength for me." },
+    { id: "st-creative", kind: "strength", key: "creative", text: "Coming up with original ideas is a strength for me." },
+    { id: "st-people", kind: "strength", key: "people", text: "Understanding and supporting people is a strength for me." },
+    { id: "st-communication", kind: "strength", key: "communication", text: "Explaining, writing or presenting is a strength for me." },
+    { id: "st-hands-on", kind: "strength", key: "hands-on", text: "Practical, hands-on skills are a strength for me." },
+    { id: "st-organized", kind: "strength", key: "organized", text: "Planning and organizing is a strength for me." },
+    { id: "ws-independent", kind: "workStyle", key: "independent", text: "I do my best work alone, in deep focus." },
+    { id: "ws-team", kind: "workStyle", key: "team", text: "I do my best work collaborating with a team." },
+    { id: "ws-structured", kind: "workStyle", key: "structured", text: "I like clear routines and predictable expectations." },
+    { id: "ws-flexible", kind: "workStyle", key: "flexible", text: "I like variety — no two days the same." }
+  ];
+  var ASSESSMENT_GUIDANCE_NOTE =
+    "Guidance, not destiny: this short quiz suggests directions to " +
+    "explore. It is not a diagnosis, an aptitude test, or a verdict " +
+    "on what you can become. Try real classes, talk to people in " +
+    "the field, and retake it as you grow — interests change.";
+
+  function validateAssessmentAnswers(answers) {
+    var errors = {};
+    answers = answers || {};
+    var missing = ASSESSMENT_QUESTIONS.filter(function (q) {
+      var v = Number(answers[q.id]);
+      return !(v >= 1 && v <= 5);
+    });
+    if (missing.length)
+      errors.answers = "Answer every statement (1–5) — " +
+        missing.length + " left. There are no wrong answers.";
+    return { ok: Object.keys(errors).length === 0, errors: errors,
+             missing: missing.map(function (q) { return q.id; }) };
+  }
+
+  /* Score answers into RIASEC / strength / work-style profiles.
+     Scores are 0–100 for display; ranking is what matters. */
+  function scoreAssessment(answers) {
+    answers = answers || {};
+    function bucket(kind, keys) {
+      var out = {};
+      keys.forEach(function (k) { out[k] = { sum: 0, n: 0 }; });
+      ASSESSMENT_QUESTIONS.forEach(function (q) {
+        if (q.kind !== kind) return;
+        var v = Number(answers[q.id]);
+        if (v >= 1 && v <= 5 && out[q.key]) {
+          out[q.key].sum += v; out[q.key].n++;
+        }
+      });
+      var scored = {};
+      keys.forEach(function (k) {
+        scored[k] = out[k].n
+          ? Math.round((out[k].sum / out[k].n - 1) / 4 * 100) : 0;
+      });
+      return scored;
+    }
+    var riasec = bucket("riasec",
+      RIASEC_TYPES.map(function (t) { return t.code; }));
+    var strengths = bucket("strength",
+      ASSESSMENT_STRENGTHS.map(function (s) { return s.id; }));
+    var workStyles = bucket("workStyle",
+      ASSESSMENT_WORK_STYLES.map(function (s) { return s.id; }));
+    /* people-facing is inferred from Social + people strength so
+       the quiz stays short; labeled as part of the profile. */
+    workStyles["people-facing"] = Math.round(
+      (riasec.S + strengths.people) / 2);
+    var topCodes = Object.keys(riasec).sort(function (a, b) {
+      return riasec[b] - riasec[a] || (a < b ? -1 : 1);
+    }).slice(0, 3);
+    function topOf(map, n) {
+      return Object.keys(map).sort(function (a, b) {
+        return map[b] - map[a] || (a < b ? -1 : 1);
+      }).slice(0, n);
+    }
+    return { riasec: riasec, strengths: strengths,
+      workStyles: workStyles, topCodes: topCodes,
+      topStrengths: topOf(strengths, 3),
+      topWorkStyles: topOf(workStyles, 2) };
+  }
+
+  function strengthLabel(id) {
+    var s = ASSESSMENT_STRENGTHS.filter(function (x) {
+      return x.id === id; })[0];
+    return s ? s.label : id;
+  }
+  function workStyleLabel(id) {
+    var s = ASSESSMENT_WORK_STYLES.filter(function (x) {
+      return x.id === id; })[0];
+    return s ? s.label : id;
+  }
+  function riasecLabel(code) {
+    var t = RIASEC_TYPES.filter(function (x) {
+      return x.code === code; })[0];
+    return t ? t.label : code;
+  }
+
+  /* Map a scored profile to majors + careers WITH reasons. Major
+     score: RIASEC overlap (weighted by the major's code order) +
+     strength/work-style overlap. Careers inherit their best major
+     score. Every suggestion carries its reasons — no black box. */
+  function assessmentMatches(profile, majors, professions) {
+    profile = profile || scoreAssessment({});
+    var majorRows = (majors || []).map(function (m) {
+      var score = 0, reasons = [];
+      (m.riasec || []).forEach(function (code, i) {
+        var w = [3, 2, 1][i] || 1;
+        var v = profile.riasec[code] || 0;
+        score += v * w / 10;
+        if (v >= 60 && reasons.length < 2)
+          reasons.push("Your " + riasecLabel(code) + " interest (" +
+            code + ") is strong, and " + m.name + " leans " +
+            riasecLabel(code) + ".");
+      });
+      (m.strengths || []).forEach(function (s) {
+        var v = profile.strengths[s] || 0;
+        score += v / 10;
+        if (v >= 60)
+          reasons.push("Uses your strength: " + strengthLabel(s) + ".");
+      });
+      (m.workStyles || []).forEach(function (s) {
+        var v = profile.workStyles[s] || 0;
+        score += v / 20;
+        if (v >= 70 && reasons.length < 4)
+          reasons.push("Fits your work style: " +
+            workStyleLabel(s).toLowerCase() + ".");
+      });
+      return { major: m, score: Math.round(score),
+               reasons: reasons.slice(0, 4) };
+    }).sort(function (a, b) {
+      return b.score - a.score ||
+        String(a.major.name).localeCompare(String(b.major.name));
+    });
+    var scoreByMajor = {};
+    majorRows.forEach(function (r) { scoreByMajor[r.major.id] = r; });
+    var careerRows = (professions || []).map(function (p) {
+      var best = null;
+      (p.majorIds || []).forEach(function (id) {
+        if (scoreByMajor[id] &&
+            (!best || scoreByMajor[id].score > best.score))
+          best = scoreByMajor[id];
+      });
+      return { profession: p,
+        score: best ? best.score : 0,
+        viaMajor: best ? best.major : null,
+        reasons: best ? ["Reached through " + best.major.name +
+          ", one of your stronger matches."] : [] };
+    }).sort(function (a, b) {
+      return b.score - a.score ||
+        String(a.profession.title)
+          .localeCompare(String(b.profession.title));
+    });
+    return { majors: majorRows, careers: careerRows };
+  }
+
+  /* ---- degree <-> career mapping explorer ---- */
+  function careersForMajor(professions, majorId) {
+    return (professions || []).filter(function (p) {
+      return (p.majorIds || []).indexOf(majorId) !== -1;
+    });
+  }
+  function majorsForCareer(majors, profession) {
+    var ids = (profession && profession.majorIds) || [];
+    return (majors || []).filter(function (m) {
+      return ids.indexOf(m.id) !== -1;
+    });
+  }
+  function typicalCoursesForMajor(catalog, majorId, limit) {
+    return (catalog || []).filter(function (c) {
+      return (c.majorIds || []).indexOf(majorId) !== -1;
+    }).sort(function (a, b) {
+      return (a.level || 0) - (b.level || 0) ||
+        String(a.title).localeCompare(String(b.title));
+    }).slice(0, limit || 8);
+  }
+  function filterMajors(majors, filters) {
+    filters = filters || {};
+    var q = norm(filters.query);
+    return (majors || []).filter(function (m) {
+      if (filters.maxMath && (m.mathLevel || 0) > filters.maxMath)
+        return false;
+      if (filters.riasec &&
+          (m.riasec || []).indexOf(filters.riasec) === -1)
+        return false;
+      if (q) {
+        var hay = norm([m.name, m.honestNote]
+          .concat(m.interests || [], m.subjects || [],
+                  m.careers || []).join(" "));
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+  /* Side-by-side major comparison rows (workload, math, outcomes
+     labeled, careers, typical courses). Labels stay labels. */
+  function compareMajors(majors, professions, catalog, ids) {
+    return (ids || []).slice(0, 3).map(function (id) {
+      var m = (majors || []).filter(function (x) {
+        return x.id === id; })[0];
+      if (!m) return null;
+      return { major: m,
+        workloadLevel: m.workloadLevel || null,
+        workloadLabel: m.workloadLabel || "Varies by college",
+        mathLevel: m.mathLevel || null,
+        mathLabel: m.mathLabel || "Varies by college",
+        outcomesLabel: m.outcomesLabel || m.honestNote || "",
+        careers: careersForMajor(professions, id)
+          .map(function (p) { return p.title; }),
+        typicalCourses: typicalCoursesForMajor(catalog, id, 6)
+          .map(function (c) { return c.title; }) };
+    }).filter(Boolean);
+  }
+
+  /* ---- salary / demand labels ---- */
+  var GROWTH_OUTLOOKS = [
+    { id: "much-faster", label: "Much faster than average" },
+    { id: "faster", label: "Faster than average" },
+    { id: "about-average", label: "About as fast as average" },
+    { id: "slower", label: "Slower than average" }
+  ];
+  function growthOutlookLabel(id) {
+    var g = GROWTH_OUTLOOKS.filter(function (x) {
+      return x.id === id; })[0];
+    return g ? g.label : "Outlook varies — check BLS";
+  }
+  var SALARY_SOURCE_NOTE =
+    "Approximate US ranges summarized from the BLS Occupational " +
+    "Outlook Handbook — typical orientation, never a precise " +
+    "current figure or a promise. Verify at bls.gov/ooh.";
+
+  /* ---- career roadmaps ---- */
+  var ROADMAP_STAGES = [
+    { id: "high_school", label: "High school" },
+    { id: "college_early", label: "College years 1–2" },
+    { id: "college_late", label: "College years 3–4" },
+    { id: "experience", label: "Experience" },
+    { id: "first_job", label: "First job" }
+  ];
+  function roadmapSteps(profession) {
+    return ((profession && profession.roadmap) || []).slice()
+      .sort(function (a, b) {
+        var order = ROADMAP_STAGES.map(function (s) { return s.id; });
+        return order.indexOf(a.stage) - order.indexOf(b.stage);
+      });
+  }
+  function roadmapProgress(profession, doneStepIds) {
+    var steps = roadmapSteps(profession);
+    var done = {};
+    (doneStepIds || []).forEach(function (id) { done[id] = true; });
+    var doneCount = steps.filter(function (s) {
+      return done[s.id]; }).length;
+    var next = steps.filter(function (s) { return !done[s.id]; })[0]
+      || null;
+    return { total: steps.length, done: doneCount,
+      percent: steps.length
+        ? Math.round(doneCount / steps.length * 100) : 0,
+      nextStep: next };
+  }
+  function validateRoadmapProgress(row) {
+    var errors = {};
+    row = row || {};
+    if (!String(row.career_id || "").trim())
+      errors.career = "Pick a career for this roadmap.";
+    if (!Array.isArray(row.done_steps) ||
+        row.done_steps.length > 20 ||
+        row.done_steps.some(function (s) {
+          return typeof s !== "string" || s.length > 60; }))
+      errors.done_steps = "Checklist steps look wrong — reload and retry.";
+    if (row.notes && String(row.notes).length > 2000)
+      errors.notes = "Notes are too long (2000 max).";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function validateAssessmentRow(row) {
+    var errors = {};
+    row = row || {};
+    var v = validateAssessmentAnswers(row.answers);
+    if (!v.ok) errors.answers = v.errors.answers;
+    if (!Array.isArray(row.top_codes) || row.top_codes.length > 3 ||
+        row.top_codes.some(function (c) {
+          return "RIASEC".indexOf(c) === -1 || c.length !== 1; }))
+      errors.top_codes = "Result codes look wrong — retake the quiz.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* ---- certifications + online courses ---- */
+  var CERT_FIELDS = [
+    { id: "it", label: "IT & tech" },
+    { id: "health", label: "Health" },
+    { id: "business", label: "Business" },
+    { id: "trades", label: "Trades" }
+  ];
+  function certFieldLabel(id) {
+    var f = CERT_FIELDS.filter(function (x) { return x.id === id; })[0];
+    return f ? f.label : id;
+  }
+  function filterCertifications(certs, filters) {
+    filters = filters || {};
+    var q = norm(filters.query);
+    return (certs || []).filter(function (c) {
+      if (filters.field && c.field !== filters.field) return false;
+      if (filters.level && c.level !== filters.level) return false;
+      if (filters.majorId &&
+          (c.majorIds || []).indexOf(filters.majorId) === -1)
+        return false;
+      if (q && norm([c.name, c.provider, c.note].join(" "))
+          .indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+  function filterOnlineCourses(courses, filters) {
+    filters = filters || {};
+    var q = norm(filters.query);
+    return (courses || []).filter(function (c) {
+      if (filters.majorId &&
+          (c.majorIds || []).indexOf(filters.majorId) === -1)
+        return false;
+      if (filters.freeOnly &&
+          norm(c.costLabel).indexOf("free") !== 0) return false;
+      if (q && norm([c.title, c.provider, c.subject, c.note]
+          .join(" ")).indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+
+  /* ---- course discovery upgrade ---- */
+  /* Prerequisite chain for a course, deepest first, cycle-safe.
+     Returns ordered steps with depth for the visual chain. */
+  function prerequisiteChain(catalog, courseId) {
+    var byId = {};
+    (catalog || []).forEach(function (c) { byId[c.id] = c; });
+    var target = byId[courseId];
+    if (!target) return { course: null, chain: [], missing: [] };
+    var seen = {}, chain = [], missing = [];
+    function visit(id, depth) {
+      if (seen[id]) return;
+      seen[id] = true;
+      var c = byId[id];
+      if (!c) { missing.push(id); return; }
+      (c.prerequisites || []).forEach(function (p) {
+        visit(p, depth + 1);
+      });
+      chain.push({ course: c, depth: depth,
+                   isTarget: id === courseId });
+    }
+    visit(courseId, 0);
+    var maxDepth = chain.reduce(function (a, s) {
+      return Math.max(a, s.depth); }, 0);
+    chain.forEach(function (s) { s.levelFromStart = maxDepth - s.depth; });
+    return { course: target, chain: chain, missing: missing };
+  }
+  function coursesUnlockedBy(catalog, courseId) {
+    return (catalog || []).filter(function (c) {
+      return (c.prerequisites || []).indexOf(courseId) !== -1;
+    });
+  }
+  /* Major + minor pairing: overlap (courses counting for both),
+     added courses, and an honest load label. Typical catalog
+     patterns only — the student's college catalog decides. */
+  function majorMinorCompare(catalog, majorId, minorId) {
+    var majorCourses = typicalCoursesForMajor(catalog, majorId, 100);
+    var minorCourses = typicalCoursesForMajor(catalog, minorId, 100);
+    var majorIds = {};
+    majorCourses.forEach(function (c) { majorIds[c.id] = true; });
+    var overlap = minorCourses.filter(function (c) {
+      return majorIds[c.id]; });
+    var added = minorCourses.filter(function (c) {
+      return !majorIds[c.id]; });
+    var addedCredits = added.reduce(function (a, c) {
+      return a + (Number(c.credits) || 3); }, 0);
+    var loadLabel = added.length <= 4
+      ? "Light add-on — likely fits in electives (typical pattern)"
+      : added.length <= 8
+        ? "Moderate add-on — plan electives carefully (typical pattern)"
+        : "Heavy add-on — may need extra terms; talk to an advisor (typical pattern)";
+    return { majorCourseCount: majorCourses.length,
+      minorCourseCount: minorCourses.length,
+      overlap: overlap, added: added,
+      addedCredits: addedCredits, loadLabel: loadLabel };
+  }
+
+
   /* ---------- personas: relevance by who you are (v1.14) ----------
      Owner point, Dec 11 2026: applications are for high schoolers.
      A student already in college should not carry a high-school
@@ -3784,21 +4212,21 @@
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "apply", "admissions", "exams", "majors", "lecturers", "questions",
+      "marketplace", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions",
       "professions", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "admissions", "circles", "help",
-      "buddies", "community", "tutors", "marketplace", "questions", "exams", "majors",
+      "buddies", "community", "tutors", "marketplace", "questions", "exams", "majors", "discover",
       "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "community", "tutors",
       "marketplace", "semester", "questions", "courses", "lecturers",
-      "exams", "majors", "professions", "ai", "academic", "study", "focus", "earn", "pricing",
+      "exams", "majors", "discover", "professions", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
       "community", "tutors", "semester", "questions", "courses", "lecturers", "exams",
-      "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "professions", "questions", "ai", "academic", "study", "focus", "pricing",
+      "marketplace", "professions", "discover", "questions", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
   function navForPersona(profile) {
@@ -3945,9 +4373,9 @@
       shipped: "Guided apply journey, checklists, deadlines, essay coach, money/aid, document vault, scholarship search + eligibility matching with deadline tracker, tuition/net-price calculator with saved-college comparison, interview prep (question bank, timed practice, self-review, AI feedback), resume builder with print/PDF, recommendation tracker, financial-aid offer comparison (v1.23)",
       missing: "Live scholarship deadline feed, institution-verified aid data (estimates and student-entered offers today)" },
     { n: 8, id: "course-career-discovery", title: "Course & Career Discovery", icon: "compass",
-      status: "partial", routes: ["majors", "courses", "professions"],
-      shipped: "Majors, course maps, professions with salary bands, degree-to-career mapping",
-      missing: "Interest/skills assessment, certifications, industry-demand data, career roadmaps" },
+      status: "shipped", routes: ["discover", "majors", "courses", "professions"],
+      shipped: "Interest/skills assessment (RIASEC-style, guidance not destiny, saved + retake), degree-to-career mapping explorer with major comparison (workload/math/outcomes labeled), career roadmaps HS to first job with saved checklist, approximate salary bands + growth-outlook labels sourced to BLS OOH, certification discovery (IT/health/business/trades, typical cost ranges, official links), course discovery upgrade (prerequisite chains, major/minor comparison, open online courses) (v1.24)",
+      missing: "Live labor-market feed, institution-specific program outcomes (curated typical labels today)" },
     { n: 9, id: "books-resources", title: "Books & Resources", icon: "book",
       status: "partial", routes: ["questions", "marketplace"],
       shipped: "Past questions bank, notes/guides/textbooks in marketplace, pass-it-on",
@@ -3990,7 +4418,7 @@
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "courses",
             "tutors", "lecturers"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "invite", "class"],
-    explore: ["explore", "colleges", "apply", "applications", "admissions", "majors",
+    explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "marketplace", "seller", "earn"],
     profile: ["profile", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
@@ -4042,6 +4470,8 @@
       body: "Scholarship matching, net-price calculator, interview prep, resume, recommenders and aid comparison." },
     { door: "explore", route: "apply", icon: "clipboard-list", title: "Apply",
       body: "List, essays, deadlines and money — one guided journey." },
+    { door: "explore", route: "discover", icon: "compass", title: "Course & career discovery",
+      body: "Interest quiz, degree-to-career map, roadmaps, certifications and open courses — honest labels throughout." },
     { door: "explore", route: "majors", icon: "compass", title: "Majors",
       body: "Interests to subjects to careers, honestly mapped." },
     { door: "explore", route: "professions", icon: "briefcase", title: "Careers",
@@ -4096,6 +4526,12 @@
       return showsApply(profile)
         ? { route: "colleges", params: { q: q }, kind: "colleges" }
         : { route: "ai", params: { prompt: q }, kind: "ai" };
+    if (has(["interest quiz", "career quiz", "what should i study",
+             "what major", "which major", "riasec", "assessment",
+             "certification", "certificate course", "roadmap",
+             "salary", "how much do", "online course", "open course",
+             "prerequisite", "minor in"]))
+      return { route: "discover", params: {}, kind: "discover" };
     if (has(["course", "major", "subject", "degree", "career", "job", "internship"]))
       return { route: "majors", params: { q: q }, kind: "courses" };
     if (has(["assignment", "homework", "timetable", "schedule", "grades",
@@ -6627,6 +7063,37 @@
     aidOfferSummary: aidOfferSummary,
     compareAidOffers: compareAidOffers,
     admissionsCalendar: admissionsCalendar,
+    RIASEC_TYPES: RIASEC_TYPES,
+    ASSESSMENT_STRENGTHS: ASSESSMENT_STRENGTHS,
+    ASSESSMENT_WORK_STYLES: ASSESSMENT_WORK_STYLES,
+    ASSESSMENT_QUESTIONS: ASSESSMENT_QUESTIONS,
+    ASSESSMENT_GUIDANCE_NOTE: ASSESSMENT_GUIDANCE_NOTE,
+    validateAssessmentAnswers: validateAssessmentAnswers,
+    scoreAssessment: scoreAssessment,
+    assessmentMatches: assessmentMatches,
+    strengthLabel: strengthLabel,
+    workStyleLabel: workStyleLabel,
+    riasecLabel: riasecLabel,
+    careersForMajor: careersForMajor,
+    majorsForCareer: majorsForCareer,
+    typicalCoursesForMajor: typicalCoursesForMajor,
+    filterMajors: filterMajors,
+    compareMajors: compareMajors,
+    GROWTH_OUTLOOKS: GROWTH_OUTLOOKS,
+    growthOutlookLabel: growthOutlookLabel,
+    SALARY_SOURCE_NOTE: SALARY_SOURCE_NOTE,
+    ROADMAP_STAGES: ROADMAP_STAGES,
+    roadmapSteps: roadmapSteps,
+    roadmapProgress: roadmapProgress,
+    validateRoadmapProgress: validateRoadmapProgress,
+    validateAssessmentRow: validateAssessmentRow,
+    CERT_FIELDS: CERT_FIELDS,
+    certFieldLabel: certFieldLabel,
+    filterCertifications: filterCertifications,
+    filterOnlineCourses: filterOnlineCourses,
+    prerequisiteChain: prerequisiteChain,
+    coursesUnlockedBy: coursesUnlockedBy,
+    majorMinorCompare: majorMinorCompare,
     filterCourses: filterCourses,
     MARKETPLACE_TYPES: MARKETPLACE_TYPES,
     MARKETPLACE_CATEGORIES: MARKETPLACE_CATEGORIES,

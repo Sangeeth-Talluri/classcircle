@@ -1,15 +1,57 @@
 {
  "dataset": "professions",
- "note": "APPROXIMATE US salary bands for orientation only, editorially summarized from the ranges in the U.S. Bureau of Labor Statistics Occupational Outlook Handbook (bls.gov/ooh). Pay varies a lot by region, employer, and experience; entry roles usually start below the band middle. Verify current figures at bls.gov/ooh before making decisions. Day-in-life sketches are typical, not promises.",
+ "freshness": {
+  "cycleYear": "2025-26",
+  "refresh": "Annual BLS OOH review; never add precise current figures from memory",
+  "source": "BLS Occupational Outlook Handbook (approximate bands + outlook labels)",
+  "updatedAt": "2026-12-11",
+  "verifiedAt": null
+ },
+ "note": "APPROXIMATE US salary bands and growth-outlook labels for orientation only, editorially summarized from the ranges/outlook categories in the U.S. Bureau of Labor Statistics Occupational Outlook Handbook (bls.gov/ooh; per-career official link in blsUrl). These are typical ranges, never precise current figures: pay varies a lot by region, employer and experience, and entry roles usually start below the band middle. Verify current figures at bls.gov/ooh before making decisions. Roadmaps are typical paths, not promises; day-in-life sketches are typical, not guarantees.",
  "professions": [
   {
+   "blsUrl": "https://www.bls.gov/ooh/computer-and-information-technology/software-developers.htm",
    "dayInLife": "Standup with your team, then focused blocks building features, reviewing teammates' code, and fixing bugs. Meetings grow as you get senior; the core craft stays writing and reading code.",
+   "demandNote": "Software roles are among the faster-growing occupations in BLS outlook summaries; hiring still cycles with the economy.",
    "entryPath": "CS degree or equivalent portfolio; internships and shipped projects matter most for the first role.",
+   "growthOutlook": "much-faster",
    "id": "software-engineer",
    "majorIds": [
     "computer-science"
    ],
    "mentorSubject": "Computer Science",
+   "roadmap": [
+    {
+     "detail": "Math through pre-calculus/calculus if offered; one programming elective or club; build one small app.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Intro programming, data structures, discrete math; join a coding club or hackathon team.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Algorithms, databases, operating systems, software engineering project; pick a focus (web, mobile, systems, AI).",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Two internships or equivalent shipped projects; open-source or campus IT work counts.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Apply with a portfolio of shipped work; expect coding interviews \u2014 practice data structures aloud.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$75k-$160k",
    "skills": [
     "Programming",
@@ -17,17 +59,59 @@
     "Communication",
     "Testing"
    ],
-   "title": "Software engineer"
+   "title": "Software engineer",
+   "typicalCourses": [
+    "Introduction to Programming",
+    "Data Structures",
+    "Algorithms",
+    "Database Systems",
+    "Software Engineering"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/math/data-scientists.htm",
    "dayInLife": "Cleaning messy data (more than anyone admits), building models, and explaining findings to people who decide. Half statistics, half storytelling.",
+   "demandNote": "Data science is consistently listed among the fastest-growing occupations in BLS outlook summaries.",
    "entryPath": "Statistics/CS degree; a portfolio of real analyses beats certificates alone.",
+   "growthOutlook": "much-faster",
    "id": "data-scientist",
    "majorIds": [
     "data-statistics",
     "computer-science"
    ],
    "mentorSubject": "Statistics",
+   "roadmap": [
+    {
+     "detail": "Statistics and calculus if offered; spreadsheet fluency; one data project on a topic you care about.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Calculus, linear algebra, intro statistics, programming in Python/R.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Probability theory, regression, machine learning, databases; a capstone with real messy data.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Research assistant role, analytics internship, or Kaggle-style projects with written findings.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Portfolio of analyses with clear write-ups; SQL + Python fluency is the usual screen.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$80k-$165k",
    "skills": [
     "Statistics",
@@ -35,16 +119,58 @@
     "Visualization",
     "Business sense"
    ],
-   "title": "Data scientist"
+   "title": "Data scientist",
+   "typicalCourses": [
+    "Probability & Statistics",
+    "Linear Algebra",
+    "Machine Learning",
+    "Database Systems",
+    "Data Visualization"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/healthcare/registered-nurses.htm",
    "dayInLife": "Patient rounds, medication, charting, and coordinating with doctors and families. Shift work, physical and emotional, with clear daily impact.",
+   "demandNote": "Nursing demand is strong and steady in BLS outlook summaries, driven by an aging population.",
    "entryPath": "Nursing degree + license exam (NCLEX in the US). Demand is strong almost everywhere.",
+   "growthOutlook": "faster",
    "id": "registered-nurse",
    "majorIds": [
     "medicine-health"
    ],
    "mentorSubject": "Biology",
+   "roadmap": [
+    {
+     "detail": "Biology, chemistry, anatomy if offered; volunteer at a hospital/clinic; CPR certification.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Prerequisites: anatomy & physiology, microbiology, chemistry, statistics; apply to nursing programs early.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Clinical rotations across med-surg, pediatrics, mental health; pharmacology mastery.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "CNA or patient-care tech work during school is common and helps hiring.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Pass the NCLEX licensing exam; new-grad residency programs ease the first year.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$65k-$115k",
    "skills": [
     "Clinical care",
@@ -52,16 +178,58 @@
     "Attention to detail",
     "Teamwork"
    ],
-   "title": "Registered nurse"
+   "title": "Registered nurse",
+   "typicalCourses": [
+    "Anatomy & Physiology",
+    "Microbiology",
+    "Pharmacology",
+    "Clinical Practicum",
+    "Pathophysiology"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/healthcare/physicians-and-surgeons.htm",
    "dayInLife": "Seeing patients, reviewing results, procedures, and documentation. Long training, high responsibility, work that varies hugely by specialty.",
+   "demandNote": "Physician growth is roughly average overall in BLS summaries; shortages concentrate in primary care and rural areas.",
    "entryPath": "Bachelor's + medical school + residency: 11+ years after high school. Shadow a clinician before committing.",
+   "growthOutlook": "about-average",
    "id": "physician",
    "majorIds": [
     "medicine-health"
    ],
    "mentorSubject": "Pre-med",
+   "roadmap": [
+    {
+     "detail": "Biology, chemistry, physics, calculus; shadow a clinician; sustained volunteering.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Pre-med sciences with strong grades; research or clinical volunteering each term.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "MCAT preparation, letters of recommendation, medical school applications; gap year is common and fine.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Clinical experience (scribing, EMT, volunteering) plus research if aiming at competitive specialties.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Medical school (4 years) then residency (3\u20137 years) before independent practice \u2014 plan finances early.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$180k-$350k+",
    "skills": [
     "Clinical reasoning",
@@ -69,16 +237,58 @@
     "Stamina",
     "Lifelong learning"
    ],
-   "title": "Physician"
+   "title": "Physician",
+   "typicalCourses": [
+    "General Chemistry",
+    "Organic Chemistry",
+    "Biochemistry",
+    "Cell Biology",
+    "Physics"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/architecture-and-engineering/civil-engineers.htm",
    "dayInLife": "Designing and checking structures, site visits, drawings and calculations, and coordinating with contractors and regulators.",
+   "demandNote": "Civil engineering grows about as fast as average in BLS summaries, with infrastructure spending a key driver.",
    "entryPath": "Engineering degree; licensure (PE) unlocks senior roles and signing off designs.",
+   "growthOutlook": "about-average",
    "id": "civil-engineer",
    "majorIds": [
     "engineering"
    ],
    "mentorSubject": "Engineering",
+   "roadmap": [
+    {
+     "detail": "Math through calculus, physics; drafting/CAD elective or robotics club.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Calculus sequence, physics, statics, intro design; join ASCE student chapter.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Structures, transportation, water/geotech electives; senior design capstone.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Internship with a firm, city public works, or DOT; FE exam in senior year.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Engineer-in-training (EIT) after the FE; PE license after supervised experience unlocks signing designs.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$70k-$130k",
    "skills": [
     "Math",
@@ -86,16 +296,58 @@
     "Project management",
     "Safety mindset"
    ],
-   "title": "Civil engineer"
+   "title": "Civil engineer",
+   "typicalCourses": [
+    "Statics",
+    "Mechanics of Materials",
+    "Structural Analysis",
+    "Fluid Mechanics",
+    "Geotechnical Engineering"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/education-training-and-library/kindergarten-and-elementary-school-teachers.htm",
    "dayInLife": "Teaching classes, planning lessons, marking, and the pastoral work nobody sees. School holidays, modest pay in many regions, outsized impact.",
+   "demandNote": "Teacher hiring is steady overall in BLS summaries, with shortages in special education, math and science in many regions.",
    "entryPath": "Degree + teaching credential/license; loan-forgiveness programs exist in some regions.",
+   "growthOutlook": "about-average",
    "id": "teacher",
    "majorIds": [
     "education"
    ],
    "mentorSubject": "English",
+   "roadmap": [
+    {
+     "detail": "Tutor younger students; volunteer in classrooms; keep grades strong in your subject.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Education foundations, child development, subject-area courses; classroom observation hours.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Methods courses and practicum placements in real classrooms.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Full-time student teaching for a term; substitute or after-school program work.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "State teaching license + subject exams; first-year mentoring programs help retention.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$45k-$85k",
    "skills": [
     "Subject knowledge",
@@ -103,16 +355,58 @@
     "Classroom management",
     "Communication"
    ],
-   "title": "School teacher"
+   "title": "School teacher",
+   "typicalCourses": [
+    "Child Development",
+    "Educational Psychology",
+    "Classroom Management",
+    "Subject Methods",
+    "Student Teaching"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/business-and-financial/financial-analysts.htm",
    "dayInLife": "Building models in spreadsheets, reading company reports, and presenting recommendations. Deadline-driven around earnings and budgets.",
+   "demandNote": "Financial analyst roles grow faster than average in BLS summaries, especially with data skills.",
    "entryPath": "Business/finance degree; internships and modeling practice open doors.",
+   "growthOutlook": "faster",
    "id": "financial-analyst",
    "majorIds": [
     "business"
    ],
    "mentorSubject": "Business",
+   "roadmap": [
+    {
+     "detail": "Math and economics; run a club budget or a tiny real project; spreadsheet fluency.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Accounting, micro/macro economics, statistics; join an investment/finance club.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Corporate finance, investments, valuation; Excel modeling until it is boring.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Finance internship (bank, firm, or corporate FP&A); CFA Level I is a plus, not a requirement.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Analyst roles screen on modeling tests and accounting basics \u2014 practice both.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$65k-$125k",
    "skills": [
     "Excel/modeling",
@@ -120,17 +414,59 @@
     "Writing",
     "Attention to detail"
    ],
-   "title": "Financial analyst"
+   "title": "Financial analyst",
+   "typicalCourses": [
+    "Financial Accounting",
+    "Corporate Finance",
+    "Investments",
+    "Statistics for Business",
+    "Financial Modeling"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/arts-and-design/web-developers.htm",
    "dayInLife": "Researching users, sketching flows, prototyping, and testing designs with real people. Portfolio reviews decide hiring more than pedigree.",
+   "demandNote": "Design roles tied to digital products grow faster than average in BLS summaries for web/digital designers.",
    "entryPath": "Design or HCI study, or a strong self-built portfolio with case studies.",
+   "growthOutlook": "faster",
    "id": "ux-designer",
    "majorIds": [
     "arts-design",
     "psychology"
    ],
    "mentorSubject": "Art",
+   "roadmap": [
+    {
+     "detail": "Art/design classes; redesign one app screen you use daily and write why.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Design fundamentals, psychology basics, intro web (HTML/CSS) so you can talk to engineers.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "HCI, user research, interaction design; portfolio projects with process, not just pretty screens.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Design internship or freelance projects with real users and measurable outcomes.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Portfolio + case-study storytelling decides interviews; be ready to whiteboard a flow.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$70k-$140k",
    "skills": [
     "User research",
@@ -138,16 +474,58 @@
     "Visual design",
     "Empathy"
    ],
-   "title": "UX designer"
+   "title": "UX designer",
+   "typicalCourses": [
+    "Design Fundamentals",
+    "Human-Computer Interaction",
+    "User Research Methods",
+    "Interaction Design",
+    "Portfolio Studio"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/life-physical-and-social-science/psychologists.htm",
    "dayInLife": "Client sessions, assessments, notes, and supervision. Emotionally demanding, deeply meaningful; most clinical roles need graduate school.",
+   "demandNote": "Psychologist demand grows faster than average in BLS summaries, especially in health and school settings.",
    "entryPath": "Bachelor's + master's/doctorate + supervised hours + license. Plan for grad-school cost early.",
+   "growthOutlook": "faster",
    "id": "psychologist",
    "majorIds": [
     "psychology"
    ],
    "mentorSubject": "Psychology",
+   "roadmap": [
+    {
+     "detail": "Psychology elective if offered; volunteer on a helpline or with kids/seniors.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Intro psych, statistics, research methods; join a professor's lab early.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Abnormal, cognitive, developmental courses; honors thesis or independent research.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Research assistant + human-services experience; decide clinical vs applied path.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Licensed practice needs a doctorate (or master's for some roles by state) \u2014 budget for grad school.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$60k-$130k",
    "skills": [
     "Listening",
@@ -155,16 +533,58 @@
     "Ethics",
     "Record keeping"
    ],
-   "title": "Psychologist / therapist"
+   "title": "Psychologist / therapist",
+   "typicalCourses": [
+    "Introduction to Psychology",
+    "Research Methods",
+    "Statistics",
+    "Abnormal Psychology",
+    "Cognitive Psychology"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/life-physical-and-social-science/political-scientists.htm",
    "dayInLife": "Reading research, writing briefs, meeting stakeholders, and tracking whether programs actually work. Writing is the job.",
+   "demandNote": "Policy and related analyst roles grow faster than average in BLS summaries for political scientists and adjacent roles.",
    "entryPath": "Degree in policy/social science; internships in government or nonprofits help most.",
+   "growthOutlook": "faster",
    "id": "policy-analyst",
    "majorIds": [
     "law-policy"
    ],
    "mentorSubject": "History",
+   "roadmap": [
+    {
+     "detail": "History, government, economics; debate/model UN; write for the school paper.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Economics, statistics, political science foundations; campus or local government volunteering.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Policy analysis, program evaluation, GIS/data skills; a writing-heavy capstone.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Internship with an agency, nonprofit, legislature or think tank \u2014 writing samples are currency.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Analyst roles screen on writing + data; a master's (MPP/MPA) accelerates but is not always required.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$60k-$120k",
    "skills": [
     "Research",
@@ -172,16 +592,58 @@
     "Data literacy",
     "Stakeholder management"
    ],
-   "title": "Policy analyst"
+   "title": "Policy analyst",
+   "typicalCourses": [
+    "Microeconomics",
+    "Statistics for Policy",
+    "Public Policy Analysis",
+    "Research Methods",
+    "Policy Writing"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/life-physical-and-social-science/environmental-scientists-and-specialists.htm",
    "dayInLife": "Field sampling, lab analysis, reports for regulators, and advising on cleanup or conservation. Mix of outdoors and desk.",
+   "demandNote": "Environmental science grows faster than average in BLS summaries, tied to regulation and energy transition work.",
    "entryPath": "Environmental science degree; pairing with data or engineering skills strengthens options.",
+   "growthOutlook": "faster",
    "id": "environmental-scientist",
    "majorIds": [
     "environment"
    ],
    "mentorSubject": "Chemistry",
+   "roadmap": [
+    {
+     "detail": "Biology, chemistry, earth science; field volunteering (trail, watershed, citizen science).",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Science core: biology, chemistry, calculus/statistics; intro GIS.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "Ecology, environmental chemistry, policy; field methods and lab techniques.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Field tech, agency, consulting or lab internship \u2014 seasonal field work is a normal first step.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Entry roles value GIS + field experience; certifications vary by specialty and state.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$55k-$110k",
    "skills": [
     "Field methods",
@@ -189,16 +651,58 @@
     "Report writing",
     "Regulations"
    ],
-   "title": "Environmental scientist"
+   "title": "Environmental scientist",
+   "typicalCourses": [
+    "Ecology",
+    "Environmental Chemistry",
+    "GIS & Remote Sensing",
+    "Statistics",
+    "Environmental Policy"
+   ]
   },
   {
+   "blsUrl": "https://www.bls.gov/ooh/legal/lawyers.htm",
    "dayInLife": "Research, drafting, client meetings, and (for some) court. Far more reading and writing than courtroom drama; hours vary by practice.",
+   "demandNote": "Lawyer growth is about average in BLS summaries; outcomes vary hugely by school, market and practice area.",
    "entryPath": "Bachelor's + law school + bar exam. Expensive path: test the work with internships first.",
+   "growthOutlook": "about-average",
    "id": "lawyer",
    "majorIds": [
     "law-policy"
    ],
    "mentorSubject": "Law",
+   "roadmap": [
+    {
+     "detail": "History, government, English; debate/mock trial; read widely and write often.",
+     "id": "hs",
+     "stage": "high_school",
+     "title": "High school: build the base"
+    },
+    {
+     "detail": "Any major done well \u2014 writing, logic, economics and statistics all help; protect your GPA.",
+     "id": "college-early",
+     "stage": "college_early",
+     "title": "College years 1\u20132: foundations"
+    },
+    {
+     "detail": "LSAT preparation, letters of recommendation, law school applications; gap years are common.",
+     "id": "college-late",
+     "stage": "college_late",
+     "title": "College years 3\u20134: specialize"
+    },
+    {
+     "detail": "Legal aid, court, firm or policy internships; confirm you like the daily work before borrowing.",
+     "id": "experience",
+     "stage": "experience",
+     "title": "Experience before graduation"
+    },
+    {
+     "detail": "Law school (3 years) + bar exam; debt vs likely starting salary is the honest math to run first.",
+     "id": "first-job",
+     "stage": "first_job",
+     "title": "First job and credentials"
+    }
+   ],
    "salaryBand": "$75k-$200k+",
    "skills": [
     "Argument",
@@ -206,15 +710,15 @@
     "Research",
     "Negotiation"
    ],
-   "title": "Lawyer"
+   "title": "Lawyer",
+   "typicalCourses": [
+    "Constitutional Law (pre-law)",
+    "Logic & Argumentation",
+    "Economics",
+    "Writing Intensive Seminars",
+    "Statistics"
+   ]
   }
  ],
- "version": "1.0.0",
- "freshness": {
-  "source": "BLS Occupational Outlook Handbook (approximate bands)",
-  "cycleYear": "2025-26",
-  "verifiedAt": null,
-  "updatedAt": "2026-12-10",
-  "refresh": "Annual BLS OOH review"
- }
+ "version": "1.1.0"
 }

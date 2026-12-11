@@ -26,7 +26,7 @@ subject, right now), **Ask a Senior**, **Future Tracker**,
 **Circle Challenges**, and a personal progress scorecard that never
 reduces a student's worth to one number.
 
-## The 12 pillars — honest current state (v1.23.0)
+## The 12 pillars — honest current state (v1.24.0)
 
 Status key: **shipped** = real, usable, data-backed · **partial** =
 core shipped, named gaps remain · **missing** = not built yet.
@@ -42,7 +42,7 @@ this table mirrors it. A pillar is never called shipped for a stub.
 | 5 | Tutors & Mentors | shipped | Tutor directory, weekly availability + exceptions, slot booking with confirm/decline, meeting link or campus place, cancel/reschedule rules, group tutoring with DB capacity, session history + notes + rating prompts, credential verification with owner review, bundle packages, commission ledger, peer mentorship, Ask a Senior (v1.22, docs/TUTORS.md) | Payments live (Stripe gate), built-in video (tutor pastes their own https link today), background checks |
 | 6 | College Discovery | partial | 154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections | Live College Scorecard data, virtual tours, student/alumni reviews, accommodation data |
 | 7 | Admissions & Scholarships | shipped | Guided apply journey, checklists, deadlines, essay coach, money/aid, document vault, scholarship search + eligibility matching with deadline tracker, tuition/net-price calculator with saved-college comparison, interview prep (question bank, timed practice, self-review, AI feedback), resume builder with print/PDF, recommendation tracker, financial-aid offer comparison (v1.23, docs/ADMISSIONS.md) | Live scholarship deadline feed, institution-verified aid data (estimates and student-entered offers today) |
-| 8 | Course & Career Discovery | partial | Majors, course maps, professions with salary bands, degree-to-career mapping | Interest/skills assessment, certifications, industry-demand data, career roadmaps |
+| 8 | Course & Career Discovery | shipped | Interest/skills assessment (RIASEC-style, guidance not destiny, saved + retake), degree-to-career mapping explorer with major comparison (workload/math/outcomes labeled), career roadmaps HS to first job with saved checklist, approximate salary bands + growth-outlook labels sourced to BLS OOH, certification discovery (IT/health/business/trades, typical cost ranges, official links), course discovery upgrade (prerequisite chains, major/minor comparison, open online courses) (v1.24, docs/DISCOVERY.md) | Live labor-market feed, institution-specific program outcomes (curated typical labels today) |
 | 9 | Books & Resources | partial | Past questions bank, notes/guides/textbooks in marketplace, pass-it-on | ISBN search, reading lists, open-resource library, personal library, wishlist |
 | 10 | Career & Future | partial | Professions explorer, mock-interview/resume services in marketplace, mentors, resume builder (v1.23, under Admissions) | Internship/job discovery + tracker, portfolio, alumni network |
 | 11 | Student Marketplace | shipped | Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions | Payments live (Stripe gate), rentals, roommate/accommodation, student discounts |
@@ -59,6 +59,8 @@ At v1.22.0 (Tutors & Mentors complete): **6 shipped ·
 5 partial · 1 missing.**
 At v1.23.0 (Admissions extras complete): **7 shipped ·
 4 partial · 1 missing.**
+At v1.24.0 (Course & Career Discovery complete): **8 shipped ·
+3 partial · 1 missing.**
 AI is the intelligence layer across all twelve, not a 13th feature:
 advisor, academic planner, subject tutor, college/career advisor,
 scholarship finder, exam/writing/focus coach, resource finder,

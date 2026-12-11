@@ -1,5 +1,12 @@
 {
  "dataset": "majors",
+ "freshness": {
+  "cycleYear": "2025-26",
+  "refresh": "Annual review with professions/discovery data; never add precise current figures from memory",
+  "source": "Editorial guidance; outcomes cross-checked vs BLS OOH (approximate)",
+  "updatedAt": "2026-12-11",
+  "verifiedAt": null
+ },
  "majors": [
   {
    "careers": [
@@ -14,13 +21,37 @@
     "Logic puzzles",
     "AI"
    ],
+   "mathLabel": "High \u2014 calculus, discrete math, statistics",
+   "mathLevel": 4,
+   "minorPairings": [
+    "data-statistics",
+    "business",
+    "psychology"
+   ],
    "name": "Computer Science",
+   "outcomesLabel": "Strong demand for software/data roles; entry level is competitive and portfolio-driven (typical, verify locally)",
+   "riasec": [
+    "I",
+    "C",
+    "R"
+   ],
+   "strengths": [
+    "analytical",
+    "hands-on"
+   ],
    "subjects": [
     "Mathematics",
     "Physics",
     "English"
    ],
-   "tryFirst": "Build one small app and take an intro programming course."
+   "tryFirst": "Build one small app and take an intro programming course.",
+   "workStyles": [
+    "independent",
+    "team",
+    "flexible"
+   ],
+   "workloadLabel": "Heavy in project terms; steady problem sets",
+   "workloadLevel": 4
   },
   {
    "careers": [
@@ -35,13 +66,36 @@
     "Building",
     "Math"
    ],
+   "mathLabel": "Very high \u2014 calculus sequence, differential equations, physics",
+   "mathLevel": 5,
+   "minorPairings": [
+    "business",
+    "computer-science",
+    "environment"
+   ],
    "name": "Engineering",
+   "outcomesLabel": "Broad, durable demand across industries; licensure (PE) raises ceiling (typical, verify locally)",
+   "riasec": [
+    "R",
+    "I",
+    "C"
+   ],
+   "strengths": [
+    "analytical",
+    "hands-on"
+   ],
    "subjects": [
     "Mathematics",
     "Physics",
     "Chemistry"
    ],
-   "tryFirst": "Join a robotics or maker club; check you enjoy calculus."
+   "tryFirst": "Join a robotics or maker club; check you enjoy calculus.",
+   "workStyles": [
+    "team",
+    "structured"
+   ],
+   "workloadLabel": "Very heavy, especially years 1\u20132 (labs + problem sets)",
+   "workloadLevel": 5
   },
   {
    "careers": [
@@ -57,13 +111,38 @@
     "Biology",
     "Science"
    ],
+   "mathLabel": "Moderate \u2014 statistics and chemistry math; less calculus",
+   "mathLevel": 3,
+   "minorPairings": [
+    "psychology",
+    "environment",
+    "business"
+   ],
    "name": "Medicine & Health",
+   "outcomesLabel": "Strong, steady demand (nursing/allied health); physician path is long and selective (typical, verify locally)",
+   "riasec": [
+    "S",
+    "I",
+    "R"
+   ],
+   "strengths": [
+    "people",
+    "analytical",
+    "hands-on"
+   ],
    "subjects": [
     "Biology",
     "Chemistry",
     "Mathematics"
    ],
-   "tryFirst": "Volunteer at a hospital or clinic for a term."
+   "tryFirst": "Volunteer at a hospital or clinic for a term.",
+   "workStyles": [
+    "team",
+    "structured",
+    "people-facing"
+   ],
+   "workloadLabel": "Very heavy \u2014 science sequences plus clinical hours",
+   "workloadLevel": 5
   },
   {
    "careers": [
@@ -79,13 +158,38 @@
     "Leading teams",
     "Startups"
    ],
+   "mathLabel": "Moderate \u2014 statistics, accounting, some calculus",
+   "mathLevel": 3,
+   "minorPairings": [
+    "data-statistics",
+    "computer-science",
+    "psychology"
+   ],
    "name": "Business & Finance",
+   "outcomesLabel": "Broad openings; specialization (finance, analytics, accounting) sharpens first-job odds (typical, verify locally)",
+   "riasec": [
+    "E",
+    "C",
+    "S"
+   ],
+   "strengths": [
+    "communication",
+    "organized",
+    "people"
+   ],
    "subjects": [
     "Mathematics",
     "Economics",
     "English"
    ],
-   "tryFirst": "Run a tiny real project: sell something, budget a club."
+   "tryFirst": "Run a tiny real project: sell something, budget a club.",
+   "workStyles": [
+    "team",
+    "people-facing",
+    "flexible"
+   ],
+   "workloadLabel": "Moderate; spikes around case projects and internships",
+   "workloadLevel": 3
   },
   {
    "careers": [
@@ -100,13 +204,38 @@
     "Helping people",
     "Research"
    ],
+   "mathLabel": "Moderate \u2014 statistics is central; little calculus",
+   "mathLevel": 3,
+   "minorPairings": [
+    "data-statistics",
+    "business",
+    "education"
+   ],
    "name": "Psychology",
+   "outcomesLabel": "Clinical roles usually need graduate school; UX/HR/research routes open with a bachelor's (typical, verify locally)",
+   "riasec": [
+    "S",
+    "I",
+    "A"
+   ],
+   "strengths": [
+    "people",
+    "communication",
+    "analytical"
+   ],
    "subjects": [
     "Biology",
     "Statistics",
     "English"
    ],
-   "tryFirst": "Take intro psych + statistics; volunteer on a helpline or lab."
+   "tryFirst": "Take intro psych + statistics; volunteer on a helpline or lab.",
+   "workStyles": [
+    "people-facing",
+    "independent",
+    "flexible"
+   ],
+   "workloadLabel": "Moderate \u2014 reading, papers and research methods",
+   "workloadLevel": 3
   },
   {
    "careers": [
@@ -121,13 +250,38 @@
     "Kids",
     "Community"
    ],
+   "mathLabel": "Low\u2013moderate unless teaching math/science",
+   "mathLevel": 2,
+   "minorPairings": [
+    "psychology",
+    "arts-design",
+    "law-policy"
+   ],
    "name": "Education & Teaching",
+   "outcomesLabel": "Steady hiring, shortages in some subjects/regions; pay varies widely by district (typical, verify locally)",
+   "riasec": [
+    "S",
+    "A",
+    "E"
+   ],
+   "strengths": [
+    "people",
+    "communication",
+    "organized"
+   ],
    "subjects": [
     "English",
     "Mathematics",
     "Subject you love"
    ],
-   "tryFirst": "Tutor a younger student weekly for a term."
+   "tryFirst": "Tutor a younger student weekly for a term.",
+   "workStyles": [
+    "people-facing",
+    "structured",
+    "team"
+   ],
+   "workloadLabel": "Moderate coursework; student-teaching terms are full-time",
+   "workloadLevel": 3
   },
   {
    "careers": [
@@ -142,13 +296,38 @@
     "Justice",
     "Writing"
    ],
+   "mathLabel": "Low \u2014 statistics/economics help for policy roles",
+   "mathLevel": 2,
+   "minorPairings": [
+    "business",
+    "environment",
+    "psychology"
+   ],
    "name": "Law & Public Policy",
+   "outcomesLabel": "Law needs law school; policy/nonprofit roles value internships and writing samples (typical, verify locally)",
+   "riasec": [
+    "E",
+    "S",
+    "I"
+   ],
+   "strengths": [
+    "communication",
+    "analytical",
+    "people"
+   ],
    "subjects": [
     "History",
     "English",
     "Political Science"
    ],
-   "tryFirst": "Debate club, mock trial, or intern at a local nonprofit/council."
+   "tryFirst": "Debate club, mock trial, or intern at a local nonprofit/council.",
+   "workStyles": [
+    "people-facing",
+    "structured",
+    "independent"
+   ],
+   "workloadLabel": "Heavy reading and writing load",
+   "workloadLevel": 4
   },
   {
    "careers": [
@@ -164,13 +343,38 @@
     "Music",
     "Design"
    ],
+   "mathLabel": "Low except UX/data-leaning design",
+   "mathLevel": 1,
+   "minorPairings": [
+    "computer-science",
+    "business",
+    "psychology"
+   ],
    "name": "Arts & Design",
+   "outcomesLabel": "Portfolio decides; UX/product design demand is steadier than fine-art routes (typical, verify locally)",
+   "riasec": [
+    "A",
+    "E",
+    "S"
+   ],
+   "strengths": [
+    "creative",
+    "communication",
+    "hands-on"
+   ],
    "subjects": [
     "Art",
     "English",
     "Computer Science"
    ],
-   "tryFirst": "Publish a small portfolio and get real feedback."
+   "tryFirst": "Publish a small portfolio and get real feedback.",
+   "workStyles": [
+    "flexible",
+    "independent",
+    "team"
+   ],
+   "workloadLabel": "Moderate\u2013heavy studio/project time; portfolio deadlines",
+   "workloadLevel": 3
   },
   {
    "careers": [
@@ -185,13 +389,38 @@
     "Climate",
     "Science"
    ],
+   "mathLabel": "Moderate \u2014 statistics, GIS, some calculus",
+   "mathLevel": 3,
+   "minorPairings": [
+    "data-statistics",
+    "law-policy",
+    "business"
+   ],
    "name": "Environment & Sustainability",
+   "outcomesLabel": "Growing demand in energy, compliance and conservation; field experience matters (typical, verify locally)",
+   "riasec": [
+    "I",
+    "R",
+    "S"
+   ],
+   "strengths": [
+    "analytical",
+    "hands-on",
+    "people"
+   ],
    "subjects": [
     "Biology",
     "Chemistry",
     "Geography"
    ],
-   "tryFirst": "Join a local conservation or climate project."
+   "tryFirst": "Join a local conservation or climate project.",
+   "workStyles": [
+    "team",
+    "flexible",
+    "structured"
+   ],
+   "workloadLabel": "Heavy science core plus field/lab work",
+   "workloadLevel": 4
   },
   {
    "careers": [
@@ -206,22 +435,39 @@
     "Math",
     "AI"
    ],
+   "mathLabel": "Very high \u2014 calculus, linear algebra, probability theory",
+   "mathLevel": 5,
+   "minorPairings": [
+    "computer-science",
+    "business",
+    "psychology"
+   ],
    "name": "Data Science & Statistics",
+   "outcomesLabel": "Strong demand across tech, health, finance and government; internships + portfolio matter (typical, verify locally)",
+   "riasec": [
+    "I",
+    "C",
+    "E"
+   ],
+   "strengths": [
+    "analytical",
+    "organized"
+   ],
    "subjects": [
     "Mathematics",
     "Computer Science",
     "Statistics"
    ],
-   "tryFirst": "Analyze a dataset you care about and write up findings."
+   "tryFirst": "Analyze a dataset you care about and write up findings.",
+   "workStyles": [
+    "independent",
+    "team",
+    "structured"
+   ],
+   "workloadLabel": "Heavy \u2014 proof/statistical computing courses stack up",
+   "workloadLevel": 4
   }
  ],
- "note": "Guidance cards linking interests to subjects and careers. Career lists are examples, not promises; regret research says clear pathways and honest salary expectations prevent most major regret (see docs/PRODUCT.md).",
- "version": "0.1.0",
- "freshness": {
-  "source": "Editorial guidance cards",
-  "cycleYear": "2025-26",
-  "verifiedAt": null,
-  "updatedAt": "2026-12-10",
-  "refresh": "Annual review with professions data"
- }
+ "note": "Editorial guidance cards, not statistics. Workload/math levels are typical-pattern labels (1 = light, 5 = heaviest) summarized editorially; outcomes labels are approximate orientation cross-checked against the BLS Occupational Outlook Handbook (bls.gov/ooh) \u2014 verify current outlook there and with each college. RIASEC codes are guidance for exploration, never a diagnosis or destiny.",
+ "version": "1.1.0"
 }

@@ -93,3 +93,9 @@ college members do not — no Apply/Colleges in nav, no essay
 deadlines on the dashboard. Priya (tutor) and Grace (mentor) lead
 with earnings and requests. See docs/PERSONAS.md; locked by
 tests/test_v114_personas.mjs with demo-shaped profiles.
+
+## Discovery demo rows (v1.24)
+
+`tools/seed-discovery-demo.sql` gives Maya (HS) and Jordan
+(college) saved interest-quiz results and roadmap checklists at
+different stages, so `#/discover` can be seen working end to end.

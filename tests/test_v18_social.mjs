@@ -10,10 +10,10 @@ const index = read("index.html"), app = read("assets/js/app.js"),
       api = read("assets/js/api.js"),
       mig = read("supabase/migrations/20261210000012_dynamic_social.sql");
 
-test("version 1.23.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.23.0">'));
+test("version 1.24.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.24.0">'));
   const refs = [...index.matchAll(/\?v=([\d.]+)/g)].map(m => m[0]);
-  assert.ok(refs.length >= 6 && refs.every(r => r === "?v=1.23.0"), refs.join(","));
+  assert.ok(refs.length >= 6 && refs.every(r => r === "?v=1.24.0"), refs.join(","));
 });
 
 test("freshness label never claims unverified verification", () => {

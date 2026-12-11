@@ -1,4 +1,4 @@
-// v1.23.0 AI Study Buddy complete (pillar 2): quiz generator +
+// v1.24.0 AI Study Buddy complete (pillar 2): quiz generator +
 // manual builder, flashcards with SM-2-lite spaced review, timed
 // practice tests, document tutor, lecture summarizer, weak
 // topics, revision planner, explain-like-15. AI through /api/ai
@@ -21,12 +21,12 @@ const migration = read(
 const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college" };
 
-test("version 1.23.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.23.0">'));
+test("version 1.24.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.24.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.23.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.24.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.23.0"));
+  assert.ok(app.includes("v1.24.0"));
 });
 
 test("study route: every persona, Learn door, sidebar, gate copy", () => {
@@ -52,7 +52,7 @@ test("pillar 2 shipped honestly, voice learning named missing", () => {
   assert.match(p2.missing, /Voice learning/);
   assert.match(p2.shipped, /Gemini key/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 7, partial: 4, missing: 1 });
+    { shipped: 8, partial: 3, missing: 1 });
   const row = L.FEATURE_MATRIX.find((r) => /Study Buddy/.test(r.feature));
   assert.ok(row && /AI daily cap/.test(row.gate));
   assert.match(row.free, /manual/);

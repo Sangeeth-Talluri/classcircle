@@ -1,4 +1,4 @@
-/* ClassCircle v1.23.0 — real product app.
+/* ClassCircle v1.24.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -4806,6 +4806,672 @@
     }
   }
 
+  /* ---------- course & career discovery (v1.24, pillar 8) ----------
+     Interest/skills assessment, degree-to-career mapping, career
+     roadmaps, salary/demand labels, certifications, course
+     discovery upgrade. Every persona: HS choosing a direction,
+     college choosing/confirming a major, tutors/mentors guiding.
+     Honest labels throughout: assessment = guidance not destiny,
+     pay/growth/cost = typical ranges, verify on official sites. */
+  var DISCOVER_TABS = [
+    { id: "assessment", label: "Interest quiz", icon: "compass" },
+    { id: "map", label: "Majors & careers", icon: "layers" },
+    { id: "roadmaps", label: "Roadmaps", icon: "flag" },
+    { id: "certifications", label: "Certifications", icon: "trophy" },
+    { id: "courses", label: "Courses", icon: "book-open" }
+  ];
+  function vDiscover(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Course & career discovery", "Finish your profile first",
+          "Your quiz results and roadmaps save to your journey profile.") +
+        '<a class="btn btn--primary" href="#/onboarding">Finish profile</a></div>';
+      return;
+    }
+    var tab = DISCOVER_TABS.some(function (t) {
+      return t.id === params.tab; }) ? params.tab : "assessment";
+    var uid = state.profile.id;
+    var persona = L.personaOf(state.profile);
+    var majors = (DATA.majors && DATA.majors.majors) || [];
+    var profs = (DATA.professions && DATA.professions.professions) || [];
+    var catalog = (DATA.courses && DATA.courses.catalog) || [];
+    var discovery = DATA.discovery || {};
+    var certs = discovery.certifications || [];
+    var online = discovery.onlineCourses || [];
+    var majorName = {};
+    majors.forEach(function (m) { majorName[m.id] = m.name; });
+    view.innerHTML = skeleton(3);
+    Promise.all([API.myCareerAssessments(uid), API.myRoadmapProgress(uid)])
+      .then(function (res) {
+        render({ assessments: res[0].data || [],
+                 roadmaps: res[1].data || [],
+                 failed: res.some(function (r) { return r.error; }) });
+      }).catch(function () {
+        view.innerHTML = '<div class="page">' +
+          pageHead("Course & career discovery", "Could not load just now",
+            "Your records are safe — try again in a moment.") +
+          '<a class="btn btn--primary" href="#/discover">Try again</a></div>';
+      });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function reload(nextTab, extra) {
+      vDiscover(Object.assign({ tab: nextTab || tab }, extra || {}));
+    }
+    function salaryBadge(p) {
+      return '<span class="badge" title="Approximate US range — verify at bls.gov/ooh">≈ ' +
+        esc(p.salaryBand) + '/yr</span> <span class="badge">' +
+        esc(L.growthOutlookLabel(p.growthOutlook)) + "</span>";
+    }
+    function careerCard(p, reasons) {
+      return '<article class="card card--hover"><div class="row row--between">' +
+        '<h3 class="card-title">' + esc(p.title) + "</h3>" + salaryBadge(p) +
+        '</div><p class="small muted">From: ' +
+        esc(L.majorsForCareer(majors, p).map(function (m) {
+          return m.name; }).join(", ")) + "</p>" +
+        (reasons && reasons.length
+          ? '<ul class="reason-list">' + reasons.map(function (r) {
+              return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>" : "") +
+        "<p><strong>Skills:</strong> " + esc((p.skills || []).join(", ")) +
+        "</p><p class=\"small\"><strong>Typical courses:</strong> " +
+        esc((p.typicalCourses || []).join(", ")) + "</p>" +
+        '<p class="small muted">' + esc(p.demandNote || "") + "</p>" +
+        '<div class="row"><a class="btn btn--soft btn--sm" href="#/discover?tab=roadmaps&career=' +
+        esc(p.id) + '">' + iconLabel("flag", "See roadmap") + "</a>" +
+        (p.blsUrl ? '<a class="btn btn--ghost btn--sm" href="' + esc(p.blsUrl) +
+          '" target="_blank" rel="noopener noreferrer">Verify at BLS</a>' : "") +
+        "</div></article>";
+    }
+
+    function render(D) {
+      var framing = persona === "high_school"
+        ? "Choosing what to study is a direction, not a life sentence. Explore majors, careers and the courses behind them — with honest labels."
+        : persona === "tutor" || persona === "mentor"
+          ? "Guide your students with the same honest map: interests to majors to careers, roadmaps and certifications."
+          : "Confirm your major, add a minor, or pivot with evidence: interests, workload, outcomes and roadmaps in one place.";
+      view.innerHTML = '<div class="page discover-page">' +
+        pageHead("Course & career discovery",
+          "What to study, where it leads, how to get there.", framing) +
+        (D.failed ? '<div class="banner banner--warn">' +
+          icon("alert-circle", 16) +
+          "<span>Some of your records could not load. What you see may be incomplete — refresh in a moment.</span></div>" : "") +
+        '<nav class="segmented discover-tabs" role="tablist" aria-label="Course and career discovery">' +
+        DISCOVER_TABS.map(function (t) {
+          return '<button type="button" role="tab" data-disc-tab="' + t.id + '"' +
+            (t.id === tab ? ' class="active" aria-selected="true"'
+                          : ' aria-selected="false"') + ">" +
+            iconLabel(t.icon, t.label, 15) + "</button>";
+        }).join("") + "</nav>" +
+        '<div id="disc-body"></div></div>';
+      $all("[data-disc-tab]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          go("discover?tab=" + b.dataset.discTab);
+        });
+      });
+      ({ assessment: renderAssessment, map: renderMap,
+         roadmaps: renderRoadmaps,
+         certifications: renderCertifications,
+         courses: renderCourses })[tab](D);
+    }
+
+    /* ---------- 1. interest + skills assessment ---------- */
+    function resultHtml(profile, savedAt) {
+      var matches = L.assessmentMatches(profile, majors, profs);
+      function bar(label, v) {
+        return '<div class="agg-row"><span>' + esc(label) +
+          '</span><span class="agg-track"><span class="agg-fill" style="width:' +
+          v + '%"></span></span><strong>' + v + "</strong></div>";
+      }
+      return '<section class="card"><h2 class="card-title">' +
+        icon("compass", 18) + " Your compass: " +
+        esc(profile.topCodes.join(" · ")) + "</h2>" +
+        '<p class="muted">Top interests: ' +
+        esc(profile.topCodes.map(function (c) {
+          return L.riasecLabel(c) + " (" + c + ")"; }).join(", ")) +
+        ". Strengths: " + esc(profile.topStrengths.map(
+          L.strengthLabel).join(", ")) + ". Work style: " +
+        esc(profile.topWorkStyles.map(L.workStyleLabel).join(", ")) +
+        (savedAt ? ". Saved to your journey profile " +
+          esc(String(savedAt).slice(0, 10)) + "." : ".") + "</p>" +
+        '<div class="agg-bars">' + L.RIASEC_TYPES.map(function (t) {
+          return bar(t.label + " (" + t.code + ")",
+                     profile.riasec[t.code] || 0);
+        }).join("") + "</div>" +
+        '<p class="small muted">' + esc(L.ASSESSMENT_GUIDANCE_NOTE) +
+        "</p></section>" +
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>Majors worth exploring</h2>" +
+        '<p class="muted">Ranked with reasons — a shortlist to test with real classes, not a verdict.</p></div></div>' +
+        '<div class="grid grid--3">' + matches.majors.slice(0, 6)
+          .map(function (r) {
+            return '<article class="card card--hover"><h3 class="card-title">' +
+              esc(r.major.name) + '</h3><ul class="reason-list">' +
+              r.reasons.map(function (x) {
+                return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+              '<p class="small"><strong>Try first:</strong> ' +
+              esc(r.major.tryFirst) + "</p>" +
+              '<a class="small" href="#/discover?tab=map&major=' +
+              esc(r.major.id) + '">' +
+              iconLabel("arrow-right", "Explore this major") +
+              "</a></article>";
+          }).join("") + "</div></section>" +
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>Careers those majors lead to</h2>" +
+        '<p class="muted">' + esc(L.SALARY_SOURCE_NOTE) + "</p></div></div>" +
+        '<div class="grid grid--3">' + matches.careers.slice(0, 6)
+          .map(function (r) {
+            return careerCard(r.profession, r.reasons);
+          }).join("") + "</div></section>";
+    }
+    function renderAssessment(D) {
+      var body = $("#disc-body");
+      var latest = D.assessments[0] || null;
+      var retake = params.retake === "1" || !latest;
+      if (!retake && latest && latest.result && latest.result.profile) {
+        body.innerHTML = resultHtml(latest.result.profile,
+                                    latest.created_at) +
+          '<div class="row"><button class="btn btn--primary" id="disc-retake">' +
+          iconLabel("refresh", "Retake the quiz") + "</button>" +
+          '<span class="small muted">' + D.assessments.length +
+          " saved attempt(s) — retakes append, so you can see how your interests move.</span></div>";
+        $("#disc-retake").addEventListener("click", function () {
+          reload("assessment", { retake: "1" });
+        });
+        return;
+      }
+      var groups = [
+        { kind: "riasec", title: "Interests — what pulls you in?" },
+        { kind: "strength", title: "Strengths — what are you good at?" },
+        { kind: "workStyle", title: "Work style — how do you work best?" }
+      ];
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("compass", 18) + " Interest + skills quiz (about 3 minutes)</h2>" +
+        '<p class="muted">Rate each statement 1 (not me) to 5 (very me). ' +
+        esc(L.ASSESSMENT_GUIDANCE_NOTE) +
+        " Results save privately to your journey profile — never shared, never used to rank you.</p>" +
+        '<form id="disc-quiz">' + groups.map(function (g) {
+          return "<h3>" + esc(g.title) + "</h3>" +
+            L.ASSESSMENT_QUESTIONS.filter(function (q) {
+              return q.kind === g.kind;
+            }).map(function (q) {
+              return '<fieldset class="disc-question"><legend>' +
+                esc(q.text) + '</legend><div class="disc-scale">' +
+                [1, 2, 3, 4, 5].map(function (n) {
+                  return '<label class="disc-scale-opt">' +
+                    '<input type="radio" name="q-' + q.id + '" value="' +
+                    n + '"><span>' + n + "</span></label>";
+                }).join("") +
+                '<span class="small muted">1 = not me · 5 = very me</span>' +
+                "</div></fieldset>";
+            }).join("");
+        }).join("") +
+        '<div class="field-error hidden" id="disc-quiz-err" role="alert"></div>' +
+        '<button class="btn btn--primary btn--lg" type="submit">See my directions</button>' +
+        "</form></section>";
+      $("#disc-quiz").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var answers = {};
+        L.ASSESSMENT_QUESTIONS.forEach(function (q) {
+          var picked = $('input[name="q-' + q.id + '"]:checked', body);
+          if (picked) answers[q.id] = Number(picked.value);
+        });
+        var v = L.validateAssessmentAnswers(answers);
+        if (!v.ok) {
+          var err = $("#disc-quiz-err");
+          err.textContent = v.errors.answers;
+          err.classList.remove("hidden");
+          return;
+        }
+        var profile = L.scoreAssessment(answers);
+        var matches = L.assessmentMatches(profile, majors, profs);
+        var row = { profile_id: uid, answers: answers,
+          result: { profile: profile,
+            topMajors: matches.majors.slice(0, 6).map(function (r) {
+              return { id: r.major.id, score: r.score }; }),
+            topCareers: matches.careers.slice(0, 6).map(function (r) {
+              return { id: r.profession.id, score: r.score }; }) },
+          top_codes: profile.topCodes,
+          dataset_version: (DATA.majors && DATA.majors.version) || null };
+        var vr = L.validateAssessmentRow(row);
+        if (!vr.ok) { toast(Object.values(vr.errors)[0], "error"); return; }
+        API.saveCareerAssessment(row).then(function (r) {
+          if (r.error) fail(r);
+          else {
+            toast("Saved to your journey profile.", "success");
+            reload("assessment");
+          }
+        });
+      });
+    }
+
+    /* ---------- 2. degree <-> career mapping explorer ---------- */
+    function renderMap() {
+      var body = $("#disc-body");
+      var compareIds = params.major ? [params.major] : [];
+      body.innerHTML =
+        '<section class="card filter-bar"><div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="map-q">Search majors</label>' +
+        '<input class="input" id="map-q" type="search" placeholder="Design, health, data…"></div>' +
+        '<div class="field"><label class="label" for="map-riasec">Interest type</label>' +
+        '<select class="select" id="map-riasec"><option value="">Any type</option>' +
+        L.RIASEC_TYPES.map(function (t) {
+          return '<option value="' + t.code + '">' + t.label +
+            " (" + t.code + ")</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="map-math">Math intensity up to</label>' +
+        '<select class="select" id="map-math"><option value="">Any level</option>' +
+        [1, 2, 3, 4, 5].map(function (n) {
+          return '<option value="' + n + '">' + n + " / 5</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="map-career">Career to majors</label>' +
+        '<select class="select" id="map-career"><option value="">Pick a career…</option>' +
+        profs.map(function (p) {
+          return '<option value="' + esc(p.id) + '">' + esc(p.title) +
+            "</option>"; }).join("") + "</select></div></div>" +
+        '<p class="small muted">Workload, math and outcomes are typical-pattern labels (1 = light, 5 = heaviest) — your college will differ. ' +
+        esc(L.SALARY_SOURCE_NOTE) + "</p></section>" +
+        '<div id="map-career-detail"></div>' +
+        '<div class="grid grid--3" id="map-grid"></div>' +
+        '<section class="section" id="map-compare"></section>' +
+        '<p class="small muted">' +
+        esc(L.freshnessLabel(datasetFreshness("majors"))) +
+        " · majors dataset v" + esc((DATA.majors || {}).version || "?") +
+        "; professions v" + esc((DATA.professions || {}).version || "?") +
+        ". " + esc((DATA.professions || {}).note || "") + "</p>";
+      function drawCompare() {
+        var rows = L.compareMajors(majors, profs, catalog, compareIds);
+        $("#map-compare").innerHTML = rows.length
+          ? '<div class="section-head"><div><h2>Compare majors</h2>' +
+            '<p class="muted">Tick “Compare” on up to three majors. Labels are typical patterns, not promises.</p></div></div>' +
+            '<div class="grid grid--3">' + rows.map(function (r) {
+              return '<article class="card"><h3 class="card-title">' +
+                esc(r.major.name) + "</h3>" +
+                "<p><strong>Workload " + r.workloadLevel + "/5:</strong> " +
+                esc(r.workloadLabel) + "</p>" +
+                "<p><strong>Math " + r.mathLevel + "/5:</strong> " +
+                esc(r.mathLabel) + "</p>" +
+                "<p><strong>Outcomes (typical):</strong> " +
+                esc(r.outcomesLabel) + "</p>" +
+                "<p><strong>Careers:</strong> " +
+                esc(r.careers.join(", ") || "See professions explorer") +
+                "</p><p class=\"small\"><strong>Typical courses:</strong> " +
+                esc(r.typicalCourses.join(", ")) + "</p></article>";
+            }).join("") + "</div>"
+          : "";
+      }
+      function draw() {
+        var list = L.filterMajors(majors, {
+          query: $("#map-q").value,
+          riasec: $("#map-riasec").value || null,
+          maxMath: Number($("#map-math").value) || null });
+        $("#map-grid").innerHTML = list.length ? list.map(function (m) {
+          var careers = L.careersForMajor(profs, m.id);
+          return '<article class="card card--hover"><div class="row row--between">' +
+            '<h3 class="card-title">' + esc(m.name) + '</h3><span class="badge">' +
+            esc((m.riasec || []).join("·")) + "</span></div>" +
+            '<p class="small muted">If you like: ' +
+            esc((m.interests || []).join(", ")) + "</p>" +
+            "<p><strong>Workload " + m.workloadLevel + "/5 · Math " +
+            m.mathLevel + "/5</strong><br><span class=\"small muted\">" +
+            esc(m.workloadLabel) + " " + esc(m.mathLabel) + "</span></p>" +
+            "<p><strong>Outcomes (typical):</strong> " +
+            esc(m.outcomesLabel) + "</p>" +
+            '<p class="small"><strong>Typical courses:</strong> ' +
+            esc(L.typicalCoursesForMajor(catalog, m.id, 5)
+              .map(function (c) { return c.title; }).join(", ")) + "</p>" +
+            '<p class="small"><strong>Leads to:</strong> ' +
+            (careers.length ? careers.map(function (p) {
+              return '<a href="#/discover?tab=roadmaps&career=' +
+                esc(p.id) + '">' + esc(p.title) + "</a> (≈" +
+                esc(p.salaryBand) + ", " +
+                esc(L.growthOutlookLabel(p.growthOutlook).toLowerCase()) +
+                ")"; }).join("; ")
+              : esc((m.careers || []).join(", "))) + "</p>" +
+            '<label class="check-row"><input type="checkbox" data-compare="' +
+            esc(m.id) + '"' +
+            (compareIds.indexOf(m.id) !== -1 ? " checked" : "") +
+            "> Compare</label></article>";
+        }).join("")
+          : emptyState("No majors match", "Loosen the filters — your direction is in here.");
+        $all("[data-compare]", body).forEach(function (box) {
+          box.addEventListener("change", function () {
+            var id = box.dataset.compare;
+            if (box.checked) {
+              if (compareIds.length >= 3) {
+                box.checked = false;
+                toast("Compare up to three majors at a time.");
+                return;
+              }
+              compareIds.push(id);
+            } else {
+              compareIds = compareIds.filter(function (x) {
+                return x !== id; });
+            }
+            drawCompare();
+          });
+        });
+        drawCompare();
+      }
+      ["map-q", "map-riasec", "map-math"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", draw);
+      });
+      $("#map-career").addEventListener("change", function () {
+        var p = profs.filter(function (x) {
+          return x.id === $("#map-career").value; })[0];
+        $("#map-career-detail").innerHTML = p
+          ? '<section class="section"><div class="section-head"><div>' +
+            "<h2>" + esc(p.title) + " — which majors lead here?</h2>" +
+            '<p class="muted">' + esc(p.entryPath) + "</p></div></div>" +
+            '<div class="grid grid--3">' + careerCard(p, []) +
+            L.majorsForCareer(majors, p).map(function (m) {
+              return '<article class="card"><h3 class="card-title">' +
+                esc(m.name) + '</h3><p class="small muted">Workload ' +
+                m.workloadLevel + "/5 · Math " + m.mathLevel + "/5 · " +
+                esc((m.riasec || []).join("·")) + "</p><p>" +
+                esc(m.honestNote) + "</p>" +
+                '<p class="small"><strong>Try first:</strong> ' +
+                esc(m.tryFirst) + "</p></article>";
+            }).join("") + "</div></section>"
+          : "";
+      });
+      draw();
+    }
+
+    /* ---------- 3. career roadmaps ---------- */
+    function renderRoadmaps(D) {
+      var body = $("#disc-body");
+      var careerId = params.career || (profs[0] && profs[0].id);
+      var p = profs.filter(function (x) { return x.id === careerId; })[0]
+        || profs[0];
+      if (!p) { body.innerHTML = emptyState("No careers yet", "Check back soon."); return; }
+      var saved = D.roadmaps.filter(function (r) {
+        return r.career_id === p.id; })[0] || null;
+      var done = saved ? (saved.done_steps || []) : [];
+      var progress = L.roadmapProgress(p, done);
+      var relatedCerts = L.filterCertifications(certs, {})
+        .filter(function (c) {
+          return (c.careerIds || []).indexOf(p.id) !== -1; });
+      body.innerHTML =
+        '<section class="card filter-bar"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="rm-career">Career roadmap</label>' +
+        '<select class="select" id="rm-career">' + profs.map(function (x) {
+          return '<option value="' + esc(x.id) + '"' +
+            (x.id === p.id ? " selected" : "") + ">" + esc(x.title) +
+            "</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label class="label">Your progress</label>' +
+        '<p><strong>' + progress.done + " of " + progress.total +
+        " steps (" + progress.percent + "%)</strong>" +
+        (progress.nextStep ? " · Next: " + esc(progress.nextStep.title)
+                           : " · Roadmap complete — keep going.") +
+        "</p></div></div></section>" +
+        '<article class="card"><div class="row row--between">' +
+        '<h2 class="card-title">' + esc(p.title) + "</h2>" +
+        salaryBadge(p) + "</div>" +
+        '<p class="muted">' + esc(p.dayInLife) + "</p>" +
+        "<p><strong>Skills needed:</strong> " +
+        esc((p.skills || []).join(", ")) +
+        "<br><strong>Typical courses:</strong> " +
+        esc((p.typicalCourses || []).join(", ")) +
+        "<br><strong>Getting in:</strong> " + esc(p.entryPath) + "</p>" +
+        '<p class="small muted">' + esc(p.demandNote || "") + " " +
+        esc(L.SALARY_SOURCE_NOTE) +
+        (p.blsUrl ? ' <a href="' + esc(p.blsUrl) +
+          '" target="_blank" rel="noopener noreferrer">Verify on the official BLS page</a>.' : "") +
+        "</p>" +
+        '<div class="stack">' + L.roadmapSteps(p).map(function (s) {
+          var stage = L.ROADMAP_STAGES.filter(function (x) {
+            return x.id === s.stage; })[0];
+          return '<label class="check-row disc-step">' +
+            '<input type="checkbox" data-step="' + esc(s.id) + '"' +
+            (done.indexOf(s.id) !== -1 ? " checked" : "") + ">" +
+            "<span><strong>" + esc(stage ? stage.label : s.stage) +
+            " — " + esc(s.title.replace(/^[^:]+:\s*/, "")) +
+            "</strong><br><span class=\"small muted\">" + esc(s.detail) +
+            "</span></span></label>";
+        }).join("") + "</div>" +
+        '<div class="field"><label class="label" for="rm-notes">My notes (private)</label>' +
+        '<textarea class="textarea" id="rm-notes" rows="2" maxlength="2000" ' +
+        'placeholder="Counselor advice, deadlines, people to talk to…">' +
+        esc(saved ? saved.notes || "" : "") + "</textarea></div>" +
+        '<button class="btn btn--primary" id="rm-save">Save my roadmap</button>' +
+        (relatedCerts.length
+          ? '<p class="small"><strong>Certifications that can help:</strong> ' +
+            relatedCerts.map(function (c) {
+              return '<a href="#/discover?tab=certifications">' +
+                esc(c.name) + "</a>"; }).join(", ") + "</p>" : "") +
+        "</article>" +
+        (D.roadmaps.length
+          ? '<section class="section"><div class="section-head"><div>' +
+            "<h2>My saved roadmaps</h2></div></div><div class=\"stack\">" +
+            D.roadmaps.map(function (r) {
+              var rp = profs.filter(function (x) {
+                return x.id === r.career_id; })[0];
+              var pr = rp ? L.roadmapProgress(rp, r.done_steps || [])
+                          : { percent: 0, done: 0, total: 0 };
+              return '<div class="card row row--between"><span><strong>' +
+                esc(r.career_title) + "</strong> · " + pr.done + "/" +
+                pr.total + " steps (" + pr.percent + "%)</span>" +
+                '<a class="btn btn--soft btn--sm" href="#/discover?tab=roadmaps&career=' +
+                esc(r.career_id) + '">Open</a></div>';
+            }).join("") + "</div></section>" : "");
+      $("#rm-career").addEventListener("change", function () {
+        reload("roadmaps", { career: $("#rm-career").value });
+      });
+      $("#rm-save").addEventListener("click", function () {
+        var doneSteps = $all("[data-step]", body)
+          .filter(function (b) { return b.checked; })
+          .map(function (b) { return b.dataset.step; });
+        var row = { profile_id: uid, career_id: p.id,
+          career_title: p.title,
+          target_major_id: (p.majorIds || [])[0] || null,
+          done_steps: doneSteps,
+          notes: $("#rm-notes").value.trim() || null };
+        if (saved && saved.id) row.id = saved.id;
+        var v = L.validateRoadmapProgress(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveRoadmapProgress(row).then(function (r) {
+          if (r.error) fail(r);
+          else {
+            toast("Roadmap saved to your journey profile.", "success");
+            reload("roadmaps", { career: p.id });
+          }
+        });
+      });
+    }
+
+    /* ---------- 4. certification discovery ---------- */
+    function renderCertifications() {
+      var body = $("#disc-body");
+      body.innerHTML =
+        '<section class="card filter-bar"><div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="cert-q">Search</label>' +
+        '<input class="input" id="cert-q" type="search" placeholder="Security, nursing, welding…"></div>' +
+        '<div class="field"><label class="label" for="cert-field">Field</label>' +
+        '<select class="select" id="cert-field"><option value="">All fields</option>' +
+        L.CERT_FIELDS.map(function (f) {
+          return '<option value="' + f.id + '">' + f.label + "</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="cert-level">Level</label>' +
+        '<select class="select" id="cert-level"><option value="">Any level</option>' +
+        ["beginner", "intermediate", "advanced"].map(function (l) {
+          return "<option>" + l + "</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="cert-major">Related major</label>' +
+        '<select class="select" id="cert-major"><option value="">Any major</option>' +
+        majors.map(function (m) {
+          return '<option value="' + esc(m.id) + '">' + esc(m.name) +
+            "</option>"; }).join("") + "</select></div></div>" +
+        '<p class="small muted">Costs are typical ranges only — verify the current fee, discounts and eligibility on the official provider page before paying anyone. A certificate supports a path; it never guarantees a job.</p></section>' +
+        '<p class="small muted" id="cert-count"></p>' +
+        '<div class="grid grid--3" id="cert-grid"></div>' +
+        '<p class="small muted">' +
+        esc(L.freshnessLabel(discovery.freshness || {})) +
+        " · discovery dataset v" + esc(discovery.version || "?") + ". " +
+        esc(discovery.note || "") + "</p>";
+      function draw() {
+        var list = L.filterCertifications(certs, {
+          query: $("#cert-q").value,
+          field: $("#cert-field").value || null,
+          level: $("#cert-level").value || null,
+          majorId: $("#cert-major").value || null });
+        $("#cert-count").textContent = list.length + " certifications";
+        $("#cert-grid").innerHTML = list.length ? list.map(function (c) {
+          return '<article class="card card--hover"><div class="row row--between">' +
+            '<span class="badge">' + esc(L.certFieldLabel(c.field)) +
+            '</span><span class="small muted">' + esc(c.level) +
+            '</span></div><h3 class="card-title">' + esc(c.name) +
+            '</h3><p class="small muted">' + esc(c.provider) + "</p>" +
+            "<p><strong>Typical cost:</strong> " + esc(c.costLabel) + "</p>" +
+            '<p class="muted">' + esc(c.note) + "</p>" +
+            '<p class="small muted">Related: ' +
+            esc((c.majorIds || []).map(function (id) {
+              return majorName[id] || id; }).join(", ")) + "</p>" +
+            '<a class="btn btn--soft btn--sm" href="' + esc(c.officialUrl) +
+            '" target="_blank" rel="noopener noreferrer">' +
+            iconLabel("arrow-right", "Official provider page") +
+            "</a></article>";
+        }).join("")
+          : emptyState("No certifications match", "Loosen the filters.");
+      }
+      ["cert-q", "cert-field", "cert-level", "cert-major"]
+        .forEach(function (id) {
+          document.getElementById(id).addEventListener("input", draw);
+        });
+      draw();
+    }
+
+    /* ---------- 5. course discovery upgrade ---------- */
+    function renderCourses() {
+      var body = $("#disc-body");
+      var sorted = catalog.slice().sort(function (a, b) {
+        return String(a.title).localeCompare(String(b.title)); });
+      var hsNote = persona === "high_school"
+        ? "Preview what college courses build on each other — no pressure, just a map of what is ahead."
+        : "Plan sequences before registration: what a course needs, what it unlocks, and what a minor adds.";
+      body.innerHTML =
+        '<p class="muted">' + esc(hsNote) +
+        " Typical catalog patterns only — your college catalog and advisor decide.</p>" +
+        '<section class="card"><h2 class="card-title">' +
+        icon("layers", 18) + " Prerequisite chain</h2>" +
+        '<div class="field"><label class="label" for="chain-course">Course</label>' +
+        '<select class="select" id="chain-course">' + sorted.map(function (c) {
+          return '<option value="' + esc(c.id) + '">' + esc(c.title) +
+            " (" + esc(c.subject) + " " + esc(c.level) + ")</option>";
+        }).join("") + "</select></div>" +
+        '<div id="chain-out"></div></section>' +
+        '<section class="card"><h2 class="card-title">' +
+        icon("compass", 18) + " Major + minor comparison</h2>" +
+        '<div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="mm-major">Major</label>' +
+        '<select class="select" id="mm-major">' + majors.map(function (m) {
+          return '<option value="' + esc(m.id) + '">' + esc(m.name) +
+            "</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="mm-minor">Minor</label>' +
+        '<select class="select" id="mm-minor">' + majors.map(function (m, i) {
+          return '<option value="' + esc(m.id) + '"' +
+            (i === 1 ? " selected" : "") + ">" + esc(m.name) + "</option>";
+        }).join("") + "</select></div></div>" +
+        '<div id="mm-out"></div></section>' +
+        '<section class="section"><div class="section-head"><div>' +
+        "<h2>Open online courses</h2>" +
+        '<p class="muted">Free/open ways to test a field before committing — audit terms vary, verify on the provider page.</p></div></div>' +
+        '<div class="card filter-bar"><div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="oc-q">Search</label>' +
+        '<input class="input" id="oc-q" type="search" placeholder="Coding, math, design…"></div>' +
+        '<div class="field"><label class="label" for="oc-major">Related major</label>' +
+        '<select class="select" id="oc-major"><option value="">Any major</option>' +
+        majors.map(function (m) {
+          return '<option value="' + esc(m.id) + '">' + esc(m.name) +
+            "</option>"; }).join("") + "</select></div>" +
+        '<label class="check-row"><input type="checkbox" id="oc-free"> Free only</label>' +
+        '</div></div><div class="grid grid--3" id="oc-grid"></div></section>' +
+        '<p class="small muted">' +
+        esc(L.freshnessLabel(datasetFreshness("courses"))) +
+        " · courses dataset v" + esc((DATA.courses || {}).version || "?") +
+        "; discovery v" + esc(discovery.version || "?") + ".</p>";
+      function drawChain() {
+        var res = L.prerequisiteChain(catalog, $("#chain-course").value);
+        var unlocks = L.coursesUnlockedBy(catalog, $("#chain-course").value);
+        $("#chain-out").innerHTML = res.course
+          ? '<div class="disc-chain">' + res.chain.map(function (s, i) {
+              return (i ? '<span class="disc-chain-arrow" aria-hidden="true">' +
+                  icon("arrow-right", 16) + "</span>" : "") +
+                '<span class="disc-chain-step' +
+                (s.isTarget ? " disc-chain-step--target" : "") + '">' +
+                "<strong>" + esc(s.course.title) + "</strong>" +
+                '<span class="small muted">' + esc(s.course.subject) +
+                " " + esc(s.course.level) + " · " +
+                esc(s.course.credits) + " credits</span></span>";
+            }).join("") + "</div>" +
+            '<p class="small muted">' +
+            (res.chain.length > 1
+              ? "Take them left to right: each step unlocks the next."
+              : "No prerequisites in the typical pattern — a good starting course.") +
+            (unlocks.length ? " Unlocks: " + esc(unlocks.map(function (c) {
+              return c.title; }).join(", ")) + "." : "") + "</p>"
+          : emptyState("Course not found", "Pick another course.");
+      }
+      function drawMinor() {
+        var majorId = $("#mm-major").value, minorId = $("#mm-minor").value;
+        if (majorId === minorId) {
+          $("#mm-out").innerHTML =
+            '<p class="muted">Pick two different fields — a minor should add a second lens.</p>';
+          return;
+        }
+        var r = L.majorMinorCompare(catalog, majorId, minorId);
+        var major = majors.filter(function (m) {
+          return m.id === majorId; })[0];
+        var suggested = major && (major.minorPairings || [])
+          .indexOf(minorId) !== -1;
+        $("#mm-out").innerHTML =
+          "<p><strong>" + esc(majorName[majorId]) + " + minor in " +
+          esc(majorName[minorId]) + "</strong>" +
+          (suggested ? ' <span class="badge">Common pairing</span>' : "") +
+          "</p><p>" + esc(r.loadLabel) + " Overlap: " +
+          r.overlap.length + " course(s) count toward both; added: " +
+          r.added.length + " course(s), about " + r.addedCredits +
+          " credits in the typical pattern.</p>" +
+          (r.overlap.length ? '<p class="small"><strong>Counts for both:</strong> ' +
+            esc(r.overlap.map(function (c) { return c.title; })
+              .join(", ")) + "</p>" : "") +
+          '<p class="small"><strong>Added by the minor:</strong> ' +
+          esc(r.added.slice(0, 10).map(function (c) {
+            return c.title; }).join(", ")) +
+          (r.added.length > 10 ? "…" : "") + "</p>";
+      }
+      function drawOnline() {
+        var list = L.filterOnlineCourses(online, {
+          query: $("#oc-q").value,
+          majorId: $("#oc-major").value || null,
+          freeOnly: $("#oc-free").checked });
+        $("#oc-grid").innerHTML = list.length ? list.map(function (c) {
+          return '<article class="card card--hover"><div class="row row--between">' +
+            '<span class="badge">' + esc(c.subject) +
+            '</span><span class="small muted">' + esc(c.costLabel) +
+            '</span></div><h3 class="card-title">' + esc(c.title) +
+            '</h3><p class="small muted">' + esc(c.provider) + "</p>" +
+            '<p class="muted">' + esc(c.note) + "</p>" +
+            '<a class="btn btn--soft btn--sm" href="' + esc(c.officialUrl) +
+            '" target="_blank" rel="noopener noreferrer">' +
+            iconLabel("arrow-right", "Open course") + "</a></article>";
+        }).join("")
+          : emptyState("No open courses match", "Loosen the filters.");
+      }
+      $("#chain-course").addEventListener("change", drawChain);
+      $("#mm-major").addEventListener("change", drawMinor);
+      $("#mm-minor").addEventListener("change", drawMinor);
+      ["oc-q", "oc-major", "oc-free"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", drawOnline);
+      });
+      /* Sensible default chain: Algorithms shows a real chain. */
+      if (catalog.some(function (c) { return c.id === "algorithms"; }))
+        $("#chain-course").value = "algorithms";
+      drawChain(); drawMinor(); drawOnline();
+    }
+  }
+
   function vCourses(params) {
     var catalog = (DATA.courses && (DATA.courses.catalog || DATA.courses.courses)) || [];
     var maps = (DATA.courses && DATA.courses.majorMaps) || [];
@@ -4933,7 +5599,7 @@
     view.innerHTML = '<div class="page">' +
       pageHead("Major guide", "Interests in, direction out",
         "What each major actually studies, where it leads, and the honest note.") +
-      '<div class="banner banner--info">Wondering what the job actually looks like? ' +
+      '<div class="banner banner--info">Not sure where to start? <a href="#/discover">Take the interest quiz</a> — guidance with reasons, saved to your journey. Wondering what the job actually looks like? ' +
       '<a href="#/professions">Explore professions</a> — day in the life, skills, ' +
       'and approximate salary bands.</div>' +
       '<div class="grid grid--3">' + majors.map(function (m) {
@@ -13450,6 +14116,7 @@
     questions: ["Past questions", "Practice bank with timed self-check, shared honestly."],
     lecturers: ["Lecturers", "Structured verified-student ratings — never anonymous toxicity."],
     apply: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
+    discover: ["Course & career discovery", "Interest quiz, degree-to-career map, career roadmaps, certifications and open courses — honest labels throughout."],
     admissions: ["Scholarships & admissions extras", "Scholarship matching, net-price calculator, interview prep, resume, recommenders and aid-offer comparison."],
     applications: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
     academic: ["Academic Hub", "Homework and assignments, timetable, grades and GPA, attendance, syllabus topics and a progress report — private to you."],
@@ -14380,7 +15047,7 @@
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, courses: vCourses,
+    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,

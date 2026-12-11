@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-336%20passing-brightgreen.svg" alt="Tests: 336 passing">
+  <img src="https://img.shields.io/badge/tests-350%20passing-brightgreen.svg" alt="Tests: 350 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -157,6 +157,21 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   lowers cost and loans/work-study stay separate. Persona rule
   matches Apply: high schoolers always, college students via
   the scholarships/transfer/grad opt-in. All records owner-only.
+- **Course & Career Discovery** (v1.24, `#/discover`,
+  docs/DISCOVERY.md) — pillar 8 complete: 22-question
+  interest/skills quiz (RIASEC-style interests, strengths, work
+  style) mapped to majors/careers **with reasons**, saved to the
+  journey profile with retakes — labeled guidance, not diagnosis
+  or destiny; degree-to-career mapping explorer both directions
+  with major comparison (workload/math/outcomes typical-pattern
+  labels); per-career roadmaps HS to first job with a saved
+  checklist; approximate salary bands + growth-outlook labels
+  summarized from BLS Occupational Outlook Handbook with official
+  verify links (never precise current figures); 24 curated
+  certifications (IT/health/business/trades, typical cost ranges,
+  official provider links); course discovery upgrade —
+  prerequisite chains, major/minor comparison, open online
+  courses. Every persona; records owner-only.
 - **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
 - **Exam planner** — revision plan from days left and your confidence.
@@ -213,7 +228,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (307)
+node --test tests/*.mjs  # logic + backend + product + design (321)
 ```
 
 ## Data products

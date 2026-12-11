@@ -677,6 +677,50 @@
       return wrap(client.from("aid_offers").delete().eq("id", id));
     },
 
+    /* ---- v1.24 course & career discovery (migration 24):
+       assessment attempts + roadmap checklists. Owner-only;
+       results are private guidance, never shared or ranked. ---- */
+    myCareerAssessments: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("career_assessments").select("*")
+        .eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    saveCareerAssessment: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("career_assessments").insert(row)
+        .select().single());
+    },
+    deleteCareerAssessment: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("career_assessments").delete()
+        .eq("id", id));
+    },
+    myRoadmapProgress: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("career_roadmap_progress").select("*")
+        .eq("profile_id", uid)
+        .order("updated_at", { ascending: false }).limit(100));
+    },
+    saveRoadmapProgress: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.career_id; delete patch.created_at;
+        return wrap(client.from("career_roadmap_progress")
+          .update(patch).eq("id", row.id).select().single());
+      }
+      return wrap(client.from("career_roadmap_progress")
+        .upsert(row, { onConflict: "profile_id,career_id" })
+        .select().single());
+    },
+    deleteRoadmapProgress: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("career_roadmap_progress").delete()
+        .eq("id", id));
+    },
+
     /* ---- applications & exams ---- */
     myApplications: function (uid) {
       if (!client) return Promise.resolve(off());

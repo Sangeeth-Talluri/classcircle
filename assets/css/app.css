@@ -1931,3 +1931,33 @@ button.door { font: inherit; color: inherit; background: var(--surface); cursor:
   body.printing-resume .resume-print { border: none;
     padding: 0; }
 }
+
+/* Course & career discovery (v1.24) */
+.discover-page .card { margin-bottom: 1rem; }
+.discover-tabs { flex-wrap: wrap; margin-bottom: 1rem; }
+.disc-question { border: none; border-top: 1px solid var(--border);
+  margin: 0; padding: .8rem 0; }
+.disc-question legend { font-weight: 600; padding-top: .8rem; }
+.disc-scale { display: flex; align-items: center; gap: .45rem;
+  flex-wrap: wrap; margin-top: .4rem; }
+.disc-scale-opt input { position: absolute; opacity: 0; }
+.disc-scale-opt span { display: inline-flex; align-items: center;
+  justify-content: center; width: 2.4rem; height: 2.4rem;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--ink); cursor: pointer;
+  font-weight: 700; }
+.disc-scale-opt input:checked + span { background: var(--accent-soft);
+  border-color: var(--accent-bright); color: var(--accent); }
+.disc-scale-opt input:focus-visible + span {
+  outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+.disc-step { align-items: flex-start; padding: .7rem 0;
+  border-top: 1px solid var(--border); }
+.disc-chain { display: flex; align-items: stretch; gap: .5rem;
+  flex-wrap: wrap; margin: 1rem 0 .5rem; }
+.disc-chain-step { display: flex; flex-direction: column; gap: .15rem;
+  border: 1px solid var(--border); border-radius: 14px;
+  padding: .6rem .8rem; background: var(--surface-2); }
+.disc-chain-step--target { border-color: var(--accent-bright);
+  background: var(--accent-soft); }
+.disc-chain-arrow { align-self: center; color: var(--muted);
+  display: inline-flex; }
