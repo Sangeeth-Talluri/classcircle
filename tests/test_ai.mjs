@@ -249,7 +249,7 @@ test("UI wiring: route, entry points, honest states, no browser key", () => {
                    "AI revision plan", "Generate AI practice", "Use my ClassCircle context"])
     assert.ok(app.includes(s), s);
   assert.ok(index.includes('data-route="ai"'));
-  assert.ok(index.includes("assets/js/ai.js?v=1.10.0"));
+  assert.ok(index.includes("assets/js/ai.js?v=1.11.0"));
   assert.ok(api.includes('fetch("/api/ai"'));
   assert.ok(api.includes("Authorization"));
   for (const browserFile of [app, api, read("assets/js/ai.js"), index]) {
@@ -262,8 +262,8 @@ test("UI wiring: route, entry points, honest states, no browser key", () => {
   assert.ok(deploy.includes("Google AI Studio"));
 });
 
-test("version 1.10.0 in meta and asset refs", () => {
-  assert.ok(index.includes('<meta name="version" content="1.10.0">'));
+test("version 1.11.0 in meta and asset refs", () => {
+  assert.ok(index.includes('<meta name="version" content="1.11.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every(r => r === "?v=1.10.0"), refs.join(","));
+  assert.ok(refs.length >= 6 && refs.every(r => r === "?v=1.11.0"), refs.join(","));
 });

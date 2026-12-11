@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-124%20passing-brightgreen.svg" alt="Tests: 124 passing">
+  <img src="https://img.shields.io/badge/tests-202%20passing-brightgreen.svg" alt="Tests: 202 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -32,17 +32,22 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
 
 ## What's inside
 
-- 🎓 **Find colleges** — search/filter 160 colleges by major, cost,
-  region, size and selectivity, with approximate acceptance, tuition,
-  net-price, test-score, deadline, supplement and fee bands.
+- 🎓 **Find colleges** — 154 US colleges to explore by default (6
+  international behind a toggle). Search by name, abbreviation (GSU,
+  GT), city, state or major; save to your list, compare side by side,
+  start an application when ready. Honest cost/acceptance bands.
 - 🗂 **Application command center** (`#/apply`) — one-shot reach/match/
   safety curation, per-college workspaces, generated component
   checklists, deadline calendar, fee/net-price snapshot and a private
   document vault. Students submit on official portals.
 - 📚 **Course inventory** (`#/courses`) — 101 searchable courses and
   typical eight-semester maps for 10 majors.
-- 👥 **Study buddy finder** — profile quiz matched against sample buddies
-  with explainable scores and reasons; copyable intro messages.
+- 👥 **Study buddies** — grow together: same-college/major/course
+  matching with reasons, opt-in coarse presence (Online now), and
+  healthy chat that opens only after both accept — text only,
+  study-focused starters, flagged messages held for review,
+  report/block, study-session planning, shared goals, kudos and
+  streak check-ins. Not dating, not open social chat.
 - 🧑‍🏫 **Tutors & mentors** — directory by subject, level, and rate band.
   Paid booking and student earning arrive in a later layer, with verified
   student status and a transparent small fee.

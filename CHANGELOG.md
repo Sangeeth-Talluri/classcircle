@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.11.0 — 2026-12-10
+
+Colleges + Buddies rethink. Colleges are USA-first: 154 US colleges
+by default ("154 US colleges to explore — search yours"), the 6
+international colleges behind an explicit toggle, US region + state
+filters (the old region list mixed in Canada/UK/Europe/Asia, and
+"UK" matched nothing). Search audited and fixed: word-boundary
+matching ends false friends (GT no longer matches Washington, GA no
+longer matches Michigan, MIT no longer matches Smith), results rank
+by match quality (alias GSU/GT/UGA first), city/state-name/major and
+synonyms (cs) work, filters combine, autocomplete labels country,
+and zero results offer closest matches + Request this college
+instead of a dead end. Plain actions: "Save to my list" (heart),
+side-by-side Compare, and "Start application" only on saved
+colleges ("Track application" removed).
+
+Buddies redesigned around growing together — study partners for your
+courses, accountability, exam prep; explicitly not dating or open
+social chat. (Also fixed: the v1.10 buddies page threw on misplaced
+marketplace code, and the marketplace page called functions defined
+inside it; both pages work again.) Same-college/major/subject/goal
+matching with reasons (school/major/goals now visible to signed-in
+students; minors still invisible), search + Online now / Same
+college / Verified filters, sample profiles labeled. Presence is
+opt-in with coarse buckets only (Online now / Active today), never
+exact times, never for minors; heartbeat while the page is open.
+
+Healthy chat (migration 14, applied live): messages only between
+mutually accepted buddies, text only (no attachment path exists),
+study-focused starters, client + database moderation — flagged
+profanity/harassment/sexual/contact-detail content is held for
+review and never delivered to the recipient; report auto-hides and
+queues for the owner (admin moderation queue with release/hide);
+block ends messaging, session proposals and new requests both ways;
+10 messages/minute rate limit; minors need guardian consent and a
+verified-student counterpart. Growth mechanics: propose/accept
+study sessions with topic + shared goal, pair progress (sessions,
+minutes, next session), kudos, streak check-ins. Live verification:
+anon gets 401 on all chat tables and presence RPC; rolled-back RLS
+test proved recipient sees only clean messages, held/report/block/
+minor gates hold, non-participant sees nothing. 202 tests green
+(173 Node + 29 Python).
+
 ## 1.10.0 — 2026-12-10
 
 Apply experience redesign: guided journey, not a database UI.

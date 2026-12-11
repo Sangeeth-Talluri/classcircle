@@ -253,7 +253,7 @@
         "Scholars sell tutoring, notes and study guides for your exact courses — and pass on books, materials and dorm stuff when they move up a year. Sellers keep 90%; free giveaways are always $0.",
         "marketplace") +
       bentoCard("🎓", "Choose your college",
-        "Compare colleges by strengths, cost and vibe — then track every application deadline in one calm place.",
+        "Search 154 US colleges, save your favorites, compare side by side — then start applications when you are ready.",
         "colleges") +
       bentoCard("💡", "Tutors &amp; mentors",
         "Real students and lecturers, honest rates, ratings only from completed sessions.",
@@ -645,6 +645,8 @@
       '<div class="field"><label class="label">Subjects you study or teach</label>' +
       subjectPicker([]) + "</div>" +
       '<div class="grid grid--2">' +
+      '<div class="field"><label class="label" for="ob-major">Major (optional)</label>' +
+      '<input class="input" id="ob-major" maxlength="80" placeholder="Computer Science, Nursing…"></div>' +
       '<div class="field"><label class="label" for="ob-goals">Your goal this term (optional)</label>' +
       '<input class="input" id="ob-goals" placeholder="Pass calculus, transfer, pre-med…"></div>' +
       '<div class="field"><label class="label" for="ob-style">Study style (optional)</label>' +
@@ -677,7 +679,8 @@
       var row = {
         id: state.session.user.id, display_name: input.displayName, role: role,
         level: input.level, birth_date: input.birthDate, school: input.school || null,
-        subjects: input.subjects, goals: $("#ob-goals").value.trim() || null,
+        subjects: input.subjects, major: $("#ob-major").value.trim() || null,
+        goals: $("#ob-goals").value.trim() || null,
         study_style: $("#ob-style").value || null,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
         languages: ["English"]
@@ -700,97 +703,289 @@
     });
   }
 
-  /* ---------- colleges ---------- */
+  /* ---------- colleges (v1.11: USA first, search that works) ---------- */
   function vColleges() {
     var all = (DATA.colleges && DATA.colleges.colleges) || [];
     var bands = (DATA.colleges && DATA.colleges.acceptanceBands) || {};
     var saved = localGet("cc-saved-colleges", []);
     var compare = [];
     var shownLimit = 60;
+    var scope = "us"; /* USA first; international is an explicit toggle */
+    var savedOnly = false;
+    function usCount() { return all.filter(L.isUSCollege).length; }
+    function intlCount() { return all.length - usCount(); }
+    function stateOptions() {
+      var seen = {};
+      all.filter(L.isUSCollege).forEach(function (c) {
+        if (c.state) seen[c.state] = 1; });
+      return Object.keys(seen).sort();
+    }
+    function majorOptions() {
+      var seen = {};
+      all.forEach(function (c) {
+        (c.strengths || []).forEach(function (m) { seen[m] = 1; }); });
+      return Object.keys(seen).sort();
+    }
     view.innerHTML = '<div class="page">' +
-      pageHead("College explorer", "Find a college that fits your life",
-        "Honest bands, real strengths, no recruiter spam. Save favorites, compare side by side, then track applications.") +
-      '<div class="card filter-bar"><div class="grid grid--4">' +
-      '<div class="field"><label class="label" for="f-q">Search</label><input class="input" id="f-q" placeholder="Name, city, major…"></div>' +
-      '<div class="field"><label class="label" for="f-region">Region</label><select class="select" id="f-region"><option value="">Anywhere</option>' +
-      ["South","Northeast","Midwest","West","Canada","UK","Europe","Asia"].map(function (r) {
-        return "<option>" + r + "</option>"; }).join("") + "</select></div>" +
+      pageHead("Colleges", "Find a college that fits your life",
+        "Search yours by name, abbreviation (GSU, GT, UGA), city, state " +
+        "or major. Save colleges to your list, compare them side by " +
+        "side, and start an application only when you are ready.") +
+      '<div class="row row--between"><div class="segmented" id="f-scope" role="group" aria-label="Where">' +
+      '<button type="button" data-scope="us" class="active">🇺🇸 USA</button>' +
+      '<button type="button" data-scope="international">🌍 International</button></div>' +
+      '<button type="button" class="btn btn--soft btn--sm" id="f-saved">♥ My list (<span id="saved-count">' +
+      saved.length + '</span>)</button></div>' +
+      '<p class="small muted" id="scope-line"></p>' +
+      '<div class="card filter-bar">' +
+      '<div class="field"><label class="label" for="f-q">Search colleges</label>' +
+      '<input class="input" id="f-q" placeholder="Try GSU, Atlanta, Georgia, nursing…"></div>' +
+      '<div class="grid grid--3">' +
+      '<div class="field" id="f-region-wrap"><label class="label" for="f-region">US region</label>' +
+      '<select class="select" id="f-region"><option value="">Anywhere in the USA</option>' +
+      L.US_REGIONS.map(function (r) { return "<option>" + r + "</option>"; }).join("") +
+      "</select></div>" +
+      '<div class="field" id="f-state-wrap"><label class="label" for="f-state">State</label>' +
+      '<select class="select" id="f-state"><option value="">Any state</option>' +
+      stateOptions().map(function (st) {
+        return '<option value="' + st + '">' + st + " · " +
+          esc(L.US_STATE_NAMES[st] || st) + "</option>"; }).join("") +
+      "</select></div>" +
+      '<div class="field"><label class="label" for="f-major">Major / strength</label>' +
+      '<select class="select" id="f-major"><option value="">Any major</option>' +
+      majorOptions().map(function (m) { return "<option>" + esc(m) + "</option>"; }).join("") +
+      "</select></div>" +
       '<div class="field"><label class="label" for="f-cost">Cost</label><select class="select" id="f-cost">' +
       '<option value="">Any cost</option><option value="$">$ · most affordable</option>' +
-      '<option value="$$">$$ · mid</option><option value="$$$">$$$ · premium</option></select></div>' +
-      '<div class="field"><label class="label" for="f-band">Selectivity</label><select class="select" id="f-band">' +
-      '<option value="">Any</option>' + Object.keys(bands).map(function (b) {
-        return '<option value="' + b + '">' + b + "</option>"; }).join("") + "</select></div>" +
-      "</div></div>" +
-      '<p class="small muted" id="college-count"></p><div id="compare-bar"></div><div class="grid grid--3" id="college-grid"></div><div class="row" id="college-more"></div>' +
+      '<option value="$$">$$ · mid</option><option value="$$$">$$$ · premium</option>' +
+      '<option value="$$$$">$$$$ · highest</option></select></div>' +
+      '<div class="field"><label class="label" for="f-band">How hard to get in</label>' +
+      '<select class="select" id="f-band"><option value="">Any</option>' +
+      Object.keys(bands).map(function (b) {
+        return '<option value="' + b + '">' + b + "</option>"; }).join("") +
+      "</select></div></div></div>" +
+      '<p class="small muted" id="college-count" aria-live="polite"></p>' +
+      '<div id="college-note"></div><div id="compare-bar"></div>' +
+      '<div class="grid grid--3" id="college-grid"></div>' +
+      '<div class="row" id="college-more"></div>' +
       freshnessLine(datasetFreshness("colleges")) +
-      '<p class="small muted">Bands are approximate guidance, not admissions promises. ' +
-      'Inventory lives in the database with source + cycle labels; spot something stale? ' +
-      '<button type="button" class="btn btn--ghost btn--sm" id="college-correction">Suggest a correction</button></p></div>';
+      '<p class="small muted">Costs and acceptance are honest ranges, not promises — ' +
+      'always confirm on the college\'s own site. Missing your college, or spot ' +
+      'something wrong? <button type="button" class="btn btn--ghost btn--sm" ' +
+      'id="college-request">Request a college</button>' +
+      '<button type="button" class="btn btn--ghost btn--sm" id="college-correction">' +
+      'Suggest a correction</button></p></div>';
+
+    function collegeCard(c) {
+      var isSaved = saved.indexOf(c.id) !== -1;
+      var comparing = compare.indexOf(c.id) !== -1;
+      return '<article class="card card--hover college-card">' +
+        '<div class="row row--between"><span class="badge">' + esc(c.acceptanceBand) + "</span>" +
+        '<span class="price">' + esc(c.costBand) + "</span></div>" +
+        '<h3 class="card-title">' + esc(c.name) + "</h3>" +
+        '<p class="muted small">' + esc(c.city) + (c.state ? ", " + esc(c.state) : "") +
+        (L.isUSCollege(c) ? "" : " · " + esc(c.country)) +
+        " · " + esc(c.type) + " · " + esc(c.size) + "</p>" +
+        '<p class="small"><strong>Acceptance:</strong> ' +
+        esc(c.acceptanceRateBand || c.acceptanceBand || "verify") +
+        '<br><strong>Real yearly cost:</strong> ' +
+        esc(c.netPriceBand || c.costBand || "verify") +
+        '<br><strong>Apply via:</strong> ' +
+        esc((c.applicationSystems || ["Direct"]).join(", ")) + "</p>" +
+        "<p>" + esc(c.vibe || "") + "</p>" + chips(c.strengths) +
+        '<p class="small muted freshness">🕐 ' + esc(L.freshnessLabel({
+          source: c._source || (datasetFreshness("colleges").source),
+          cycleYear: c._cycle || datasetFreshness("colleges").cycleYear,
+          verifiedAt: c._verifiedAt })) + "</p>" +
+        '<div class="row"><button class="btn btn--soft btn--sm" data-save="' +
+        esc(c.id) + '">' + (isSaved ? "♥ On my list" : "♡ Save to my list") + "</button>" +
+        '<button class="btn btn--ghost btn--sm" data-compare="' + esc(c.id) + '">' +
+        (comparing ? "✓ Comparing" : "Compare") + "</button>" +
+        (isSaved
+          ? '<button class="btn btn--primary btn--sm" data-start="' + esc(c.id) +
+            '">Start application</button>'
+          : "") +
+        "</div></article>";
+    }
+
     function render() {
+      var q = $("#f-q").value;
+      $("#scope-line").textContent = scope === "us"
+        ? usCount() + " US colleges to explore — search yours. " +
+          "International colleges (" + intlCount() + ") live under the " +
+          "International toggle, so they never mix into your results."
+        : intlCount() + " international colleges. Switch back to USA " +
+          "for the " + usCount() + " US colleges.";
+      $("#f-region-wrap").style.display = scope === "us" ? "" : "none";
+      $("#f-state-wrap").style.display = scope === "us" ? "" : "none";
       var list = L.filterColleges(all, {
-        query: $("#f-q").value, region: $("#f-region").value,
+        query: q, scope: scope,
+        region: scope === "us" ? $("#f-region").value : "",
+        state: scope === "us" ? $("#f-state").value : "",
+        major: $("#f-major").value,
         costBand: $("#f-cost").value, acceptanceBand: $("#f-band").value
       });
-      $("#college-count").textContent = list.length + " colleges · showing " + Math.min(list.length, shownLimit);
-      $("#college-grid").innerHTML = list.length ? list.slice(0, shownLimit).map(function (c) {
-        var isSaved = saved.indexOf(c.id) !== -1;
-        return '<article class="card card--hover college-card">' +
-          '<div class="row row--between"><span class="badge">' + esc(c.acceptanceBand) + "</span>" +
-          '<span class="price">' + esc(c.costBand) + "</span></div>" +
-          '<h3 class="card-title">' + esc(c.name) + "</h3>" +
-          '<p class="muted small">' + esc(c.city) + (c.state ? ", " + esc(c.state) : "") + " · " + esc(c.type) + " · " + esc(c.size) + "</p>" +
-          '<p class="small"><strong>Acceptance:</strong> ' + esc(c.acceptanceRateBand || c.acceptanceBand || "verify") + '<br><strong>Net price:</strong> ' + esc(c.netPriceBand || c.costBand || "verify") + '<br><strong>Apply:</strong> ' + esc((c.applicationSystems || ["Direct"]).join(", ")) + '</p>' +
-          "<p>" + esc(c.vibe || "") + "</p>" + chips(c.strengths) +
-          '<p class="small muted freshness">🕐 ' + esc(L.freshnessLabel({
-            source: c._source || (datasetFreshness("colleges").source),
-            cycleYear: c._cycle || datasetFreshness("colleges").cycleYear,
-            verifiedAt: c._verifiedAt })) + "</p>" +
-          '<div class="row"><button class="btn btn--soft btn--sm" data-save="' + c.id + '">' +
-          (isSaved ? "♥ Saved" : "♡ Save") + "</button>" +
-          '<button class="btn btn--ghost btn--sm" data-compare="' + c.id + '">Compare</button>' +
-          '<button class="btn btn--ghost btn--sm" data-track="' + esc(c.id) + '">Track application</button></div></article>';
-      }).join("") : emptyState("No colleges match that yet", "Try an abbreviation like GSU or GT, a city, or loosen a filter — all " + all.length + " colleges are in here.", "apply", "Get a curated list");
-      $all("[data-save]").forEach(function (b) { b.addEventListener("click", function () {
-        var id = b.dataset.save;
-        saved = saved.indexOf(id) !== -1 ? saved.filter(function (x) { return x !== id; }) : saved.concat(id);
-        localSet("cc-saved-colleges", saved); render();
-      }); });
-      $all("[data-compare]").forEach(function (b) { b.addEventListener("click", function () {
-        var id = b.dataset.compare;
-        compare = compare.indexOf(id) !== -1 ? compare.filter(function (x) { return x !== id; })
-          : compare.concat(id).slice(-3);
-        renderCompare();
-      }); });
-      $all("[data-track]").forEach(function (b) { b.addEventListener("click", function () {
-        localSet("cc-track-college-id", b.dataset.track); go("apply");
-      }); });
+      if (savedOnly) list = list.filter(function (c) {
+        return saved.indexOf(c.id) !== -1; });
+      $("#saved-count").textContent = saved.length;
+      $("#college-count").textContent = savedOnly
+        ? list.length + " college(s) on your list"
+        : list.length + (scope === "us" ? " US college(s)" :
+            " international college(s)") +
+          (q ? ' matching "' + q + '"' : "") +
+          " · showing " + Math.min(list.length, shownLimit);
+      /* No dead ends: a search that only matches the other scope, or
+         nothing at all, still offers the next step. */
+      var note = "";
+      if (!list.length && q) {
+        var resolved = L.resolveCollege(q, all);
+        if (resolved && L.isUSCollege(resolved) !== (scope === "us")) {
+          note = '<div class="banner banner--info"><strong>' +
+            esc(resolved.name) + "</strong> is " +
+            (L.isUSCollege(resolved) ? "a US college" :
+              "outside the USA (" + esc(resolved.country) + ")") +
+            '. <button type="button" class="btn btn--soft btn--sm" ' +
+            'id="note-switch">Show ' +
+            (L.isUSCollege(resolved) ? "USA" : "international") +
+            " colleges</button></div>";
+        }
+      }
+      $("#college-note").innerHTML = note;
+      var switchBtn = $("#note-switch");
+      if (switchBtn) switchBtn.addEventListener("click", function () {
+        setScope(scope === "us" ? "international" : "us");
+      });
+      if (list.length) {
+        $("#college-grid").innerHTML =
+          list.slice(0, shownLimit).map(collegeCard).join("");
+      } else {
+        var closest = q ? L.collegeClosest(q,
+          all.filter(function (c) {
+            return scope === "us" ? L.isUSCollege(c) : !L.isUSCollege(c);
+          }), 6) : [];
+        $("#college-grid").innerHTML =
+          '<div class="empty-state"><div class="empty-title">' +
+          (savedOnly ? "Nothing saved matches that yet"
+                     : "No college matches that yet") + "</div>" +
+          '<p class="empty-sub">Try an abbreviation like GSU or GT, a ' +
+          "city, a state, or a major — or loosen a filter." +
+          (closest.length ? " Closest matches we do have:" : "") + "</p>" +
+          (closest.length
+            ? '<div class="row">' + closest.map(function (c) {
+                return '<button type="button" class="btn btn--soft btn--sm" ' +
+                  'data-closest="' + esc(c.name) + '">' + esc(c.name) +
+                  "</button>"; }).join("") + "</div>"
+            : "") +
+          '<div class="row"><button type="button" class="btn btn--primary" ' +
+          'id="empty-request">Request this college</button>' +
+          '<a class="btn btn--ghost" href="#/apply">Get a curated list</a></div></div>';
+        $all("[data-closest]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            $("#f-q").value = b.dataset.closest; shownLimit = 60; render();
+          });
+        });
+        var reqBtn = $("#empty-request");
+        if (reqBtn) reqBtn.addEventListener("click", function () {
+          correctionModal("college", q.trim() || "College request",
+            "Request a college");
+        });
+      }
+      $all("[data-save]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.save;
+          var adding = saved.indexOf(id) === -1;
+          saved = adding ? saved.concat(id)
+            : saved.filter(function (x) { return x !== id; });
+          localSet("cc-saved-colleges", saved);
+          if (adding) toast("Saved to your list ♥ Start an application " +
+            "from the card whenever you are ready.", "success");
+          render();
+        });
+      });
+      $all("[data-compare]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.compare;
+          compare = compare.indexOf(id) !== -1
+            ? compare.filter(function (x) { return x !== id; })
+            : compare.concat(id).slice(-3);
+          render(); renderCompare();
+        });
+      });
+      $all("[data-start]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          localSet("cc-track-college-id", b.dataset.start); go("apply");
+        });
+      });
       var more = $("#college-more");
       more.innerHTML = list.length > shownLimit
-        ? '<button class="btn btn--soft" id="college-show-more">Show more colleges</button>' : "";
+        ? '<button class="btn btn--soft" id="college-show-more">' +
+          "Show more colleges</button>" : "";
       var moreBtn = $("#college-show-more");
-      if (moreBtn) moreBtn.addEventListener("click", function () { shownLimit += 60; render(); });
+      if (moreBtn) moreBtn.addEventListener("click", function () {
+        shownLimit += 60; render();
+      });
     }
+
     function renderCompare() {
       var bar = $("#compare-bar");
-      if (compare.length < 2) { bar.innerHTML = compare.length ?
-        '<div class="banner banner--info">Pick one more college to compare.</div>' : ""; return; }
+      if (compare.length < 2) {
+        bar.innerHTML = compare.length
+          ? '<div class="banner banner--info">Pick one more college ' +
+            "to compare side by side.</div>" : "";
+        return;
+      }
       var picks = compare.map(function (id) {
-        return all.filter(function (c) { return c.id === id; })[0]; });
-      bar.innerHTML = '<div class="card"><h3 class="card-title">Side by side</h3>' +
+        return all.filter(function (c) { return c.id === id; })[0];
+      }).filter(Boolean);
+      bar.innerHTML = '<div class="card"><div class="row row--between">' +
+        '<h3 class="card-title">Side by side</h3>' +
+        '<button type="button" class="btn btn--ghost btn--sm" ' +
+        'id="compare-clear">Clear</button></div>' +
         '<div class="grid grid--' + picks.length + '">' + picks.map(function (c) {
-          return "<div><strong>" + esc(c.name) + '</strong><p class="small muted">' +
-            esc(c.city) + " · " + esc(c.costBand) + " · " + esc(c.acceptanceBand) +
-            "</p>" + chips(c.strengths) + '<p class="small">' + esc(c.vibe || "") + "</p></div>";
+          return "<div><strong>" + esc(c.name) + '</strong>' +
+            '<p class="small muted">' + esc(c.city) +
+            (c.state ? ", " + esc(c.state) : "") + "</p>" +
+            '<p class="small"><strong>Acceptance:</strong> ' +
+            esc(c.acceptanceRateBand || c.acceptanceBand || "verify") +
+            '<br><strong>Real yearly cost:</strong> ' +
+            esc(c.netPriceBand || c.costBand || "verify") +
+            '<br><strong>Size:</strong> ' + esc(c.size || "") +
+            '<br><strong>Apply via:</strong> ' +
+            esc((c.applicationSystems || ["Direct"]).join(", ")) + "</p>" +
+            chips(c.strengths) +
+            '<p class="small">' + esc(c.vibe || "") + "</p></div>";
         }).join("") + "</div></div>";
+      $("#compare-clear").addEventListener("click", function () {
+        compare = []; render(); renderCompare();
+      });
     }
+
+    function setScope(next) {
+      scope = next; shownLimit = 60;
+      $all("#f-scope button").forEach(function (b) {
+        b.classList.toggle("active", b.dataset.scope === scope);
+      });
+      render();
+    }
+    $all("#f-scope button").forEach(function (b) {
+      b.addEventListener("click", function () { setScope(b.dataset.scope); });
+    });
+    $("#f-saved").addEventListener("click", function () {
+      savedOnly = !savedOnly;
+      $("#f-saved").classList.toggle("btn--primary", savedOnly);
+      shownLimit = 60; render();
+    });
     collegeAC($("#f-q"));
-    var corrBtn = $("#college-correction");
-    if (corrBtn) corrBtn.addEventListener("click", function () {
+    $("#college-request").addEventListener("click", function () {
+      correctionModal("college",
+        $("#f-q").value.trim() || "College request", "Request a college");
+    });
+    $("#college-correction").addEventListener("click", function () {
       correctionModal("college", $("#f-q").value.trim() || "College list");
     });
-    /* Dynamic layer: DB inventory (with freshness) overrides the static
-       seed when reachable; static data is the offline fallback. */
+    /* Fresh data from the database overrides the built-in list when
+       reachable; the built-in list is the offline fallback. Colleges
+       that exist only in the database are included too. */
     API.listColleges({ limit: 500 }).then(function (r) {
       if (r.error || !r.data || !r.data.length) return;
       var bySlug = {};
@@ -798,255 +993,742 @@
       var merged = all.map(function (c) {
         var row = bySlug[c.id];
         if (!row) return c;
-        var d = row.data || {};
+        var d = Object.assign({}, row.data || {});
         d._source = row.source; d._cycle = row.cycle_year;
         d._verifiedAt = row.verified_at; d._updatedAt = row.updated_at;
-        return Object.assign({}, c, d, { id: c.id, name: row.name });
+        return Object.assign({}, c, d,
+          { id: c.id, name: row.name, city: row.city || c.city,
+            state: row.state || c.state, country: row.country || c.country });
       });
-      if (JSON.stringify(merged) !== JSON.stringify(all)) { all = merged; render(); }
+      r.data.forEach(function (row) {
+        if (!merged.some(function (c) { return c.id === row.slug; })) {
+          var d = Object.assign({}, row.data || {});
+          d._source = row.source; d._cycle = row.cycle_year;
+          d._verifiedAt = row.verified_at;
+          merged.push(Object.assign({}, d, { id: row.slug, name: row.name,
+            city: row.city, state: row.state, country: row.country }));
+        }
+      });
+      if (JSON.stringify(merged) !== JSON.stringify(all)) {
+        all = merged; render();
+      }
     });
-    ["f-q","f-region","f-cost","f-band"].forEach(function (id) {
-      document.getElementById(id).addEventListener("input", function () { shownLimit = 60; render(); });
-    });
+    ["f-q", "f-region", "f-state", "f-major", "f-cost", "f-band"]
+      .forEach(function (id) {
+        document.getElementById(id).addEventListener("input", function () {
+          shownLimit = 60; render();
+        });
+      });
     render();
   }
 
-  /* ---------- buddies ---------- */
+  /* ---------- study buddies + healthy chat (v1.11) ----------
+     Purpose, plainly: study partners for your courses, accountability
+     and exam prep together — grow together. Not dating, not open
+     social chat. Chat opens only after both people accept, is text
+     only, study-focused, filtered, and report/block always works. */
   function vBuddies() {
     view.innerHTML = skeleton(6);
     var sample = (DATA.buddies && DATA.buddies.buddies) || [];
-    API.listProfiles({ limit: 60 }).then(function (r) {
-      var real = (r.data || []).filter(function (p) {
-        return !state.profile || p.id !== state.profile.id; });
-      var me = state.profile;
-      var ranked = me ? L.rankProfiles(me, real)
-        : real.map(function (p) { return { profile: p, score: null, reasons: [] }; });
-      if (me && me.school) {
+    var me = state.profile;
+    if (!me) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Study buddies", "Grow together, one study session at a time",
+          "Study partners for your courses, accountability, and exam " +
+          "prep together. Not dating. Not open social chat.") +
+        emptyState("Finish your profile to meet buddies",
+          "Matching uses your college, major, subjects and goals.",
+          state.session ? "onboarding" : "signup",
+          state.session ? "Finish profile" : "Join free") +
+        sampleBuddiesHtml(sample) + "</div>";
+      return;
+    }
+    Promise.all([
+      API.listProfiles({ limit: 60 }),
+      API.myBuddyRequests(me.id),
+      API.myBlocks(me.id)
+    ]).then(function (res) {
+      var real = (res[0].data || []).filter(function (p) { return p.id !== me.id; });
+      var requests = res[1].data || [];
+      var blockedIds = (res[2].data || []).map(function (b) { return b.blocked_id; });
+      var presence = {};
+      var filters = { query: "", onlineOnly: false, sameCollegeOnly: false,
+                      verifiedOnly: false };
+      var chatChannel = null, heartbeat = null;
+
+      function profileById(id) {
+        return real.filter(function (p) { return p.id === id; })[0] || null;
+      }
+      function otherId(req) {
+        return req.from_profile === me.id ? req.to_profile : req.from_profile;
+      }
+      function presenceOf(p) {
+        return L.presenceLabel({ presence: presence[p.id] });
+      }
+      function presenceHtml(p) {
+        var label = presenceOf(p);
+        if (!label) return "";
+        return '<span class="presence' +
+          (label === "Online now" ? " presence--online" : "") +
+          '"><span class="presence-dot" aria-hidden="true"></span>' +
+          esc(label) + "</span>";
+      }
+
+      var lastRanked = [];
+      function personCard(x, xi) {
+        var p = x.profile;
+        var existing = requests.filter(function (r) {
+          return otherId(r) === p.id && r.status !== "declined";
+        })[0];
+        var action;
+        if (existing && existing.status === "accepted") {
+          action = '<button class="btn btn--primary btn--block" data-open-chat="' +
+            esc(existing.id) + '">💬 Open study chat</button>';
+        } else if (existing && existing.status === "pending") {
+          action = '<button class="btn btn--soft btn--block" disabled>' +
+            (existing.from_profile === me.id
+              ? "Request sent — waiting" : "They requested you — see above") +
+            "</button>";
+        } else {
+          action = '<button class="btn btn--primary btn--block" data-buddy="' +
+            esc(p.id) + '" data-name="' + esc(p.display_name) +
+            '">Send buddy request</button>';
+        }
+        return '<article class="card card--hover person-card">' +
+          '<div class="row">' + avatar(p.display_name, "lg") + "<div>" +
+          '<h3 class="card-title">' + esc(p.display_name) + "</h3>" +
+          '<p class="small muted">' +
+          esc(p.headline || ((p.major ? p.major + " · " : "") +
+            (p.level === "high_school" ? "High school" : "College"))) +
+          "</p>" + presenceHtml(p) + "</div>" +
+          (x.score != null ? '<span class="match-ring" style="--p:' + x.score + '">' +
+            '<span class="match-score">' + x.score + "</span></span>" : "") +
+          "</div>" +
+          (p.school ? '<p class="small muted">🎓 ' + esc(p.school) + "</p>" : "") +
+          (p.bio ? "<p>" + esc(p.bio) + "</p>" : "") + chips(p.subjects) +
+          (p.goals ? '<p class="small">🎯 ' + esc(p.goals) + "</p>" : "") +
+          (x.reasons.length
+            ? '<p class="small muted">Why you match: ' +
+              esc(x.reasons.join(" · ")) + "</p>" : "") +
+          (p.verified_student
+            ? '<span class="badge badge--verified">Verified student</span>' : "") +
+          action +
+          '<button class="btn btn--ghost btn--sm" data-ai-match="' + xi +
+          '">✨ Why this match?</button>' +
+          '<div class="ai-inline" data-ai-match-out="' + xi + '" aria-live="polite"></div>' +
+          '<button class="btn btn--ghost btn--sm" data-block="' + esc(p.id) +
+          '" data-name="' + esc(p.display_name) + '">Block</button></article>';
+      }
+
+      function myBuddiesHtml() {
+        var incoming = requests.filter(function (r) {
+          return r.to_profile === me.id && r.status === "pending"; });
+        var accepted = requests.filter(function (r) {
+          return r.status === "accepted" &&
+            blockedIds.indexOf(otherId(r)) === -1; });
+        var outgoing = requests.filter(function (r) {
+          return r.from_profile === me.id && r.status === "pending"; });
+        if (!incoming.length && !accepted.length && !outgoing.length) return "";
+        var html = '<div class="section-head"><h2>Your buddies</h2>' +
+          '<p class="muted">Chat opens only after both of you accept.</p></div>';
+        html += incoming.map(function (r) {
+          var p = profileById(r.from_profile);
+          var name = p ? p.display_name : "A student";
+          return '<div class="list-item"><span>' + avatar(name, "sm") +
+            " <strong>" + esc(name) + "</strong>" +
+            (p ? " " + presenceHtml(p) : "") +
+            '<br><span class="small muted">' + esc(r.intro_message || "") +
+            '</span></span><span class="row">' +
+            '<button class="btn btn--primary btn--sm" data-accept="' + esc(r.id) +
+            '">Accept</button><button class="btn btn--ghost btn--sm" data-decline="' +
+            esc(r.id) + '">Decline</button></span></div>';
+        }).join("");
+        html += accepted.map(function (r) {
+          var p = profileById(otherId(r));
+          var name = p ? p.display_name : "Your buddy";
+          return '<div class="list-item"><span>' + avatar(name, "sm") +
+            " <strong>" + esc(name) + "</strong>" +
+            (p ? " " + presenceHtml(p) : "") +
+            (p && p.school ? '<br><span class="small muted">🎓 ' +
+              esc(p.school) + "</span>" : "") +
+            '</span><button class="btn btn--primary btn--sm" data-open-chat="' +
+            esc(r.id) + '">💬 Study chat</button></div>';
+        }).join("");
+        html += outgoing.map(function (r) {
+          var p = profileById(r.to_profile);
+          return '<div class="list-item"><span class="small muted">' +
+            "Waiting for " + esc(p ? p.display_name : "a student") +
+            ' to accept</span><button class="btn btn--ghost btn--sm" ' +
+            'data-withdraw="' + esc(r.id) + '">Withdraw</button></div>';
+        }).join("");
+        return html;
+      }
+
+      function renderPeople() {
+        var visible = L.filterBuddies(me, real, {
+          query: filters.query, onlineOnly: filters.onlineOnly,
+          sameCollegeOnly: filters.sameCollegeOnly,
+          verifiedOnly: filters.verifiedOnly,
+          blockedIds: blockedIds, colleges: collegesData()
+        });
+        var ranked = L.rankProfiles(me, visible).map(function (x) {
+          x.profile = Object.assign({}, x.profile,
+            { presence: presence[x.profile.id] });
+          return x;
+        });
+        /* Online buddies first, then best match. */
         ranked.sort(function (a, b) {
-          var as = a.profile.school === me.school ? 1 : 0;
-          var bs = b.profile.school === me.school ? 1 : 0;
-          return bs - as || (b.score || 0) - (a.score || 0);
+          var ao = presence[a.profile.id] === "online" ? 1 : 0;
+          var bo = presence[b.profile.id] === "online" ? 1 : 0;
+          return bo - ao || b.score - a.score;
+        });
+        var box = $("#buddy-people");
+        if (!box) return;
+        lastRanked = ranked;
+        box.innerHTML = ranked.length
+          ? '<div class="grid grid--3">' + ranked.map(personCard).join("") + "</div>"
+          : emptyState(
+              filters.onlineOnly ? "Nobody is online right now"
+                                 : "No buddies match that yet",
+              filters.onlineOnly
+                ? "Turn off “Online now” to see everyone, or invite a classmate."
+                : "Try a subject like math, your college (GSU), or loosen a filter. " +
+                  "Your campus circle grows with every invite.",
+              "pilot", "Invite classmates");
+        wirePeople();
+      }
+
+      function wirePeople() {
+        $all("[data-buddy]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            requestModal(b.dataset.buddy, b.dataset.name);
+          });
+        });
+        $all("[data-block]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            blockModal(b.dataset.block, b.dataset.name);
+          });
+        });
+        $all("[data-ai-match]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var x = lastRanked[Number(b.dataset.aiMatch)];
+            if (!x) return;
+            var out = $("[data-ai-match-out='" + b.dataset.aiMatch + "']");
+            var fallback = AI.fallbackMatchExplanation(x.reasons, x.score);
+            b.disabled = true;
+            out.innerHTML = '<p class="small muted">Circle AI is thinking…</p>';
+            API.aiAsk({ mode: "match_explain",
+              message: "Explain why this study-buddy match may work and suggest a respectful first study topic.",
+              context: { candidate: {
+                display_name: x.profile.display_name, school: x.profile.school,
+                major: x.profile.major, subjects: x.profile.subjects,
+                goals: x.profile.goals, verified_student: x.profile.verified_student },
+                ruleScore: x.score, ruleReasons: x.reasons }
+            }).then(function (r) {
+              b.disabled = false;
+              out.innerHTML = '<div class="ai-answer ai-answer--inline">' +
+                AI.formatAiText(r.error ? fallback : r.data.text) + "</div>";
+            });
+          });
+        });
+        wireChatButtons();
+      }
+      function wireChatButtons() {
+        $all("[data-open-chat]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            openChat(b.dataset.openChat);
+          });
+        });
+        $all("[data-accept]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.respondBuddy(b.dataset.accept, "accepted").then(function (r) {
+              if (r.error) toast(L.authErrorMessage(r.error), "error");
+              else { toast("Buddy accepted! Chat is open 🎉", "success"); vBuddies(); }
+            });
+          });
+        });
+        $all("[data-decline]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.respondBuddy(b.dataset.decline, "declined").then(vBuddies);
+          });
+        });
+        $all("[data-withdraw]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.withdrawBuddy(b.dataset.withdraw).then(vBuddies);
+          });
         });
       }
 
-      var catCounts = L.marketplaceCategoryCounts(listings);
-      function wantedCard(w) {
-        var own = me && w.buyer_id === me.id;
-        return '<article class="card card--hover">' +
-          '<div class="row row--between"><span class="badge badge--fee">' +
-          esc((MP_CATEGORIES.filter(function (c) {
-            return c.id === w.category; })[0] || {}).title || w.category) +
-          '</span><span class="price">' +
-          (w.budget_cents == null ? "Budget open"
-            : "up to " + L.formatPrice(w.budget_cents)) + "</span></div>" +
-          '<h3 class="card-title">' + esc(w.title) + "</h3>" +
-          '<p class="small muted">' + esc(w.college) +
-          (w.subject ? " · " + esc(w.subject) : "") +
-          (w.course_code ? " · " + esc(w.course_code) : "") + "</p>" +
-          (w.description ? "<p>" + esc(w.description) + "</p>" : "") +
-          '<div class="row">' + avatar(w.display_name || "Student", "sm") +
-          "<span><strong>" + esc(w.display_name || "ClassCircle student") +
-          "</strong> " +
-          (w.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") +
-          "</span></div>" +
-          (w.is_sample
-            ? '<p class="small muted">Sample wanted post — real demand appears here.</p>'
-            : own
-              ? '<div class="row"><button class="btn btn--soft btn--sm" data-wanted-fulfill="' +
-                esc(w.id) + '">Mark fulfilled</button>' +
-                '<button class="btn btn--ghost btn--sm" data-wanted-del="' +
-                esc(w.id) + '">Delete</button></div>'
-              : '<button class="btn btn--primary" data-wanted-respond="' +
-                esc(w.id) + '">I can help — respond</button>') +
-          "</article>";
-      }
-      function wantedSection() {
-        var form = "";
-        if (me && !(me.is_minor && !me.guardian_consent)) {
-          form = '<form class="card form-card" id="mp-wanted-form">' +
-            '<h3 class="card-title">Post what you need</h3>' +
-            '<div class="grid grid--2">' +
-            '<div class="field"><label class="label" for="w-title">What do you need?</label>' +
-            '<input class="input" id="w-title" maxlength="160" required placeholder="Calculus I help before midterm"></div>' +
-            '<div class="field"><label class="label" for="w-cat">Category</label>' +
-            '<select class="select" id="w-cat">' + MP_CATEGORIES.map(function (c) {
-              return '<option value="' + c.id + '">' + c.icon + " " + c.title + "</option>";
-            }).join("") + "</select></div>" +
-            '<div class="field"><label class="label" for="w-college">College</label>' +
-            '<input class="input" id="w-college" required value="' + esc(myCollege) + '"></div>' +
-            '<div class="field"><label class="label" for="w-subject">Subject</label>' +
-            '<input class="input" id="w-subject" maxlength="80" placeholder="Mathematics"></div>' +
-            '<div class="field"><label class="label" for="w-budget">Budget ($) — optional</label>' +
-            '<input class="input" id="w-budget" type="number" min="0" max="500" step="1"></div>' +
-            '<div class="field"><label class="label" for="w-format">Format</label>' +
-            '<select class="select" id="w-format">' + L.MARKETPLACE_FORMATS.map(function (f) {
-              return '<option value="' + f + '">' + MP_FORMAT_LABELS[f] + "</option>";
-            }).join("") + "</select></div></div>" +
-            '<div class="field"><label class="label" for="w-desc">Details</label>' +
-            '<textarea class="textarea" id="w-desc" rows="2" maxlength="1000" placeholder="What, when, and what good help looks like. No contact details."></textarea></div>' +
-            '<button class="btn btn--primary" type="submit">Post to wanted board</button>' +
-            '<p class="small muted">Sellers respond inside ClassCircle. Never ask for completed assignments or exam answers.</p></form>';
-        }
-        var responses = wantedResponses.length
-          ? '<div class="stack">' + wantedResponses.map(function (r) {
-              return '<div class="list-item"><span><strong>' +
-                (me && r.seller_id === me.id ? "Your response" : "Seller response") +
-                '</strong> <span class="small muted">' +
-                (r.price_cents != null ? L.formatPrice(r.price_cents) : "") +
-                "</span><br><span class=\"small\">" + esc(r.message) +
-                "</span></span></div>";
-            }).join("") + "</div>"
-          : "";
-        return '<div class="section-head"><h2>🙋 Wanted board</h2>' +
-          '<p class="muted">Students asking — sellers, this is your demand. ' +
-          wanted.length + ' open request(s).</p></div>' +
-          (wanted.length
-            ? '<div class="grid grid--3">' + wanted.slice(0, 9).map(wantedCard).join("") + "</div>"
-            : emptyState("No wanted posts yet", "Post what you need and scholars will respond.", "", "")) +
-          form + responses;
-      }
-      function landingSections() {
-        var tiles = MP_CATEGORIES.map(function (c) {
-          return '<button type="button" class="card card--hover mp-tile" data-mp-cat="' +
-            c.id + '"><span class="bento-icon">' + c.icon + "</span>" +
-            '<h3 class="card-title">' + c.title + "</h3><p class=\"small muted\">" +
-            c.sub + '</p><span class="badge badge--fee">' +
-            (catCounts[c.id] || 0) + " listing(s)</span></button>";
-        }).join("") +
-          '<button type="button" class="card card--hover mp-tile" data-mp-cat="free">' +
-          '<span class="bento-icon">🎁</span><h3 class="card-title">Free &amp; pass it on</h3>' +
-          '<p class="small muted">Giveaways and $0 help — no fee, ever</p>' +
-          '<span class="badge badge--fee">' + catCounts.free + " free</span></button>" +
-          '<a class="card card--hover mp-tile" href="#mp-wanted-anchor">' +
-          '<span class="bento-icon">🙋</span><h3 class="card-title">Wanted board</h3>' +
-          '<p class="small muted">Post what you need; sellers respond</p>' +
-          '<span class="badge badge--fee">' + wanted.length + " open</span></a>";
-        var steps = [
-          ["1 · Find or post", "Search your course, browse categories, or post on the wanted board."],
-          ["2 · Request in-app", "Agree scope and price inside ClassCircle — no contact details exchanged."],
-          ["3 · Meet safely", "Online, or public on-campus places in daytime for stuff and sessions."],
-          ["4 · Rate & earn", "Ratings only from completed requests. Sellers keep " + keepPct() + "%."]
-        ].map(function (x) {
-          return '<div class="card"><h3 class="card-title">' + x[0] +
-            '</h3><p class="small muted">' + x[1] + "</p></div>";
-        }).join("");
-        var examples = [
-          ["Tutoring pack", "4 sessions · $70", "seller keeps $" + Math.round(70 * keepPct()) / 100 * 100 / 100],
-          ["Used textbook", "$35", "seller keeps $" + (35 * keepPct() / 100).toFixed(2)],
-          ["Resume review", "$15", "seller keeps $" + (15 * keepPct() / 100).toFixed(2)]
-        ].map(function (x) {
-          return '<div class="list-item"><span><strong>' + x[0] +
-            '</strong> <span class="small muted">' + x[1] + "</span></span>" +
-            '<span class="badge badge--verified">' + x[2] + "</span></div>";
-        }).join("");
-        return '<div class="grid grid--3 mp-tiles">' + tiles + "</div>" +
-          '<div class="section-head"><h2>How it works</h2></div>' +
-          '<div class="grid grid--3">' + steps + "</div>" +
-          '<div class="grid grid--2"><section class="card"><h3 class="card-title">💰 What sellers keep</h3>' +
-          '<p class="small muted">Illustrative examples at your ' + keepPct() +
-          '% keep rate (Free 90% · Pro 95%). Payments launch soon — today the ledger tracks what would be owed, no money moves yet.</p>' +
-          '<div class="stack">' + examples + "</div></section>" +
-          '<section class="card"><h3 class="card-title">🛡️ Trust &amp; safety</h3>' +
-          '<p class="small muted">Same-college first · verified-student path · ratings only from completed requests · report + auto-hide · minors cannot sell and need guardian consent to buy · no completed assignments, exam answers, meal-swipe resale, or scalping — ever.</p>' +
-          '<a class="btn btn--primary" href="#mp-sell-anchor">Start selling — keep ' +
-          keepPct() + "%</a></section></div>";
+      function requestModal(toId, name) {
+        var intro = L.introMessage(
+          { subjects: me.subjects, goals: [me.goals], level: me.level },
+          { name: name }, "buddy");
+        modal('<div class="modal-head"><h3>Buddy request to ' + esc(name) +
+          "</h3></div>" +
+          '<p class="small muted">Say what you want to study together. ' +
+          "Chat opens only if they accept — no open messaging, ever.</p>" +
+          '<div class="field"><label class="label" for="intro">Your intro</label>' +
+          '<textarea class="textarea" id="intro" rows="4" maxlength="500">' +
+          esc(intro) + "</textarea>" +
+          '<div class="field-hint">Keep it study-focused and kind. ' +
+          "No contact details — you talk inside ClassCircle.</div></div>" +
+          '<p class="small muted" id="intro-warn" role="alert"></p>' +
+          '<div class="row"><button class="btn btn--primary" id="send-req">' +
+          'Send request</button><button class="btn btn--ghost" id="cancel-req">' +
+          "Cancel</button></div>");
+        $("#cancel-req").addEventListener("click", closeModal);
+        $("#send-req").addEventListener("click", function () {
+          var text = $("#intro").value;
+          var check = L.moderateMessage(text);
+          if (!check.ok) {
+            $("#intro-warn").textContent =
+              "That intro needs a rewrite — keep it study-focused, " +
+              "kind, and free of contact details.";
+            return;
+          }
+          API.sendBuddyRequest(me.id, toId, text).then(function (r) {
+            closeModal();
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else { toast("Request sent to " + name + "!", "success"); vBuddies(); }
+          });
+        });
       }
 
+      function blockModal(otherId, name) {
+        modal('<div class="modal-head"><h3>Block ' + esc(name) + "?</h3></div>" +
+          '<p class="small muted">They will not be able to message you, ' +
+          "propose study sessions, or send you buddy requests. You will " +
+          "not see them here. You can unblock later from this page.</p>" +
+          '<div class="row"><button class="btn btn--primary" id="block-yes">' +
+          'Block</button><button class="btn btn--ghost" id="block-no">' +
+          "Cancel</button></div>");
+        $("#block-no").addEventListener("click", closeModal);
+        $("#block-yes").addEventListener("click", function () {
+          API.blockBuddy(me.id, otherId).then(function (r) {
+            closeModal();
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else { toast(name + " blocked. You are in control here.", "success"); vBuddies(); }
+          });
+        });
+      }
+
+      /* ----- healthy chat panel ----- */
+      function openChat(requestId) {
+        var req = requests.filter(function (r) { return r.id === requestId; })[0];
+        if (!req) return;
+        var other = profileById(otherId(req)) ||
+          { id: otherId(req), display_name: "Your buddy" };
+        var gate = L.canChat(
+          { id: me.id, is_minor: me.is_minor,
+            guardian_consent: me.guardian_consent,
+            verified_student: me.verified_student },
+          { id: other.id, is_minor: false, guardian_consent: true,
+            verified_student: other.verified_student },
+          req, blockedIds);
+        var panel = $("#chat-panel");
+        panel.innerHTML = '<div class="card chat-card">' +
+          '<div class="row row--between"><span class="row">' +
+          avatar(other.display_name, "sm") + "<strong>" +
+          esc(other.display_name) + "</strong> " + presenceHtml(other) +
+          '</span><span class="row">' +
+          '<button class="btn btn--soft btn--sm" id="chat-kudos">🌟 Send kudos</button>' +
+          '<button class="btn btn--ghost btn--sm" id="chat-block">Block</button>' +
+          '<button class="btn btn--ghost btn--sm" id="chat-close">Close</button>' +
+          "</span></div>" +
+          '<p class="small muted">Study chat — text only, kind words, ' +
+          "no contact details. Flagged messages are held for review " +
+          "and never reach your buddy. Report or block anytime.</p>" +
+          '<div id="pair-progress" class="small"></div>' +
+          '<div class="chat-log" id="chat-log" aria-live="polite">' +
+          '<p class="small muted">Loading…</p></div>' +
+          (gate.ok
+            ? '<div class="chat-starters">' + L.CHAT_STARTERS.slice(0, 4)
+                .map(function (s) {
+                  return '<button type="button" class="chip" data-starter="' +
+                    esc(s) + '">' + esc(s) + "</button>";
+                }).join("") + "</div>" +
+              '<div class="field"><label class="label" for="chat-input">' +
+              'Message your buddy</label><textarea class="textarea" ' +
+              'id="chat-input" rows="2" maxlength="1000" ' +
+              'placeholder="What are we studying today?"></textarea></div>' +
+              '<p class="small muted" id="chat-warn" role="alert"></p>' +
+              '<button class="btn btn--primary" id="chat-send">Send</button>'
+            : '<div class="banner banner--warn">' +
+              (gate.reason === "guardian_consent_needed"
+                ? "Chat needs guardian consent on record first. Ask a " +
+                  "parent or guardian to confirm with us."
+                : gate.reason === "counterpart_not_verified"
+                  ? "For safety, chat with a student under 18 needs a " +
+                    "verified-student counterpart."
+                  : "Chat is not open for this pair.") + "</div>") +
+          '<div class="section-head"><h3>Study together</h3></div>' +
+          '<div id="session-list"></div>' +
+          (gate.ok
+            ? '<form id="session-form"><div class="grid grid--3">' +
+              '<div class="field"><label class="label" for="ss-topic">Topic</label>' +
+              '<input class="input" id="ss-topic" maxlength="160" required ' +
+              'placeholder="Calculus — chain rule practice"></div>' +
+              '<div class="field"><label class="label" for="ss-when">When</label>' +
+              '<input class="input" id="ss-when" type="datetime-local" required></div>' +
+              '<div class="field"><label class="label" for="ss-mins">Minutes</label>' +
+              '<select class="select" id="ss-mins">' +
+              [25, 45, 60, 90].map(function (m) {
+                return "<option" + (m === 45 ? " selected" : "") + ">" + m +
+                  "</option>"; }).join("") + "</select></div></div>" +
+              '<div class="field"><label class="label" for="ss-goal">' +
+              'Shared goal (optional)</label><input class="input" id="ss-goal" ' +
+              'maxlength="200" placeholder="Both pass the midterm"></div>' +
+              '<button class="btn btn--soft" type="submit">' +
+              "Propose study session</button></form>" +
+              '<div class="row"><button class="btn btn--ghost btn--sm" ' +
+              'id="chat-checkin">✓ I studied today — check in</button>' +
+              '<span class="small muted" id="streak-line"></span></div>'
+            : "") +
+          "</div>";
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        $("#chat-close").addEventListener("click", function () {
+          panel.innerHTML = "";
+          if (chatChannel) { API.unsubscribe(chatChannel); chatChannel = null; }
+        });
+        $("#chat-block").addEventListener("click", function () {
+          blockModal(other.id, other.display_name);
+        });
+        $("#chat-kudos").addEventListener("click", function () {
+          var notes = ["Great study session — thank you!",
+            "You explained that so clearly. 🌟",
+            "Proud of our streak — keep going!",
+            "Thanks for holding me accountable this week."];
+          modal('<div class="modal-head"><h3>Send kudos to ' +
+            esc(other.display_name) + '</h3></div><div class="stack">' +
+            notes.map(function (n) {
+              return '<button type="button" class="btn btn--soft" data-kudos="' +
+                esc(n) + '">' + esc(n) + "</button>";
+            }).join("") + "</div>");
+          $all("[data-kudos]").forEach(function (b) {
+            b.addEventListener("click", function () {
+              API.sendKudos({ from_id: me.id, to_id: other.id,
+                context: "study buddy", message: b.dataset.kudos })
+                .then(function (r) {
+                  closeModal();
+                  toast(r.error ? L.authErrorMessage(r.error)
+                                : "Kudos sent 🌟",
+                        r.error ? "error" : "success");
+                });
+            });
+          });
+        });
+
+        function messageHtml(m) {
+          var mine = m.sender_id === me.id;
+          return '<div class="chat-msg' + (mine ? " chat-msg--mine" : "") + '">' +
+            '<p>' + esc(m.body) + "</p>" +
+            '<p class="small muted">' +
+            new Date(m.created_at).toLocaleString() +
+            (m.status === "held"
+              ? " · held for review — your buddy has not seen this" : "") +
+            (!mine && m.status === "visible"
+              ? ' · <button type="button" class="btn btn--ghost btn--sm" ' +
+                'data-report="' + esc(m.id) + '">Report</button>' : "") +
+            "</p></div>";
+        }
+        function wireReports() {
+          $all("[data-report]").forEach(function (b) {
+            b.addEventListener("click", function () {
+              API.reportMessage(b.dataset.report, me.id, "other")
+                .then(function (r) {
+                  if (r.error) toast(L.authErrorMessage(r.error), "error");
+                  else {
+                    toast("Reported and hidden. Our team will review it.",
+                      "success");
+                    loadMessages();
+                  }
+                });
+            });
+          });
+        }
+        function loadMessages() {
+          return API.buddyMessages(requestId).then(function (r) {
+            var log = $("#chat-log");
+            if (!log) return;
+            var msgs = r.data || [];
+            log.innerHTML = msgs.length ? msgs.map(messageHtml).join("")
+              : '<p class="small muted">No messages yet. Start with a ' +
+                "study goal — a starter below helps.</p>";
+            log.scrollTop = log.scrollHeight;
+            wireReports();
+          });
+        }
+        function loadSessions() {
+          return API.studySessions(requestId).then(function (r) {
+            var box = $("#session-list");
+            if (!box) return;
+            var sessions = r.data || [];
+            var prog = L.pairProgress(sessions);
+            $("#pair-progress").innerHTML =
+              "<strong>Together so far:</strong> " + prog.completed +
+              " session(s) done · " + prog.minutesStudied +
+              " minutes studied" +
+              (prog.sharedGoal ? " · 🎯 " + esc(prog.sharedGoal) : "") +
+              (prog.upcoming ? " · next: " + esc(prog.upcoming.topic) +
+                " (" + new Date(prog.upcoming.starts_at).toLocaleString() + ")"
+                : "");
+            box.innerHTML = sessions.length ? sessions.map(function (s) {
+              var mine = s.proposer_id === me.id;
+              var actions = "";
+              if (s.status === "proposed" && !mine) {
+                actions = '<button class="btn btn--primary btn--sm" data-ss="accepted" data-id="' +
+                  esc(s.id) + '">Accept</button>' +
+                  '<button class="btn btn--ghost btn--sm" data-ss="declined" data-id="' +
+                  esc(s.id) + '">Decline</button>';
+              } else if (s.status === "accepted") {
+                actions = '<button class="btn btn--soft btn--sm" data-ss="completed" data-id="' +
+                  esc(s.id) + '">Mark done ✓</button>' +
+                  '<button class="btn btn--ghost btn--sm" data-ss="cancelled" data-id="' +
+                  esc(s.id) + '">Cancel</button>';
+              } else if (s.status === "proposed" && mine) {
+                actions = '<button class="btn btn--ghost btn--sm" data-ss="cancelled" data-id="' +
+                  esc(s.id) + '">Cancel proposal</button>';
+              }
+              return '<div class="list-item"><span><strong>' + esc(s.topic) +
+                '</strong><br><span class="small muted">' +
+                new Date(s.starts_at).toLocaleString() + " · " + s.minutes +
+                " min · " + esc(s.status) +
+                (s.shared_goal ? " · 🎯 " + esc(s.shared_goal) : "") +
+                '</span></span><span class="row">' + actions + "</span></div>";
+            }).join("")
+              : '<p class="small muted">No study sessions yet — propose ' +
+                "one below and grow together.</p>";
+            $all("[data-ss]").forEach(function (b) {
+              b.addEventListener("click", function () {
+                API.updateStudySession(b.dataset.id, b.dataset.ss)
+                  .then(function (r2) {
+                    if (r2.error) toast(L.authErrorMessage(r2.error), "error");
+                    loadSessions();
+                  });
+              });
+            });
+          });
+        }
+        loadMessages(); loadSessions();
+        if (chatChannel) API.unsubscribe(chatChannel);
+        chatChannel = API.subscribeMessages(requestId, function () {
+          loadMessages();
+        });
+        window.addEventListener("hashchange", function cleanup() {
+          if (chatChannel) { API.unsubscribe(chatChannel); chatChannel = null; }
+          window.removeEventListener("hashchange", cleanup);
+        });
+
+        if (!gate.ok) return;
+        var pendingFlagged = false;
+        function send(kind) {
+          var input = $("#chat-input");
+          var text = input.value.trim();
+          if (!text) return;
+          var check = L.moderateMessage(text);
+          if (!check.ok && !pendingFlagged) {
+            pendingFlagged = true;
+            $("#chat-warn").textContent =
+              "This looks like it breaks our healthy-chat rules " +
+              "(kind, study-focused, no contact details). Edit it, or " +
+              "send it for review — your buddy will not see it unless " +
+              "our team approves it.";
+            $("#chat-send").textContent = "Send for review anyway";
+            return;
+          }
+          API.sendBuddyMessage({ request_id: requestId, sender_id: me.id,
+            recipient_id: other.id, kind: kind || "text", body: text })
+            .then(function (r) {
+              pendingFlagged = false;
+              $("#chat-send").textContent = "Send";
+              $("#chat-warn").textContent = "";
+              if (r.error) {
+                toast(L.authErrorMessage(r.error), "error");
+                return;
+              }
+              input.value = "";
+              if (r.data && r.data.status === "held")
+                toast("Held for review — your buddy has not seen it.");
+              loadMessages();
+            });
+        }
+        $("#chat-send").addEventListener("click", function () { send("text"); });
+        $all("[data-starter]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            $("#chat-input").value = b.dataset.starter;
+            pendingFlagged = false;
+            send("starter");
+          });
+        });
+        $("#session-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var input = { topic: $("#ss-topic").value.trim(),
+            startsAt: $("#ss-when").value,
+            minutes: Number($("#ss-mins").value) };
+          var v = L.validateStudySession(input);
+          if (!v.ok) {
+            toast(Object.keys(v.errors).map(function (k) {
+              return v.errors[k]; }).join(" "), "error");
+            return;
+          }
+          API.proposeStudySession({ request_id: requestId,
+            proposer_id: me.id, partner_id: other.id,
+            topic: input.topic,
+            shared_goal: $("#ss-goal").value.trim() || null,
+            starts_at: new Date(input.startsAt).toISOString(),
+            minutes: input.minutes }).then(function (r) {
+              if (r.error) toast(L.authErrorMessage(r.error), "error");
+              else { toast("Session proposed 📚", "success"); loadSessions(); }
+            });
+        });
+        function streakLine() {
+          API.myCheckins(me.id).then(function (r) {
+            var el = $("#streak-line");
+            if (el) el.textContent = "Your streak: " +
+              L.studyStreak(r.data || []).current + " day(s)";
+          });
+        }
+        streakLine();
+        $("#chat-checkin").addEventListener("click", function () {
+          var today = new Date().toISOString().slice(0, 10);
+          API.checkIn(me.id, today, 0).then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else { toast("Checked in — streak protected 🔥", "success"); streakLine(); }
+          });
+        });
+      }
+
+      /* ----- page ----- */
       view.innerHTML = '<div class="page">' +
-        pageHead("Study buddies", "People who make studying stick",
-          me ? "Matched to your subjects and goals — your campus first, reasons always shown."
-             : "Join free to get matched and send requests. Browsing is open to everyone.") +
-        (me && me.is_minor ? '<div class="banner banner--warn">Your profile is private. ' +
-          'Buddy requests need guardian consent on record — ask a parent/guardian to confirm with us.</div>' : "") +
-        '<div class="card filter-bar"><div class="field"><label class="label" for="b-q">Search subject, college, or name</label>' +
-        '<input class="input" id="b-q" placeholder="Math, GSU, biology…"></div></div>' +
-        '<div class="section-head"><h2>Your circle</h2></div>' +
-        (ranked.length ? '<div class="grid grid--3">' + ranked.map(function (x, xi) {
-          var p = x.profile;
-          return '<article class="card card--hover person-card">' +
-            '<div class="row">' + avatar(p.display_name, "lg") + "<div>" +
-            '<h3 class="card-title">' + esc(p.display_name) + "</h3>" +
-            '<p class="small muted">' + esc(p.headline || (p.role + " · " + (p.level || ""))) + "</p></div>" +
-            (x.score != null ? '<span class="match-ring" style="--p:' + x.score + '">' +
-              '<span class="match-score">' + x.score + "</span></span>" : "") + "</div>" +
-            (p.school ? '<p class="small muted">🎓 ' + esc(p.school) + "</p>" : "") +
-            (p.bio ? "<p>" + esc(p.bio) + "</p>" : "") + chips(p.subjects) +
-            (x.reasons.length ? '<p class="small muted">' + esc(x.reasons.join(" · ")) + "</p>" : "") +
-            (p.verified_student ? '<span class="badge badge--verified">Verified student</span>' : "") +
-            '<button class="btn btn--soft btn--block" data-ai-match="' + xi + '">✨ Why this match?</button>' +
-            '<div class="ai-inline" data-ai-match-out="' + xi + '" aria-live="polite"></div>' +
-            '<button class="btn btn--primary btn--block" data-buddy="' + p.id +
-            '" data-name="' + esc(p.display_name) + '">Send buddy request</button></article>';
-        }).join("") + "</div>"
-        : emptyState("Your campus circle is just starting",
-            "Be the first — invite classmates and this page fills with your people.",
-            state.session ? "pilot" : "signup",
-            state.session ? "Invite classmates" : "Join free")) +
-        '<div class="section-head"><h2>How matching feels</h2>' +
-        '<p class="muted">Sample profiles — labeled, fictional, just to show the idea.</p></div>' +
-        '<div class="grid grid--3">' + sample.slice(0, 6).map(function (b) {
-          return '<article class="card person-card"><div class="row">' + avatar(b.name, "lg") +
-            "<div><h3 class=\"card-title\">" + esc(b.name) + '</h3><p class="small muted">' +
-            esc(b.level) + '</p></div><span class="badge badge--sample">Sample</span></div>' +
-            "<p>" + esc(b.about) + "</p>" + chips(b.subjects) +
-            '<p class="small muted">' + esc(b.style) + " · " + esc(b.timezone) + "</p></article>";
-        }).join("") + "</div></div>";
+        pageHead("Study buddies", "Grow together, one study session at a time",
+          "Study partners for your courses, accountability, and exam " +
+          "prep together — matched by college, major, subjects and " +
+          "goals, with reasons shown. Not dating. Not open social chat.") +
+        (me.is_minor ? '<div class="banner banner--warn">Your profile is private. ' +
+          "Buddy requests and chat need guardian consent on record, and " +
+          "your counterpart must be a verified student.</div>" : "") +
+        '<div class="grid grid--3">' +
+        '<article class="card"><h3 class="card-title">1 · Find your people</h3>' +
+        '<p class="small muted">Same college and courses first. ' +
+        "“Online now” shows who opted in to be seen studying.</p></article>" +
+        '<article class="card"><h3 class="card-title">2 · Both say yes</h3>' +
+        '<p class="small muted">Send a request with a study intro. ' +
+        "Chat opens only after both of you accept.</p></article>" +
+        '<article class="card"><h3 class="card-title">3 · Grow together</h3>' +
+        '<p class="small muted">Plan sessions, set a shared goal, ' +
+        "check in daily, send kudos. Progress belongs to the pair.</p></article></div>" +
+        '<div class="banner banner--info">🛡️ <strong>Healthy chat by design:</strong> ' +
+        "text only · study-focused starters · unkind or unsafe messages " +
+        "are held for review and never delivered · report hides a " +
+        "message at once · block ends all contact · no contact details, " +
+        "so nobody can pull you off-platform.</div>" +
+        '<div class="card filter-bar">' +
+        '<div class="field"><label class="label" for="b-q">' +
+        'Search subject, college, major, or name</label>' +
+        '<input class="input" id="b-q" placeholder="Math, GSU, biology…"></div>' +
+        '<div class="row">' +
+        '<button type="button" class="chip" id="b-online" aria-pressed="false">🟢 Online now</button>' +
+        '<button type="button" class="chip" id="b-college" aria-pressed="false">🎓 Same college</button>' +
+        '<button type="button" class="chip" id="b-verified" aria-pressed="false">✓ Verified students</button>' +
+        "</div>" +
+        '<div class="field"><label class="label" for="b-presence">' +
+        '<input type="checkbox" id="b-presence"' +
+        (me.is_online_optin ? " checked" : "") +
+        (me.is_minor ? " disabled" : "") +
+        "> Show me as online when I am studying</label>" +
+        '<div class="field-hint">' +
+        (me.is_minor
+          ? "Presence is never shown for students under 18."
+          : "Opt-in only. Others see a coarse label (Online now / " +
+            "Active today) — never your exact times. Turn it off anytime.") +
+        "</div></div></div>" +
+        '<div id="my-buddies">' + myBuddiesHtml() + "</div>" +
+        '<div id="chat-panel"></div>' +
+        '<div class="section-head"><h2>Find a study buddy</h2>' +
+        '<p class="muted">Best matches first; online buddies surface at the top.</p></div>' +
+        '<div id="buddy-people"></div>' +
+        (blockedIds.length
+          ? '<p class="small muted">You have blocked ' + blockedIds.length +
+            ' student(s). <button type="button" class="btn btn--ghost btn--sm" ' +
+            'id="b-unblock">Unblock all</button></p>' : "") +
+        sampleBuddiesHtml(sample) + "</div>";
+
       attachAutocomplete($("#b-q"), function (q) {
         return L.collegeSuggestions(q, collegesData(), 4)
           .concat(L.subjectSuggestions(q, allSubjects(),
             (DATA.courses && DATA.courses.catalog) || [], 4));
       });
       $("#b-q").addEventListener("input", function (e) {
-        var q = e.target.value;
-        var canonical = L.resolveCollege(q, collegesData());
-        $all(".person-card").forEach(function (c) {
-          var show = L.textMatchesQuery(q, c.textContent) ||
-            (canonical && c.textContent.indexOf(canonical.name) !== -1);
-          c.style.display = show ? "" : "none";
+        filters.query = e.target.value; renderPeople();
+      });
+      [["b-online", "onlineOnly"], ["b-college", "sameCollegeOnly"],
+       ["b-verified", "verifiedOnly"]].forEach(function (pair) {
+        $("#" + pair[0]).addEventListener("click", function () {
+          filters[pair[1]] = !filters[pair[1]];
+          this.classList.toggle("chip--active", filters[pair[1]]);
+          this.setAttribute("aria-pressed", String(filters[pair[1]]));
+          renderPeople();
         });
       });
-      $all("[data-ai-match]").forEach(function (b) { b.addEventListener("click", function () {
-        var x = ranked[Number(b.dataset.aiMatch)];
-        var out = $("[data-ai-match-out='" + b.dataset.aiMatch + "']");
-        var fallback = AI.fallbackMatchExplanation(x.reasons, x.score);
-        if (!state.session) { out.innerHTML = '<p class="small muted">' + esc(fallback) + '</p>'; return; }
-        b.disabled = true; out.innerHTML = '<p class="small muted">Circle AI is thinking…</p>';
-        API.aiAsk({ mode: "match_explain",
-          message: "Explain why this study-buddy match may work and suggest a respectful first topic.",
-          context: { me: AI.profileContext(me), candidate: {
-            display_name: x.profile.display_name, role: x.profile.role, level: x.profile.level,
-            school: x.profile.school, subjects: x.profile.subjects, goals: x.profile.goals,
-            study_style: x.profile.study_style, languages: x.profile.languages,
-            verified_student: x.profile.verified_student },
-            ruleScore: x.score, ruleReasons: x.reasons }
-        }).then(function (r) {
-          b.disabled = false;
-          out.innerHTML = '<div class="ai-answer ai-answer--inline">' +
-            AI.formatAiText(r.error ? fallback : r.data.text) + '</div>';
-        });
-      }); });
-      $all("[data-buddy]").forEach(function (b) { b.addEventListener("click", function () {
-        if (!requireAuth("buddies")) return;
-        if (!state.profile) { go("onboarding"); return; }
-        var name = b.dataset.name, toId = b.dataset.buddy;
-        modal('<div class="modal-head"><h3>Buddy request to ' + esc(name) + "</h3></div>" +
-          '<div class="field"><label class="label" for="intro">Your intro</label>' +
-          '<textarea class="textarea" id="intro" rows="4" maxlength="500">' +
-          esc(L.introMessage({ subjects: state.profile.subjects, goals: [state.profile.goals],
-            level: state.profile.level }, { name: name }, "buddy")) + "</textarea>" +
-          '<div class="field-hint">Requests only — no open messaging. They accept or decline.</div></div>' +
-          '<div class="row"><button class="btn btn--primary" id="send-req">Send request</button>' +
-          '<button class="btn btn--ghost" id="cancel-req">Cancel</button></div>');
-        $("#cancel-req").addEventListener("click", closeModal);
-        $("#send-req").addEventListener("click", function () {
-          API.sendBuddyRequest(state.profile.id, toId, $("#intro").value).then(function (r2) {
-            closeModal();
-            if (r2.error) toast(L.authErrorMessage(r2.error), "error");
-            else toast("Request sent to " + name + "!", "success");
+      var presenceToggle = $("#b-presence");
+      if (presenceToggle && !me.is_minor) {
+        presenceToggle.addEventListener("change", function () {
+          var on = presenceToggle.checked;
+          API.updateProfile(me.id, { is_online_optin: on }).then(function (r) {
+            if (r.error) {
+              toast(L.authErrorMessage(r.error), "error");
+              presenceToggle.checked = !on;
+              return;
+            }
+            me.is_online_optin = on;
+            if (state.profile) state.profile.is_online_optin = on;
+            toast(on ? "You will show as online while studying 🟢"
+                     : "Presence off — you are invisible again.", "success");
+            if (on) API.touchPresence();
           });
         });
-      }); });
+      }
+      var unblockBtn = $("#b-unblock");
+      if (unblockBtn) unblockBtn.addEventListener("click", function () {
+        Promise.all(blockedIds.map(function (id) {
+          return API.unblockBuddy(me.id, id);
+        })).then(vBuddies);
+      });
+      wireChatButtons();
+      renderPeople();
+      /* Presence buckets + heartbeat while this page is open. */
+      API.presenceFor(real.map(function (p) { return p.id; }))
+        .then(function (r) {
+          (r.data || []).forEach(function (row) {
+            presence[row.id] = row.presence; });
+          renderPeople();
+          var mine = $("#my-buddies");
+          if (mine) { mine.innerHTML = myBuddiesHtml(); wireChatButtons(); }
+        });
+      if (me.is_online_optin && !me.is_minor) {
+        API.touchPresence();
+        heartbeat = setInterval(function () { API.touchPresence(); }, 60000);
+        window.addEventListener("hashchange", function stopBeat() {
+          clearInterval(heartbeat);
+          window.removeEventListener("hashchange", stopBeat);
+        });
+      }
     });
+  }
+
+  function sampleBuddiesHtml(sample) {
+    return '<div class="section-head"><h2>How matching feels</h2>' +
+      '<p class="muted">Sample profiles — labeled and fictional, just ' +
+      "to show the idea. Real buddies appear above as students join.</p></div>" +
+      '<div class="grid grid--3">' + (sample || []).slice(0, 6).map(function (b) {
+        return '<article class="card person-card"><div class="row">' +
+          avatar(b.name, "lg") + "<div><h3 class=\"card-title\">" + esc(b.name) +
+          '</h3><p class="small muted">' + esc(b.level) + "</p></div>" +
+          '<span class="badge badge--sample">Sample</span></div>' +
+          "<p>" + esc(b.about) + "</p>" + chips(b.subjects) +
+          '<p class="small muted">' + esc(b.style) + " · " + esc(b.timezone) +
+          "</p></article>";
+      }).join("") + "</div>";
   }
 
   /* ---------- tutors ---------- */
@@ -3228,6 +3910,8 @@
         : '<p class="muted">No incoming requests. ' +
           (accepted.length ? "You have " + accepted.length + " buddy connection(s). 🎉"
             : "Send your first request — activation starts there.") + "</p>") +
+        (accepted.length ? '<p class="small">' + accepted.length +
+          ' buddy connection(s) — <a href="#/buddies">open study chat</a></p>' : "") +
         (outgoing.length ? '<p class="small muted">Sent: ' + outgoing.map(function (b) {
           return esc(names[b.to_profile] || "student") + " (" + b.status + ")"; }).join(", ") + "</p>" : "") +
         "</section>" +
@@ -3505,6 +4189,130 @@
           '</span><span class="row"><span class="badge">' + esc(r.status) +
           "</span>" + actions + "</span></div>";
       }
+
+      var catCounts = L.marketplaceCategoryCounts(listings);
+      function wantedCard(w) {
+        var own = me && w.buyer_id === me.id;
+        return '<article class="card card--hover">' +
+          '<div class="row row--between"><span class="badge badge--fee">' +
+          esc((MP_CATEGORIES.filter(function (c) {
+            return c.id === w.category; })[0] || {}).title || w.category) +
+          '</span><span class="price">' +
+          (w.budget_cents == null ? "Budget open"
+            : "up to " + L.formatPrice(w.budget_cents)) + "</span></div>" +
+          '<h3 class="card-title">' + esc(w.title) + "</h3>" +
+          '<p class="small muted">' + esc(w.college) +
+          (w.subject ? " · " + esc(w.subject) : "") +
+          (w.course_code ? " · " + esc(w.course_code) : "") + "</p>" +
+          (w.description ? "<p>" + esc(w.description) + "</p>" : "") +
+          '<div class="row">' + avatar(w.display_name || "Student", "sm") +
+          "<span><strong>" + esc(w.display_name || "ClassCircle student") +
+          "</strong> " +
+          (w.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") +
+          "</span></div>" +
+          (w.is_sample
+            ? '<p class="small muted">Sample wanted post — real demand appears here.</p>'
+            : own
+              ? '<div class="row"><button class="btn btn--soft btn--sm" data-wanted-fulfill="' +
+                esc(w.id) + '">Mark fulfilled</button>' +
+                '<button class="btn btn--ghost btn--sm" data-wanted-del="' +
+                esc(w.id) + '">Delete</button></div>'
+              : '<button class="btn btn--primary" data-wanted-respond="' +
+                esc(w.id) + '">I can help — respond</button>') +
+          "</article>";
+      }
+      function wantedSection() {
+        var form = "";
+        if (me && !(me.is_minor && !me.guardian_consent)) {
+          form = '<form class="card form-card" id="mp-wanted-form">' +
+            '<h3 class="card-title">Post what you need</h3>' +
+            '<div class="grid grid--2">' +
+            '<div class="field"><label class="label" for="w-title">What do you need?</label>' +
+            '<input class="input" id="w-title" maxlength="160" required placeholder="Calculus I help before midterm"></div>' +
+            '<div class="field"><label class="label" for="w-cat">Category</label>' +
+            '<select class="select" id="w-cat">' + MP_CATEGORIES.map(function (c) {
+              return '<option value="' + c.id + '">' + c.icon + " " + c.title + "</option>";
+            }).join("") + "</select></div>" +
+            '<div class="field"><label class="label" for="w-college">College</label>' +
+            '<input class="input" id="w-college" required value="' + esc(myCollege) + '"></div>' +
+            '<div class="field"><label class="label" for="w-subject">Subject</label>' +
+            '<input class="input" id="w-subject" maxlength="80" placeholder="Mathematics"></div>' +
+            '<div class="field"><label class="label" for="w-budget">Budget ($) — optional</label>' +
+            '<input class="input" id="w-budget" type="number" min="0" max="500" step="1"></div>' +
+            '<div class="field"><label class="label" for="w-format">Format</label>' +
+            '<select class="select" id="w-format">' + L.MARKETPLACE_FORMATS.map(function (f) {
+              return '<option value="' + f + '">' + MP_FORMAT_LABELS[f] + "</option>";
+            }).join("") + "</select></div></div>" +
+            '<div class="field"><label class="label" for="w-desc">Details</label>' +
+            '<textarea class="textarea" id="w-desc" rows="2" maxlength="1000" placeholder="What, when, and what good help looks like. No contact details."></textarea></div>' +
+            '<button class="btn btn--primary" type="submit">Post to wanted board</button>' +
+            '<p class="small muted">Sellers respond inside ClassCircle. Never ask for completed assignments or exam answers.</p></form>';
+        }
+        var responses = wantedResponses.length
+          ? '<div class="stack">' + wantedResponses.map(function (r) {
+              return '<div class="list-item"><span><strong>' +
+                (me && r.seller_id === me.id ? "Your response" : "Seller response") +
+                '</strong> <span class="small muted">' +
+                (r.price_cents != null ? L.formatPrice(r.price_cents) : "") +
+                "</span><br><span class=\"small\">" + esc(r.message) +
+                "</span></span></div>";
+            }).join("") + "</div>"
+          : "";
+        return '<div class="section-head"><h2>🙋 Wanted board</h2>' +
+          '<p class="muted">Students asking — sellers, this is your demand. ' +
+          wanted.length + ' open request(s).</p></div>' +
+          (wanted.length
+            ? '<div class="grid grid--3">' + wanted.slice(0, 9).map(wantedCard).join("") + "</div>"
+            : emptyState("No wanted posts yet", "Post what you need and scholars will respond.", "", "")) +
+          form + responses;
+      }
+      function landingSections() {
+        var tiles = MP_CATEGORIES.map(function (c) {
+          return '<button type="button" class="card card--hover mp-tile" data-mp-cat="' +
+            c.id + '"><span class="bento-icon">' + c.icon + "</span>" +
+            '<h3 class="card-title">' + c.title + "</h3><p class=\"small muted\">" +
+            c.sub + '</p><span class="badge badge--fee">' +
+            (catCounts[c.id] || 0) + " listing(s)</span></button>";
+        }).join("") +
+          '<button type="button" class="card card--hover mp-tile" data-mp-cat="free">' +
+          '<span class="bento-icon">🎁</span><h3 class="card-title">Free &amp; pass it on</h3>' +
+          '<p class="small muted">Giveaways and $0 help — no fee, ever</p>' +
+          '<span class="badge badge--fee">' + catCounts.free + " free</span></button>" +
+          '<a class="card card--hover mp-tile" href="#mp-wanted-anchor">' +
+          '<span class="bento-icon">🙋</span><h3 class="card-title">Wanted board</h3>' +
+          '<p class="small muted">Post what you need; sellers respond</p>' +
+          '<span class="badge badge--fee">' + wanted.length + " open</span></a>";
+        var steps = [
+          ["1 · Find or post", "Search your course, browse categories, or post on the wanted board."],
+          ["2 · Request in-app", "Agree scope and price inside ClassCircle — no contact details exchanged."],
+          ["3 · Meet safely", "Online, or public on-campus places in daytime for stuff and sessions."],
+          ["4 · Rate & earn", "Ratings only from completed requests. Sellers keep " + keepPct() + "%."]
+        ].map(function (x) {
+          return '<div class="card"><h3 class="card-title">' + x[0] +
+            '</h3><p class="small muted">' + x[1] + "</p></div>";
+        }).join("");
+        var examples = [
+          ["Tutoring pack", "4 sessions · $70", "seller keeps $" + Math.round(70 * keepPct()) / 100 * 100 / 100],
+          ["Used textbook", "$35", "seller keeps $" + (35 * keepPct() / 100).toFixed(2)],
+          ["Resume review", "$15", "seller keeps $" + (15 * keepPct() / 100).toFixed(2)]
+        ].map(function (x) {
+          return '<div class="list-item"><span><strong>' + x[0] +
+            '</strong> <span class="small muted">' + x[1] + "</span></span>" +
+            '<span class="badge badge--verified">' + x[2] + "</span></div>";
+        }).join("");
+        return '<div class="grid grid--3 mp-tiles">' + tiles + "</div>" +
+          '<div class="section-head"><h2>How it works</h2></div>' +
+          '<div class="grid grid--3">' + steps + "</div>" +
+          '<div class="grid grid--2"><section class="card"><h3 class="card-title">💰 What sellers keep</h3>' +
+          '<p class="small muted">Illustrative examples at your ' + keepPct() +
+          '% keep rate (Free 90% · Pro 95%). Payments launch soon — today the ledger tracks what would be owed, no money moves yet.</p>' +
+          '<div class="stack">' + examples + "</div></section>" +
+          '<section class="card"><h3 class="card-title">🛡️ Trust &amp; safety</h3>' +
+          '<p class="small muted">Same-college first · verified-student path · ratings only from completed requests · report + auto-hide · minors cannot sell and need guardian consent to buy · no completed assignments, exam answers, meal-swipe resale, or scalping — ever.</p>' +
+          '<a class="btn btn--primary" href="#mp-sell-anchor">Start selling — keep ' +
+          keepPct() + "%</a></section></div>";
+      }
+
 
       view.innerHTML = '<div class="page">' +
         '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
@@ -4286,6 +5094,8 @@
       '<textarea class="textarea" id="p-bio" rows="3" maxlength="600">' + esc(p.bio || "") + "</textarea></div>" +
       '<div class="field"><label class="label">Subjects</label>' + subjectPicker(p.subjects || []) + "</div>" +
       '<div class="grid grid--2">' +
+      '<div class="field"><label class="label" for="p-major">Major</label>' +
+      '<input class="input" id="p-major" maxlength="80" value="' + esc(p.major || "") + '"></div>' +
       '<div class="field"><label class="label" for="p-goals">Goal this term</label>' +
       '<input class="input" id="p-goals" value="' + esc(p.goals || "") + '"></div>' +
       '<div class="field"><label class="label" for="p-style">Study style</label>' +
@@ -4293,6 +5103,13 @@
       STYLES.map(function (s) {
         return "<option" + (p.study_style === s ? " selected" : "") + ">" + esc(s) + "</option>";
       }).join("") + "</select></div></div>" +
+      '<div class="field"><label class="label" for="p-presence">' +
+      '<input type="checkbox" id="p-presence"' + (p.is_online_optin ? " checked" : "") +
+      (p.is_minor ? " disabled" : "") + '> Show me as online when I am studying</label>' +
+      '<div class="field-hint">' + (p.is_minor
+        ? "Presence is never shown for students under 18."
+        : "Opt-in only, coarse label only (Online now / Active today) — never exact times.") +
+      '</div></div>' +
       '<button class="btn btn--primary btn--block" type="submit">Save profile</button></form>' +
       '<div class="section plan-card"><h3 class="card-title">Your plan: ' + planName() + '</h3>' +
       '<p class="small muted">' + (isPro()
@@ -4317,6 +5134,8 @@
         role: $("#p-role").value,
         bio: $("#p-bio").value.trim() || null,
         subjects: pickedSubjects(),
+        major: $("#p-major").value.trim() || null,
+        is_online_optin: p.is_minor ? false : $("#p-presence").checked,
         goals: $("#p-goals").value.trim() || null,
         study_style: $("#p-style").value || null
       }).then(function (r) {
@@ -4359,17 +5178,56 @@
           return '<div class="list-item"><span>' + esc(x.school || "(not set)") +
             "</span><strong>" + x.count + "</strong></div>";
         }).join("") : '<p class="muted">No signups yet.</p>') +
-        "</section></div>";
+        "</section>" +
+        '<section class="widget"><h2 class="widget-title">' +
+        '🛡️ Chat moderation queue</h2><div id="mod-queue">' +
+        '<p class="small muted">Loading held + reported messages…</p>' +
+        "</div></section></div>";
+      API.moderationQueue().then(function (mq) {
+        var box = $("#mod-queue");
+        if (!box) return;
+        if (mq.error) {
+          box.innerHTML = '<p class="small muted">Could not load: ' +
+            esc(L.authErrorMessage(mq.error)) + "</p>";
+          return;
+        }
+        var msgs = mq.data.messages, reports = mq.data.reports;
+        box.innerHTML = msgs.length ? msgs.map(function (m) {
+          var reps = reports.filter(function (x) {
+            return x.message_id === m.id; }).length;
+          return '<div class="list-item"><span><strong>' + esc(m.status) +
+            "</strong> · " + reps + " report(s) · " +
+            new Date(m.created_at).toLocaleString() +
+            '<br><span class="small">' + esc(m.body) + "</span></span>" +
+            '<span class="row">' +
+            (m.status !== "visible"
+              ? '<button class="btn btn--soft btn--sm" data-mod="visible" data-id="' +
+                esc(m.id) + '">Release</button>' : "") +
+            (m.status !== "hidden"
+              ? '<button class="btn btn--ghost btn--sm" data-mod="hidden" data-id="' +
+                esc(m.id) + '">Keep hidden</button>' : "") +
+            "</span></div>";
+        }).join("")
+          : '<p class="muted">Queue is clear — no held or reported messages. 🎉</p>';
+        $all("[data-mod]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.moderateMessage(b.dataset.id, b.dataset.mod).then(function (r2) {
+              if (r2.error) toast(L.authErrorMessage(r2.error), "error");
+              else { toast("Moderation updated.", "success"); vAdmin(); }
+            });
+          });
+        });
+      });
     });
   }
 
   /* ---------- pricing & signup wall (v1.7 freemium) ---------- */
   var FEATURE_META = {
-    colleges: ["Colleges", "160 colleges with fit, deadlines and real-cost estimates."],
+    colleges: ["Colleges", "154 US colleges to explore (plus 6 international) — search yours, save to your list, compare side by side."],
     courses: ["What you will study", "Typical semester maps and courses for every major."],
     majors: ["Majors", "Interest-to-major-to-career maps that prevent expensive regret."],
     professions: ["Professions", "Day-in-life, skills and honest salary bands for real careers."],
-    buddies: ["Study buddies", "Same-college, same-course matching with explainable scores."],
+    buddies: ["Study buddies", "Study partners for your courses — same-college matching, healthy chat after both accept."],
     tutors: ["Tutors", "Honest rates, ratings only from completed sessions."],
     marketplace: ["Course marketplace", "Scholars at your college selling help for your exact courses."],
     questions: ["Past questions", "Practice bank with timed self-check, shared honestly."],
@@ -4560,9 +5418,9 @@
     return ' <span class="badge badge--pro" title="Pro feature — see Free vs Pro">✨ ' +
       esc(label || "Pro") + "</span>";
   }
-  function correctionModal(entityType, entityRef) {
+  function correctionModal(entityType, entityRef, title) {
     if (!state.profile) { toast("Log in to suggest a correction."); go("login"); return; }
-    modal('<div class="modal-head"><h3>Suggest a correction</h3></div>' +
+    modal('<div class="modal-head"><h3>' + esc(title || "Suggest a correction") + '</h3></div>' +
       '<p class="small muted">For <strong>' + esc(entityRef) + '</strong>. ' +
       'Suggestions are reviewed by a human before anything changes — ' +
       'nothing is auto-applied.</p>' +

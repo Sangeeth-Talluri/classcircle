@@ -123,7 +123,7 @@
       opts = opts || {};
       if (!client) return Promise.resolve(off());
       var q = client.from("profiles")
-        .select("id,display_name,role,level,subjects,languages,headline,bio,verified_student,plan,created_at")
+        .select("id,display_name,role,level,subjects,languages,headline,bio,verified_student,plan,created_at,school,major,study_style,goals")
         .order("created_at", { ascending: false });
       if (opts.role) q = q.eq("role", opts.role);
       if (opts.level) q = q.eq("level", opts.level);
@@ -164,6 +164,106 @@
     withdrawBuddy: function (id) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("buddy_requests").delete().eq("id", id));
+    },
+    /* ---- v1.11: healthy buddy chat + presence + study sessions ----
+       Chat exists only between accepted buddies; the database holds
+       flagged messages for review, auto-hides reported ones, blocks
+       blocked pairs, rate-limits senders and gates minors. Text
+       only — there is no attachment path in this API at all. */
+    presenceFor: function (ids) {
+      if (!client) return Promise.resolve(off());
+      if (!ids || !ids.length) return Promise.resolve({ data: [], error: null });
+      return wrap(client.rpc("presence_for", { ids: ids.slice(0, 100) }));
+    },
+    touchPresence: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("touch_presence"));
+    },
+    myBlocks: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("buddy_blocks")
+        .select("blocked_id,created_at").eq("blocker_id", uid).limit(200));
+    },
+    blockBuddy: function (uid, otherId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("buddy_blocks")
+        .insert({ blocker_id: uid, blocked_id: otherId }));
+    },
+    unblockBuddy: function (uid, otherId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("buddy_blocks").delete()
+        .eq("blocker_id", uid).eq("blocked_id", otherId));
+    },
+    buddyMessages: function (requestId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("buddy_messages")
+        .select("id,request_id,sender_id,recipient_id,kind,body,status,created_at")
+        .eq("request_id", requestId)
+        .order("created_at", { ascending: true }).limit(200));
+    },
+    sendBuddyMessage: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("buddy_messages").insert({
+        request_id: row.request_id, sender_id: row.sender_id,
+        recipient_id: row.recipient_id, kind: row.kind || "text",
+        body: row.body
+      }).select("id,request_id,sender_id,recipient_id,kind,body,status,created_at")
+        .single());
+    },
+    reportMessage: function (messageId, reporterId, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("message_reports").insert({
+        message_id: messageId, reporter_id: reporterId,
+        reason: reason || "other"
+      }));
+    },
+    subscribeMessages: function (requestId, cb) {
+      if (!client) return null;
+      return client.channel("cc-chat-" + requestId)
+        .on("postgres_changes",
+          { event: "INSERT", schema: "public", table: "buddy_messages",
+            filter: "request_id=eq." + requestId },
+          function (payload) { cb(payload.new); })
+        .subscribe();
+    },
+    studySessions: function (requestId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_sessions").select("*")
+        .eq("request_id", requestId)
+        .order("starts_at", { ascending: true }).limit(100));
+    },
+    proposeStudySession: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_sessions").insert(row)
+        .select().single());
+    },
+    updateStudySession: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_sessions")
+        .update({ status: status, updated_at: new Date().toISOString() })
+        .eq("id", id));
+    },
+    /* Owner moderation queue: held + reported messages (RLS: owner
+       only) and the reports behind them. */
+    moderationQueue: function () {
+      if (!client) return Promise.resolve(off());
+      return Promise.all([
+        wrap(client.from("buddy_messages")
+          .select("id,request_id,sender_id,recipient_id,body,status,created_at")
+          .in("status", ["held", "hidden"])
+          .order("created_at", { ascending: false }).limit(100)),
+        wrap(client.from("message_reports")
+          .select("id,message_id,reporter_id,reason,created_at")
+          .order("created_at", { ascending: false }).limit(100))
+      ]).then(function (r) {
+        return { data: { messages: r[0].data || [], reports: r[1].data || [] },
+                 error: r[0].error || r[1].error };
+      });
+    },
+    moderateMessage: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("buddy_messages")
+        .update({ status: status }).eq("id", id));
     },
     subscribeRequests: function (uid, cb) {
       if (!client) return null;

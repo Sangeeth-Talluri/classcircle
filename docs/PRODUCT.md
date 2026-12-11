@@ -107,7 +107,9 @@ Stack decision (2026-12-10): **Vercel** (frontend hosting, preview
 deployments per push) + **Supabase** (Postgres/Auth/Realtime, free
 tiers) — see `DEPLOY.md`. The schema foundation shipped in v0.2.0
 (`supabase/migrations/`): profiles, buddy_requests (request-only
-contact; deliberately no messages table), tutor_listings,
+contact; chat arrived in v1.11 as healthy-by-design buddy_messages —
+mutual-accept only, text only, flagged content held for review,
+report/block, rate limits, minors gates), tutor_listings,
 applications, exam_plans — RLS on every table, minors' profiles never
 publicly readable, minors unreachable by unverified adults, safety
 flags settable only by the service role after verification. App-layer
@@ -131,8 +133,11 @@ background checks where required by law.
 
 ## Safety principles (all layers)
 
-- Minors are users from day one: no open messaging with strangers, ever,
-  without verification and moderation in place first.
+- Minors are users from day one: no open messaging with strangers, ever.
+  Buddy chat (v1.11) opens only after a mutual accept; minors need
+  guardian consent and a verified-student counterpart, presence is
+  never shown for minors, and flagged messages are held for review
+  instead of delivered.
 - No anonymous unverified ratings of real people.
 - No fake precision: bands and "unknown" beat invented numbers.
 - Student data is not the product: no selling leads, no ad targeting.

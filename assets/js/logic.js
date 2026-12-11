@@ -59,12 +59,62 @@
       return ["of", "the", "at", "and"].indexOf(w) === -1;
     }).map(function (w) { return w[0]; }).join("");
   }
+  var US_STATE_NAMES = {
+    AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas",
+    CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
+    DC: "District of Columbia", FL: "Florida", GA: "Georgia",
+    HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana",
+    IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana",
+    ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan",
+    MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
+    NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey",
+    NM: "New Mexico", NY: "New York", NC: "North Carolina",
+    ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon",
+    PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina",
+    SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
+    VT: "Vermont", VA: "Virginia", WA: "Washington",
+    WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming"
+  };
+  var US_REGIONS = ["South", "Northeast", "Midwest", "West"];
+  function isUSCollege(c) {
+    return !!c && ["usa", "us", "united states"].indexOf(norm(c.country)) !== -1;
+  }
   function collegeHaystack(c) {
-    return [c.name, c.city, c.state, c.region, c.country, c.type, c.id]
-      .concat(c.aliases || []).concat(c.strengths || []).join(" ");
+    return [c.name, c.city, c.state, US_STATE_NAMES[c.state] || "",
+            c.region, c.country, c.type, c.id]
+      .concat(c.aliases || []).concat(c.strengths || [])
+      .concat(c.notablePrograms || []).join(" ");
+  }
+  /* Word-boundary token match (v1.11): a query token must start a word
+     in the haystack (or equal a whole word when short), never hide
+     inside one — "GT" must not match Washington, "GA" must not match
+     Michigan, "MIT" must not match Smith. Synonyms still expand. */
+  function tokenHitsWord(tok, words) {
+    return expandToken(tok).some(function (term) {
+      var termWords = searchTokens(term);
+      if (!termWords.length) return false;
+      if (termWords.length > 1) {
+        var joined = " " + words.join(" ") + " ";
+        return joined.indexOf(" " + termWords.join(" ") + " ") !== -1 ||
+          joined.indexOf(" " + termWords.join(" ")) !== -1;
+      }
+      var t = termWords[0];
+      return words.some(function (w) {
+        return t.length <= 3 ? w === t : w.indexOf(t) === 0;
+      });
+    });
+  }
+  function collegeTokensMatch(query, c) {
+    var words = searchTokens(collegeHaystack(c));
+    var toks = searchTokens(query);
+    return toks.length > 0 && toks.every(function (tok) {
+      return tokenHitsWord(tok, words);
+    });
   }
   /* Score > 0 means match; exact alias/name ranks highest so "GSU"
-     resolves to Georgia State, not every school containing g-s-u. */
+     resolves to Georgia State first (Georgia Southern shares the
+     initials and follows), and city/state/major searches rank below
+     name hits instead of flooding the list. */
   function collegeMatchScore(query, c) {
     var q = normalizeSearch(query);
     if (!q || !c) return 0;
@@ -75,18 +125,22 @@
     if (q.replace(/ /g, "") === initialsOf(c.name)) return 90;
     if (name.indexOf(q) === 0) return 80;
     if (aliases.some(function (a) { return a.indexOf(q) === 0; })) return 75;
-    if (name.indexOf(q) !== -1) return 70;
-    if (textMatchesQuery(q, collegeHaystack(c))) return 50;
+    if ((" " + name + " ").indexOf(" " + q) !== -1) return 70;
+    if (q === normalizeSearch(c.city)) return 72;
+    if (q === norm(c.state) ||
+        q === normalizeSearch(US_STATE_NAMES[c.state] || "")) return 60;
+    if (collegeTokensMatch(q, c)) return 50;
     return 0;
   }
   function collegeMatches(query, c) { return collegeMatchScore(query, c) > 0; }
   /* Best canonical college for free text, or null when nothing is a
-     confident match (exact alias/name/initials, or a single prefix hit). */
+     confident match (exact alias/name/initials, or a single prefix hit).
+     Dataset order breaks exact ties: GSU = Georgia State (listed first). */
   function resolveCollege(query, colleges) {
-    var scored = (colleges || []).map(function (c) {
-      return { college: c, score: collegeMatchScore(query, c) };
+    var scored = (colleges || []).map(function (c, i) {
+      return { college: c, score: collegeMatchScore(query, c), idx: i };
     }).filter(function (x) { return x.score >= 75; })
-      .sort(function (a, b) { return b.score - a.score; });
+      .sort(function (a, b) { return b.score - a.score || a.idx - b.idx; });
     if (!scored.length) return null;
     if (scored.length > 1 && scored[0].score === scored[1].score &&
         scored[0].score < 100) return null; /* ambiguous, e.g. "State" */
@@ -98,16 +152,53 @@
       return { college: c, score: q ? collegeMatchScore(q, c) : 10, idx: i };
     }).filter(function (x) { return x.score > 0; })
       .sort(function (a, b) {
-        /* Dataset order breaks ties: curated inventory puts the
-           best-known school first (GSU = Georgia State). */
         return b.score - a.score || a.idx - b.idx;
       }).slice(0, limit || 8);
     return pool.map(function (x) {
       var c = x.college;
       return { value: c.name, label: c.name,
         detail: [c.city, c.state].filter(Boolean).join(", ") +
+          (isUSCollege(c) ? "" : " · " + c.country) +
           ((c.aliases || []).length ? " · " + c.aliases[0] : "") };
     });
+  }
+  /* No dead ends (v1.11): when a search finds nothing, offer the
+     closest honest alternatives — partial token hits first, then
+     colleges strong in a related area for a known major with no tag
+     (e.g. "math" has no strength tag; Physics/CS/Engineering are the
+     closest tagged areas, labeled as closest, never as math itself). */
+  var MAJOR_CLOSEST = {
+    math: ["Physics", "Computer Science", "Engineering", "Economics"],
+    mathematics: ["Physics", "Computer Science", "Engineering", "Economics"],
+    statistics: ["Computer Science", "Economics", "Business"],
+    calculus: ["Physics", "Engineering", "Computer Science"],
+    chemistry: ["Biology", "Health Sciences", "Medicine"],
+    psychology: ["Liberal Arts", "Biology", "Public Health"],
+    history: ["Liberal Arts", "Political Science"],
+    english: ["Liberal Arts", "Communications", "Journalism"],
+    art: ["Arts", "Design", "Architecture"],
+    music: ["Arts", "Liberal Arts"],
+    finance: ["Business", "Economics"],
+    accounting: ["Business", "Economics"],
+    marketing: ["Business", "Communications"]
+  };
+  function collegeClosest(query, colleges, limit) {
+    var q = normalizeSearch(query);
+    var toks = searchTokens(q);
+    var scored = (colleges || []).map(function (c, i) {
+      var words = searchTokens(collegeHaystack(c));
+      var hits = toks.filter(function (t) {
+        return tokenHitsWord(t, words); }).length;
+      var related = (MAJOR_CLOSEST[q] || []).some(function (area) {
+        return (c.strengths || []).indexOf(area) !== -1; }) ? 1 : 0;
+      return { college: c, hits: hits, related: related, idx: i,
+               score: collegeMatchScore(q, c) };
+    }).filter(function (x) { return x.hits > 0 || x.related; })
+      .sort(function (a, b) {
+        return b.hits - a.hits || b.score - a.score ||
+          b.related - a.related || a.idx - b.idx;
+      }).slice(0, limit || 6);
+    return scored.map(function (x) { return x.college; });
   }
   /* Subject + course suggestions from the inventory. items:
      {subjects: [...], courses: [{title, subject}]} */
@@ -206,21 +297,37 @@
     return (a || []).filter(function (x) { return setB[norm(x)]; });
   }
 
-  /* Filter colleges. filters: {query, major, costBand, region, size, acceptanceBand}
-     Empty/absent filter values match everything. */
+  /* Filter colleges. filters: {query, major, costBand, region, state,
+     size, acceptanceBand, scope} — scope is "us" (USA only),
+     "international" (outside the USA) or "all"/absent. The UI defaults
+     to "us" (USA first, v1.11); the pure function stays neutral.
+     Query results are ranked by match score, dataset order breaking
+     ties, so the best answer is always first — never buried. */
   function filterColleges(colleges, filters) {
     filters = filters || {};
     var q = norm(filters.query);
-    return (colleges || []).filter(function (c) {
-      if (q && !collegeMatches(q, c) &&
-          !textMatchesQuery(q, (c.strengths || []).join(" "))) return false;
-      if (filters.major && overlap([filters.major], c.strengths).length === 0) return false;
+    return (colleges || []).map(function (c, i) {
+      return { college: c, idx: i, score: q ? collegeMatchScore(q, c) : 0 };
+    }).filter(function (x) {
+      var c = x.college;
+      if (filters.scope === "us" && !isUSCollege(c)) return false;
+      if (filters.scope === "international" && isUSCollege(c)) return false;
+      if (q && x.score === 0) return false;
+      if (filters.major &&
+          !textMatchesQuery(filters.major,
+            (c.strengths || []).concat(c.notablePrograms || []).join(" ")))
+        return false;
       if (filters.costBand && c.costBand !== filters.costBand) return false;
       if (filters.region && norm(c.region) !== norm(filters.region)) return false;
+      if (filters.state && norm(c.state) !== norm(filters.state) &&
+          normalizeSearch(US_STATE_NAMES[c.state] || "") !==
+            normalizeSearch(filters.state)) return false;
       if (filters.size && norm(c.size) !== norm(filters.size)) return false;
       if (filters.acceptanceBand && c.acceptanceBand !== filters.acceptanceBand) return false;
       return true;
-    });
+    }).sort(function (a, b) {
+      return q ? (b.score - a.score || a.idx - b.idx) : a.idx - b.idx;
+    }).map(function (x) { return x.college; });
   }
 
   /* Explainable study-buddy match score, 0-100.
@@ -632,6 +739,16 @@
     me = me || {};
     other = other || {};
     var score = 0, reasons = [];
+    if (me.school && other.school &&
+        normalizeSearch(me.school) === normalizeSearch(other.school)) {
+      score += 25;
+      reasons.push("Same college: " + other.school);
+    }
+    if (me.major && other.major &&
+        normalizeSearch(me.major) === normalizeSearch(other.major)) {
+      score += 15;
+      reasons.push("Same major: " + other.major);
+    }
     var sharedSubjects = overlap(me.subjects, other.subjects);
     if (sharedSubjects.length) {
       score += Math.min(40, sharedSubjects.length * 20);
@@ -2138,6 +2255,191 @@
     ];
   }
 
+  /* ---------- study buddies + healthy chat (v1.11) ----------
+     Buddies exist to grow together: same college/course/major study
+     partners, accountability and exam prep — not dating, not open
+     social chat. Chat opens only after a mutual buddy accept, is
+     text-only, study-focused, filtered, reportable and blockable.
+     These pure helpers mirror migration 14 so UI and DB agree. */
+
+  var CHAT_STARTERS = [
+    "What are you studying this week? Want to set a goal together?",
+    "Which topic is hardest right now? Let's break it into small steps.",
+    "Want a 45-minute focus session tomorrow? Pick a topic.",
+    "What exam or deadline is coming up for you?",
+    "Teach me one thing you learned this week — teach-back helps us both.",
+    "What is one win from this week, however small?",
+    "Stuck on a problem? Share your attempt and we will work it through.",
+    "Shall we check in every evening this week on our goals?"
+  ];
+
+  /* Coarse presence only: never an exact time, never for minors,
+     never without opt-in. profile: {is_online_optin, last_active_at,
+     is_minor} or a server bucket in profile.presence. */
+  function presenceLabel(profile, now) {
+    if (!profile) return null;
+    if (profile.presence) {
+      return { online: "Online now", today: "Active today",
+               this_week: "Active this week" }[profile.presence] || null;
+    }
+    if (!profile.is_online_optin || profile.is_minor) return null;
+    var t = Date.parse(profile.last_active_at || "");
+    if (!t) return null;
+    var mins = ((now ? new Date(now).getTime() : Date.now()) - t) / 60000;
+    if (mins < 0) return null;
+    if (mins <= 5) return "Online now";
+    if (mins <= 60 * 24) return "Active today";
+    if (mins <= 60 * 24 * 7) return "Active this week";
+    return null;
+  }
+  function isOnlineNow(profile, now) {
+    return presenceLabel(profile, now) === "Online now";
+  }
+
+  /* Buddy discovery filters. filters: {query, onlineOnly,
+     sameCollegeOnly, subject, blockedIds, now}; me for same-college. */
+  function filterBuddies(me, profiles, filters) {
+    filters = filters || {};
+    var blocked = {};
+    (filters.blockedIds || []).forEach(function (id) { blocked[id] = 1; });
+    return (profiles || []).filter(function (p) {
+      if (!p || blocked[p.id]) return false;
+      if (me && p.id === me.id) return false;
+      if (filters.onlineOnly && !isOnlineNow(p, filters.now)) return false;
+      if (filters.verifiedOnly && !p.verified_student) return false;
+      if (filters.sameCollegeOnly &&
+          !(me && me.school && p.school &&
+            normalizeSearch(me.school) === normalizeSearch(p.school)))
+        return false;
+      if (filters.subject &&
+          !textMatchesQuery(filters.subject,
+            (p.subjects || []).join(" ") + " " + (p.major || "")))
+        return false;
+      if (filters.query) {
+        var canonical = filters.colleges
+          ? resolveCollege(filters.query, filters.colleges) : null;
+        var hay = [p.display_name, p.school, p.major, p.headline, p.bio,
+                   p.goals, p.level].concat(p.subjects || []).join(" ");
+        if (!textMatchesQuery(filters.query, hay) &&
+            !(canonical && p.school &&
+              normalizeSearch(p.school) === normalizeSearch(canonical.name)))
+          return false;
+      }
+      return true;
+    });
+  }
+
+  /* Healthy-chat moderation (client mirror of the DB trigger).
+     Flagged messages are HELD for review in the database: the sender
+     sees "held", the recipient never sees the content. Categories:
+     profanity, harassment/threats, sexual content, contact details
+     (moving off-platform is how harm starts). Leetspeak and repeated
+     letters are normalized first so simple evasion fails. */
+  var MODERATION_TERMS = {
+    profanity: ["fuck", "shit", "bitch", "bastard", "asshole", "dick",
+      "pussy", "whore", "slut", "motherfucker", "bullshit", "damn you"],
+    harassment: ["kill yourself", "kys", "i will kill", "i'll kill",
+      "hurt you", "beat you up", "you are worthless", "you're worthless",
+      "nobody likes you", "go die", "hate you", "stupid idiot",
+      "shut up loser"],
+    sexual: ["send nudes", "send pics of yourself", "sex chat",
+      "hook up", "hookup", "are you single", "you are hot",
+      "you're hot", "sexy", "porn", "onlyfans", "date me",
+      "be my girlfriend", "be my boyfriend"]
+  };
+  function normalizeForModeration(text) {
+    return String(text || "").toLowerCase()
+      .replace(/[@4]/g, "a").replace(/0/g, "o").replace(/[1!|]/g, "i")
+      .replace(/3/g, "e").replace(/5/g, "s").replace(/\$/g, "s")
+      .replace(/[^a-z ]+/g, " ")
+      .replace(/(.)\1+/g, "$1")
+      .replace(/\s+/g, " ").trim();
+  }
+  function moderateMessage(text) {
+    var raw = String(text || "");
+    var reasons = [];
+    if (!raw.trim()) reasons.push("empty");
+    if (raw.length > 1000) reasons.push("too_long");
+    if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(raw) ||
+        /(\+?\d[\s().-]?){7,}\d/.test(raw) ||
+        /\bhttps?:\/\//i.test(raw) ||
+        /\b(whatsapp|telegram|snapchat|instagram|signal|discord)\b/i.test(raw))
+      reasons.push("contact_details");
+    var normText = " " + normalizeForModeration(raw) + " ";
+    Object.keys(MODERATION_TERMS).forEach(function (cat) {
+      var hit = MODERATION_TERMS[cat].some(function (term) {
+        var t = normalizeForModeration(term);
+        return normText.indexOf(" " + t + " ") !== -1 ||
+          normText.indexOf(" " + t + "s ") !== -1;
+      });
+      if (hit) reasons.push(cat);
+    });
+    return { ok: reasons.length === 0, reasons: reasons };
+  }
+
+  /* Who may chat: mutual accept only, never blocked, minors need
+     guardian consent and a verified-student counterpart. The DB
+     enforces the same rules; this drives honest UI states. */
+  function canChat(me, other, request, blockedIds) {
+    if (!me || !other || !request) return { ok: false, reason: "no_request" };
+    if (request.status !== "accepted")
+      return { ok: false, reason: "not_accepted" };
+    var pair = [String(request.from_profile), String(request.to_profile)];
+    if (pair.indexOf(String(me.id)) === -1 ||
+        pair.indexOf(String(other.id)) === -1)
+      return { ok: false, reason: "not_participants" };
+    if ((blockedIds || []).map(String).indexOf(String(other.id)) !== -1)
+      return { ok: false, reason: "blocked" };
+    if (me.is_minor && !me.guardian_consent)
+      return { ok: false, reason: "guardian_consent_needed" };
+    if (other.is_minor && !other.guardian_consent)
+      return { ok: false, reason: "guardian_consent_needed" };
+    if (me.is_minor && !other.verified_student)
+      return { ok: false, reason: "counterpart_not_verified" };
+    if (other.is_minor && !me.verified_student)
+      return { ok: false, reason: "counterpart_not_verified" };
+    return { ok: true, reason: null };
+  }
+
+  function validateStudySession(input, now) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.topic || "").trim()) errors.topic = "Add a topic.";
+    if (String(input.topic || "").length > 160)
+      errors.topic = "Topic is too long (160 characters max).";
+    var t = Date.parse(input.startsAt || input.starts_at || "");
+    if (!t) errors.startsAt = "Pick a date and time.";
+    else if (t < (now ? new Date(now).getTime() : Date.now()) - 60000)
+      errors.startsAt = "Pick a time in the future.";
+    var mins = Number(input.minutes || 45);
+    if (!(mins >= 15 && mins <= 240))
+      errors.minutes = "Sessions run 15 to 240 minutes.";
+    if (input.topic && !moderateMessage(input.topic).ok)
+      errors.topic = "Keep the topic study-focused and kind.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Pair progress, visible to the pair: sessions done/upcoming and
+     the shared goal they set together. */
+  function pairProgress(sessions, now) {
+    var t = now ? new Date(now).getTime() : Date.now();
+    var list = sessions || [];
+    var done = list.filter(function (s) { return s.status === "completed"; });
+    var upcoming = list.filter(function (s) {
+      return s.status === "accepted" &&
+        Date.parse(s.starts_at || "") >= t;
+    }).sort(function (a, b) {
+      return String(a.starts_at).localeCompare(String(b.starts_at)); });
+    var proposed = list.filter(function (s) { return s.status === "proposed"; });
+    var goal = null;
+    list.forEach(function (s) { if (s.shared_goal) goal = s.shared_goal; });
+    return { completed: done.length,
+             minutesStudied: done.reduce(function (a, s) {
+               return a + (Number(s.minutes) || 0); }, 0),
+             upcoming: upcoming[0] || null,
+             proposedCount: proposed.length, sharedGoal: goal };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -2245,7 +2547,20 @@
     applicationJourney: applicationJourney,
     nextApplicationStep: nextApplicationStep,
     groupDeadlines: groupDeadlines,
-    personaDoors: personaDoors
+    personaDoors: personaDoors,
+    US_REGIONS: US_REGIONS,
+    US_STATE_NAMES: US_STATE_NAMES,
+    isUSCollege: isUSCollege,
+    collegeClosest: collegeClosest,
+    CHAT_STARTERS: CHAT_STARTERS,
+    presenceLabel: presenceLabel,
+    isOnlineNow: isOnlineNow,
+    filterBuddies: filterBuddies,
+    moderateMessage: moderateMessage,
+    normalizeForModeration: normalizeForModeration,
+    canChat: canChat,
+    validateStudySession: validateStudySession,
+    pairProgress: pairProgress
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
