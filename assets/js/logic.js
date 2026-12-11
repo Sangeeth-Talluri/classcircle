@@ -2253,8 +2253,12 @@
     { group: "Apply", feature: "Application tracker",
       free: "Up to 5 colleges", pro: "Unlimited colleges + larger document vault",
       gate: "DB trigger free_plan_application_limit" },
+    { group: "Learn", feature: "Focus & Productivity (habits, planner, challenges, analytics)",
+      free: "Full access — focus tools are never paywalled",
+      pro: "Full access", gate: "none" },
     { group: "Apply", feature: "Deadline reminders",
-      free: "In-app deadline views", pro: "Email/push reminders as they ship",
+      free: "In-app reminder center (assignments, exams, sessions, deadlines, habits)",
+      pro: "Email/push reminders as they ship — preferences saved, not sending yet",
       gate: "plan check at send time (future)" },
     { group: "AI", feature: "Circle AI advisor + coaches",
       free: "10 requests/day", pro: "100 requests/day + deep essay reviews",
@@ -2659,20 +2663,20 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "apply", "exams", "majors", "lecturers", "questions",
-      "professions", "courses", "ai", "academic", "study", "semester", "earn", "pricing",
+      "professions", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "circles", "help",
       "buddies", "tutors", "marketplace", "questions", "exams", "majors",
-      "professions", "ai", "academic", "study", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "semester", "questions", "courses", "lecturers",
-      "exams", "majors", "professions", "ai", "academic", "study", "earn", "pricing",
+      "exams", "majors", "professions", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
       "tutors", "semester", "questions", "courses", "lecturers", "exams",
-      "professions", "ai", "academic", "study", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "tutors",
-      "marketplace", "professions", "questions", "ai", "academic", "study", "pricing",
+      "marketplace", "professions", "questions", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
   function navForPersona(profile) {
@@ -2792,15 +2796,15 @@
     { n: 1, id: "academic-hub", title: "Academic Hub", icon: "book-open",
       status: "shipped", routes: ["academic", "semester", "exams", "courses"],
       shipped: "Assignment/homework/project tracker, timetable, grade/GPA + forecast, attendance, syllabus topics, progress report (v1.18), semester planner, exam planner, course catalog, document vault",
-      missing: "Transcript/LMS import, smart reminders" },
+      missing: "Transcript/LMS import" },
     { n: 2, id: "ai-study-buddy", title: "AI Study Buddy", icon: "sparkles",
       status: "shipped", routes: ["ai", "study", "questions"],
       shipped: "Circle AI advisor/essay coach/study coach/deadline plan, quiz generator + manual builder, flashcards with spaced review, timed practice tests, document tutor, lecture summarizer, weak-topic detection, revision planner, explain-like-15 (v1.19; AI generation live when the owner adds the Gemini key, manual/rule-based paths work now)",
       missing: "Voice learning" },
     { n: 3, id: "focus", title: "Focus & Productivity", icon: "target",
-      status: "partial", routes: ["home", "circles"],
-      shipped: "Study streaks/check-ins, circle challenges, daily goals + focus timer in My Day (v1.16)",
-      missing: "Habit tracker, smart reminders, distraction journal, burnout warning, focus analytics" },
+      status: "shipped", routes: ["home", "focus", "circles"],
+      shipped: "Habit tracker, in-app smart reminder center, daily/weekly planner, distraction journal, 7/14/30-day personal + circle challenges, accountability partners, focus analytics, gentle burnout signals, daily question + today's challenge (v1.20); daily goals + Pomodoro timer + streaks in My Day",
+      missing: "Email/push reminder delivery (preferences saved, email-ready structure documented, not sending yet), calendar sync" },
     { n: 4, id: "community", title: "People & Community", icon: "users",
       status: "shipped", routes: ["circles", "buddies", "rooms", "help"],
       shipped: "Circles + feed, study buddies + healthy chat, study rooms, help board, kudos",
@@ -2860,7 +2864,7 @@
   ];
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
-    learn: ["learn", "ai", "academic", "study", "semester", "exams", "questions", "courses",
+    learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "courses",
             "tutors", "lecturers"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "majors",
@@ -2883,6 +2887,8 @@
       body: "Homework and assignments, timetable, grades and GPA, attendance, syllabus topics — one calm place." },
     { door: "learn", route: "study", icon: "layers", title: "Study Buddy",
       body: "Quizzes, flashcards with spaced review, timed practice, document tutor and a revision planner." },
+    { door: "learn", route: "focus", icon: "target", title: "Focus & Productivity",
+      body: "Habits, planner, reminders, challenges, an accountability partner and honest focus analytics — no worth score." },
     { door: "learn", route: "semester", icon: "calendar", title: "My semester",
       body: "Syllabus in, calm weekly plan out. Assignments and milestones in one place." },
     { door: "learn", route: "exams", icon: "alarm-clock", title: "Exam planner",
@@ -2934,6 +2940,10 @@
     function has(words) {
       return words.some(function (w) { return n.indexOf(w) !== -1; });
     }
+    if (has(["habit", "reminder", "remind me", "distraction", "burnout", "pomodoro",
+             "accountability", "daily question", "focus timer",
+             "study challenge", "weekly planner", "day planner"]))
+      return { route: "focus", params: {}, kind: "focus" };
     if (has(["quiz", "flashcard", "flash card", "practice test",
              "mock exam", "revision plan", "summarize my lecture",
              "document tutor"]))
@@ -3011,6 +3021,38 @@
     var todayClasses = classesToday(data.classes || [], today);
     items.sort(function (a, b) { return a.days - b.days; });
     var goals = normalizeDailyGoals(data.goals);
+    /* Focus & Productivity (v1.20): today's plan blocks, reminder
+       center summary, daily question + today's challenge, weekly
+       progress — all from real rows when the caller loaded them. */
+    var focusDay = null;
+    if (data.focus) {
+      var f = data.focus;
+      var reminders = buildReminders({
+        assignments: data.assignments, exams: data.exams,
+        studySessions: f.studySessions,
+        sessionRequests: data.sessions, apps: data.apps,
+        planBlocks: f.planBlocks, habits: f.habits,
+        habitCheckins: f.habitCheckins, challenges: f.challenges,
+        challengeCheckins: f.challengeCheckins,
+        dailyAnswered: !!f.dailyAnswered, profile: profile,
+        states: f.reminderStates
+      }, f.reminderPrefs, today);
+      focusDay = {
+        planToday: planBlocksOn(f.planBlocks, today),
+        reminders: reminders.slice(0, 5),
+        reminderCount: reminders.length,
+        dailyQuestion: dailyQuestion(profile, today),
+        dailyAnswered: !!f.dailyAnswered,
+        answerStreak: dailyAnswerStreak(f.dailyAnswers, today),
+        todaysChallenge: todaysChallenge(profile, today),
+        weekly: weeklyProgress(f, today),
+        burnout: burnoutSignals(f, today),
+        habitsDue: habitStats(f.habits, f.habitCheckins, today)
+          .filter(function (h) {
+            return !h.checkedToday && !h.metTarget;
+          }).length
+      };
+    }
     return {
       nextStep: dashboardNextStep(profile, data, today),
       items: items.slice(0, 6),
@@ -3020,6 +3062,7 @@
       goals: goals,
       goalsDone: goals.filter(function (g) { return g.done; }).length,
       streak: data.streak || null,
+      focus: focusDay,
       persona: personaOf(profile)
     };
   }
@@ -3971,6 +4014,876 @@
   }
 
 
+  /* ---------- Focus & Productivity (v1.20, pillar 3) ----------
+     Habits, smart in-app reminders, planner, distraction journal,
+     7/14/30-day challenges, accountability partners, analytics,
+     gentle burnout signals, daily question + today's challenge.
+     Pure functions; rows live in focus_* tables (owner RLS,
+     circle-shared challenges, buddy-gated accountability).
+     Honest rules: reminders are generated in-app from real rows —
+     email preferences are saved for a future sender and the UI
+     says plainly that nothing is emailed yet. Analytics show
+     several signals, never one worth score. Burnout signals are
+     gentle, non-diagnostic nudges toward rest and support. */
+
+  var HABIT_CATEGORIES = ["study", "health", "mind", "social", "other"];
+  var PLAN_BLOCK_TYPES = ["study", "class", "personal"];
+  var DISTRACTION_TRIGGERS = ["phone", "social_media", "video",
+    "games", "noise", "people", "tiredness", "stress", "other"];
+  var CHALLENGE_DURATIONS = [7, 14, 30];
+  var REMINDER_CATEGORIES = ["assignments", "exams", "sessions",
+    "deadlines", "habits", "challenges", "planner", "daily"];
+
+  function dayNumber(day) {
+    var t = Date.parse(isoDay(day) + "T12:00:00Z");
+    return Math.floor(t / 86400000);
+  }
+  function daysBetween(fromDay, toDay) {
+    return dayNumber(toDay) - dayNumber(fromDay);
+  }
+  /* Monday-start week containing `day`. */
+  function weekStart(day) {
+    var d = new Date(isoDay(day) + "T12:00:00");
+    var shift = (d.getDay() + 6) % 7;
+    return addDays(isoDay(day), -shift);
+  }
+  function weekDays(day) {
+    var start = weekStart(day), out = [];
+    for (var i = 0; i < 7; i++) out.push(addDays(start, i));
+    return out;
+  }
+  function inWeek(day, refDay) {
+    var start = weekStart(refDay);
+    return day >= start && day <= addDays(start, 6);
+  }
+
+  /* ---- habits ---- */
+  function validateHabit(input) {
+    input = input || {};
+    var errors = {};
+    if (!cleanText(input.name, 120))
+      errors.name = "Name the habit — small and specific wins.";
+    var target = Number(input.target_days_per_week);
+    if (!(target >= 1 && target <= 7) || Math.floor(target) !== target)
+      errors.target_days_per_week = "Pick 1 to 7 days a week.";
+    if (input.category &&
+        HABIT_CATEGORIES.indexOf(input.category) === -1)
+      errors.category = "Unknown category.";
+    if (input.cue && cleanText(input.cue, 160).length !==
+        String(input.cue).trim().length)
+      errors.cue = "Keep the cue under 160 characters.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Per-habit stats: this week's count vs target, check-in streak
+     (consecutive days ending today or yesterday), last-7 pattern.
+     A missed day never erases the habit — the week is the unit. */
+  function habitStats(habits, checkins, today) {
+    var day = isoDay(today);
+    var byHabit = {};
+    (checkins || []).forEach(function (c) {
+      if (!c || !c.habit_id || !c.day) return;
+      (byHabit[c.habit_id] = byHabit[c.habit_id] || {})
+        [String(c.day).slice(0, 10)] = true;
+    });
+    return (habits || []).filter(function (h) {
+      return h && h.active !== false;
+    }).map(function (h) {
+      var days = byHabit[h.id] || {};
+      var week = weekDays(day);
+      var weekCount = week.filter(function (d) { return days[d]; }).length;
+      var target = Math.max(1, Math.min(7,
+        Number(h.target_days_per_week) || 1));
+      var streak = studyStreak(Object.keys(days), day);
+      var last7 = [];
+      for (var i = 6; i >= 0; i--) {
+        var d = addDays(day, -i);
+        last7.push({ day: d, done: !!days[d] });
+      }
+      return {
+        habit: h, weekCount: weekCount, target: target,
+        weekPct: Math.min(100, Math.round(100 * weekCount / target)),
+        metTarget: weekCount >= target,
+        checkedToday: !!days[day],
+        streak: streak.current, longestStreak: streak.longest,
+        totalCheckins: Object.keys(days).length,
+        week: week.map(function (d) {
+          return { day: d, done: !!days[d], isToday: d === day,
+                   isFuture: d > day };
+        }),
+        last7: last7
+      };
+    });
+  }
+
+  /* ---- smart reminders (in-app, generated from real rows) ---- */
+  function normalizeReminderPrefs(prefs) {
+    prefs = prefs || {};
+    function lead(v, dflt, max) {
+      var n = Math.floor(Number(v));
+      return isFinite(n) && n >= 0 ? Math.min(n, max) : dflt;
+    }
+    var out = {
+      assignments: prefs.assignments !== false,
+      exams: prefs.exams !== false,
+      sessions: prefs.sessions !== false,
+      deadlines: prefs.deadlines !== false,
+      habits: prefs.habits !== false,
+      challenges: prefs.challenges !== false,
+      planner: prefs.planner !== false,
+      daily: prefs.daily !== false,
+      assignment_lead_days: lead(prefs.assignment_lead_days, 3, 30),
+      exam_lead_days: lead(prefs.exam_lead_days, 7, 60),
+      deadline_lead_days: lead(prefs.deadline_lead_days, 14, 90),
+      session_lead_days: lead(prefs.session_lead_days, 2, 14),
+      /* Email-ready: saved now, sent by nobody yet. The UI and
+         docs/FOCUS.md say so; email_enabled only records intent
+         for the future sender (opt-in, unsubscribe, minors via
+         guardian). */
+      email_enabled: !!prefs.email_enabled,
+      email_digest: ["daily", "weekly", "off"].indexOf(
+        prefs.email_digest) !== -1 ? prefs.email_digest : "daily",
+      quiet_hours_start: cleanText(prefs.quiet_hours_start, 5) || "22:00",
+      quiet_hours_end: cleanText(prefs.quiet_hours_end, 5) || "07:00"
+    };
+    return out;
+  }
+  /* data: {assignments, exams, studySessions, sessionRequests,
+     apps, planBlocks, habits, habitCheckins, challenges,
+     challengeCheckins, dailyAnswered, profile, states}
+     states: [{reminder_key, state, snooze_until}] dismiss/snooze.
+     Every reminder names its real source row; nothing is invented
+     and nothing is sent anywhere — this list IS the delivery. */
+  function buildReminders(data, prefs, today) {
+    data = data || {};
+    var p = normalizeReminderPrefs(prefs);
+    var day = isoDay(today);
+    var out = [];
+    function push(r) {
+      r.urgency = r.days < 0 || r.days === 0 ? "high"
+        : r.days <= 2 ? "medium" : "low";
+      out.push(r);
+    }
+    if (p.assignments) {
+      (data.assignments || []).forEach(function (a) {
+        if (assignmentDone(a) || !a.due_at) return;
+        var dueDay = String(a.due_at).slice(0, 10);
+        var d = daysBetween(day, dueDay);
+        if (d < -14 || d > p.assignment_lead_days) return;
+        push({ key: "assignment:" + a.id + ":" + dueDay,
+          kind: "assignments", icon: "clipboard-list",
+          title: (a.subject ? a.subject + ": " : "") + a.title,
+          detail: d < 0 ? "Overdue by " + (-d) + " day(s)"
+            : d === 0 ? "Due today" : "Due in " + d + " day(s)",
+          days: d, route: "academic" });
+      });
+    }
+    if (p.exams) {
+      (data.exams || []).forEach(function (e) {
+        if (!e.exam_date) return;
+        var d = daysBetween(day, String(e.exam_date).slice(0, 10));
+        if (d < 0 || d > p.exam_lead_days) return;
+        push({ key: "exam:" + (e.id || e.subject) + ":" + e.exam_date,
+          kind: "exams", icon: "alarm-clock",
+          title: e.subject + " exam",
+          detail: d === 0 ? "Today — you have done the work"
+            : "In " + d + " day(s) — revision plan ready",
+          days: d, route: "exams" });
+      });
+    }
+    if (p.sessions) {
+      (data.studySessions || []).forEach(function (s) {
+        if (["proposed", "accepted"].indexOf(s.status) === -1) return;
+        var when = String(s.starts_at || "").slice(0, 10);
+        if (!when) return;
+        var d = daysBetween(day, when);
+        if (d < 0 || d > p.session_lead_days) return;
+        push({ key: "study-session:" + s.id + ":" + when,
+          kind: "sessions", icon: "users",
+          title: "Study session: " + (s.topic || "with your buddy"),
+          detail: (s.status === "proposed" ? "Proposal waiting · " : "") +
+            (d === 0 ? "Today" : "In " + d + " day(s)"),
+          days: d, route: "buddies" });
+      });
+      (data.sessionRequests || []).forEach(function (s) {
+        if (["requested", "accepted"].indexOf(s.status) === -1) return;
+        var when = String(s.proposed_time || "").slice(0, 10);
+        if (!when) return;
+        var d = daysBetween(day, when);
+        if (d < 0 || d > p.session_lead_days) return;
+        push({ key: "session:" + s.id + ":" + when,
+          kind: "sessions", icon: "users",
+          title: (s.subject || "Tutoring") + " session",
+          detail: (s.status === "requested" ? "Request pending · " : "") +
+            (d === 0 ? "Today" : "In " + d + " day(s)"),
+          days: d, route: "dashboard" });
+      });
+    }
+    if (p.deadlines && showsApply(data.profile)) {
+      (data.apps || []).forEach(function (a) {
+        if (!a.deadline || a.status === "submitted" ||
+            a.status === "decision") return;
+        var d = daysBetween(day, String(a.deadline).slice(0, 10));
+        if (d < -7 || d > p.deadline_lead_days) return;
+        push({ key: "deadline:" + (a.id || a.college_name) + ":" +
+            a.deadline,
+          kind: "deadlines", icon: "flag",
+          title: a.college_name + " application",
+          detail: d < 0 ? "Deadline passed " + (-d) + " day(s) ago"
+            : d === 0 ? "Due today" : "Due in " + d + " day(s)",
+          days: d, route: "apply" });
+      });
+    }
+    if (p.planner) {
+      (data.planBlocks || []).forEach(function (b) {
+        if (b.done) return;
+        var d = daysBetween(day, String(b.day || "").slice(0, 10));
+        if (d < 0 || d > 1) return;
+        push({ key: "plan:" + b.id + ":" + b.day,
+          kind: "planner", icon: "calendar",
+          title: b.title,
+          detail: (d === 0 ? "Today" : "Tomorrow") +
+            (b.start_time ? " · " + String(b.start_time).slice(0, 5) : "") +
+            " · " + (b.block_type || "study"),
+          days: d, route: "focus", params: { tab: "planner" } });
+      });
+    }
+    if (p.habits) {
+      habitStats(data.habits, data.habitCheckins, day)
+        .forEach(function (s) {
+          if (s.checkedToday || s.metTarget) return;
+          push({ key: "habit:" + s.habit.id + ":" + day,
+            kind: "habits", icon: "refresh",
+            title: "Habit: " + s.habit.name,
+            detail: s.weekCount + " of " + s.target +
+              " day(s) this week — today still counts",
+            days: 0, route: "focus", params: { tab: "habits" } });
+        });
+    }
+    if (p.challenges) {
+      var checked = {};
+      (data.challengeCheckins || []).forEach(function (c) {
+        if (String(c.day).slice(0, 10) === day)
+          checked[c.challenge_id] = true;
+      });
+      (data.challenges || []).forEach(function (c) {
+        var st = challengeState(c, [], day);
+        if (st.status !== "active" || checked[c.id]) return;
+        push({ key: "challenge:" + c.id + ":" + day,
+          kind: "challenges", icon: "trophy",
+          title: "Challenge check-in: " + c.title,
+          detail: "Day " + st.dayOf + " of " + c.duration_days,
+          days: 0, route: "focus", params: { tab: "challenges" } });
+      });
+    }
+    if (p.daily && !data.dailyAnswered) {
+      push({ key: "daily-question:" + day, kind: "daily",
+        icon: "help-circle", title: "Today's daily question",
+        detail: "One question, one minute — keep the streak alive",
+        days: 0, route: "focus", params: { tab: "overview" } });
+    }
+    var states = {};
+    (data.states || []).forEach(function (s) {
+      states[s.reminder_key] = s;
+    });
+    return out.filter(function (r) {
+      var s = states[r.key];
+      if (!s) return true;
+      if (s.state === "dismissed") return false;
+      if (s.state === "snoozed" && s.snooze_until &&
+          String(s.snooze_until).slice(0, 10) > day) return false;
+      return true;
+    }).sort(function (a, b) {
+      return a.days - b.days || a.title.localeCompare(b.title);
+    }).slice(0, 50);
+  }
+
+  /* ---- planner ---- */
+  function validatePlanBlock(input) {
+    input = input || {};
+    var errors = {};
+    if (!cleanText(input.title, 160))
+      errors.title = "Give the block a title.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(input.day || "")))
+      errors.day = "Pick a date.";
+    if (PLAN_BLOCK_TYPES.indexOf(input.block_type || "study") === -1)
+      errors.block_type = "Type must be study, class or personal.";
+    var start = String(input.start_time || ""), end =
+      String(input.end_time || "");
+    if (start && !/^\d{2}:\d{2}/.test(start))
+      errors.start_time = "Use a start time like 16:00.";
+    if (end && !/^\d{2}:\d{2}/.test(end))
+      errors.end_time = "Use an end time like 17:00.";
+    if (start && end && end <= start)
+      errors.end_time = "End time must be after the start time.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function planBlocksOn(blocks, day) {
+    var d = isoDay(day);
+    return (blocks || []).filter(function (b) {
+      return String(b.day).slice(0, 10) === d;
+    }).sort(function (a, b) {
+      return String(a.start_time || "99").localeCompare(
+        String(b.start_time || "99"));
+    });
+  }
+  /* Week view: 7 day columns (Mon–Sun) with their blocks, plus
+     planned study minutes. Simple editing, no drag required. */
+  function planWeek(blocks, refDay) {
+    return weekDays(refDay).map(function (d) {
+      var list = planBlocksOn(blocks, d);
+      var minutes = list.reduce(function (sum, b) {
+        if (!b.start_time || !b.end_time) return sum;
+        var s = String(b.start_time).split(":"),
+            e = String(b.end_time).split(":");
+        var diff = (Number(e[0]) * 60 + Number(e[1])) -
+                   (Number(s[0]) * 60 + Number(s[1]));
+        return sum + Math.max(0, diff);
+      }, 0);
+      return { day: d, blocks: list, plannedMinutes: minutes,
+               done: list.filter(function (b) { return b.done; }).length };
+    });
+  }
+  function planOverlaps(blocks, candidate) {
+    if (!candidate || !candidate.start_time || !candidate.end_time)
+      return [];
+    return planBlocksOn(blocks, candidate.day).filter(function (b) {
+      return b.id !== candidate.id && b.start_time && b.end_time &&
+        String(candidate.start_time) < String(b.end_time) &&
+        String(b.start_time) < String(candidate.end_time);
+    });
+  }
+
+  /* ---- distraction journal ---- */
+  function validateDistraction(input) {
+    input = input || {};
+    var errors = {};
+    if (!cleanText(input.what, 160))
+      errors.what = "What pulled you away? One honest line.";
+    var mins = Number(input.minutes_lost);
+    if (!(mins >= 1 && mins <= 720))
+      errors.minutes_lost = "Minutes lost: 1 to 720.";
+    if (input.trigger &&
+        DISTRACTION_TRIGGERS.indexOf(input.trigger) === -1)
+      errors.trigger = "Unknown trigger.";
+    if (input.day && !/^\d{4}-\d{2}-\d{2}$/.test(String(input.day)))
+      errors.day = "Pick a date.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function distractionHourBucket(hour) {
+    var h = Number(hour);
+    if (!isFinite(h)) return "unknown";
+    if (h >= 5 && h < 12) return "morning";
+    if (h >= 12 && h < 17) return "afternoon";
+    if (h >= 17 && h < 22) return "evening";
+    return "late night";
+  }
+  /* Patterns, not blame: totals, top triggers, time-of-day, and
+     one plain observation the student can act on. */
+  function distractionPatterns(logs, today) {
+    var day = isoDay(today);
+    var list = (logs || []).slice();
+    var byTrigger = {}, byBucket = {}, totalMinutes = 0;
+    var weekMinutes = 0, weekCount = 0;
+    list.forEach(function (l) {
+      var mins = Math.max(0, Number(l.minutes_lost) || 0);
+      totalMinutes += mins;
+      var t = l.trigger || "other";
+      byTrigger[t] = byTrigger[t] || { trigger: t, count: 0, minutes: 0 };
+      byTrigger[t].count++; byTrigger[t].minutes += mins;
+      var bucket = distractionHourBucket(
+        l.hour != null ? l.hour
+          : l.occurred_at ? new Date(l.occurred_at).getHours() : null);
+      byBucket[bucket] = byBucket[bucket] ||
+        { bucket: bucket, count: 0, minutes: 0 };
+      byBucket[bucket].count++; byBucket[bucket].minutes += mins;
+      if (inWeek(String(l.day || "").slice(0, 10), day)) {
+        weekMinutes += mins; weekCount++;
+      }
+    });
+    var triggers = Object.keys(byTrigger).map(function (k) {
+      return byTrigger[k];
+    }).sort(function (a, b) { return b.minutes - a.minutes; });
+    var buckets = Object.keys(byBucket).map(function (k) {
+      return byBucket[k];
+    }).sort(function (a, b) { return b.minutes - a.minutes; });
+    var observation = null;
+    if (triggers.length && list.length >= 3) {
+      observation = "Most lost time comes from " +
+        triggers[0].trigger.replace(/_/g, " ") + " (" +
+        triggers[0].minutes + " min across " + triggers[0].count +
+        " log(s))" + (buckets.length
+          ? ", mostly in the " + buckets[0].bucket : "") +
+        ". One small guardrail there beats willpower everywhere.";
+    }
+    return {
+      count: list.length, totalMinutes: totalMinutes,
+      avgMinutes: list.length
+        ? Math.round(totalMinutes / list.length) : 0,
+      weekCount: weekCount, weekMinutes: weekMinutes,
+      triggers: triggers, buckets: buckets,
+      observation: observation
+    };
+  }
+
+  /* ---- study challenges: 7 / 14 / 30 days ---- */
+  function validateChallenge(input) {
+    input = input || {};
+    var errors = {};
+    if (!cleanText(input.title, 120))
+      errors.title = "Name the challenge.";
+    if (CHALLENGE_DURATIONS.indexOf(
+        Number(input.duration_days)) === -1)
+      errors.duration_days = "Challenges run 7, 14 or 30 days.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(input.starts_on || "")))
+      errors.starts_on = "Pick a start date.";
+    if (input.kind && ["personal", "circle"].indexOf(input.kind) === -1)
+      errors.kind = "Personal or circle challenge.";
+    if (input.kind === "circle" && !input.circle_id)
+      errors.circle_id = "Pick the circle for a circle challenge.";
+    var target = Number(input.daily_minutes || 0);
+    if (!(target >= 0 && target <= 600))
+      errors.daily_minutes = "Daily target: 0 to 600 minutes.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* State for one challenge from the viewer's own check-ins.
+     Circle aggregates (participants, total check-ins) come from
+     the challenge_aggregate RPC — counts only, no ranking. */
+  function challengeState(challenge, checkins, today) {
+    var day = isoDay(today);
+    var start = String(challenge.starts_on || day).slice(0, 10);
+    var duration = Number(challenge.duration_days) || 7;
+    var end = addDays(start, duration - 1);
+    var mine = (checkins || []).filter(function (c) {
+      return c.challenge_id === challenge.id;
+    });
+    var days = {};
+    var minutes = 0;
+    mine.forEach(function (c) {
+      days[String(c.day).slice(0, 10)] = true;
+      minutes += Number(c.minutes) || 0;
+    });
+    var checkedDays = Object.keys(days).filter(function (d) {
+      return d >= start && d <= end;
+    }).length;
+    var status = day < start ? "upcoming"
+      : day > end ? "complete" : "active";
+    var elapsed = status === "upcoming" ? 0
+      : Math.min(duration, daysBetween(start, day) + 1);
+    return {
+      status: status, startsOn: start, endsOn: end,
+      dayOf: elapsed, durationDays: duration,
+      checkedDays: checkedDays, minutes: minutes,
+      checkedToday: !!days[day],
+      pct: Math.min(100, Math.round(100 * checkedDays / duration)),
+      streak: studyStreak(Object.keys(days), day).current
+    };
+  }
+
+  /* ---- accountability partner (buddy-gated) ---- */
+  var ACCOUNTABILITY_PROMPTS = [
+    "What is one win from this week, however small?",
+    "What is your single most important focus next week?",
+    "Where did you get stuck, and what would unstick you?",
+    "What did you learn about how you study best?",
+    "What is one thing you will say no to next week to protect focus?",
+    "How is your energy — sleep, breaks, movement — honestly?",
+    "What is the next small step on your hardest subject?",
+    "What help could your partner actually give this week?"
+  ];
+  function accountabilityPrompt(today) {
+    var idx = Math.abs(dayNumber(today)) %
+      ACCOUNTABILITY_PROMPTS.length;
+    return ACCOUNTABILITY_PROMPTS[idx];
+  }
+  /* Eligibility mirrors the DB: an accepted buddy request, no
+     block, minors gates (canChat). Accountability adds its own
+     mutual accept on top — buddy accept alone shares nothing. */
+  function accountabilityEligible(me, other, request, blockedIds) {
+    var gate = canChat(me, other, request, blockedIds);
+    return { ok: gate.ok, reason: gate.reason };
+  }
+  function validateSharedGoal(input) {
+    input = input || {};
+    var errors = {};
+    if (!cleanText(input.title, 160))
+      errors.title = "Name the shared goal.";
+    if (input.title && !moderateMessage(input.title).ok)
+      errors.title = "Keep goals study-focused and kind — " +
+        "no contact details.";
+    if (input.status &&
+        ["active", "done", "paused"].indexOf(input.status) === -1)
+      errors.status = "Unknown status.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function validatePartnerCheckin(input) {
+    input = input || {};
+    var errors = {};
+    ["wins", "focus_next", "support_ask"].forEach(function (f) {
+      var v = cleanText(input[f], 600);
+      if (v && !moderateMessage(v).ok)
+        errors[f] = "Keep it study-focused and kind — " +
+          "no contact details.";
+    });
+    if (!cleanText(input.wins, 600) &&
+        !cleanText(input.focus_next, 600))
+      errors.wins = "Share a win or next week's focus.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* ---- daily question + today's challenge ---- */
+  /* Curated bank, rotating by day. personas: who the question is
+     for — a high schooler never gets a college-only question and
+     vice versa. Subjects let My Day prefer the student's own. */
+  var DAILY_QUESTIONS = [
+    { id: "dq-math-1", subject: "Mathematics", personas: ["high_school", "college"],
+      prompt: "What is 15% of 200?", choices: ["20", "25", "30", "35"],
+      answerIndex: 2, explanation: "10% of 200 is 20 and 5% is 10, so 15% is 30." },
+    { id: "dq-math-2", subject: "Mathematics", personas: ["high_school"],
+      prompt: "If x + 7 = 15, what is x?", choices: ["6", "7", "8", "9"],
+      answerIndex: 2, explanation: "Subtract 7 from both sides: x = 8." },
+    { id: "dq-math-3", subject: "Calculus", personas: ["college"],
+      prompt: "What is the derivative of x^3?", choices: ["x^2", "3x^2", "3x", "x^4 / 4"],
+      answerIndex: 1, explanation: "Power rule: bring the 3 down and reduce the power by one." },
+    { id: "dq-bio-1", subject: "Biology", personas: ["high_school", "college"],
+      prompt: "Which organelle produces most of a cell's ATP?",
+      choices: ["Nucleus", "Ribosome", "Mitochondrion", "Golgi body"],
+      answerIndex: 2, explanation: "Mitochondria run cellular respiration, making ATP." },
+    { id: "dq-bio-2", subject: "Biology", personas: ["high_school"],
+      prompt: "What gas do plants release during photosynthesis?",
+      choices: ["Carbon dioxide", "Oxygen", "Nitrogen", "Hydrogen"],
+      answerIndex: 1, explanation: "Plants take in carbon dioxide and release oxygen." },
+    { id: "dq-bio-3", subject: "Biology", personas: ["college"],
+      prompt: "In DNA, adenine pairs with which base?",
+      choices: ["Cytosine", "Guanine", "Thymine", "Uracil"],
+      answerIndex: 2, explanation: "A pairs with T; C pairs with G. Uracil is in RNA." },
+    { id: "dq-chem-1", subject: "Chemistry", personas: ["high_school", "college"],
+      prompt: "What is the chemical symbol for gold?",
+      choices: ["Gd", "Au", "Ag", "Go"],
+      answerIndex: 1, explanation: "Au comes from aurum, the Latin word for gold." },
+    { id: "dq-chem-2", subject: "Chemistry", personas: ["college"],
+      prompt: "A solution with pH 3 is how many times more acidic than pH 5?",
+      choices: ["2 times", "10 times", "100 times", "1000 times"],
+      answerIndex: 2, explanation: "Each pH step is 10x, so two steps is 100x." },
+    { id: "dq-phys-1", subject: "Physics", personas: ["high_school", "college"],
+      prompt: "What is the SI unit of force?",
+      choices: ["Joule", "Watt", "Newton", "Pascal"],
+      answerIndex: 2, explanation: "Force is measured in newtons (kg·m/s^2)." },
+    { id: "dq-phys-2", subject: "Physics", personas: ["college"],
+      prompt: "An object in free fall near Earth accelerates at about:",
+      choices: ["1.6 m/s^2", "4.9 m/s^2", "9.8 m/s^2", "19.6 m/s^2"],
+      answerIndex: 2, explanation: "g is about 9.8 m/s^2 near Earth's surface." },
+    { id: "dq-eng-1", subject: "English", personas: ["high_school", "college"],
+      prompt: "Which sentence is grammatically correct?",
+      choices: ["Their going to win.", "They're going to win.",
+                "There going to win.", "Theyre going to win."],
+      answerIndex: 1, explanation: "They're is the contraction of they are." },
+    { id: "dq-eng-2", subject: "English", personas: ["high_school"],
+      prompt: "A comparison using 'like' or 'as' is called a:",
+      choices: ["Metaphor", "Simile", "Hyperbole", "Alliteration"],
+      answerIndex: 1, explanation: "Similes compare with like/as; metaphors compare directly." },
+    { id: "dq-hist-1", subject: "History", personas: ["high_school", "college"],
+      prompt: "In which year did humans first land on the Moon?",
+      choices: ["1959", "1965", "1969", "1975"],
+      answerIndex: 2, explanation: "Apollo 11 landed in July 1969." },
+    { id: "dq-hist-2", subject: "History", personas: ["high_school"],
+      prompt: "The US Declaration of Independence was adopted in:",
+      choices: ["1776", "1783", "1789", "1801"],
+      answerIndex: 0, explanation: "Adopted July 4, 1776." },
+    { id: "dq-cs-1", subject: "Computer Science", personas: ["high_school", "college"],
+      prompt: "In most languages, the first index of a list/array is:",
+      choices: ["1", "0", "-1", "It varies randomly"],
+      answerIndex: 1, explanation: "Zero-based indexing is the common convention." },
+    { id: "dq-cs-2", subject: "Computer Science", personas: ["college"],
+      prompt: "Binary search on a sorted list of n items takes about:",
+      choices: ["n steps", "n/2 steps", "log2(n) steps", "n^2 steps"],
+      answerIndex: 2, explanation: "Each step halves the search space: O(log n)." },
+    { id: "dq-econ-1", subject: "Economics", personas: ["college"],
+      prompt: "When demand rises and supply stays the same, price usually:",
+      choices: ["Falls", "Rises", "Stays fixed", "Becomes zero"],
+      answerIndex: 1, explanation: "More buyers chasing the same supply bids price up." },
+    { id: "dq-econ-2", subject: "Economics", personas: ["high_school", "college"],
+      prompt: "A budget is best described as:",
+      choices: ["A loan", "A plan for income and spending",
+                "A bank account", "A tax form"],
+      answerIndex: 1, explanation: "A budget plans where money comes from and goes." },
+    { id: "dq-stat-1", subject: "Statistics", personas: ["college"],
+      prompt: "The median of 3, 7, 9, 15, 21 is:",
+      choices: ["7", "9", "11", "15"],
+      answerIndex: 1, explanation: "The middle value of the sorted list is 9." },
+    { id: "dq-stat-2", subject: "Statistics", personas: ["high_school", "college"],
+      prompt: "A fair coin flipped twice: probability of two heads?",
+      choices: ["1/2", "1/3", "1/4", "1/8"],
+      answerIndex: 2, explanation: "1/2 × 1/2 = 1/4." },
+    { id: "dq-geo-1", subject: "Geography", personas: ["high_school", "college"],
+      prompt: "Which is the largest ocean on Earth?",
+      choices: ["Atlantic", "Indian", "Arctic", "Pacific"],
+      answerIndex: 3, explanation: "The Pacific covers about a third of Earth's surface." },
+    { id: "dq-psych-1", subject: "Psychology", personas: ["college"],
+      prompt: "Spaced repetition mainly helps because it:",
+      choices: ["Makes text bigger", "Fights the forgetting curve",
+                "Removes the need to sleep", "Works only for languages"],
+      answerIndex: 1, explanation: "Reviewing just before forgetting strengthens memory." },
+    { id: "dq-study-1", subject: "Study skills", personas: ["high_school", "college"],
+      prompt: "Which is the strongest way to check you know a topic?",
+      choices: ["Re-reading notes", "Highlighting",
+                "Explaining it from memory", "Copying it neatly"],
+      answerIndex: 2, explanation: "Retrieval practice beats re-reading for lasting memory." },
+    { id: "dq-study-2", subject: "Study skills", personas: ["high_school", "college"],
+      prompt: "A Pomodoro focus block is traditionally:",
+      choices: ["10 minutes", "25 minutes", "60 minutes", "90 minutes"],
+      answerIndex: 1, explanation: "25 minutes of focus, then a 5-minute break." }
+  ];
+  function dailyQuestion(profile, today) {
+    var persona = personaOf(profile);
+    var pool = DAILY_QUESTIONS.filter(function (q) {
+      if (persona === "high_school")
+        return q.personas.indexOf("high_school") !== -1;
+      return q.personas.indexOf("college") !== -1;
+    });
+    var subjects = ((profile && profile.subjects) || []).map(norm);
+    var mine = pool.filter(function (q) {
+      return subjects.indexOf(norm(q.subject)) !== -1;
+    });
+    /* Prefer the student's own subjects two days in three, so the
+       rotation still visits new ground. Deterministic per day. */
+    var n = Math.abs(dayNumber(today));
+    var useMine = mine.length && n % 3 !== 2;
+    var list = useMine ? mine : pool;
+    return list[n % list.length];
+  }
+  function dailyAnswerStreak(answers, today) {
+    var days = (answers || []).map(function (a) {
+      return String(a.day || "").slice(0, 10);
+    }).filter(Boolean);
+    var s = studyStreak(days, today);
+    var correct = (answers || []).filter(function (a) {
+      return a.correct;
+    }).length;
+    return { current: s.current, longest: s.longest,
+             totalDays: s.totalDays, correct: correct,
+             answeredToday: s.checkedInToday };
+  }
+  var TODAYS_CHALLENGES = [
+    { id: "tc-1", title: "Teach-back in five minutes",
+      detail: "Explain one hard idea out loud as if teaching a friend. Where you stumble is what to review.",
+      minutes: 5, route: "study" },
+    { id: "tc-2", title: "One Pomodoro, phone in another room",
+      detail: "25 minutes, one subject, phone physically elsewhere. Log the session when you finish.",
+      minutes: 25, route: "focus" },
+    { id: "tc-3", title: "Ten flashcards, honest grades",
+      detail: "Review ten cards and grade yourself honestly — again is useful data, not failure.",
+      minutes: 10, route: "study" },
+    { id: "tc-4", title: "Plan tomorrow before you sleep",
+      detail: "Add tomorrow's three most important blocks to your planner tonight.",
+      minutes: 5, route: "focus" },
+    { id: "tc-5", title: "Ask one good question",
+      detail: "Post a question on the help board or ask your buddy — specific beats stuck.",
+      minutes: 5, route: "help" },
+    { id: "tc-6", title: "Clear one overdue thing",
+      detail: "Pick the smallest overdue item and finish or reschedule it honestly.",
+      minutes: 15, route: "academic" },
+    { id: "tc-7", title: "Walk-and-recall",
+      detail: "Take a 10-minute walk and recall today's key points from memory as you go.",
+      minutes: 10, route: "focus" },
+    { id: "tc-8", title: "Two-minute habit anchor",
+      detail: "Do the smallest version of one habit — two minutes counts and keeps the chain alive.",
+      minutes: 2, route: "focus" }
+  ];
+  function todaysChallenge(profile, today) {
+    var n = Math.abs(dayNumber(today));
+    return TODAYS_CHALLENGES[n % TODAYS_CHALLENGES.length];
+  }
+
+  /* ---- analytics + weekly summary (no worth score) ---- */
+  /* data: {focusSessions, checkins, dailyGoals, habits,
+     habitCheckins, distractions, studySessions, challengeCheckins,
+     dailyAnswers} — all optional, all real rows. */
+  function focusAnalytics(data, today) {
+    data = data || {};
+    var day = isoDay(today);
+    var series = [];
+    for (var i = 6; i >= 0; i--) {
+      var d = addDays(day, -i);
+      var sessions = (data.focusSessions || []).filter(function (s) {
+        return String(s.day || s.started_at || "").slice(0, 10) === d;
+      });
+      var goals = (data.dailyGoals || []).filter(function (g) {
+        return String(g.day).slice(0, 10) === d;
+      });
+      var dist = (data.distractions || []).filter(function (l) {
+        return String(l.day).slice(0, 10) === d;
+      });
+      series.push({
+        day: d,
+        label: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+          [new Date(d + "T12:00:00").getDay()],
+        focusMinutes: sessions.reduce(function (sum, s) {
+          return sum + (Number(s.minutes) || 0); }, 0),
+        sessions: sessions.length,
+        goalsDone: goals.filter(function (g) { return g.done; }).length,
+        goalsTotal: goals.length,
+        habitCheckins: (data.habitCheckins || []).filter(function (c) {
+          return String(c.day).slice(0, 10) === d;
+        }).length,
+        distractionMinutes: dist.reduce(function (sum, l) {
+          return sum + (Number(l.minutes_lost) || 0); }, 0)
+      });
+    }
+    var weekGoals = series.reduce(function (a, d) {
+      return { done: a.done + d.goalsDone, total: a.total + d.goalsTotal };
+    }, { done: 0, total: 0 });
+    var habitRows = habitStats(data.habits, data.habitCheckins, day);
+    var habitScore = habitRows.reduce(function (a, s) {
+      return { done: a.done + Math.min(s.weekCount, s.target),
+               target: a.target + s.target,
+               met: a.met + (s.metTarget ? 1 : 0) };
+    }, { done: 0, target: 0, met: 0 });
+    var completedSessions = (data.studySessions || []).filter(
+      function (s) { return s.status === "completed"; });
+    return {
+      series: series,
+      focusMinutes7d: series.reduce(function (a, d) {
+        return a + d.focusMinutes; }, 0),
+      focusSessions7d: series.reduce(function (a, d) {
+        return a + d.sessions; }, 0),
+      checkinMinutes7d: (data.checkins || []).filter(function (c) {
+        return inWeek(String(c.day).slice(0, 10), day);
+      }).reduce(function (a, c) { return a + (Number(c.minutes) || 0); }, 0),
+      goalCompletionPct: weekGoals.total
+        ? Math.round(100 * weekGoals.done / weekGoals.total) : null,
+      goalsDone7d: weekGoals.done, goalsTotal7d: weekGoals.total,
+      habitConsistencyPct: habitScore.target
+        ? Math.round(100 * habitScore.done / habitScore.target) : null,
+      habitsMet: habitScore.met, habitsTotal: habitRows.length,
+      buddySessionsCompleted: completedSessions.length,
+      buddyMinutes: completedSessions.reduce(function (a, s) {
+        return a + (Number(s.minutes) || 0); }, 0),
+      distractions: distractionPatterns(data.distractions, day),
+      note: "Several honest signals — never one score for your worth."
+    };
+  }
+  function weeklyProgress(data, today) {
+    data = data || {};
+    var day = isoDay(today);
+    var a = focusAnalytics(data, day);
+    var lastWeekStart = addDays(weekStart(day), -7);
+    var lastWeekMinutes = (data.focusSessions || []).filter(
+      function (s) {
+        var d = String(s.day || s.started_at || "").slice(0, 10);
+        return d >= lastWeekStart && d < weekStart(day);
+      }).reduce(function (sum, s) {
+        return sum + (Number(s.minutes) || 0); }, 0);
+    var answers = dailyAnswerStreak(data.dailyAnswers, day);
+    return {
+      focusMinutes: a.focusMinutes7d,
+      focusDelta: a.focusMinutes7d - lastWeekMinutes,
+      sessions: a.focusSessions7d,
+      goalsDone: a.goalsDone7d, goalsTotal: a.goalsTotal7d,
+      goalCompletionPct: a.goalCompletionPct,
+      habitsMet: a.habitsMet, habitsTotal: a.habitsTotal,
+      habitConsistencyPct: a.habitConsistencyPct,
+      challengeCheckins: (data.challengeCheckins || []).filter(
+        function (c) {
+          return inWeek(String(c.day).slice(0, 10), day);
+        }).length,
+      dailyStreak: answers.current,
+      distractionMinutes: a.distractions.weekMinutes,
+      headline: a.focusMinutes7d > 0
+        ? a.focusMinutes7d + " focus minutes this week" +
+          (a.goalsTotal7d
+            ? " · " + a.goalsDone7d + "/" + a.goalsTotal7d +
+              " daily goals done" : "")
+        : "A fresh week — one small focus session starts it."
+    };
+  }
+
+  /* ---- gentle burnout signals (never a diagnosis) ---- */
+  /* Looks only at patterns the student logged: very long focus
+     without breaks, repeated late nights, no rest day. Output is
+     a nudge toward rest and support, with the disclaimer attached
+     so no surface can present it as a medical finding. */
+  function burnoutSignals(data, today) {
+    data = data || {};
+    var day = isoDay(today);
+    var sessions = (data.focusSessions || []).filter(function (s) {
+      var d = String(s.day || s.started_at || "").slice(0, 10);
+      return d > addDays(day, -7) && d <= day;
+    });
+    var signals = [];
+    var longNoBreak = sessions.filter(function (s) {
+      return (Number(s.minutes) || 0) >= 120 &&
+        (Number(s.break_minutes) || 0) < 10;
+    });
+    if (longNoBreak.length)
+      signals.push({ id: "long_no_break",
+        title: "Very long focus without a real break",
+        detail: longNoBreak.length + " session(s) of 2+ hours with " +
+          "under 10 minutes of break this week. Breaks are part of " +
+          "learning — memory consolidates during rest.",
+        suggestion: "Try 50 minutes on, 10 minutes away from the screen." });
+    var dayMinutes = {};
+    sessions.forEach(function (s) {
+      var d = String(s.day || s.started_at || "").slice(0, 10);
+      dayMinutes[d] = (dayMinutes[d] || 0) + (Number(s.minutes) || 0);
+    });
+    var heavyDays = Object.keys(dayMinutes).filter(function (d) {
+      return dayMinutes[d] >= 360;
+    });
+    if (heavyDays.length >= 2)
+      signals.push({ id: "heavy_days",
+        title: "Several very heavy study days",
+        detail: heavyDays.length + " day(s) with 6+ logged focus " +
+          "hours this week. That pace is hard to sustain.",
+        suggestion: "Protect one lighter evening this week — guilt-free." });
+    var lateNights = sessions.filter(function (s) {
+      var h = s.end_hour != null ? Number(s.end_hour)
+        : s.ended_at ? new Date(s.ended_at).getHours()
+        : s.started_at ? new Date(s.started_at).getHours() : null;
+      return h !== null && (h >= 23 || h < 4);
+    });
+    if (lateNights.length >= 3)
+      signals.push({ id: "late_nights",
+        title: "Late-night pattern",
+        detail: lateNights.length + " focus session(s) ending after " +
+          "11 PM this week. Sleep is when the day's learning sticks.",
+        suggestion: "Move one session earlier and keep a wind-down time." });
+    var activeDays = {};
+    sessions.forEach(function (s) {
+      activeDays[String(s.day || s.started_at || "").slice(0, 10)] = true;
+    });
+    (data.checkins || []).forEach(function (c) {
+      var d = String(c.day).slice(0, 10);
+      if (d > addDays(day, -7) && d <= day) activeDays[d] = true;
+    });
+    if (Object.keys(activeDays).length >= 7)
+      signals.push({ id: "no_rest_day",
+        title: "No rest day this week",
+        detail: "You logged study every one of the last 7 days. " +
+          "Consistency is admirable — recovery is what makes it last.",
+        suggestion: "Schedule a real rest block in your planner." });
+    var missedBreaks = sessions.filter(function (s) {
+      return (Number(s.minutes) || 0) >= 50 &&
+        !(Number(s.break_minutes) > 0);
+    });
+    if (missedBreaks.length >= 4 && !longNoBreak.length)
+      signals.push({ id: "missed_breaks",
+        title: "Breaks keep getting skipped",
+        detail: missedBreaks.length + " longer session(s) with no " +
+          "break logged this week.",
+        suggestion: "Use the Pomodoro timer — the break is built in." });
+    return {
+      signals: signals,
+      level: signals.length >= 2 ? "rest_suggested"
+        : signals.length === 1 ? "gentle_nudge" : "balanced",
+      disclaimer: "These are gentle pattern nudges from your own " +
+        "logs — not a diagnosis and not medical advice. If you " +
+        "feel unwell or overwhelmed, talk to a counselor, a " +
+        "trusted person, or your campus support service.",
+      supportRoute: "help"
+    };
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -4176,7 +5089,36 @@
     weakTopics: weakTopics, revisionPlan: revisionPlan,
     parseAiQuiz: parseAiQuiz, parseAiCards: parseAiCards,
     documentSearch: documentSearch, lectureOutline: lectureOutline,
-    studyStats: studyStats
+    studyStats: studyStats,
+    HABIT_CATEGORIES: HABIT_CATEGORIES,
+    PLAN_BLOCK_TYPES: PLAN_BLOCK_TYPES,
+    DISTRACTION_TRIGGERS: DISTRACTION_TRIGGERS,
+    CHALLENGE_DURATIONS: CHALLENGE_DURATIONS,
+    REMINDER_CATEGORIES: REMINDER_CATEGORIES,
+    weekStart: weekStart, weekDays: weekDays,
+    validateHabit: validateHabit, habitStats: habitStats,
+    normalizeReminderPrefs: normalizeReminderPrefs,
+    buildReminders: buildReminders,
+    validatePlanBlock: validatePlanBlock,
+    planBlocksOn: planBlocksOn, planWeek: planWeek,
+    planOverlaps: planOverlaps,
+    validateDistraction: validateDistraction,
+    distractionPatterns: distractionPatterns,
+    validateChallenge: validateChallenge,
+    challengeState: challengeState,
+    ACCOUNTABILITY_PROMPTS: ACCOUNTABILITY_PROMPTS,
+    accountabilityPrompt: accountabilityPrompt,
+    accountabilityEligible: accountabilityEligible,
+    validateSharedGoal: validateSharedGoal,
+    validatePartnerCheckin: validatePartnerCheckin,
+    DAILY_QUESTIONS: DAILY_QUESTIONS,
+    dailyQuestion: dailyQuestion,
+    dailyAnswerStreak: dailyAnswerStreak,
+    TODAYS_CHALLENGES: TODAYS_CHALLENGES,
+    todaysChallenge: todaysChallenge,
+    focusAnalytics: focusAnalytics,
+    weeklyProgress: weeklyProgress,
+    burnoutSignals: burnoutSignals
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

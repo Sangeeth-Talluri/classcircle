@@ -1,4 +1,4 @@
-/* ClassCircle v1.19.0 — real product app.
+/* ClassCircle v1.20.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -101,6 +101,8 @@
     "layers": '<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>',
     "refresh": '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/>',
     "upload": '<path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/>',
+    "bell": '<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/>',
+    "moon": '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
     "play": '<path d="M7 4.5v15l13-7.5Z"/>'
   };
   function icon(name, size, cls) {
@@ -379,7 +381,7 @@
       '<form id="goal-form" class="row"><label class="sr-only" for="goal-input">Add a goal for today</label>' +
       '<input class="input" id="goal-input" maxlength="120" placeholder="One small win for today…">' +
       '<button class="btn btn--soft btn--sm" type="submit">Add</button></form>' +
-      '<p class="small muted">Up to five. Small wins, daily.</p></section>' +
+      '<p class="small muted">Up to five. Small wins, daily — synced to your account.</p></section>' +
       '<section class="widget"><h3 class="widget-title">' +
       icon("clock", 18) + ' Focus timer</h3>' +
       '<div class="focus-clock" id="focus-clock" aria-live="polite">25:00</div>' +
@@ -387,25 +389,126 @@
       '<button class="btn btn--soft btn--sm" type="button" data-focus="50">50 min deep</button>' +
       '<button class="btn btn--ghost btn--sm" type="button" id="focus-stop">Stop</button></div>' +
       '<p class="small muted" id="focus-note">Pomodoro: focus, then a real break. ' +
-      'Pair it with a study room to stay accountable.</p></section>' +
+      'Pair it with a study room to stay accountable. Completed sessions log to your focus analytics.</p></section>' +
+      myDayFocusHtml(day) +
       '</div></section>';
   }
-  function wireMyDay() {
+  function myDayFocusHtml(day) {
+    var f = day.focus;
+    if (!f) return "";
+    var q = f.dailyQuestion;
+    return '<section class="widget"><h3 class="widget-title">' +
+      icon("bell", 18) + ' Reminder center' +
+      (f.reminderCount
+        ? ' <span class="badge badge--sample">' + f.reminderCount +
+          "</span>" : "") + "</h3>" +
+      (f.reminders.length ? f.reminders.slice(0, 3).map(function (r) {
+        return '<div class="list-item"><span class="icon-line">' +
+          icon(r.icon, 15) + "<span><strong>" + esc(r.title) +
+          '</strong><br><span class="small muted">' + esc(r.detail) +
+          "</span></span></span></div>";
+      }).join("")
+        : '<p class="muted">All clear — nothing needs you right now.</p>') +
+      '<a class="btn btn--soft btn--sm" href="#/focus">Open reminder center</a>' +
+      (f.planToday.length
+        ? '<p class="small muted">Planned today: ' +
+          f.planToday.map(function (b) {
+            return esc((b.start_time
+              ? fmtTime(b.start_time) + " " : "") + b.title);
+          }).join(" · ") + "</p>"
+        : '<p class="small muted">No plan blocks today — ' +
+          '<a href="#/focus?tab=planner">plan your day</a>.</p>') +
+      "</section>" +
+      '<section class="widget"><h3 class="widget-title">' +
+      icon("help-circle", 18) + " Daily question" +
+      ' <span class="badge">' + esc(q.subject) + "</span></h3>" +
+      "<p><strong>" + esc(q.prompt) + "</strong></p>" +
+      (f.dailyAnswered
+        ? '<p class="small">' + icon("check-circle", 15) +
+          " Answered today. " + esc(q.explanation) + "</p>"
+        : '<div class="focus-choices">' + q.choices.map(
+            function (c, i) {
+              return '<button class="btn btn--soft btn--sm" type="button" ' +
+                'data-myday-dq="' + i + '">' + esc(c) + "</button>";
+            }).join("") + "</div>") +
+      '<p class="small muted">' + icon("flame", 14) + " Answer streak: " +
+      f.answerStreak.current + " day(s)</p></section>" +
+      '<section class="widget"><h3 class="widget-title">' +
+      icon("target", 18) + " Today's challenge</h3>" +
+      "<p><strong>" + esc(f.todaysChallenge.title) + "</strong> " +
+      '<span class="badge">' + f.todaysChallenge.minutes +
+      " min</span></p>" +
+      '<p class="small muted">' + esc(f.todaysChallenge.detail) +
+      '</p><a class="btn btn--soft btn--sm" href="#/' +
+      f.todaysChallenge.route + '">Start it</a></section>' +
+      '<section class="widget"><h3 class="widget-title">' +
+      icon("trending-up", 18) + " Weekly progress</h3>" +
+      "<p><strong>" + esc(f.weekly.headline) + "</strong></p>" +
+      '<p class="small muted">Habits on target: ' + f.weekly.habitsMet +
+      "/" + f.weekly.habitsTotal + " · challenge check-ins: " +
+      f.weekly.challengeCheckins + " · daily streak: " +
+      f.weekly.dailyStreak + " day(s)</p>" +
+      '<a class="btn btn--soft btn--sm" href="#/focus?tab=insights">' +
+      "Focus insights</a></section>" +
+      (f.burnout.signals.length
+        ? '<section class="widget focus-burnout"><h3 class="widget-title">' +
+          icon("moon", 18) + " A gentle rest nudge</h3>" +
+          f.burnout.signals.map(function (s) {
+            return '<p class="small"><strong>' + esc(s.title) +
+              ".</strong> " + esc(s.suggestion) + "</p>";
+          }).join("") +
+          '<p class="small muted">Pattern nudges from your own logs — ' +
+          'not a diagnosis. <a href="#/help">Wellbeing support</a></p>' +
+          "</section>"
+        : "");
+  }
+  function wireMyDay(day, ctx) {
     wireAskBar();
+    ctx = ctx || {};
+    var uid = state.profile.id;
+    var today = todayStr();
+    var goalRows = (ctx.goalRows || []).slice();
     function renderGoals() {
       var box = $("#myday-goals");
       if (!box) return;
-      var goals = L.normalizeDailyGoals(localGet(goalsKey(), []));
-      box.innerHTML = goals.length ? goals.map(function (g, i) {
-        return '<label class="check-row"><input type="checkbox" data-goal="' + i + '"' +
-          (g.done ? " checked" : "") + '> <span' +
-          (g.done ? ' class="goal-done"' : "") + '>' + esc(g.text) + '</span></label>';
-      }).join("") : '<p class="small muted">No goals yet — add one small win.</p>';
-      $all("[data-goal]", box).forEach(function (cb) {
+      box.innerHTML = goalRows.length ? goalRows.map(function (g) {
+        return '<div class="list-item"><label class="check-row">' +
+          '<input type="checkbox" data-goal-id="' + g.id + '"' +
+          (g.done ? " checked" : "") + "> <span" +
+          (g.done ? ' class="goal-done"' : "") + ">" + esc(g.text) +
+          '</span></label><button class="btn btn--ghost btn--sm" ' +
+          'type="button" data-goal-delete="' + g.id +
+          '" aria-label="Delete goal">Delete</button></div>';
+      }).join("")
+        : '<p class="small muted">No goals yet — add one small win.</p>';
+      $all("[data-goal-id]", box).forEach(function (cb) {
         cb.addEventListener("change", function () {
-          localSet(goalsKey(),
-            L.toggleDailyGoal(localGet(goalsKey(), []), Number(cb.dataset.goal)));
-          renderGoals();
+          var row = goalRows.filter(function (g) {
+            return g.id === cb.dataset.goalId;
+          })[0];
+          if (!row) return;
+          API.saveDailyGoal(Object.assign({}, row,
+            { done: cb.checked })).then(function (r) {
+            if (r.error) {
+              toast(L.authErrorMessage(r.error), "error");
+              renderGoals(); return;
+            }
+            row.done = cb.checked;
+            renderGoals();
+          });
+        });
+      });
+      $all("[data-goal-delete]", box).forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteDailyGoal(b.dataset.goalDelete).then(function (r) {
+            if (r.error) {
+              toast(L.authErrorMessage(r.error), "error"); return;
+            }
+            goalRows = goalRows.filter(function (g) {
+              return g.id !== b.dataset.goalDelete;
+            });
+            renderGoals();
+          });
         });
       });
     }
@@ -415,12 +518,35 @@
       e.preventDefault();
       var text = $("#goal-input").value.trim();
       if (!text) return;
-      var goals = L.normalizeDailyGoals(localGet(goalsKey(), []));
-      if (goals.length >= 5) { toast("Five goals is a full day — finish one first."); return; }
-      goals.push({ text: text, done: false });
-      localSet(goalsKey(), goals);
-      $("#goal-input").value = "";
-      renderGoals();
+      if (goalRows.length >= 5) {
+        toast("Five goals is a full day — finish one first."); return;
+      }
+      API.saveDailyGoal({ profile_id: uid, day: today, text: text,
+        done: false, position: goalRows.length }).then(function (r) {
+        if (r.error) {
+          toast(L.authErrorMessage(r.error), "error"); return;
+        }
+        goalRows.push(r.data);
+        $("#goal-input").value = "";
+        renderGoals();
+      });
+    });
+    $all("[data-myday-dq]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var q = L.dailyQuestion(state.profile, today);
+        var correct = Number(b.dataset.mydayDq) === q.answerIndex;
+        API.saveDailyAnswer({ profile_id: uid, day: today,
+          question_id: q.id, subject: q.subject,
+          correct: correct }).then(function (r) {
+          if (r.error) {
+            toast(L.authErrorMessage(r.error), "error"); return;
+          }
+          toast(correct ? "Correct — streak alive."
+            : "Answered — " + q.explanation,
+            correct ? "success" : "info");
+          loadMyDay();
+        });
+      });
     });
     $all("[data-focus]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -435,14 +561,27 @@
           if (left <= 0) {
             stopFocusTimer();
             clock.textContent = "Done";
-            note.textContent = "Focus complete. Take your " + plan.breakMinutes +
-              "-minute break — walk, water, look far away. Then check in your streak.";
+            note.textContent = "Focus complete. Take your " +
+              plan.breakMinutes +
+              "-minute break — walk, water, look far away.";
             toast("Focus session complete. Break time.", "success");
+            /* Log the completed Pomodoro so analytics, streaks and
+               rest nudges run on real rows (v1.20). */
+            API.logFocusSession({ profile_id: uid, day: todayStr(),
+              minutes: plan.focusMinutes,
+              break_minutes: plan.breakMinutes, kind: "pomodoro",
+              subject: "", end_hour: new Date().getHours() })
+              .then(function (r) {
+                if (!r.error)
+                  note.textContent += " Session logged to your " +
+                    "focus analytics.";
+              });
             return;
           }
           left--;
         }
-        note.textContent = plan.label + " — phone down, one subject, you have got this.";
+        note.textContent = plan.label +
+          " — phone down, one subject, you have got this.";
         tick();
         focusTimer = setInterval(tick, 1000);
       });
@@ -458,27 +597,75 @@
     var slot = document.getElementById("myday-slot");
     if (!slot || !state.profile) return;
     var uid = state.profile.id;
+    var today = todayStr();
     Promise.all([
       API.myApplications(uid), API.myExams(uid), API.mySessions(uid),
       API.mySemesterPlans(uid), API.myCheckins(uid),
-      API.myAssignments(uid), API.myClasses(uid)
+      API.myAssignments(uid), API.myClasses(uid),
+      API.myDailyGoals(uid), API.myHabits(uid),
+      API.myHabitCheckins(uid), API.myPlanBlocks(uid),
+      API.myFocusSessions(uid), API.myDistractions(uid),
+      API.myChallenges(uid), API.myChallengeParticipations(uid),
+      API.myChallengeCheckins(uid), API.myDailyAnswers(uid),
+      API.myReminderPrefs(uid), API.myReminderStates(uid),
+      API.myStudySessionsAll(uid)
     ]).then(function (res) {
       if (!document.body.contains(slot)) return;
+      var dailyGoals = res[7].data || [];
+      var goalRows = dailyGoals.filter(function (g) {
+        return String(g.day).slice(0, 10) === today;
+      });
+      /* One-time import of pre-v1.20 device-local goals so nobody
+         loses today's list in the move to synced goals. */
+      var localGoals = L.normalizeDailyGoals(localGet(goalsKey(), []));
+      var importKey = "cc-goals-imported-" + today;
+      if (!goalRows.length && localGoals.length &&
+          !localGet(importKey, null)) {
+        localSet(importKey, true);
+        return Promise.all(localGoals.map(function (g, i) {
+          return API.saveDailyGoal({ profile_id: uid, day: today,
+            text: g.text, done: g.done, position: i });
+        })).then(function () { loadMyDay(); });
+      }
+      var joined = {};
+      (res[14].data || []).forEach(function (p) {
+        if (p.status === "active") joined[p.challenge_id] = true;
+      });
+      var focus = {
+        habits: res[8].data || [], habitCheckins: res[9].data || [],
+        planBlocks: res[10].data || [],
+        focusSessions: res[11].data || [],
+        distractions: res[12].data || [],
+        challenges: (res[13].data || []).filter(function (c) {
+          return joined[c.id]; }),
+        challengeCheckins: res[15].data || [],
+        dailyAnswers: res[16].data || [],
+        dailyAnswered: (res[16].data || []).some(function (a) {
+          return String(a.day).slice(0, 10) === today; }),
+        reminderPrefs: res[17].data || null,
+        reminderStates: res[18].data || [],
+        studySessions: res[19].data || [],
+        dailyGoals: dailyGoals,
+        checkins: res[4].data || []
+      };
       var sessions = res[2].data || [];
       var day = L.myDay(state.profile, {
-        apps: res[0].data || [], exams: res[1].data || [], sessions: sessions,
+        apps: res[0].data || [], exams: res[1].data || [],
+        sessions: sessions,
         semesterPlan: (res[3].data && res[3].data[0]) || {},
         pendingRequests: sessions.filter(function (s) {
-          return s.tutor_id === uid && s.status === "requested"; }).length,
-        goals: localGet(goalsKey(), []),
+          return s.tutor_id === uid && s.status === "requested";
+        }).length,
+        goals: goalRows,
         assignments: res[5].data || [], classes: res[6].data || [],
-        streak: L.studyStreak(res[4].data || [])
-      });
+        streak: L.studyStreak(res[4].data || []),
+        focus: focus
+      }, today);
       slot.innerHTML = myDayHtml(day);
-      wireMyDay();
+      wireMyDay(day, { goalRows: goalRows });
     }).catch(function () {
       slot.innerHTML = '<section class="section"><div class="banner banner--info">' +
-        'My Day could not load your data just now — your dashboard still has everything. ' +
+        "My Day could not load your data just now — your dashboard still has everything. " +
         '<a href="#/dashboard">Open dashboard</a></div></section>';
     });
   }
@@ -8511,6 +8698,1422 @@
   }
 
 
+  /* ---------- Focus & Productivity (v1.20, pillar 3) ----------
+     Habits, smart in-app reminders, planner, distraction journal,
+     7/14/30-day challenges, accountability partners, analytics,
+     gentle burnout signals, daily question + today's challenge.
+     Real rows in focus_* tables; reminders generated in-app from
+     real data — email preferences saved, nothing emailed yet.
+     No worth score, no diagnosis, no fake notifications. */
+  var FOCUS_TABS = [
+    { id: "overview", icon: "bell", label: "Reminders" },
+    { id: "habits", icon: "refresh", label: "Habits" },
+    { id: "planner", icon: "calendar", label: "Planner" },
+    { id: "challenges", icon: "trophy", label: "Challenges" },
+    { id: "partner", icon: "users", label: "Partner" },
+    { id: "journal", icon: "pen-line", label: "Journal" },
+    { id: "insights", icon: "bar-chart", label: "Insights" }
+  ];
+  function todayStr() { return new Date().toISOString().slice(0, 10); }
+  function addDaysStr(day, n) {
+    var d = new Date(day + "T12:00:00");
+    d.setDate(d.getDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function vFocus(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Focus & Productivity", "Stay focused, gently",
+          "Finish your profile first so your habits, planner and " +
+          "reminders have a home.") +
+        '<a class="btn btn--primary" href="#/onboarding">Finish profile</a></div>';
+      return;
+    }
+    var tab = FOCUS_TABS.some(function (t) { return t.id === params.tab; })
+      ? params.tab : "overview";
+    var weekOffset = Math.max(-8, Math.min(8,
+      Number(params.week) || 0));
+    var uid = state.profile.id;
+    var today = todayStr();
+    var D = null;
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myHabits(uid), API.myHabitCheckins(uid), API.myDailyGoals(uid),
+      API.myFocusSessions(uid), API.myPlanBlocks(uid),
+      API.myDistractions(uid), API.myReminderPrefs(uid),
+      API.myReminderStates(uid), API.myChallenges(uid),
+      API.myChallengeParticipations(uid), API.myChallengeCheckins(uid),
+      API.myAccountability(uid), API.mySharedGoals(),
+      API.myPartnerCheckins(), API.myDailyAnswers(uid),
+      API.myAssignments(uid), API.myExams(uid), API.myApplications(uid),
+      API.mySessions(uid), API.myStudySessionsAll(uid),
+      API.myBuddyRequests(uid), API.myBlocks(uid),
+      API.myMemberships(uid), API.listCircles({ limit: 100 }),
+      API.listProfiles({ limit: 60 }), API.myCheckins(uid)
+    ]).then(function (res) {
+      var memberIds = {};
+      (res[22].data || []).forEach(function (m) {
+        memberIds[m.circle_id] = true;
+      });
+      D = {
+        habits: res[0].data || [], habitCheckins: res[1].data || [],
+        dailyGoals: res[2].data || [], focusSessions: res[3].data || [],
+        planBlocks: res[4].data || [], distractions: res[5].data || [],
+        reminderPrefs: res[6].data || null,
+        reminderStates: res[7].data || [],
+        challenges: res[8].data || [],
+        participations: res[9].data || [],
+        challengeCheckins: res[10].data || [],
+        accountability: res[11].data || [],
+        sharedGoals: res[12].data || [],
+        partnerCheckins: res[13].data || [],
+        dailyAnswers: res[14].data || [],
+        assignments: res[15].data || [], exams: res[16].data || [],
+        apps: res[17].data || [], sessionRequests: res[18].data || [],
+        studySessions: res[19].data || [],
+        buddyRequests: res[20].data || [],
+        blockedIds: (res[21].data || []).map(function (b) {
+          return b.blocked_id; }),
+        circles: (res[23].data || []).filter(function (c) {
+          return memberIds[c.id]; }),
+        profiles: res[24].data || [],
+        checkins: res[25].data || [],
+        failed: res.slice(0, 15).some(function (r) { return r.error; })
+      };
+      render();
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Focus & Productivity", "Could not load just now",
+          "Your focus records are safe — try again in a moment.") +
+        '<a class="btn btn--primary" href="#/focus">Try again</a></div>';
+    });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function reload(nextTab) {
+      vFocus({ tab: nextTab || tab, week: weekOffset });
+    }
+    function profileName(id) {
+      var p = D.profiles.filter(function (x) { return x.id === id; })[0];
+      return p ? p.display_name : "Your buddy";
+    }
+    function joinedChallengeIds() {
+      var ids = {};
+      D.participations.forEach(function (p) {
+        if (p.status === "active") ids[p.challenge_id] = true;
+      });
+      return ids;
+    }
+    function reminders() {
+      var joined = joinedChallengeIds();
+      return L.buildReminders({
+        assignments: D.assignments, exams: D.exams,
+        studySessions: D.studySessions,
+        sessionRequests: D.sessionRequests, apps: D.apps,
+        planBlocks: D.planBlocks, habits: D.habits,
+        habitCheckins: D.habitCheckins,
+        challenges: D.challenges.filter(function (c) {
+          return joined[c.id]; }),
+        challengeCheckins: D.challengeCheckins,
+        dailyAnswered: D.dailyAnswers.some(function (a) {
+          return String(a.day).slice(0, 10) === today; }),
+        profile: state.profile, states: D.reminderStates
+      }, D.reminderPrefs, today);
+    }
+    function reminderRow(r) {
+      var qs = r.params ? "?" + Object.keys(r.params).map(function (k) {
+        return k + "=" + encodeURIComponent(r.params[k]);
+      }).join("&") : "";
+      return '<div class="list-item focus-reminder" data-reminder="' +
+        esc(r.key) + '"><span class="icon-line">' + icon(r.icon, 16) +
+        "<span><strong>" + esc(r.title) + '</strong><br>' +
+        '<span class="small muted">' + esc(r.detail) + "</span></span></span>" +
+        '<span class="row"><span class="badge' +
+        (r.urgency === "high" ? " badge--sample" : "") + '">' +
+        esc(r.urgency) + '</span>' +
+        '<a class="btn btn--soft btn--sm" href="#/' + r.route + qs +
+        '">Open</a>' +
+        '<button class="btn btn--ghost btn--sm" type="button" ' +
+        'data-snooze>Snooze</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" ' +
+        'data-dismiss>Dismiss</button></span></div>';
+    }
+    function dailyQuestionHtml() {
+      var q = L.dailyQuestion(state.profile, today);
+      var answer = D.dailyAnswers.filter(function (a) {
+        return String(a.day).slice(0, 10) === today;
+      })[0];
+      var streak = L.dailyAnswerStreak(D.dailyAnswers, today);
+      return '<section class="card"><h3 class="card-title">' +
+        icon("help-circle", 20) + " Daily question" +
+        ' <span class="badge">' + esc(q.subject) + "</span></h3>" +
+        "<p><strong>" + esc(q.prompt) + "</strong></p>" +
+        (answer
+          ? '<p class="small">' + icon(answer.correct
+              ? "check-circle" : "info", 15) + " " +
+            (answer.correct ? "Correct — nice work."
+              : "Not quite — the answer was: " +
+                esc(q.choices[q.answerIndex]) + ".") +
+            "</p><p class=\"small muted\">" + esc(q.explanation) +
+            "</p>"
+          : '<div class="focus-choices">' + q.choices.map(
+              function (c, i) {
+                return '<button class="btn btn--soft" type="button" ' +
+                  'data-dq="' + i + '">' + esc(c) + "</button>";
+              }).join("") + "</div>") +
+        '<p class="small muted">' + icon("flame", 14) + " Answer streak: " +
+        streak.current + " day(s) · " + streak.correct + " correct of " +
+        streak.totalDays + " answered</p></section>";
+    }
+    function todaysChallengeHtml() {
+      var c = L.todaysChallenge(state.profile, today);
+      return '<section class="card"><h3 class="card-title">' +
+        icon("target", 20) + " Today's challenge</h3>" +
+        "<p><strong>" + esc(c.title) + "</strong> " +
+        '<span class="badge">' + c.minutes + " min</span></p>" +
+        '<p class="small muted">' + esc(c.detail) + "</p>" +
+        '<a class="btn btn--soft btn--sm" href="#/' + c.route +
+        '">Start it</a> ' +
+        '<a class="btn btn--ghost btn--sm" href="#/focus?tab=challenges">' +
+        "7/14/30-day challenges</a></section>";
+    }
+    function weeklyHtml() {
+      var w = L.weeklyProgress(D, today);
+      return '<section class="card"><h3 class="card-title">' +
+        icon("trending-up", 20) + " Weekly progress summary</h3>" +
+        "<p><strong>" + esc(w.headline) + "</strong></p>" +
+        '<div class="list-item"><span>Focus sessions</span><strong>' +
+        w.sessions + "</strong></div>" +
+        '<div class="list-item"><span>Daily goals</span><strong>' +
+        (w.goalCompletionPct == null ? "—"
+          : w.goalsDone + "/" + w.goalsTotal + " (" +
+            w.goalCompletionPct + "%)") + "</strong></div>" +
+        '<div class="list-item"><span>Habits on target</span><strong>' +
+        w.habitsMet + "/" + w.habitsTotal + "</strong></div>" +
+        '<div class="list-item"><span>Challenge check-ins</span><strong>' +
+        w.challengeCheckins + "</strong></div>" +
+        '<div class="list-item"><span>Daily question streak</span><strong>' +
+        w.dailyStreak + " day(s)</strong></div>" +
+        '<p class="small muted">Several honest signals — ' +
+        "never one score for your worth.</p></section>";
+    }
+    function burnoutHtml() {
+      var b = L.burnoutSignals(D, today);
+      if (!b.signals.length)
+        return '<section class="card"><h3 class="card-title">' +
+          icon("heart", 20) + " Rest check</h3>" +
+          '<p class="small muted">No overload patterns in your logs ' +
+          "this week. Keep breaks and sleep in the plan — they are " +
+          "part of learning.</p></section>";
+      return '<section class="card focus-burnout"><h3 class="card-title">' +
+        icon("moon", 20) + " A gentle rest nudge</h3>" +
+        b.signals.map(function (s) {
+          return '<div class="list-item"><span><strong>' +
+            esc(s.title) + '</strong><br><span class="small muted">' +
+            esc(s.detail) + "</span><br>" +
+            '<span class="small">' + esc(s.suggestion) +
+            "</span></span></div>";
+        }).join("") +
+        '<p class="small muted">' + esc(b.disclaimer) + "</p>" +
+        '<div class="row"><a class="btn btn--soft btn--sm" href="#/help">' +
+        "Wellbeing support — help board</a>" +
+        '<a class="btn btn--ghost btn--sm" href="#/focus?tab=planner">' +
+        "Plan a rest block</a></div>" +
+        '<p class="small muted">If you ever feel unsafe, call or text ' +
+        "988 in the US for the Suicide and Crisis Lifeline, any time.</p>" +
+        "</section>";
+    }
+
+    function render() {
+      var a = L.focusAnalytics(D, today);
+      var body = { overview: overviewHtml, habits: habitsHtml,
+        planner: plannerHtml, challenges: challengesHtml,
+        partner: partnerHtml, journal: journalHtml,
+        insights: insightsHtml }[tab]();
+      view.innerHTML = '<div class="page">' +
+        pageHead("Focus & Productivity · Learn",
+          "Habits, planner and gentle accountability",
+          "One calm system for staying focused: reminders from your " +
+          "real deadlines, habits that fit your week, challenges " +
+          "with your circle, and analytics that never reduce you " +
+          "to a score. Private to you unless you choose to share.") +
+        (D.failed ? '<div class="banner banner--warn">' +
+          icon("alert-circle", 16) +
+          " Some records could not load — what you see may be incomplete.</div>"
+          : "") +
+        '<div class="stat-row academic-stats">' +
+        '<div class="stat"><div class="stat-num">' +
+        a.focusMinutes7d + '</div><div class="stat-label">' +
+        "Focus minutes (7 days)</div></div>" +
+        '<div class="stat"><div class="stat-num">' + a.habitsMet +
+        "/" + a.habitsTotal + '</div><div class="stat-label">' +
+        "Habits on target</div></div>" +
+        '<div class="stat"><div class="stat-num">' +
+        reminders().length + '</div><div class="stat-label">' +
+        "Reminders waiting</div></div>" +
+        '<div class="stat"><div class="stat-num">' +
+        L.dailyAnswerStreak(D.dailyAnswers, today).current +
+        '</div><div class="stat-label">Daily question streak</div></div>' +
+        "</div>" +
+        '<nav class="segmented academic-tabs" aria-label="Focus sections">' +
+        FOCUS_TABS.map(function (t) {
+          return '<a href="#/focus?tab=' + t.id + '"' +
+            (t.id === tab ? ' class="active" aria-current="page"' : "") +
+            ">" + icon(t.icon, 15) + "<span>" + esc(t.label) +
+            "</span></a>";
+        }).join("") + "</nav>" + body + "</div>";
+      wire();
+    }
+
+    /* ----- overview: reminder center + prefs + today ----- */
+    function overviewHtml() {
+      var list = reminders();
+      var p = L.normalizeReminderPrefs(D.reminderPrefs);
+      var planToday = L.planBlocksOn(D.planBlocks, today);
+      var catLabels = { assignments: "Assignments due", exams: "Exams",
+        sessions: "Study/tutor sessions", deadlines: "Application deadlines",
+        habits: "Habit nudges", challenges: "Challenge check-ins",
+        planner: "Planner blocks", daily: "Daily question" };
+      return '<section class="card"><h3 class="card-title">' +
+        icon("bell", 20) + " Smart reminder center</h3>" +
+        '<p class="small muted">Generated in-app from your real ' +
+        "assignments, exams, sessions, deadlines, habits and plan — " +
+        "nothing here is a fake notification, and nothing is sent " +
+        "anywhere yet.</p>" +
+        (list.length ? list.map(reminderRow).join("")
+          : '<p class="muted">All clear. Nothing needs you right now.</p>') +
+        "</section>" +
+        '<div class="grid grid--2">' + dailyQuestionHtml() +
+        todaysChallengeHtml() + "</div>" +
+        '<div class="grid grid--2">' + weeklyHtml() + burnoutHtml() +
+        "</div>" +
+        '<div class="grid grid--2">' +
+        '<section class="card"><h3 class="card-title">' +
+        icon("calendar", 20) + " Today's plan</h3>" +
+        (planToday.length ? planToday.map(function (b) {
+          return '<div class="list-item"><span>' +
+            (b.start_time ? "<strong>" + esc(fmtTime(b.start_time)) +
+              "</strong> " : "") + esc(b.title) +
+            ' <span class="badge">' + esc(b.block_type) + "</span>" +
+            (b.done ? ' <span class="badge badge--verified">done</span>'
+              : "") + "</span></div>";
+        }).join("")
+          : '<p class="muted">No blocks planned today.</p>') +
+        '<a class="btn btn--soft btn--sm" href="#/focus?tab=planner">' +
+        "Open planner</a></section>" +
+        '<form class="card form-card" id="focus-log-form">' +
+        '<h3 class="card-title">' + icon("clock", 20) +
+        " Log a focus session</h3>" +
+        '<p class="small muted">The My Day Pomodoro logs itself when ' +
+        "it finishes. Log manual study here so analytics and rest " +
+        "nudges stay honest.</p>" +
+        '<div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="fl-minutes">' +
+        'Minutes focused</label><input class="input" id="fl-minutes" ' +
+        'type="number" min="1" max="720" value="25" required></div>' +
+        '<div class="field"><label class="label" for="fl-break">' +
+        'Break minutes after</label><input class="input" id="fl-break" ' +
+        'type="number" min="0" max="240" value="5"></div>' +
+        '<div class="field"><label class="label" for="fl-subject">' +
+        'Subject</label><input class="input" id="fl-subject" ' +
+        'maxlength="80" placeholder="Biology"></div></div>' +
+        '<button class="btn btn--primary" type="submit">Log session</button>' +
+        "</form></div>" +
+        '<form class="card form-card" id="reminder-prefs-form">' +
+        '<h3 class="card-title">' + icon("bell", 20) +
+        " Reminder preferences</h3>" +
+        '<div class="grid grid--2">' +
+        L.REMINDER_CATEGORIES.map(function (c) {
+          return '<label class="check-row"><input type="checkbox" ' +
+            'data-pref-cat="' + c + '"' + (p[c] ? " checked" : "") +
+            "> <span>" + esc(catLabels[c]) + "</span></label>";
+        }).join("") + "</div>" +
+        '<div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="rp-assignment">' +
+        'Assignment lead (days)</label><input class="input" ' +
+        'id="rp-assignment" type="number" min="0" max="30" value="' +
+        p.assignment_lead_days + '"></div>' +
+        '<div class="field"><label class="label" for="rp-exam">' +
+        'Exam lead (days)</label><input class="input" id="rp-exam" ' +
+        'type="number" min="0" max="60" value="' + p.exam_lead_days +
+        '"></div>' +
+        '<div class="field"><label class="label" for="rp-deadline">' +
+        'Deadline lead (days)</label><input class="input" ' +
+        'id="rp-deadline" type="number" min="0" max="90" value="' +
+        p.deadline_lead_days + '"></div></div>' +
+        '<div class="banner banner--info">' + icon("info", 16) +
+        " <span><strong>Email reminders are not sending yet.</strong> " +
+        "Your email preference below is saved for when the sender " +
+        "launches (structure documented in docs/FOCUS.md) — the " +
+        "in-app center above is live now, and we will never claim " +
+        "an email was sent before it exists.</span></div>" +
+        '<label class="check-row"><input type="checkbox" id="rp-email"' +
+        (p.email_enabled ? " checked" : "") +
+        "> <span>Email me reminders when email launches</span></label>" +
+        '<div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="rp-digest">' +
+        'Email digest</label><select class="select" id="rp-digest">' +
+        ["daily", "weekly", "off"].map(function (d) {
+          return '<option value="' + d + '"' +
+            (p.email_digest === d ? " selected" : "") + ">" + d +
+            "</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="rp-quiet-start">' +
+        'Quiet hours from</label><input class="input" type="time" ' +
+        'id="rp-quiet-start" value="' + esc(p.quiet_hours_start) +
+        '"></div>' +
+        '<div class="field"><label class="label" for="rp-quiet-end">' +
+        'Quiet hours to</label><input class="input" type="time" ' +
+        'id="rp-quiet-end" value="' + esc(p.quiet_hours_end) +
+        '"></div></div>' +
+        '<button class="btn btn--primary" type="submit">' +
+        "Save preferences</button></form>";
+    }
+
+    /* ----- habits ----- */
+    function habitsHtml() {
+      var stats = L.habitStats(D.habits, D.habitCheckins, today);
+      var dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      return '<form class="card form-card" id="habit-form">' +
+        '<h3 class="card-title">' + icon("refresh", 20) +
+        ' <span id="habit-form-title">Add a habit</span></h3>' +
+        '<input type="hidden" id="h-id"><div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="h-name">Habit</label>' +
+        '<input class="input" id="h-name" required maxlength="120" ' +
+        'placeholder="Review flashcards"></div>' +
+        '<div class="field"><label class="label" for="h-target">' +
+        'Target days per week</label><select class="select" id="h-target">' +
+        [1, 2, 3, 4, 5, 6, 7].map(function (n) {
+          return '<option value="' + n + '"' +
+            (n === 5 ? " selected" : "") + ">" + n + " day(s)</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="h-category">' +
+        'Category</label><select class="select" id="h-category">' +
+        L.HABIT_CATEGORIES.map(function (c) {
+          return '<option value="' + c + '">' + c + "</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="h-cue">' +
+        'Cue (when/where)</label><input class="input" id="h-cue" ' +
+        'maxlength="160" placeholder="After breakfast, at my desk"></div>' +
+        '<div class="field"><label class="label">&nbsp;</label>' +
+        '<button class="btn btn--primary btn--block" type="submit">' +
+        "Save habit</button></div></div>" +
+        '<p class="small muted">The week is the unit — a missed day ' +
+        "never erases a habit. Targets under 7 leave room for real life.</p>" +
+        "</form>" +
+        (stats.length ? '<div class="grid grid--2">' + stats.map(
+          function (s) {
+            return '<article class="card focus-habit" data-habit="' +
+              s.habit.id + '"><div class="row row--between"><strong>' +
+              esc(s.habit.name) + '</strong><span class="badge">' +
+              esc(s.habit.category) + "</span></div>" +
+              (s.habit.cue ? '<p class="small muted">' +
+                esc(s.habit.cue) + "</p>" : "") +
+              '<div class="focus-week" role="img" aria-label="' +
+              esc(s.habit.name + ": " + s.weekCount + " of " + s.target +
+                " days this week") + '">' +
+              s.week.map(function (d, i) {
+                return '<span class="focus-day' +
+                  (d.done ? " focus-day--done" : "") +
+                  (d.isToday ? " focus-day--today" : "") +
+                  '" title="' + d.day + '">' + dayNames[i] + "</span>";
+              }).join("") + "</div>" +
+              "<p class=\"small\">" + s.weekCount + " of " + s.target +
+              " day(s) this week" +
+              (s.metTarget ? ' · <span class="icon-line">' +
+                icon("check-circle", 14) + " target met</span>" : "") +
+              " · streak " + s.streak + " day(s) · " +
+              s.totalCheckins + " check-ins total</p>" +
+              progressBar(s.weekPct, s.habit.name + " " + s.weekPct + "%") +
+              '<div class="row focus-actions">' +
+              '<button class="btn btn--primary btn--sm" type="button" ' +
+              'data-habit-toggle>' +
+              (s.checkedToday ? "Undo today's check-in"
+                : "Check in today") + "</button>" +
+              '<button class="btn btn--soft btn--sm" type="button" ' +
+              'data-habit-edit>Edit</button>' +
+              '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-habit-archive>Archive</button>' +
+              '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-habit-delete>Delete</button></div></article>';
+          }).join("") + "</div>"
+          : emptyState("No habits yet",
+              "Start with one small habit — flashcards after breakfast " +
+              "beats a perfect routine you abandon by Friday.")) +
+        (D.habits.some(function (h) { return h.active === false; })
+          ? '<p class="small muted">Archived habits are hidden; ' +
+            "their check-ins stay in your history.</p>" : "");
+    }
+
+    /* ----- planner ----- */
+    function plannerHtml() {
+      var refDay = addDaysStr(today, weekOffset * 7);
+      var week = L.planWeek(D.planBlocks, refDay);
+      var dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      return '<form class="card form-card" id="plan-form">' +
+        '<h3 class="card-title">' + icon("calendar", 20) +
+        ' <span id="plan-form-title">Add a plan block</span></h3>' +
+        '<input type="hidden" id="pb-id"><div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="pb-title">Title</label>' +
+        '<input class="input" id="pb-title" required maxlength="160" ' +
+        'placeholder="Biology revision — cell structure"></div>' +
+        '<div class="field"><label class="label" for="pb-day">Date</label>' +
+        '<input class="input" id="pb-day" type="date" required value="' +
+        today + '"></div>' +
+        '<div class="field"><label class="label" for="pb-type">Type</label>' +
+        '<select class="select" id="pb-type">' +
+        L.PLAN_BLOCK_TYPES.map(function (t) {
+          return '<option value="' + t + '">' + t + "</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="pb-start">Start</label>' +
+        '<input class="input" id="pb-start" type="time"></div>' +
+        '<div class="field"><label class="label" for="pb-end">End</label>' +
+        '<input class="input" id="pb-end" type="time"></div>' +
+        '<div class="field"><label class="label" for="pb-notes">Notes</label>' +
+        '<input class="input" id="pb-notes" maxlength="500"></div>' +
+        '<div class="field"><label class="label">&nbsp;</label>' +
+        '<button class="btn btn--primary btn--block" type="submit">' +
+        "Save block</button></div></div>" +
+        '<p class="small muted">Simple editing, no dragging required. ' +
+        "Today's blocks appear on My Day and in reminders. Rest " +
+        "counts as personal — plan it like it matters, because it does.</p>" +
+        "</form>" +
+        '<div class="row row--between"><h2>Week of ' +
+        esc(L.weekStart(refDay)) + '</h2><span class="row">' +
+        '<a class="btn btn--soft btn--sm" href="#/focus?tab=planner&week=' +
+        (weekOffset - 1) + '">Previous week</a>' +
+        '<a class="btn btn--soft btn--sm" href="#/focus?tab=planner&week=0">' +
+        "This week</a>" +
+        '<a class="btn btn--soft btn--sm" href="#/focus?tab=planner&week=' +
+        (weekOffset + 1) + '">Next week</a></span></div>' +
+        '<div class="focus-plan-week">' + week.map(function (d, i) {
+          return '<section class="card focus-plan-day' +
+            (d.day === today ? " focus-plan-day--today" : "") + '">' +
+            '<h3 class="card-title">' + dayNames[i] +
+            ' <span class="small muted">' + esc(d.day.slice(5)) +
+            "</span></h3>" +
+            (d.plannedMinutes
+              ? '<p class="small muted">' + d.plannedMinutes +
+                " planned minutes</p>" : "") +
+            (d.blocks.length ? d.blocks.map(function (b) {
+              return '<div class="focus-block" data-block="' + b.id + '">' +
+                '<label class="check-row"><input type="checkbox" ' +
+                'data-block-done' + (b.done ? " checked" : "") +
+                "> <span" + (b.done ? ' class="goal-done"' : "") + ">" +
+                (b.start_time ? "<strong>" + esc(fmtTime(b.start_time)) +
+                  "</strong> " : "") + esc(b.title) + "</span></label>" +
+                '<span class="badge">' + esc(b.block_type) + "</span>" +
+                '<span class="row"><button class="btn btn--ghost btn--sm" ' +
+                'type="button" data-block-edit>Edit</button>' +
+                '<button class="btn btn--ghost btn--sm" type="button" ' +
+                'data-block-delete>Delete</button></span></div>';
+            }).join("")
+              : '<p class="small muted">Open day.</p>') +
+            "</section>";
+        }).join("") + "</div>";
+    }
+
+    /* ----- challenges ----- */
+    function challengesHtml() {
+      var joined = joinedChallengeIds();
+      function card(c) {
+        var st = L.challengeState(c, D.challengeCheckins, today);
+        var mine = c.creator_id === uid;
+        var isJoined = !!joined[c.id];
+        return '<article class="card focus-challenge" data-challenge="' +
+          c.id + '"><div class="row row--between"><strong>' +
+          esc(c.title) + '</strong><span class="badge">' +
+          c.duration_days + " days · " + esc(c.kind) + "</span></div>" +
+          (c.description ? '<p class="small muted">' +
+            esc(c.description) + "</p>" : "") +
+          '<p class="small">' + esc(st.startsOn) + " to " +
+          esc(st.endsOn) + " · " + esc(st.status) +
+          (st.status === "active"
+            ? " · day " + st.dayOf + " of " + st.durationDays : "") +
+          (c.daily_minutes ? " · " + c.daily_minutes +
+            " min/day target" : "") + "</p>" +
+          (isJoined
+            ? "<p class=\"small\">Your check-ins: " + st.checkedDays +
+              " day(s) · " + st.minutes + " minutes · streak " +
+              st.streak + "</p>" +
+              progressBar(st.pct, c.title + " " + st.pct + "%")
+            : "") +
+          (c.kind === "circle"
+            ? '<p class="small muted" data-aggregate="' + c.id + '">' +
+              "Circle progress loading…</p>" : "") +
+          '<div class="row focus-actions">' +
+          (isJoined && st.status === "active" && !st.checkedToday
+            ? '<input class="input focus-mins" type="number" min="0" ' +
+              'max="1440" value="' + (c.daily_minutes || 25) +
+              '" aria-label="Minutes today">' +
+              '<button class="btn btn--primary btn--sm" type="button" ' +
+              'data-challenge-checkin>Check in today</button>'
+            : isJoined && st.checkedToday
+              ? '<span class="small icon-line">' +
+                icon("check-circle", 15) + " Checked in today</span>"
+              : "") +
+          (!isJoined
+            ? '<button class="btn btn--primary btn--sm" type="button" ' +
+              'data-challenge-join>Join challenge</button>'
+            : '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-challenge-leave>Leave</button>') +
+          (mine
+            ? '<button class="btn btn--soft btn--sm" type="button" ' +
+              'data-challenge-edit>Edit</button>' +
+              '<button class="btn btn--ghost btn--sm" type="button" ' +
+              'data-challenge-delete>Delete</button>' : "") +
+          "</div></article>";
+      }
+      var mineJoined = D.challenges.filter(function (c) {
+        return joined[c.id] || c.creator_id === uid;
+      });
+      var available = D.challenges.filter(function (c) {
+        return !joined[c.id] && c.creator_id !== uid;
+      });
+      return '<form class="card form-card" id="challenge-form">' +
+        '<h3 class="card-title">' + icon("trophy", 20) +
+        ' <span id="challenge-form-title">Create a study challenge</span></h3>' +
+        '<input type="hidden" id="ch-id"><div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="ch-title">Title</label>' +
+        '<input class="input" id="ch-title" required maxlength="120" ' +
+        'placeholder="25 minutes of revision daily"></div>' +
+        '<div class="field"><label class="label" for="ch-duration">' +
+        'Duration</label><select class="select" id="ch-duration">' +
+        L.CHALLENGE_DURATIONS.map(function (d) {
+          return '<option value="' + d + '">' + d + " days</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="ch-start">' +
+        'Starts</label><input class="input" id="ch-start" type="date" ' +
+        'required value="' + today + '"></div>' +
+        '<div class="field"><label class="label" for="ch-kind">Who</label>' +
+        '<select class="select" id="ch-kind">' +
+        '<option value="personal">Personal — just me</option>' +
+        '<option value="circle">Circle — my circle joins in</option>' +
+        "</select></div>" +
+        '<div class="field"><label class="label" for="ch-circle">Circle</label>' +
+        '<select class="select" id="ch-circle">' +
+        (D.circles.length ? D.circles.map(function (c) {
+          return '<option value="' + c.id + '">' + esc(c.name) +
+            "</option>";
+        }).join("")
+          : '<option value="">Join a circle first</option>') +
+        "</select></div>" +
+        '<div class="field"><label class="label" for="ch-minutes">' +
+        'Daily minutes target</label><input class="input" id="ch-minutes" ' +
+        'type="number" min="0" max="600" value="25"></div>' +
+        '<div class="field"><label class="label" for="ch-desc">' +
+        'Description</label><input class="input" id="ch-desc" ' +
+        'maxlength="600" placeholder="What counts as a day done?"></div>' +
+        '<div class="field"><label class="label">&nbsp;</label>' +
+        '<button class="btn btn--primary btn--block" type="submit">' +
+        "Create challenge</button></div></div>" +
+        '<p class="small muted">Circle challenges show aggregate ' +
+        "counts only — participants and check-ins, never a ranking " +
+        "of individuals. Joining is always opt-in.</p></form>" +
+        '<section class="section"><div class="section-head">' +
+        "<h2>Your challenges</h2></div>" +
+        (mineJoined.length
+          ? '<div class="grid grid--2">' + mineJoined.map(card).join("") +
+            "</div>"
+          : '<p class="muted">No challenges yet — create a 7-day one ' +
+            "to start small.</p>") + "</section>" +
+        (available.length
+          ? '<section class="section"><div class="section-head">' +
+            "<h2>Open in your circles</h2></div>" +
+            '<div class="grid grid--2">' + available.map(card).join("") +
+            "</div></section>" : "");
+    }
+
+    /* ----- accountability partner ----- */
+    function partnerHtml() {
+      var acceptedBuddies = D.buddyRequests.filter(function (r) {
+        return r.status === "accepted";
+      });
+      function otherId(r) {
+        return r.from_profile === uid ? r.to_profile : r.from_profile;
+      }
+      function linkFor(requestId) {
+        return D.accountability.filter(function (a) {
+          return a.request_id === requestId &&
+            ["pending", "accepted"].indexOf(a.status) !== -1;
+        })[0] || null;
+      }
+      var prompt = L.accountabilityPrompt(today);
+      var week = L.weekStart(today);
+      var html = '<section class="card"><h3 class="card-title">' +
+        icon("users", 20) + " Accountability partner</h3>" +
+        '<p class="small muted">Pair with an accepted study buddy. ' +
+        "Buddy accept alone shares nothing — your partner must also " +
+        "accept the accountability link before any goal or weekly " +
+        "check-in is visible. Either of you can end it any time, " +
+        "and ending stops all sharing immediately. Healthy-chat " +
+        "rules apply: study-focused, kind, no contact details. " +
+        "Minors: guardian consent and a verified-student partner, " +
+        "enforced in the database.</p>" +
+        '<p class="small"><strong>This week\'s prompt:</strong> ' +
+        esc(prompt) + "</p></section>";
+      if (!acceptedBuddies.length)
+        return html + emptyState("No accepted buddies yet",
+          "Accountability starts with a mutual buddy accept — find " +
+          "a study buddy first, then pair up here.",
+          "buddies", "Find a study buddy");
+      html += acceptedBuddies.map(function (r) {
+        var other = otherId(r);
+        var name = profileName(other);
+        var link = linkFor(r.id);
+        var head = '<article class="card focus-partner" ' +
+          'data-request="' + r.id + '"><div class="row">' +
+          avatar(name, "sm") + "<strong>" + esc(name) + "</strong>" +
+          demoBadge(other) + "</div>";
+        if (!link) {
+          return head +
+            '<form class="focus-propose"><div class="field">' +
+            '<label class="label">Shared goal (optional)</label>' +
+            '<input class="input" data-shared-goal maxlength="200" ' +
+            'placeholder="Both finish revision before finals"></div>' +
+            '<button class="btn btn--primary btn--sm" type="submit">' +
+            "Propose accountability partnership</button></form></article>";
+        }
+        if (link.status === "pending") {
+          var incoming = link.partner_id === uid;
+          return head + '<p class="small">' +
+            (incoming
+              ? esc(name) + " proposed an accountability partnership" +
+                (link.shared_goal
+                  ? ": “" + esc(link.shared_goal) + "”" : "") + "."
+              : "Proposal sent — waiting for " + esc(name) +
+                " to accept. Nothing is shared until they do.") +
+            "</p>" +
+            (incoming
+              ? '<div class="row"><button class="btn btn--primary btn--sm" ' +
+                'type="button" data-acc-accept="' + link.id +
+                '">Accept partnership</button>' +
+                '<button class="btn btn--ghost btn--sm" type="button" ' +
+                'data-acc-decline="' + link.id + '">Decline</button></div>'
+              : '<button class="btn btn--ghost btn--sm" type="button" ' +
+                'data-acc-end="' + link.id + '">Withdraw proposal</button>') +
+            "</article>";
+        }
+        /* accepted link: shared goals + weekly check-ins */
+        var goals = D.sharedGoals.filter(function (g) {
+          return g.accountability_id === link.id;
+        });
+        var myCheckin = D.partnerCheckins.filter(function (c) {
+          return c.accountability_id === link.id &&
+            c.profile_id === uid &&
+            String(c.week_start).slice(0, 10) === week;
+        })[0];
+        var partnerCheckins = D.partnerCheckins.filter(function (c) {
+          return c.accountability_id === link.id &&
+            c.profile_id !== uid;
+        }).slice(0, 3);
+        return head +
+          (link.shared_goal
+            ? '<p class="small icon-line">' + icon("target", 15) +
+              esc(link.shared_goal) + "</p>" : "") +
+          '<h4>Shared goals</h4>' +
+          (goals.length ? goals.map(function (g) {
+            var mineGoal = g.owner_id === uid;
+            return '<div class="list-item" data-goal="' + g.id + '">' +
+              "<span>" + (g.status === "done"
+                ? '<span class="goal-done">' + esc(g.title) + "</span>"
+                : esc(g.title)) +
+              ' <span class="small muted">— ' +
+              (mineGoal ? "you" : esc(name)) +
+              (g.target_date ? " · by " + esc(g.target_date) : "") +
+              "</span></span>" +
+              (mineGoal
+                ? '<span class="row"><button class="btn btn--soft btn--sm" ' +
+                  'type="button" data-goal-toggle>' +
+                  (g.status === "done" ? "Reopen" : "Mark done") +
+                  '</button><button class="btn btn--ghost btn--sm" ' +
+                  'type="button" data-goal-delete>Delete</button></span>'
+                : '<span class="badge">' + esc(g.status) + "</span>") +
+              "</div>";
+          }).join("")
+            : '<p class="small muted">No shared goals yet — add yours ' +
+              "below; your partner sees only what you add here.</p>") +
+          '<form class="focus-goal-form" data-link="' + link.id + '">' +
+          '<div class="grid grid--3"><div class="field">' +
+          '<label class="label">Your goal to share</label>' +
+          '<input class="input" data-goal-title maxlength="160" required ' +
+          'placeholder="Finish 3 past papers"></div>' +
+          '<div class="field"><label class="label">By (optional)</label>' +
+          '<input class="input" type="date" data-goal-date></div>' +
+          '<div class="field"><label class="label">&nbsp;</label>' +
+          '<button class="btn btn--soft btn--block" type="submit">' +
+          "Share goal</button></div></div></form>" +
+          "<h4>Weekly check-in</h4>" +
+          '<p class="small muted">' + esc(prompt) + "</p>" +
+          '<form class="focus-checkin-form" data-link="' + link.id + '">' +
+          '<div class="field"><label class="label">One win this week</label>' +
+          '<textarea class="textarea textarea--sm" data-ci-wins ' +
+          'maxlength="600">' + esc(myCheckin ? myCheckin.wins : "") +
+          "</textarea></div>" +
+          '<div class="field"><label class="label">Focus next week</label>' +
+          '<textarea class="textarea textarea--sm" data-ci-next ' +
+          'maxlength="600">' +
+          esc(myCheckin ? myCheckin.focus_next : "") + "</textarea></div>" +
+          '<div class="field"><label class="label">' +
+          "Support I could use</label>" +
+          '<textarea class="textarea textarea--sm" data-ci-ask ' +
+          'maxlength="600">' +
+          esc(myCheckin ? myCheckin.support_ask : "") + "</textarea></div>" +
+          '<button class="btn btn--primary btn--sm" type="submit">' +
+          (myCheckin ? "Update this week's check-in"
+            : "Send weekly check-in") + "</button></form>" +
+          (partnerCheckins.length
+            ? "<h4>" + esc(name) + "'s recent check-ins</h4>" +
+              partnerCheckins.map(function (c) {
+                return '<div class="list-item"><span>' +
+                  '<span class="small muted">Week of ' +
+                  esc(String(c.week_start).slice(0, 10)) + "</span><br>" +
+                  (c.wins ? "<strong>Win:</strong> " + esc(c.wins) +
+                    "<br>" : "") +
+                  (c.focus_next ? "<strong>Next:</strong> " +
+                    esc(c.focus_next) + "<br>" : "") +
+                  (c.support_ask ? "<strong>Support:</strong> " +
+                    esc(c.support_ask) : "") + "</span></div>";
+              }).join("")
+            : '<p class="small muted">Your partner has not checked ' +
+              "in yet this week.</p>") +
+          '<div class="row"><a class="btn btn--soft btn--sm" ' +
+          'href="#/buddies">Open healthy study chat</a>' +
+          '<button class="btn btn--ghost btn--sm" type="button" ' +
+          'data-acc-end="' + link.id + '">End partnership</button></div>' +
+          "</article>";
+      }).join("");
+      return html;
+    }
+
+    /* ----- distraction journal ----- */
+    function journalHtml() {
+      var patterns = L.distractionPatterns(D.distractions, today);
+      return '<form class="card form-card" id="distraction-form">' +
+        '<h3 class="card-title">' + icon("pen-line", 20) +
+        ' <span id="distraction-form-title">Log a distraction</span></h3>' +
+        '<input type="hidden" id="d-id"><div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="d-what">' +
+        'What pulled you away?</label><input class="input" id="d-what" ' +
+        'required maxlength="160" placeholder="Scrolling short videos"></div>' +
+        '<div class="field"><label class="label" for="d-trigger">Trigger</label>' +
+        '<select class="select" id="d-trigger">' +
+        L.DISTRACTION_TRIGGERS.map(function (t) {
+          return '<option value="' + t + '">' +
+            t.replace(/_/g, " ") + "</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="d-minutes">' +
+        'Minutes lost</label><input class="input" id="d-minutes" ' +
+        'type="number" min="1" max="720" value="15" required></div>' +
+        '<div class="field"><label class="label" for="d-day">Date</label>' +
+        '<input class="input" id="d-day" type="date" value="' + today +
+        '"></div>' +
+        '<div class="field"><label class="label" for="d-hour">Hour (0-23)</label>' +
+        '<input class="input" id="d-hour" type="number" min="0" max="23" ' +
+        'value="' + new Date().getHours() + '"></div>' +
+        '<div class="field"><label class="label" for="d-note">' +
+        'What will you try next time?</label><input class="input" ' +
+        'id="d-note" maxlength="500" ' +
+        'placeholder="Phone in the kitchen during Pomodoros"></div>' +
+        '<div class="field"><label class="label">&nbsp;</label>' +
+        '<button class="btn btn--primary btn--block" type="submit">' +
+        "Save log</button></div></div>" +
+        '<p class="small muted">Patterns, not blame. This journal is ' +
+        "private to you and never shared.</p></form>" +
+        '<section class="card"><h3 class="card-title">' +
+        icon("bar-chart", 20) + " Your patterns</h3>" +
+        (patterns.count
+          ? '<div class="list-item"><span>Logged</span><strong>' +
+            patterns.count + " time(s) · " + patterns.totalMinutes +
+            " minutes total · avg " + patterns.avgMinutes +
+            " min</strong></div>" +
+            '<div class="list-item"><span>This week</span><strong>' +
+            patterns.weekCount + " time(s) · " + patterns.weekMinutes +
+            " minutes</strong></div>" +
+            patterns.triggers.map(function (t) {
+              return '<div class="academic-bar-row"><span>' +
+                esc(t.trigger.replace(/_/g, " ")) + "</span>" +
+                progressBar(patterns.totalMinutes
+                  ? Math.round(100 * t.minutes / patterns.totalMinutes)
+                  : 0, t.trigger + " " + t.minutes + " minutes") +
+                "<strong>" + t.minutes + " min</strong></div>";
+            }).join("") +
+            (patterns.observation
+              ? '<p class="small">' + esc(patterns.observation) + "</p>"
+              : "")
+          : '<p class="muted">Log a few distractions and your ' +
+            "patterns — trigger and time of day — appear here.</p>") +
+        "</section>" +
+        (D.distractions.length
+          ? '<section class="section"><div class="section-head">' +
+            "<h2>Recent logs</h2></div>" +
+            D.distractions.slice(0, 30).map(function (l) {
+              return '<div class="list-item" data-distraction="' + l.id +
+                '"><span><strong>' + esc(l.what) + "</strong> " +
+                '<span class="badge">' +
+                esc(String(l.trigger).replace(/_/g, " ")) + "</span><br>" +
+                '<span class="small muted">' +
+                esc(String(l.day).slice(0, 10)) +
+                (l.hour != null ? " · " + l.hour + ":00" : "") +
+                (l.note ? " · " + esc(l.note) : "") +
+                '</span></span><span class="row"><strong>' +
+                l.minutes_lost + " min</strong>" +
+                '<button class="btn btn--ghost btn--sm" type="button" ' +
+                'data-distraction-edit>Edit</button>' +
+                '<button class="btn btn--ghost btn--sm" type="button" ' +
+                'data-distraction-delete>Delete</button></span></div>';
+            }).join("") + "</section>" : "");
+    }
+
+    /* ----- insights: analytics SVG + burnout ----- */
+    function insightsHtml() {
+      var a = L.focusAnalytics(D, today);
+      var max = Math.max(1, Math.max.apply(null,
+        a.series.map(function (d) { return d.focusMinutes; })));
+      var barW = 56, gap = 18, chartH = 160;
+      var svg = '<svg class="focus-chart" viewBox="0 0 ' +
+        (a.series.length * (barW + gap)) + " " + (chartH + 34) +
+        '" role="img" aria-label="Focus minutes last 7 days: ' +
+        a.series.map(function (d) {
+          return d.label + " " + d.focusMinutes;
+        }).join(", ") + '">' +
+        a.series.map(function (d, i) {
+          var h = Math.max(3, Math.round(chartH * d.focusMinutes / max));
+          var x = i * (barW + gap);
+          return '<rect x="' + x + '" y="' + (chartH - h) +
+            '" width="' + barW + '" height="' + h +
+            '" rx="6" class="focus-chart-bar"><title>' + d.label +
+            " " + d.day + ": " + d.focusMinutes +
+            " focus minutes, " + d.sessions + " session(s)</title></rect>" +
+            '<text x="' + (x + barW / 2) + '" y="' + (chartH + 20) +
+            '" text-anchor="middle" class="focus-chart-label">' +
+            d.label + "</text>" +
+            '<text x="' + (x + barW / 2) + '" y="' +
+            Math.max(12, chartH - h - 6) +
+            '" text-anchor="middle" class="focus-chart-value">' +
+            d.focusMinutes + "</text>";
+        }).join("") + "</svg>";
+      function barRow(label, pct, value) {
+        return '<div class="academic-bar-row"><span>' + esc(label) +
+          "</span>" + progressBar(pct, label + " " +
+            (pct == null ? "no data" : pct + "%")) +
+          "<strong>" + esc(value) + "</strong></div>";
+      }
+      return '<div class="grid grid--2">' +
+        '<section class="card"><h3 class="card-title">' +
+        icon("bar-chart", 20) + " Focus minutes — last 7 days</h3>" +
+        svg +
+        '<p class="small muted">' + a.focusMinutes7d +
+        " minutes across " + a.focusSessions7d + " logged session(s)" +
+        (a.checkinMinutes7d
+          ? " · plus " + a.checkinMinutes7d +
+            " check-in minutes this week" : "") +
+        ". Pomodoro completions and manual logs count here.</p></section>" +
+        '<section class="card"><h3 class="card-title">' +
+        icon("target", 20) + " Consistency</h3>" +
+        barRow("Daily goals completed", a.goalCompletionPct,
+          a.goalCompletionPct == null ? "—"
+            : a.goalsDone7d + "/" + a.goalsTotal7d) +
+        barRow("Habit consistency", a.habitConsistencyPct,
+          a.habitConsistencyPct == null ? "—"
+            : a.habitsMet + "/" + a.habitsTotal + " on target") +
+        '<div class="list-item"><span>Buddy sessions completed</span>' +
+        "<strong>" + a.buddySessionsCompleted + " · " +
+        a.buddyMinutes + " minutes</strong></div>" +
+        '<div class="list-item"><span>Distraction minutes (week)</span>' +
+        "<strong>" + a.distractions.weekMinutes + "</strong></div>" +
+        '<p class="small muted">' + esc(a.note) + "</p></section>" +
+        "</div>" +
+        '<div class="grid grid--2">' + weeklyHtml() + burnoutHtml() +
+        "</div>" +
+        (D.focusSessions.length
+          ? '<section class="card"><h3 class="card-title">' +
+            icon("clock", 20) + " Recent focus sessions</h3>" +
+            D.focusSessions.slice(0, 10).map(function (s) {
+              return '<div class="list-item" data-session="' + s.id +
+                '"><span><strong>' + s.minutes + " min</strong> " +
+                esc(s.subject || s.kind) +
+                ' <span class="small muted">' +
+                esc(String(s.day).slice(0, 10)) +
+                (s.break_minutes
+                  ? " · " + s.break_minutes + " min break" : "") +
+                '</span></span><button class="btn btn--ghost btn--sm" ' +
+                'type="button" data-session-delete>Delete</button></div>';
+            }).join("") + "</section>" : "");
+    }
+
+    /* ----- wiring ----- */
+    function wire() {
+      /* daily question (overview + My Day share the save path) */
+      $all("[data-dq]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var q = L.dailyQuestion(state.profile, today);
+          var correct = Number(b.dataset.dq) === q.answerIndex;
+          API.saveDailyAnswer({ profile_id: uid, day: today,
+            question_id: q.id, subject: q.subject,
+            correct: correct }).then(function (r) {
+            if (r.error) return fail(r);
+            toast(correct ? "Correct — streak alive."
+              : "Answered — explanation unlocked.",
+              correct ? "success" : "info");
+            reload();
+          });
+        });
+      });
+      /* reminder dismiss/snooze */
+      $all("[data-reminder]").forEach(function (row) {
+        var key = row.dataset.reminder;
+        var dismiss = $("[data-dismiss]", row);
+        var snooze = $("[data-snooze]", row);
+        if (dismiss) dismiss.addEventListener("click", function () {
+          API.saveReminderState(uid, key, "dismissed", null)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Dismissed.", "success"); reload();
+            });
+        });
+        if (snooze) snooze.addEventListener("click", function () {
+          API.saveReminderState(uid, key, "snoozed",
+            addDaysStr(today, 1)).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Snoozed until tomorrow.", "success"); reload();
+          });
+        });
+      });
+      var prefsForm = $("#reminder-prefs-form");
+      if (prefsForm) prefsForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var prefs = {
+          assignment_lead_days: Number($("#rp-assignment").value),
+          exam_lead_days: Number($("#rp-exam").value),
+          deadline_lead_days: Number($("#rp-deadline").value),
+          email_enabled: $("#rp-email").checked,
+          email_digest: $("#rp-digest").value,
+          quiet_hours_start: $("#rp-quiet-start").value || "22:00",
+          quiet_hours_end: $("#rp-quiet-end").value || "07:00"
+        };
+        $all("[data-pref-cat]").forEach(function (cb) {
+          prefs[cb.dataset.prefCat] = cb.checked;
+        });
+        API.saveReminderPrefs(uid, L.normalizeReminderPrefs(prefs))
+          .then(function (r) {
+            if (r.error) return fail(r);
+            toast("Reminder preferences saved. Email is not " +
+              "sending yet — in-app reminders are live.", "success");
+            reload();
+          });
+      });
+      var logForm = $("#focus-log-form");
+      if (logForm) logForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        API.logFocusSession({ profile_id: uid, day: today,
+          minutes: Number($("#fl-minutes").value),
+          break_minutes: Number($("#fl-break").value) || 0,
+          kind: "manual", subject: $("#fl-subject").value.trim(),
+          end_hour: new Date().getHours() }).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Focus session logged.", "success"); reload();
+        });
+      });
+      /* habits */
+      var habitForm = $("#habit-form");
+      if (habitForm) habitForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { profile_id: uid, name: $("#h-name").value.trim(),
+          target_days_per_week: Number($("#h-target").value),
+          category: $("#h-category").value,
+          cue: $("#h-cue").value.trim(), active: true };
+        if ($("#h-id").value) row.id = $("#h-id").value;
+        var v = L.validateHabit(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveHabit(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Habit saved.", "success"); reload("habits");
+        });
+      });
+      $all("[data-habit]").forEach(function (card) {
+        var habit = D.habits.filter(function (h) {
+          return h.id === card.dataset.habit;
+        })[0];
+        if (!habit) return;
+        var stats = L.habitStats([habit], D.habitCheckins, today)[0];
+        $("[data-habit-toggle]", card).addEventListener("click",
+          function () {
+            var p = stats.checkedToday
+              ? API.habitUncheck(habit.id, today)
+              : API.habitCheckIn(uid, habit.id, today);
+            p.then(function (r) {
+              if (r.error) return fail(r);
+              toast(stats.checkedToday ? "Check-in removed."
+                : "Checked in — chain alive.", "success");
+              reload("habits");
+            });
+          });
+        $("[data-habit-edit]", card).addEventListener("click",
+          function () {
+            $("#h-id").value = habit.id;
+            $("#h-name").value = habit.name;
+            $("#h-target").value = habit.target_days_per_week;
+            $("#h-category").value = habit.category;
+            $("#h-cue").value = habit.cue || "";
+            $("#habit-form-title").textContent = "Edit: " + habit.name;
+            habitForm.scrollIntoView({ behavior: "smooth" });
+          });
+        $("[data-habit-archive]", card).addEventListener("click",
+          function () {
+            API.saveHabit(Object.assign({}, habit, { active: false }))
+              .then(function (r) {
+                if (r.error) return fail(r);
+                toast("Habit archived.", "success"); reload("habits");
+              });
+          });
+        $("[data-habit-delete]", card).addEventListener("click",
+          function () {
+            API.deleteHabit(habit.id).then(function (r) {
+              if (r.error) return fail(r);
+              toast("Habit deleted.", "success"); reload("habits");
+            });
+          });
+      });
+      /* planner */
+      var planForm = $("#plan-form");
+      if (planForm) planForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { profile_id: uid, title: $("#pb-title").value.trim(),
+          day: $("#pb-day").value, block_type: $("#pb-type").value,
+          start_time: $("#pb-start").value || null,
+          end_time: $("#pb-end").value || null,
+          notes: $("#pb-notes").value.trim() };
+        if ($("#pb-id").value) row.id = $("#pb-id").value;
+        var v = L.validatePlanBlock(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        var overlaps = L.planOverlaps(D.planBlocks, row);
+        API.savePlanBlock(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast(overlaps.length
+            ? "Saved — heads up, it overlaps " + overlaps[0].title + "."
+            : "Block saved.", "success");
+          reload("planner");
+        });
+      });
+      $all("[data-block]").forEach(function (el) {
+        var block = D.planBlocks.filter(function (b) {
+          return b.id === el.dataset.block;
+        })[0];
+        if (!block) return;
+        var doneCb = $("[data-block-done]", el);
+        if (doneCb) doneCb.addEventListener("change", function () {
+          API.savePlanBlock(Object.assign({}, block,
+            { done: doneCb.checked })).then(function (r) {
+            if (r.error) return fail(r);
+            reload("planner");
+          });
+        });
+        $("[data-block-edit]", el).addEventListener("click", function () {
+          $("#pb-id").value = block.id;
+          $("#pb-title").value = block.title;
+          $("#pb-day").value = String(block.day).slice(0, 10);
+          $("#pb-type").value = block.block_type;
+          $("#pb-start").value = block.start_time
+            ? String(block.start_time).slice(0, 5) : "";
+          $("#pb-end").value = block.end_time
+            ? String(block.end_time).slice(0, 5) : "";
+          $("#pb-notes").value = block.notes || "";
+          $("#plan-form-title").textContent = "Edit: " + block.title;
+          planForm.scrollIntoView({ behavior: "smooth" });
+        });
+        $("[data-block-delete]", el).addEventListener("click",
+          function () {
+            API.deletePlanBlock(block.id).then(function (r) {
+              if (r.error) return fail(r);
+              toast("Block deleted.", "success"); reload("planner");
+            });
+          });
+      });
+      /* challenges */
+      var challengeForm = $("#challenge-form");
+      if (challengeForm) challengeForm.addEventListener("submit",
+        function (e) {
+          e.preventDefault();
+          var kind = $("#ch-kind").value;
+          var row = { creator_id: uid,
+            title: $("#ch-title").value.trim(),
+            description: $("#ch-desc").value.trim(),
+            kind: kind,
+            circle_id: kind === "circle"
+              ? ($("#ch-circle").value || null) : null,
+            duration_days: Number($("#ch-duration").value),
+            starts_on: $("#ch-start").value,
+            daily_minutes: Number($("#ch-minutes").value) || 0 };
+          var existingId = $("#ch-id").value || null;
+          if (existingId) {
+            var existing = D.challenges.filter(function (c) {
+              return c.id === existingId;
+            })[0];
+            row.id = existingId;
+            row.kind = existing.kind;
+            row.circle_id = existing.circle_id;
+          }
+          var v = L.validateChallenge(row);
+          if (!v.ok) {
+            toast(Object.values(v.errors)[0], "error"); return;
+          }
+          API.saveChallenge(row).then(function (r) {
+            if (r.error) return fail(r);
+            if (existingId) {
+              toast("Challenge saved.", "success");
+              reload("challenges"); return;
+            }
+            API.joinChallenge(r.data.id, uid).then(function (r2) {
+              if (r2.error) return fail(r2);
+              toast("Challenge created — you are in. Day 1 counts.",
+                "success");
+              reload("challenges");
+            });
+          });
+        });
+      $all("[data-challenge]").forEach(function (card) {
+        var c = D.challenges.filter(function (x) {
+          return x.id === card.dataset.challenge;
+        })[0];
+        if (!c) return;
+        var join = $("[data-challenge-join]", card);
+        if (join) join.addEventListener("click", function () {
+          API.joinChallenge(c.id, uid).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Joined — check in daily, together.", "success");
+            reload("challenges");
+          });
+        });
+        var leave = $("[data-challenge-leave]", card);
+        if (leave) leave.addEventListener("click", function () {
+          API.leaveChallenge(c.id, uid).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Left the challenge. No hard feelings.", "success");
+            reload("challenges");
+          });
+        });
+        var checkin = $("[data-challenge-checkin]", card);
+        if (checkin) checkin.addEventListener("click", function () {
+          var mins = $(".focus-mins", card);
+          API.challengeCheckIn(uid, c.id, today,
+            mins ? Number(mins.value) || 0 : 0).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Checked in for today.", "success");
+            reload("challenges");
+          });
+        });
+        var edit = $("[data-challenge-edit]", card);
+        if (edit) edit.addEventListener("click", function () {
+          $("#ch-id").value = c.id;
+          $("#ch-title").value = c.title;
+          $("#ch-duration").value = c.duration_days;
+          $("#ch-start").value = String(c.starts_on).slice(0, 10);
+          $("#ch-kind").value = c.kind;
+          if (c.circle_id) $("#ch-circle").value = c.circle_id;
+          $("#ch-minutes").value = c.daily_minutes || 0;
+          $("#ch-desc").value = c.description || "";
+          $("#challenge-form-title").textContent = "Edit: " + c.title;
+          challengeForm.scrollIntoView({ behavior: "smooth" });
+        });
+        var del = $("[data-challenge-delete]", card);
+        if (del) del.addEventListener("click", function () {
+          API.deleteChallenge(c.id).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Challenge deleted.", "success");
+            reload("challenges");
+          });
+        });
+        var agg = $("[data-aggregate]", card);
+        if (agg) API.challengeAggregate(c.id).then(function (r) {
+          if (!document.body.contains(agg)) return;
+          if (r.error || !r.data) {
+            agg.textContent = "Circle progress unavailable right now.";
+            return;
+          }
+          agg.textContent = "Circle so far: " + r.data.participants +
+            " participant(s) · " + r.data.checkins + " check-in(s) · " +
+            r.data.today_checkins + " today · " + r.data.total_minutes +
+            " minutes together. Counts only — no ranking.";
+        });
+      });
+      /* partner */
+      $all("[data-request]").forEach(function (card) {
+        var req = D.buddyRequests.filter(function (r) {
+          return r.id === card.dataset.request;
+        })[0];
+        if (!req) return;
+        var other = req.from_profile === uid
+          ? req.to_profile : req.from_profile;
+        var propose = $(".focus-propose", card);
+        if (propose) propose.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var goal = $("[data-shared-goal]", card).value.trim();
+          var check = L.validateSharedGoal({ title: goal || "x" });
+          if (goal && !check.ok) {
+            toast(check.errors.title, "error"); return;
+          }
+          API.proposeAccountability({ request_id: req.id,
+            proposer_id: uid, partner_id: other,
+            shared_goal: goal }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Proposal sent — nothing is shared until " +
+              "your partner accepts.", "success");
+            reload("partner");
+          });
+        });
+        var goalForm = $(".focus-goal-form", card);
+        if (goalForm) goalForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var row = { accountability_id: goalForm.dataset.link,
+            owner_id: uid,
+            title: $("[data-goal-title]", card).value.trim(),
+            target_date: $("[data-goal-date]", card).value || null,
+            status: "active" };
+          var v = L.validateSharedGoal(row);
+          if (!v.ok) {
+            toast(Object.values(v.errors)[0], "error"); return;
+          }
+          API.saveSharedGoal(row).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Goal shared with your partner.", "success");
+            reload("partner");
+          });
+        });
+        var ciForm = $(".focus-checkin-form", card);
+        if (ciForm) ciForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var row = { accountability_id: ciForm.dataset.link,
+            profile_id: uid, week_start: L.weekStart(today),
+            wins: $("[data-ci-wins]", card).value.trim(),
+            focus_next: $("[data-ci-next]", card).value.trim(),
+            support_ask: $("[data-ci-ask]", card).value.trim() };
+          var v = L.validatePartnerCheckin(row);
+          if (!v.ok) {
+            toast(Object.values(v.errors)[0], "error"); return;
+          }
+          API.savePartnerCheckin(row).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Weekly check-in shared.", "success");
+            reload("partner");
+          });
+        });
+        $all("[data-goal]", card).forEach(function (el) {
+          var g = D.sharedGoals.filter(function (x) {
+            return x.id === el.dataset.goal;
+          })[0];
+          if (!g) return;
+          var toggle = $("[data-goal-toggle]", el);
+          if (toggle) toggle.addEventListener("click", function () {
+            API.saveSharedGoal(Object.assign({}, g, {
+              status: g.status === "done" ? "active" : "done"
+            })).then(function (r) {
+              if (r.error) return fail(r);
+              reload("partner");
+            });
+          });
+          var del = $("[data-goal-delete]", el);
+          if (del) del.addEventListener("click", function () {
+            API.deleteSharedGoal(g.id).then(function (r) {
+              if (r.error) return fail(r);
+              toast("Goal deleted.", "success"); reload("partner");
+            });
+          });
+        });
+      });
+      $all("[data-acc-accept]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.respondAccountability(b.dataset.accAccept, "accepted")
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Partnership accepted — grow together.", "success");
+              reload("partner");
+            });
+        });
+      });
+      $all("[data-acc-decline]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.respondAccountability(b.dataset.accDecline, "declined")
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Declined. Your buddy connection is unchanged.",
+                "success");
+              reload("partner");
+            });
+        });
+      });
+      $all("[data-acc-end]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.respondAccountability(b.dataset.accEnd, "ended")
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Partnership ended — sharing stopped.", "success");
+              reload("partner");
+            });
+        });
+      });
+      /* journal */
+      var distForm = $("#distraction-form");
+      if (distForm) distForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { profile_id: uid, what: $("#d-what").value.trim(),
+          trigger: $("#d-trigger").value,
+          minutes_lost: Number($("#d-minutes").value),
+          day: $("#d-day").value || today,
+          hour: $("#d-hour").value === ""
+            ? null : Number($("#d-hour").value),
+          note: $("#d-note").value.trim() };
+        if ($("#d-id").value) row.id = $("#d-id").value;
+        var v = L.validateDistraction(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveDistraction(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Logged — patterns beat blame.", "success");
+          reload("journal");
+        });
+      });
+      $all("[data-distraction]").forEach(function (el) {
+        var l = D.distractions.filter(function (x) {
+          return x.id === el.dataset.distraction;
+        })[0];
+        if (!l) return;
+        $("[data-distraction-edit]", el).addEventListener("click",
+          function () {
+            $("#d-id").value = l.id;
+            $("#d-what").value = l.what;
+            $("#d-trigger").value = l.trigger;
+            $("#d-minutes").value = l.minutes_lost;
+            $("#d-day").value = String(l.day).slice(0, 10);
+            $("#d-hour").value = l.hour == null ? "" : l.hour;
+            $("#d-note").value = l.note || "";
+            $("#distraction-form-title").textContent = "Edit log";
+            distForm.scrollIntoView({ behavior: "smooth" });
+          });
+        $("[data-distraction-delete]", el).addEventListener("click",
+          function () {
+            API.deleteDistraction(l.id).then(function (r) {
+              if (r.error) return fail(r);
+              toast("Log deleted.", "success"); reload("journal");
+            });
+          });
+      });
+      $all("[data-session]").forEach(function (el) {
+        var del = $("[data-session-delete]", el);
+        if (del) del.addEventListener("click", function () {
+          API.deleteFocusSession(el.dataset.session).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Session deleted.", "success"); reload("insights");
+          });
+        });
+      });
+    }
+  }
+
+
   var FEATURE_META = {
     colleges: ["Colleges", "154 US colleges to explore (plus 6 international) — search yours, save to your list, compare side by side."],
     courses: ["What you will study", "Typical semester maps and courses for every major."],
@@ -8528,6 +10131,7 @@
     semester: ["Semester Autopilot", "Syllabus to calendar, weekly plan and grade simulator."],
     rooms: ["Study rooms", "Same course, same exam date — small member-only rooms with a countdown and a simple plan."],
     ai: ["Circle AI", "Advisor, essay coach and study coach with integrity guardrails."],
+    focus: ["Focus & Productivity", "Habits, smart reminders, planner, challenges, accountability partner and honest focus analytics — no worth score."],
     study: ["Study Buddy", "Quizzes, flashcards with spaced review, timed practice tests, document tutor, lecture summaries and a revision planner."],
     earn: ["Earn as a tutor", "Teach what you aced and keep 90% — 95% on Pro."],
     learn: ["Learn", "AI Study Buddy, semester, exams, past questions, tutors — everything for your studies."],
@@ -8840,11 +10444,13 @@
             '<button class="btn btn--primary btn--sm" id="ci-btn">Check in today</button></div>') +
         "</article>" +
         '<article class="card"><h3 class="card-title">' + icon("target", 20) + ' Circle challenge</h3>' +
-        "<p>Study 300 minutes this stretch — personal progress, no public ranking.</p>" +
+        "<p>Study 300 minutes this stretch — personal progress, no public ranking. " +
+        'Or join a 7/14/30-day challenge with your circle.</p>' +
         '<div class="progress" role="progressbar" aria-valuenow="' + challenge.pct +
         '" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="--w:' + challenge.pct + '%"></div></div>' +
         '<p class="small muted">' + challenge.value + " / " + challenge.goal +
-        " minutes · " + challenge.pct + "%" + (challenge.done ? ' · <span class="icon-line">' + icon("trophy", 14) + " done</span>" : "") + "</p></article>" +
+        " minutes · " + challenge.pct + "%" + (challenge.done ? ' · <span class="icon-line">' + icon("trophy", 14) + " done</span>" : "") +
+        '</p><a class="btn btn--soft btn--sm" href="#/focus?tab=challenges">Open study challenges</a></article>' +
         '<article class="card"><h3 class="card-title">' + icon("book-open", 20) + ' Study rooms</h3>' +
         "<p>Same course, same exam date — a countdown and a plan.</p>" +
         '<a class="btn btn--soft btn--sm" href="#/rooms">Open study rooms</a></article>' +
@@ -9446,7 +11052,7 @@
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, academic: vAcademic, study: vStudy, applications: vApplications, apply: vApplications, courses: vCourses,
+    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,

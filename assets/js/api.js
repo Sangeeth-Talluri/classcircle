@@ -1152,6 +1152,252 @@
       return api.academicDelete("study_notes", id);
     },
 
+    /* ---- v1.20 Focus & Productivity: habits, planner, journal,
+       challenges, accountability, reminders, daily question.
+       Owner-only RLS except circle challenges (member read,
+       aggregate counts only) and accountability (accepted buddy
+       pair + partner accept). Lists bounded (SCALE rule 1).
+       Reminder email preferences are stored only — no sender
+       exists yet and the UI says so (docs/FOCUS.md). ---- */
+    myHabits: function (uid) {
+      return api.academicList("focus_habits", uid, "created_at", true);
+    },
+    saveHabit: function (row) {
+      return api.academicSave("focus_habits", row);
+    },
+    deleteHabit: function (id) {
+      return api.academicDelete("focus_habits", id);
+    },
+    myHabitCheckins: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_habit_checkins").select("*")
+        .eq("profile_id", uid)
+        .order("day", { ascending: false }).limit(400));
+    },
+    habitCheckIn: function (uid, habitId, day) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_habit_checkins")
+        .upsert({ profile_id: uid, habit_id: habitId, day: day },
+                { onConflict: "habit_id,day" }).select().single());
+    },
+    habitUncheck: function (habitId, day) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_habit_checkins").delete()
+        .eq("habit_id", habitId).eq("day", day));
+    },
+    myDailyGoals: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_daily_goals").select("*")
+        .eq("profile_id", uid)
+        .order("day", { ascending: false })
+        .order("position", { ascending: true }).limit(200));
+    },
+    saveDailyGoal: function (row) {
+      return api.academicSave("focus_daily_goals", row);
+    },
+    deleteDailyGoal: function (id) {
+      return api.academicDelete("focus_daily_goals", id);
+    },
+    myFocusSessions: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_sessions").select("*")
+        .eq("profile_id", uid)
+        .order("day", { ascending: false }).limit(400));
+    },
+    logFocusSession: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_sessions").insert(row)
+        .select().single());
+    },
+    deleteFocusSession: function (id) {
+      return api.academicDelete("focus_sessions", id);
+    },
+    myPlanBlocks: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_plan_blocks").select("*")
+        .eq("profile_id", uid)
+        .order("day", { ascending: true })
+        .order("start_time", { ascending: true }).limit(300));
+    },
+    savePlanBlock: function (row) {
+      return api.academicSave("focus_plan_blocks", row);
+    },
+    deletePlanBlock: function (id) {
+      return api.academicDelete("focus_plan_blocks", id);
+    },
+    myDistractions: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_distractions").select("*")
+        .eq("profile_id", uid)
+        .order("day", { ascending: false }).limit(200));
+    },
+    saveDistraction: function (row) {
+      return api.academicSave("focus_distractions", row);
+    },
+    deleteDistraction: function (id) {
+      return api.academicDelete("focus_distractions", id);
+    },
+    myReminderPrefs: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_reminder_prefs").select("*")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveReminderPrefs: function (uid, prefs) {
+      if (!client) return Promise.resolve(off());
+      var row = Object.assign({ profile_id: uid }, prefs);
+      return wrap(client.from("focus_reminder_prefs")
+        .upsert(row, { onConflict: "profile_id" }).select().single());
+    },
+    myReminderStates: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_reminder_states").select("*")
+        .eq("profile_id", uid)
+        .order("updated_at", { ascending: false }).limit(200));
+    },
+    saveReminderState: function (uid, key, state, snoozeUntil) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_reminder_states").upsert({
+        profile_id: uid, reminder_key: key, state: state,
+        snooze_until: snoozeUntil || null
+      }, { onConflict: "profile_id,reminder_key" }).select().single());
+    },
+    myChallenges: function (uid) {
+      if (!client) return Promise.resolve(off());
+      /* RLS narrows to own + joined + circle-member challenges. */
+      return wrap(client.from("focus_challenges").select("*")
+        .order("starts_on", { ascending: false }).limit(100));
+    },
+    saveChallenge: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row,
+          { updated_at: new Date().toISOString() });
+        delete patch.id; delete patch.creator_id;
+        delete patch.kind; delete patch.circle_id;
+        delete patch.created_at;
+        return wrap(client.from("focus_challenges").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("focus_challenges").insert(row)
+        .select().single());
+    },
+    deleteChallenge: function (id) {
+      return api.academicDelete("focus_challenges", id);
+    },
+    myChallengeParticipations: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_challenge_participants")
+        .select("*").eq("profile_id", uid).limit(100));
+    },
+    joinChallenge: function (challengeId, uid) {
+      if (!client) return Promise.resolve(off());
+      /* Insert forces status=active in the DB (no insert grant on
+         status); rejoining after leaving flips it back. */
+      return wrap(client.from("focus_challenge_participants")
+        .insert({ challenge_id: challengeId, profile_id: uid })
+        .select().single()).then(function (r) {
+        if (!r.error) return r;
+        return wrap(client.from("focus_challenge_participants")
+          .update({ status: "active" })
+          .eq("challenge_id", challengeId).eq("profile_id", uid)
+          .select().single());
+      });
+    },
+    leaveChallenge: function (challengeId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_challenge_participants")
+        .update({ status: "left" })
+        .eq("challenge_id", challengeId).eq("profile_id", uid));
+    },
+    myChallengeCheckins: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_challenge_checkins").select("*")
+        .eq("profile_id", uid)
+        .order("day", { ascending: false }).limit(400));
+    },
+    challengeCheckIn: function (uid, challengeId, day, minutes) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_challenge_checkins").upsert({
+        profile_id: uid, challenge_id: challengeId, day: day,
+        minutes: minutes || 0
+      }, { onConflict: "challenge_id,profile_id,day" })
+        .select().single());
+    },
+    challengeAggregate: function (challengeId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("challenge_aggregate",
+        { p_challenge: challengeId }));
+    },
+    myAccountability: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_accountability").select("*")
+        .or("proposer_id.eq." + uid + ",partner_id.eq." + uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    proposeAccountability: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_accountability").insert(row)
+        .select().single());
+    },
+    respondAccountability: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_accountability")
+        .update({ status: status,
+                  updated_at: new Date().toISOString() })
+        .eq("id", id).select().single());
+    },
+    mySharedGoals: function () {
+      if (!client) return Promise.resolve(off());
+      /* RLS: own goals + accepted partner's shared goals. */
+      return wrap(client.from("focus_shared_goals").select("*")
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    saveSharedGoal: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row,
+          { updated_at: new Date().toISOString() });
+        delete patch.id; delete patch.owner_id;
+        delete patch.accountability_id; delete patch.created_at;
+        return wrap(client.from("focus_shared_goals").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("focus_shared_goals").insert(row)
+        .select().single());
+    },
+    deleteSharedGoal: function (id) {
+      return api.academicDelete("focus_shared_goals", id);
+    },
+    myPartnerCheckins: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_partner_checkins").select("*")
+        .order("week_start", { ascending: false }).limit(100));
+    },
+    savePartnerCheckin: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_partner_checkins").upsert(row,
+        { onConflict: "accountability_id,profile_id,week_start" })
+        .select().single());
+    },
+    myDailyAnswers: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_daily_answers").select("*")
+        .eq("profile_id", uid)
+        .order("day", { ascending: false }).limit(400));
+    },
+    saveDailyAnswer: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("focus_daily_answers").insert(row)
+        .select().single());
+    },
+    /* Accepted-buddy study sessions for reminders/analytics. */
+    myStudySessionsAll: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("study_sessions").select("*")
+        .or("proposer_id.eq." + uid + ",partner_id.eq." + uid)
+        .order("starts_at", { ascending: false }).limit(100));
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

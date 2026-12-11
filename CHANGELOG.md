@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.20.0 — 2026-12-11
+
+Focus & Productivity complete (pillar 3, docs/VISION.md:
+partial → shipped; 5 shipped · 6 partial · 1 missing). One
+Focus surface at `#/focus` (Learn door + sidebar, every
+persona) with seven tabs, plus My Day widgets. Hand-built
+release (factory/harness code generation remains quota-bound;
+labelled honestly). 296 tests (267 Node + 29 Python).
+
+Shipped: **Habit tracker** — habits with target days/week,
+category and cue; daily check-ins, streaks, Mon–Sun week view,
+archive. **Smart reminders** — in-app reminder center
+generated from real rows (assignments due/overdue, exams,
+buddy + tutor sessions, application deadlines for high
+schoolers and opted-in paths only, today's plan blocks, habit
+nudges, challenge check-ins, daily question) with per-category
+preferences, lead days, quiet hours, snooze/dismiss.
+Email/push preferences are saved for a future sender and
+**nothing is emailed yet** — the outbox/scheduler/sender design
+is documented in docs/FOCUS.md; no fake notifications.
+**Daily/weekly planner** — study/class/personal blocks with
+times, week view with prev/next, done toggles, overlap
+warnings, today's plan on My Day. **Distraction journal** —
+what/when/minutes/trigger/next-time note, pattern summary by
+trigger and time of day ("patterns, not blame"). **Study
+challenges** — 7/14/30-day personal and circle challenges,
+create/join/leave, daily check-in with minutes, personal
+progress and streaks; circle aggregates are counts only via
+`challenge_aggregate` RPC — no leaderboard, no ranking.
+**Accountability partner** — second mutual accept on top of
+the accepted-buddy gate (`private.can_chat_pair`: no block,
+minors need guardian consent + verified counterpart, enforced
+in RLS), shared goals visible only to the accepted pair,
+weekly check-in prompts, healthy-chat moderation on all shared
+text, ending the link stops sharing. **Productivity
+analytics** — focus minutes/sessions (Pomodoro now logs real
+sessions), goal completion, habit consistency, buddy sessions,
+distraction patterns, SVG charts, several honest signals and
+never a worth score. **Burnout warning** — gentle,
+non-diagnostic pattern signals (very long focus without
+breaks, late nights, no rest day, missed breaks) computed
+client-side from the student's own logs, rest suggestions,
+wellbeing support link and 988; never a diagnosis, no health
+inference stored. **Daily question + today's challenge** —
+24-question curated bank rotated deterministically by
+subject/persona, answer streak, explanation; weekly progress
+summary card on My Day and Focus overview. Daily goals moved
+from device-local to synced account rows (one-time import of
+today's local goals).
+
+Backend: migration 20 applied live — 15 `focus_*` tables,
+owner-only RLS with column grants and indexes, no anon access
+(anon 401 verified on tables and the aggregate RPC), circle
+challenges member-gated with guardian consent for minors,
+accountability transition guard (proposer cannot self-accept).
+Demo seed (`tools/seed-focus-demo.sql`): badged demo members
+get habits, plan blocks, sessions, journal, challenges, an
+accepted accountability link, daily answers. Still missing,
+named in VISION: email/push reminder delivery and calendar
+sync.
+
 ## 1.19.0 — 2026-12-11
 
 AI Study Buddy complete (pillar 2, docs/VISION.md: partial →

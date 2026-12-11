@@ -26,7 +26,7 @@ subject, right now), **Ask a Senior**, **Future Tracker**,
 **Circle Challenges**, and a personal progress scorecard that never
 reduces a student's worth to one number.
 
-## The 12 pillars — honest current state (v1.19.0)
+## The 12 pillars — honest current state (v1.20.0)
 
 Status key: **shipped** = real, usable, data-backed · **partial** =
 core shipped, named gaps remain · **missing** = not built yet.
@@ -35,9 +35,9 @@ this table mirrors it. A pillar is never called shipped for a stub.
 
 | # | Pillar | Status | Shipped | Missing |
 |---|---|---|---|---|
-| 1 | Academic Hub | shipped | Assignment/homework/project tracker, timetable, grade/GPA + forecast, attendance, syllabus topics, progress report (v1.18), semester planner, exam planner, course catalog, document vault | Transcript/LMS import, smart reminders |
+| 1 | Academic Hub | shipped | Assignment/homework/project tracker, timetable, grade/GPA + forecast, attendance, syllabus topics, progress report (v1.18), semester planner, exam planner, course catalog, document vault | Transcript/LMS import |
 | 2 | AI Study Buddy | shipped | Circle AI advisor/essay/study/deadline, quiz generator + manual builder, flashcards with spaced review, timed practice tests, document tutor, lecture summarizer, weak-topic detection, revision planner, explain-like-15 (v1.19; AI generation live when the owner adds the Gemini key, manual/rule-based paths work now) | Voice learning |
-| 3 | Focus & Productivity | partial | Study streaks/check-ins, circle challenges, daily goals + Pomodoro focus timer in My Day (v1.16) | Habit tracker, smart reminders, distraction journal, burnout warning, focus analytics |
+| 3 | Focus & Productivity | shipped | Habit tracker, in-app smart reminder center, daily/weekly planner, distraction journal, 7/14/30-day personal + circle challenges, accountability partners, focus analytics, gentle burnout signals, daily question + today's challenge (v1.20, docs/FOCUS.md); daily goals + Pomodoro timer + streaks in My Day | Email/push reminder delivery (preferences saved, email-ready structure documented, not sending yet), calendar sync |
 | 4 | People & Community | shipped | Circles + feed, study buddies + healthy chat, study rooms, help board, kudos | Campus events, subject communities at scale, group messaging |
 | 5 | Tutors & Mentors | partial | Tutor directory, requests, completed-session ratings, earnings ledger, Ask a Senior surface (v1.16) | Verified-credentials flow, booking calendar, video sessions, availability |
 | 6 | College Discovery | partial | 154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections | Live College Scorecard data, virtual tours, student/alumni reviews, accommodation data |
@@ -51,6 +51,8 @@ this table mirrors it. A pillar is never called shipped for a stub.
 Score at adoption: **2 shipped · 9 partial · 1 missing.**
 At v1.19.0 (AI Study Buddy complete): **4 shipped · 7 partial ·
 1 missing.**
+At v1.20.0 (Focus & Productivity complete): **5 shipped ·
+6 partial · 1 missing.**
 AI is the intelligence layer across all twelve, not a 13th feature:
 advisor, academic planner, subject tutor, college/career advisor,
 scholarship finder, exam/writing/focus coach, resource finder,

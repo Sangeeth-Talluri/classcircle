@@ -98,8 +98,8 @@ test("api + app wiring, official-portal honesty", () => {
   for (const r of ["apply", "courses"]) assert.ok(index.includes(`data-route="${r}"`), r);
 });
 
-test("version 1.19.0 in meta and asset refs", () => {
-  assert.ok(index.includes('<meta name="version" content="1.19.0">'));
+test("version 1.20.0 in meta and asset refs", () => {
+  assert.ok(index.includes('<meta name="version" content="1.20.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.19.0"), refs.join(","));
+  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.20.0"), refs.join(","));
 });

@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-281%20passing-brightgreen.svg" alt="Tests: 281 passing">
+  <img src="https://img.shields.io/badge/tests-296%20passing-brightgreen.svg" alt="Tests: 296 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -75,6 +75,25 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   graded work). AI generation is live when the owner adds
   `GEMINI_API_KEY` in Vercel; until then the page says so and
   every manual path works — no fake AI answers.
+- **Focus & Productivity** (v1.20, `#/focus`, docs/FOCUS.md) —
+  pillar 3 complete: habit tracker (target days/week, daily
+  check-ins, streaks, Mon–Sun week); smart in-app reminder
+  center generated from real assignments, exams, sessions,
+  deadlines, plan blocks, habits and challenges, with
+  preferences, snooze/dismiss — email/push preferences are
+  saved but **not sending yet**, documented honestly, no fake
+  notifications; daily/weekly planner (study/class/personal
+  blocks, week view, My Day integration); distraction journal
+  with pattern summary; 7/14/30-day personal + circle study
+  challenges with daily check-ins (circle aggregates are counts
+  only, no ranking); accountability partner on top of the
+  mutual-accept buddy gate (second accept, shared goals,
+  weekly check-in prompts, minors gates in the database);
+  productivity analytics (SVG charts, several honest signals,
+  never a worth score); gentle non-diagnostic burnout/rest
+  signals with wellbeing support; daily question + today's
+  challenge and weekly progress summary on My Day. Daily goals
+  and Pomodoro sessions now sync to the account.
 - **Growth engine** (v1.17, docs/STRATEGY.md) — Invite Your Class
   (one link per community, `#/class/<code>`), referral attribution
   with activation-based circle points (non-cash), Campus
@@ -146,7 +165,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (252)
+node --test tests/*.mjs  # logic + backend + product + design (267)
 ```
 
 ## Data products

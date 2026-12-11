@@ -1833,3 +1833,40 @@ button.door { font: inherit; color: inherit; background: var(--surface); cursor:
 .study-add-card .input { flex: 1 1 180px; }
 .study-summary { padding: .6rem 0; border-bottom: 1px solid var(--border); }
 .study-summary summary { cursor: pointer; }
+
+/* Focus & Productivity (v1.20) */
+.focus-actions { flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .6rem; }
+.focus-choices { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; }
+.focus-week { display: flex; gap: .35rem; margin: .6rem 0; flex-wrap: wrap; }
+.focus-day {
+  padding: .3rem .55rem; border-radius: var(--radius-pill);
+  background: var(--surface-2); color: var(--muted);
+  font-size: var(--text-xs); font-weight: 700;
+}
+.focus-day--done { background: var(--success-soft); color: var(--success); }
+.focus-day--today { outline: 2px solid var(--accent-bright); outline-offset: 1px; }
+.focus-plan-week {
+  display: grid; gap: var(--space-4); grid-template-columns: 1fr;
+  margin-top: 1rem;
+}
+@media (min-width: 860px) {
+  .focus-plan-week { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1280px) {
+  .focus-plan-week { grid-template-columns: repeat(4, 1fr); }
+}
+.focus-plan-day--today { border-color: var(--accent-bright); }
+.focus-block {
+  display: flex; flex-wrap: wrap; gap: .4rem; align-items: center;
+  padding: .45rem 0; border-bottom: 1px solid var(--border);
+}
+.focus-block:last-child { border-bottom: none; }
+.focus-mins { width: 6.5rem; }
+.focus-reminder { flex-wrap: wrap; gap: .5rem; }
+.focus-burnout { border-left: 4px solid var(--amber-bright); }
+.focus-chart { width: 100%; height: auto; }
+.focus-chart-bar { fill: var(--accent-bright); }
+.focus-chart-label { fill: var(--muted); font-size: 13px; font-weight: 700; }
+.focus-chart-value { fill: var(--ink-2); font-size: 13px; font-weight: 800; }
+.focus-partner { margin-bottom: 1rem; }
+.focus-partner h4 { margin: 1rem 0 .4rem; }

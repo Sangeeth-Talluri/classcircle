@@ -16,7 +16,7 @@ reasonable, attractive and worthwhile.
 | Past questions | Browse + basic practice | Analytics + AI practice generation |
 | Semester | Planner + Autopilot parser | Autopilot **AI syllabus parsing** |
 | Circle AI | **10 requests/day** | **100 requests/day** + deep essay reviews |
-| Reminders | In-app deadline views | Email/push deadline reminders as they ship |
+| Reminders | In-app smart reminder center | Email/push reminders as they ship (preferences saved, not sending yet) |
 | Identity | — | Pro profile badge, priority support |
 | Safety & belonging | **Always free, never paywalled** | Same — Pro never buys safety |
 
@@ -52,7 +52,8 @@ real gate behind it, and no gate may exist without a clear label.
 | Learn | Past questions | Browse + basic practice | Analytics + AI practice generation | AI daily cap |
 | Learn | Semester planner + Autopilot parser | Planner + smart parser | AI syllabus parsing | AI daily cap |
 | Apply | Application tracker | Up to 5 colleges | Unlimited + larger vault | DB trigger |
-| Apply | Deadline reminders | In-app views | Email/push as they ship | Plan check at send (future) |
+| Learn | Focus & Productivity (habits, planner, challenges, analytics) | Full access — focus tools are never paywalled | Full access | None |
+| Apply | Deadline reminders | In-app reminder center (assignments, exams, sessions, deadlines, habits) | Email/push as they ship — preferences saved, not sending yet | Plan check at send (future) |
 | AI | Circle AI advisor + coaches | 10/day | 100/day + deep essay reviews | `record_ai_usage` cap |
 | Earn | Tutor + marketplace selling incl. pass-it-on | Keep 90% (10% fee); free giveaways $0 fee | Keep 95% (5% fee) | Earnings ledger fee by plan |
 | Identity | Pro badge + priority support | — | Included | Label |
