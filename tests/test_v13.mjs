@@ -156,8 +156,8 @@ test("api + app wiring for v1.3, honesty labels in UI", () => {
   assert.ok(!/cheat(ing)? (answers|sheet)/i.test(app), "no exam-cheating positioning");
 });
 
-test("version 1.27.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.27.0">'));
+test("version 1.28.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 5 && refs.every((r) => r === "?v=1.27.0"), refs.join(","));
+  assert.ok(refs.length >= 5 && refs.every((r) => r === "?v=1.28.0"), refs.join(","));
 });

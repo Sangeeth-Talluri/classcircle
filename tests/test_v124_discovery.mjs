@@ -1,4 +1,4 @@
-// v1.27.0 Course & Career Discovery (pillar 8 complete):
+// v1.28.0 Course & Career Discovery (pillar 8 complete):
 // interest/skills assessment, degree-to-career mapping, career
 // roadmaps, salary/demand labels, certification discovery, course
 // discovery upgrade. Honesty: assessment = guidance not destiny,
@@ -30,12 +30,12 @@ const COLLEGE = { role: "student", level: "college" };
 const TUTOR = { role: "tutor", level: "college" };
 const MENTOR = { role: "mentor", level: "college" };
 
-test("version 1.27.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.27.0">'));
+test("version 1.28.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.27.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.28.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.27.0"));
+  assert.ok(app.includes("v1.28.0"));
   assert.ok(index.includes('data-route="discover"'));
 });
 
@@ -48,7 +48,7 @@ test("pillar 8 shipped honestly, remaining gaps named", () => {
   assert.match(p8.shipped, /prerequisite chains/);
   assert.match(p8.missing, /Live labor-market feed/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 10, partial: 1, missing: 1 });
+    { shipped: 11, partial: 1, missing: 0 });
   const row = L.FEATURE_MATRIX.find(
     (r) => /Course & career discovery/.test(r.feature));
   assert.ok(row && /never paywalled/.test(row.free));

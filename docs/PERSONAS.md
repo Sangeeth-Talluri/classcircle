@@ -49,6 +49,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 | Colleges / Apply / Admissions extras (scholarships, cost, interview, resume, recommenders, aid) | ✓ | opt-in only | opt-in only | opt-in only |
 | Circles, help board, buddies | ✓ | ✓ | ✓ | ✓ |
 | Community (feed, events, mentors, studying now, Q&A) | ✓ | ✓ | ✓ | ✓ |
+| Wellbeing & support (check-in, journal, breathing, sleep, counseling directory, peer circles) | ✓ private tools + directory; peer circles need guardian consent | ✓ | ✓ | ✓ |
 | Tutors | ✓ book + group seats | ✓ book + group seats | ✓ book + availability/groups/packages/verification on Earn | ✓ book; mentor matching in Community |
 | Marketplace | buy / wanted / pass-it-on | buy + sell | buy + sell | buy + sell |
 | Marketplace extras (rentals, roommates, deals, accommodation, analytics) | rentals + deals; roommate/accommodation adults-only (locked panel) | full (roommate/accommodation 18+) | full | full |

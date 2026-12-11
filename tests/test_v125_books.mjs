@@ -1,4 +1,4 @@
-// v1.27.0 Books & Resources (pillar 9 complete): textbook search
+// v1.28.0 Books & Resources (pillar 9 complete): textbook search
 // (Open Library, cached with freshness, offline fallback), reading
 // lists, OER library, personal shelf, shared original notes,
 // shelf-checked reviews. Integrity: metadata + links only, never
@@ -24,12 +24,12 @@ const COLLEGE = { role: "student", level: "college" };
 const TUTOR = { role: "tutor", level: "college" };
 const MENTOR = { role: "mentor", level: "college" };
 
-test("version 1.27.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.27.0">'));
+test("version 1.28.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.27.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.28.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.27.0"));
+  assert.ok(app.includes("v1.28.0"));
   assert.ok(index.includes('data-route="books"'));
 });
 
@@ -44,7 +44,7 @@ test("pillar 9 shipped honestly, remaining gaps named", () => {
   assert.match(p9.shipped, /shelf-checked book reviews/);
   assert.match(p9.missing, /never unauthorized copies/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 10, partial: 1, missing: 1 });
+    { shipped: 11, partial: 1, missing: 0 });
   const row = L.FEATURE_MATRIX.find(
     (r) => /Books & Resources/.test(r.feature));
   assert.ok(row && /never paywalled/.test(row.free));

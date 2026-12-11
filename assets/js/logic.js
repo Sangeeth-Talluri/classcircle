@@ -2667,6 +2667,9 @@
       gate: "my_seller_analytics plan check in DB" },
     { group: "Identity", feature: "Pro badge + priority support",
       free: "—", pro: "Included", gate: "label" },
+    { group: "Belong", feature: "Wellbeing & Support (mood, journal, breathing, sleep, counseling directory, peer circles)",
+      free: "Full access — wellbeing is never paywalled; crisis resources always visible",
+      pro: "Full access", gate: "none — never paywalled" },
     { group: "Safety", feature: "Minors protections, moderation, reporting",
       free: "Always", pro: "Always — Pro never buys safety", gate: "none — never paywalled" }
   ];
@@ -4224,24 +4227,24 @@
      index.html. Guests keep full discovery (signup wall handles
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
-    guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "community", "tutors",
+    guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions", "books",
       "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
-    high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "admissions", "circles", "help",
+    high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
       "professions", "career", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "community", "tutors",
+    college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers",
       "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "buddies",
+    tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "exams",
       "professions", "career", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
+    mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    alumni: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
+    alumni: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
@@ -4411,9 +4414,9 @@
       shipped: "Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions; rentals with deposit labels and return confirmation, adults-only roommate discovery and accommodation listings (coarse area only, scam-safety, report auto-hide), curated student deals board (official links, verify on provider, sponsored-label framework with none sponsored), Pro seller analytics from real events and points-based featured listings (v1.27)",
       missing: "Payments live (Stripe gate) — no money moves today; deposits are handled between students, never held by ClassCircle" },
     { n: 12, id: "wellbeing", title: "Wellbeing & Support", icon: "heart",
-      status: "missing", routes: ["help"],
-      shipped: "Help board, kudos, AI self-harm safe completion with crisis lines",
-      missing: "Mood check-in, journaling, sleep/balance tracking, campus counseling directory" }
+      status: "shipped", routes: ["wellbeing", "help"],
+      shipped: "Daily mood/energy/stress check-in with private history and gentle trends, private journal with prompts/search/export/delete, guided breathing (box, 4-7-8, calm) and mindfulness library with break reminders, sleep log with consistency chart and wind-down checklist, moderated campus counseling directory with curated national crisis resources (988, Crisis Text Line, SAMHSA) always visible, exam-stress toolkit with grounding and study-break planner, pseudonym peer-support circles with extra moderation and minors gates (v1.28); help board, kudos, AI self-harm safe completion. Never diagnoses, never paywalled",
+      missing: "Institution-verified counseling listings (student-added resources are owner-moderated today), wearable sleep import" }
   ];
   function pillarSummary() {
     var counts = { shipped: 0, partial: 0, missing: 0 };
@@ -4439,7 +4442,7 @@
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
             "tutors", "lecturers"],
-    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "invite", "class"],
+    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn"],
     profile: ["profile", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
@@ -4484,6 +4487,8 @@
       body: "Same-course partners, accountability, healthy chat after both accept." },
     { door: "circle", route: "help", icon: "heart", title: "Help board",
       body: "Ask for help, offer help. Small kindness, compounding." },
+    { door: "circle", route: "wellbeing", icon: "heart", title: "Wellbeing & support",
+      body: "Mood check-in, private journal, breathing, sleep, campus counseling and peer support — free, private, never a diagnosis." },
     { door: "circle", route: "community", icon: "calendar", title: "Community",
       body: "Class activity feed, campus events, peer mentors, studying now and subject Q&A." },
     { door: "circle", route: "tutors", icon: "lightbulb", title: "Ask a Senior",
@@ -4525,6 +4530,12 @@
     function has(words) {
       return words.some(function (w) { return n.indexOf(w) !== -1; });
     }
+    if (has(["mood check", "check in with myself", "journal", "breathing",
+             "mindfulness", "meditation", "sleep tracker", "sleep log",
+             "counseling", "counselling", "crisis line", "988",
+             "exam stress", "feeling stressed", "anxious", "wellbeing",
+             "well-being", "peer support", "wind down"]))
+      return { route: "wellbeing", params: {}, kind: "wellbeing" };
     if (has(["habit", "reminder", "remind me", "distraction", "burnout", "pomodoro",
              "accountability", "daily question", "focus timer",
              "study challenge", "weekly planner", "day planner"]))
@@ -8531,6 +8542,649 @@
   }
 
 
+  /* ---------- wellbeing & support (v1.28, pillar 12 complete) ----------
+     Mood check-in, private journal, breathing/mindfulness, sleep
+     log, campus counseling directory, exam-stress toolkit and
+     pseudonym peer-support circles. Hard rules, structural:
+     mood/journal/sleep rows are owner-private in RLS (migration
+     28, no public read ever, no anon grant); nothing here
+     diagnoses, labels a condition, or scores a student's worth;
+     crisis resources are curated constants shown on every
+     wellbeing tab; wellbeing is never paywalled (FEATURE_MATRIX).
+     Trends describe the student's own logs in plain words only. */
+  var WELLBEING_NOTE =
+    "Wellbeing tools are for noticing your own patterns and " +
+    "resting on purpose. ClassCircle never diagnoses, never " +
+    "labels your health, and never scores your worth. Your mood, " +
+    "journal and sleep logs are private to you alone. If things " +
+    "feel heavy, please reach a person: campus counseling, a " +
+    "trusted adult, or the crisis lines below — free, always.";
+  /* Curated national resources (US). Shown prominently on the
+     wellbeing page; never paywalled, never personalized away. */
+  var CRISIS_RESOURCES = [
+    { id: "988", name: "988 Suicide and Crisis Lifeline",
+      action: "Call or text 988", tel: "988",
+      detail: "Free, confidential, 24/7 support in the US. " +
+        "You do not need to be in crisis to call.",
+      url: "https://988lifeline.org" },
+    { id: "crisis-text-line", name: "Crisis Text Line",
+      action: "Text HOME to 741741", tel: "741741",
+      detail: "Free, confidential text support with a live " +
+        "counselor, 24/7 in the US.",
+      url: "https://www.crisistextline.org" },
+    { id: "samhsa", name: "SAMHSA National Helpline",
+      action: "Call 1-800-662-4357", tel: "18006624357",
+      detail: "Free, confidential treatment referral and " +
+        "information for mental health and substance use, 24/7.",
+      url: "https://www.samhsa.gov/find-help/national-helpline" },
+    { id: "emergency", name: "Emergency",
+      action: "Call 911", tel: "911",
+      detail: "If you or someone near you may be harmed right " +
+        "now, call emergency services first.",
+      url: "" }
+  ];
+  function crisisResource(id) {
+    for (var i = 0; i < CRISIS_RESOURCES.length; i++)
+      if (CRISIS_RESOURCES[i].id === id) return CRISIS_RESOURCES[i];
+    return null;
+  }
+
+  /* ---- 1. daily mood check-in ---- */
+  var MOOD_TAGS = ["sleep", "exams", "friends", "family", "classes",
+    "money", "health", "exercise", "work", "homesick", "weather",
+    "good-news", "other"];
+  var SCALE_LABELS = {
+    mood: ["Very low", "Low", "Okay", "Good", "Great"],
+    energy: ["Drained", "Low", "Okay", "Steady", "Charged"],
+    stress: ["Calm", "Light", "Manageable", "High", "Overwhelming"]
+  };
+  function scaleLabel(kind, value) {
+    var list = SCALE_LABELS[norm(kind)] || SCALE_LABELS.mood;
+    var v = Math.round(Number(value));
+    return (v >= 1 && v <= 5) ? list[v - 1] : "";
+  }
+  function cleanMoodTags(tags) {
+    var seen = {}, out = [];
+    (Array.isArray(tags) ? tags : []).forEach(function (t) {
+      var n = norm(t).replace(/\s+/g, "-");
+      if (MOOD_TAGS.indexOf(n) !== -1 && !seen[n]) {
+        seen[n] = 1; out.push(n);
+      }
+    });
+    return out.slice(0, 8);
+  }
+  function validateMoodCheckin(input) {
+    input = input || {}; var errors = {};
+    ["mood", "energy", "stress"].forEach(function (k) {
+      var v = Number(input[k]);
+      if (!isFinite(v) || Math.round(v) !== v || v < 1 || v > 5)
+        errors[k] = "Pick 1 to 5 for " + k + " — there is no " +
+          "wrong answer and no score.";
+    });
+    if (input.checkin_date &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(input.checkin_date)))
+      errors.checkin_date = "Use a date like 2026-12-11.";
+    if (String(input.note || "").length > 500)
+      errors.note = "Keep the note short (500 max) — the journal " +
+        "is the place for longer writing.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Gentle trends from the student's own check-ins only: plain
+     averages and one kind observation. Never a diagnosis, never
+     a worth score, never compared with other students. */
+  function moodTrends(checkins, today) {
+    var rows = (checkins || []).slice().sort(function (a, b) {
+      return String(a.checkin_date) < String(b.checkin_date) ? -1 : 1;
+    });
+    function avg(list, k) {
+      if (!list.length) return null;
+      return Math.round(list.reduce(function (s, r) {
+        return s + (Number(r[k]) || 0); }, 0) / list.length * 10) / 10;
+    }
+    var t = today ? new Date(today + "T00:00:00Z") : new Date();
+    function within(r, days) {
+      var d = new Date(String(r.checkin_date) + "T00:00:00Z");
+      var diff = (t - d) / 86400000;
+      return diff >= 0 && diff < days;
+    }
+    var last7 = rows.filter(function (r) { return within(r, 7); });
+    var prev7 = rows.filter(function (r) {
+      var d = new Date(String(r.checkin_date) + "T00:00:00Z");
+      var diff = (t - d) / 86400000;
+      return diff >= 7 && diff < 14;
+    });
+    var tagCounts = {};
+    last7.forEach(function (r) {
+      cleanMoodTags(r.tags).forEach(function (tag) {
+        tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+      });
+    });
+    var topTags = Object.keys(tagCounts).sort(function (a, b) {
+      return tagCounts[b] - tagCounts[a];
+    }).slice(0, 3).map(function (tag) {
+      return { tag: tag, count: tagCounts[tag] };
+    });
+    var note = "";
+    if (!rows.length)
+      note = "No check-ins yet. One honest tap a day is enough " +
+        "to start noticing patterns.";
+    else if (last7.length < 3)
+      note = "A few check-ins so far. Patterns get clearer " +
+        "after about a week — no pressure to be perfect.";
+    else {
+      var stress = avg(last7, "stress"), mood = avg(last7, "mood");
+      if (stress >= 4)
+        note = "Stress has felt high this week in your own " +
+          "check-ins. Rest, a smaller plan for today, and " +
+          "talking to someone you trust can help. Campus " +
+          "counseling is listed under Support.";
+      else if (mood <= 2)
+        note = "Mood has felt low this week in your own " +
+          "check-ins. Be gentle with yourself, keep basics " +
+          "small (sleep, food, daylight), and consider " +
+          "reaching out — support lines are always above.";
+      else
+        note = "Your check-ins look steady this week. Keep " +
+          "the basics that are working: sleep, breaks, people.";
+    }
+    return {
+      total: rows.length, last7Count: last7.length,
+      moodAvg7: avg(last7, "mood"), energyAvg7: avg(last7, "energy"),
+      stressAvg7: avg(last7, "stress"),
+      moodAvgPrev7: avg(prev7, "mood"),
+      stressAvgPrev7: avg(prev7, "stress"),
+      topTags: topTags, note: note,
+      series: rows.slice(-14).map(function (r) {
+        return { date: r.checkin_date, mood: Number(r.mood) || 0,
+                 energy: Number(r.energy) || 0,
+                 stress: Number(r.stress) || 0 };
+      })
+    };
+  }
+
+  /* ---- 2. private journal ---- */
+  var JOURNAL_PROMPT_KINDS = ["free", "gratitude", "reflection",
+    "exam-stress", "letter", "wins"];
+  var JOURNAL_PROMPTS = [
+    { id: "gratitude-3", kind: "gratitude",
+      text: "Three small things that went okay today — and one person who helped, even a little." },
+    { id: "gratitude-person", kind: "gratitude",
+      text: "Who made this week easier? What exactly did they do?" },
+    { id: "reflection-day", kind: "reflection",
+      text: "What took most of your energy today? What gave some back?" },
+    { id: "reflection-learned", kind: "reflection",
+      text: "What did you learn about yourself this week — in class or outside it?" },
+    { id: "exam-worry", kind: "exam-stress",
+      text: "Name the exam worry plainly. What part can you control in the next 24 hours?" },
+    { id: "exam-plan", kind: "exam-stress",
+      text: "If a friend had your exam list, what kind, realistic plan would you give them?" },
+    { id: "letter-future", kind: "letter",
+      text: "Write a short note to yourself on results day. Be the friend you needed today." },
+    { id: "wins-small", kind: "wins",
+      text: "List today's small wins, including rest you took on purpose." },
+    { id: "free-dump", kind: "free",
+      text: "Brain dump: everything on your mind, unedited. Nobody reads this but you." }
+  ];
+  function journalPrompt(id) {
+    for (var i = 0; i < JOURNAL_PROMPTS.length; i++)
+      if (JOURNAL_PROMPTS[i].id === id) return JOURNAL_PROMPTS[i];
+    return null;
+  }
+  function validateJournalEntry(input) {
+    input = input || {}; var errors = {};
+    if (!String(input.body || "").trim())
+      errors.body = "Write a line or two first — short counts.";
+    else if (String(input.body).trim().length > 20000)
+      errors.body = "Entry is too long (20,000 max).";
+    if (String(input.title || "").length > 160)
+      errors.title = "Title is too long (160 max).";
+    if (input.prompt_kind &&
+        JOURNAL_PROMPT_KINDS.indexOf(norm(input.prompt_kind)) === -1)
+      errors.prompt_kind = "Choose a prompt kind or free writing.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function searchJournal(entries, query) {
+    var q = norm(query);
+    var rows = (entries || []).slice().sort(function (a, b) {
+      return String(b.created_at || "") < String(a.created_at || "")
+        ? -1 : 1;
+    });
+    if (!q) return rows;
+    return rows.filter(function (e) {
+      return norm(e.title).indexOf(q) !== -1 ||
+             norm(e.body).indexOf(q) !== -1 ||
+             norm(e.prompt_kind).indexOf(q) !== -1;
+    });
+  }
+  /* Export is the student's own words, plain text, theirs to keep
+     or delete. Includes no analysis and no score. */
+  function journalExportText(entries) {
+    var rows = searchJournal(entries, "").slice().reverse();
+    var lines = ["ClassCircle journal export",
+      "Private entries, exported by you. " + rows.length +
+      " entr" + (rows.length === 1 ? "y" : "ies") + ".", ""];
+    rows.forEach(function (e) {
+      lines.push("---");
+      lines.push(String(e.created_at || "").slice(0, 10) +
+        (e.title ? " — " + e.title : ""));
+      if (e.prompt_kind && e.prompt_kind !== "free")
+        lines.push("Prompt kind: " + e.prompt_kind);
+      lines.push("");
+      lines.push(String(e.body || ""));
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+
+  /* ---- 3. breathing + mindfulness ---- */
+  var BREATHING_PATTERNS = [
+    { id: "box", label: "Box breathing",
+      detail: "Steady and simple — good before an exam or a hard conversation.",
+      phases: [["Breathe in", 4], ["Hold", 4],
+               ["Breathe out", 4], ["Hold", 4]] },
+    { id: "478", label: "4-7-8 breathing",
+      detail: "A longer out-breath — many students use it to wind down at night.",
+      phases: [["Breathe in", 4], ["Hold", 7],
+               ["Breathe out", 8]] },
+    { id: "calm", label: "Calm breathing",
+      detail: "Gentle in, slower out. No holds, no strain.",
+      phases: [["Breathe in", 4], ["Breathe out", 6]] }
+  ];
+  function breathingPattern(id) {
+    for (var i = 0; i < BREATHING_PATTERNS.length; i++)
+      if (BREATHING_PATTERNS[i].id === id) return BREATHING_PATTERNS[i];
+    return BREATHING_PATTERNS[0];
+  }
+  /* The UI runs the clock; this is the honest plan: phases,
+     cycles and total seconds. Stop anytime — that is allowed. */
+  function breathingPlan(patternId, cycles) {
+    var p = breathingPattern(patternId);
+    var n = Math.max(1, Math.min(20, Math.round(Number(cycles) || 4)));
+    var perCycle = p.phases.reduce(function (s, ph) {
+      return s + ph[1]; }, 0);
+    return { id: p.id, label: p.label, cycles: n,
+             phases: p.phases.map(function (ph) {
+               return { label: ph[0], seconds: ph[1] };
+             }),
+             secondsPerCycle: perCycle,
+             totalSeconds: perCycle * n };
+  }
+  var MINDFULNESS_EXERCISES = [
+    { id: "five-senses", title: "5-4-3-2-1 senses",
+      minutes: 3, kind: "grounding",
+      steps: ["Name 5 things you can see.",
+        "Name 4 things you can touch — notice texture and temperature.",
+        "Name 3 things you can hear, near and far.",
+        "Name 2 things you can smell, or like the smell of.",
+        "Name 1 slow breath, all the way out. You are here."] },
+    { id: "body-scan", title: "Short body scan",
+      minutes: 5, kind: "relaxation",
+      steps: ["Sit or lie somewhere comfortable. Let your eyes rest.",
+        "Notice your feet and legs. Soften what you can; leave the rest.",
+        "Move attention slowly upward: stomach, chest, shoulders, jaw.",
+        "Wherever you find tension, breathe out a little longer.",
+        "Finish by noticing the whole body at once. Open your eyes slowly."] },
+    { id: "one-minute-reset", title: "One-minute reset",
+      minutes: 1, kind: "reset",
+      steps: ["Put both feet flat on the floor.",
+        "Drop your shoulders. Unclench your jaw.",
+        "Breathe in for 4, out for 6 — three times.",
+        "Pick one next small step. Only one."] },
+    { id: "kind-words", title: "Kind words to yourself",
+      minutes: 3, kind: "self-compassion",
+      steps: ["Think of what you would say to a friend having your exact day.",
+        "Say those words to yourself, slowly, once.",
+        "Place a hand on your chest if that feels okay.",
+        "Remind yourself: a hard week is not a verdict on you."] },
+    { id: "walk-notice", title: "Notice walk",
+      minutes: 10, kind: "movement",
+      steps: ["Walk somewhere safe for about ten minutes, phone away.",
+        "Notice colors first, then sounds, then the air on your skin.",
+        "When your mind runs to deadlines, gently return to one sense.",
+        "End by naming one thing you noticed that you liked."] },
+    { id: "exam-doorway", title: "Exam doorway pause",
+      minutes: 2, kind: "exam",
+      steps: ["Outside the room, stop. Feet flat, shoulders down.",
+        "Box breathe: in 4, hold 4, out 4, hold 4 — twice.",
+        "Remind yourself: one question at a time; skipping is a strategy.",
+        "Walk in and start with the question that looks friendliest."] }
+  ];
+  function mindfulnessExercise(id) {
+    for (var i = 0; i < MINDFULNESS_EXERCISES.length; i++)
+      if (MINDFULNESS_EXERCISES[i].id === id)
+        return MINDFULNESS_EXERCISES[i];
+    return null;
+  }
+  /* Break reminders: a gentle nudge clock, not surveillance.
+     The student sets the interval; Focus owns the study timer. */
+  function breakReminderDue(lastBreakAt, everyMinutes, now) {
+    var every = Math.round(Number(everyMinutes) || 0);
+    if (!every || every < 10 || every > 240)
+      return { due: false, inMinutes: null,
+               note: "Break reminders are off." };
+    var last = lastBreakAt ? new Date(lastBreakAt).getTime() : NaN;
+    var t = now ? new Date(now).getTime() : Date.now();
+    if (!isFinite(last))
+      return { due: false, inMinutes: every,
+               note: "First break reminder in about " + every +
+                 " minutes of study." };
+    var elapsed = Math.floor((t - last) / 60000);
+    if (elapsed >= every)
+      return { due: true, inMinutes: 0,
+               note: "Time for a real break — stand, water, " +
+                 "look far away for a minute." };
+    return { due: false, inMinutes: every - elapsed,
+             note: "Next break in about " + (every - elapsed) +
+               " minutes." };
+  }
+
+  /* ---- 4. sleep tracker ---- */
+  function timeToMinutes(t) {
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(t || ""));
+    if (!m) return null;
+    var h = Number(m[1]), min = Number(m[2]);
+    if (h > 23 || min > 59) return null;
+    return h * 60 + min;
+  }
+  /* Sleep crosses midnight for most students: wake earlier than
+     bed means next morning. Duration is plain arithmetic on the
+     student's own log — no sleep-stage claims, no diagnosis. */
+  function sleepDurationMinutes(bedTime, wakeTime) {
+    var bed = timeToMinutes(bedTime), wake = timeToMinutes(wakeTime);
+    if (bed === null || wake === null) return null;
+    var diff = wake - bed;
+    if (diff <= 0) diff += 1440;
+    return diff;
+  }
+  function validateSleepLog(input) {
+    input = input || {}; var errors = {};
+    if (timeToMinutes(input.bed_time) === null)
+      errors.bed_time = "Add the time you went to bed.";
+    if (timeToMinutes(input.wake_time) === null)
+      errors.wake_time = "Add the time you woke up.";
+    var dur = sleepDurationMinutes(input.bed_time, input.wake_time);
+    if (dur !== null && (dur < 60 || dur > 1080))
+      errors.wake_time = "That is under an hour or over 18 " +
+        "hours — check the times.";
+    if (input.quality !== undefined && input.quality !== null &&
+        input.quality !== "") {
+      var q = Number(input.quality);
+      if (!isFinite(q) || Math.round(q) !== q || q < 1 || q > 5)
+        errors.quality = "Sleep quality is 1 to 5, your own feel.";
+    }
+    if (input.log_date &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(input.log_date)))
+      errors.log_date = "Use a date like 2026-12-11.";
+    if (String(input.note || "").length > 300)
+      errors.note = "Keep the note short (300 max).";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function sleepStats(logs) {
+    var rows = (logs || []).map(function (r) {
+      return { date: r.log_date,
+               minutes: sleepDurationMinutes(r.bed_time, r.wake_time),
+               wake: timeToMinutes(r.wake_time),
+               quality: Number(r.quality) || null };
+    }).filter(function (r) { return r.minutes !== null; })
+      .sort(function (a, b) {
+        return String(a.date) < String(b.date) ? -1 : 1;
+      });
+    if (!rows.length)
+      return { count: 0, avgMinutes: null, avgHours: null,
+               wakeSpreadMinutes: null, series: [],
+               note: "No sleep logged yet. Two times a day is " +
+                 "enough — bed and wake." };
+    var avg = Math.round(rows.reduce(function (s, r) {
+      return s + r.minutes; }, 0) / rows.length);
+    var wakes = rows.map(function (r) { return r.wake; });
+    var meanWake = wakes.reduce(function (s, w) { return s + w; }, 0) /
+      wakes.length;
+    var spread = Math.round(Math.sqrt(wakes.reduce(function (s, w) {
+      return s + (w - meanWake) * (w - meanWake);
+    }, 0) / wakes.length));
+    var note = avg < 360
+      ? "Your logged sleep averages under 6 hours. Many " +
+        "students feel that in class. A wind-down routine and " +
+        "a steady wake time are gentle first steps — campus " +
+        "health can help if sleep stays hard."
+      : spread > 90
+        ? "Your wake time moves around a lot in your log. A " +
+          "steadier wake time (even on weekends) often makes " +
+          "mornings kinder."
+        : "Your logged sleep looks fairly steady. Keep the " +
+          "routine that is working.";
+    return { count: rows.length, avgMinutes: avg,
+             avgHours: Math.round(avg / 6) / 10,
+             wakeSpreadMinutes: spread,
+             series: rows.slice(-14),
+             note: note };
+  }
+  var WIND_DOWN_ITEMS = [
+    { id: "dim", label: "Dim lights an hour before bed" },
+    { id: "phone", label: "Phone on do-not-disturb, charging away from the pillow" },
+    { id: "shower", label: "Warm shower or wash up" },
+    { id: "tomorrow", label: "Write tomorrow's top 3 on paper, then close the notebook" },
+    { id: "caffeine", label: "No caffeine after mid-afternoon" },
+    { id: "cool", label: "Cool, dark, quiet room as far as you can" },
+    { id: "same-wake", label: "Same wake time tomorrow, alarm set" }
+  ];
+  function windDownProgress(doneIds) {
+    var done = {};
+    (Array.isArray(doneIds) ? doneIds : []).forEach(function (id) {
+      done[id] = 1;
+    });
+    var count = WIND_DOWN_ITEMS.filter(function (i) {
+      return done[i.id]; }).length;
+    return { done: count, total: WIND_DOWN_ITEMS.length,
+             pct: Math.round(count / WIND_DOWN_ITEMS.length * 100) };
+  }
+
+  /* ---- 5. campus counseling directory ---- */
+  var SUPPORT_KINDS = ["counseling", "crisis", "health",
+    "accessibility", "basic-needs", "peer-support", "other"];
+  function supportKindLabel(kind) {
+    return { counseling: "Counseling center", crisis: "Crisis support",
+      health: "Student health", accessibility: "Accessibility services",
+      "basic-needs": "Basic needs (food, housing help)",
+      "peer-support": "Peer support", other: "Support service"
+    }[norm(kind)] || "Support service";
+  }
+  /* Student-added resources are moderated: they land as pending
+     and only the owner approves (migration 28). Official https
+     links only; no personal contact details. */
+  function validateSupportResource(input) {
+    input = input || {}; var errors = {};
+    if (!String(input.college || "").trim())
+      errors.college = "Name the college this resource belongs to.";
+    else if (String(input.college).trim().length > 160)
+      errors.college = "College name is too long (160 max).";
+    if (!String(input.name || "").trim() ||
+        String(input.name).trim().length < 3)
+      errors.name = "Name the service, e.g. Student Counseling Center.";
+    else if (String(input.name).trim().length > 160)
+      errors.name = "Name is too long (160 max).";
+    if (SUPPORT_KINDS.indexOf(norm(input.kind)) === -1)
+      errors.kind = "Choose the kind of support service.";
+    if (String(input.description || "").length > 1000)
+      errors.description = "Description is too long (1000 max).";
+    if (input.url && !isHttpsUrl(input.url))
+      errors.url = "Use the official https link for this service.";
+    if (input.phone &&
+        !/^[+()\-.\s\d]{5,25}$/.test(String(input.phone).trim()))
+      errors.phone = "Phone looks off — use the published number only.";
+    if (String(input.location_label || "").length > 160)
+      errors.location_label = "Location is too long (160 max).";
+    if (String(input.hours_label || "").length > 160)
+      errors.hours_label = "Hours are too long (160 max).";
+    if (containsContactInfo(input.description) ||
+        containsContactInfo(input.name))
+      errors.description = "Remove personal contact details — " +
+        "published service phone/link fields are the place for those.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function filterSupportResources(rows, opts) {
+    opts = opts || {};
+    var q = norm(opts.q), college = norm(opts.college);
+    return (rows || []).filter(function (r) {
+      if (opts.kind && norm(r.kind) !== norm(opts.kind)) return false;
+      if (college && norm(r.college).indexOf(college) === -1)
+        return false;
+      if (q && norm(r.name + " " + r.college + " " +
+          (r.description || "")).indexOf(q) === -1) return false;
+      return true;
+    }).sort(function (a, b) {
+      return String(a.college) < String(b.college) ? -1 : 1;
+    });
+  }
+
+  /* ---- 6. exam stress toolkit ---- */
+  var GROUNDING_EXERCISES = [
+    { id: "cold-water", title: "Cold water reset",
+      steps: ["Run cold water over your wrists or splash your face.",
+        "Breathe out slowly while the cold lands.",
+        "Notice one sound in the room. Back to one small step."] },
+    { id: "name-it", title: "Name it to tame it",
+      steps: ["Say plainly: I feel stressed about this exam.",
+        "Add: stress means I care; it is not a prediction.",
+        "Choose the next 25-minute block, then a break."] },
+    { id: "worry-window", title: "Worry window",
+      steps: ["Give worries a 10-minute window later today.",
+        "When a worry arrives early, note it and park it there.",
+        "In the window, sort: controllable now, or let it wait."] }
+  ];
+  /* A kind, realistic plan template from days left. Links to
+     Focus for the timer; rest is scheduled, not earned. */
+  function examStressPlanTemplate(daysLeft) {
+    var d = Math.max(0, Math.round(Number(daysLeft) || 0));
+    if (d === 0) return [
+      "Today is exam day: light review only, no new topics.",
+      "Eat something, water bottle ready, arrive early.",
+      "Doorway pause: box breathe twice before you walk in.",
+      "One question at a time; skipping is a strategy."];
+    if (d <= 2) return [
+      "List topics: confident / shaky / unknown. Study shaky first.",
+      "25-minute focus blocks with real 5-minute breaks (Focus timer).",
+      "One timed practice set, then review mistakes kindly.",
+      "Stop by a set time tonight; sleep is part of the plan."];
+    if (d <= 7) return [
+      "One topic block a day, weakest first, with breaks planned.",
+      "Alternate: learn, practice questions, explain aloud.",
+      "Keep sleep and meals steady — basics carry memory.",
+      "Day before: light review, pack bag, early night."];
+    return [
+      "Spread topics across the days you have; leave buffer days.",
+      "Short daily blocks beat one panic marathon.",
+      "Weekly check-in: what is shaky now? Adjust, do not restart.",
+      "Protect one rest slot a week — recovery is training too."];
+  }
+  function validateExamStressPlan(input) {
+    input = input || {}; var errors = {};
+    if (!String(input.title || "").trim())
+      errors.title = "Name the exam or the plan, e.g. Biology final.";
+    else if (String(input.title).trim().length > 160)
+      errors.title = "Title is too long (160 max).";
+    if (input.exam_date &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(input.exam_date)))
+      errors.exam_date = "Use a date like 2026-12-20.";
+    var steps = normalizePlanSteps(input.steps);
+    if (!steps.length)
+      errors.steps = "Add at least one small step.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function normalizePlanSteps(steps) {
+    return (Array.isArray(steps) ? steps : []).map(function (s) {
+      if (typeof s === "string")
+        return { text: s.trim().slice(0, 300), done: false };
+      return { text: String((s && s.text) || "").trim().slice(0, 300),
+               done: !!(s && s.done) };
+    }).filter(function (s) { return s.text; }).slice(0, 30);
+  }
+  function examPlanProgress(plan) {
+    var steps = normalizePlanSteps(plan && plan.steps);
+    var done = steps.filter(function (s) { return s.done; }).length;
+    return { done: done, total: steps.length,
+             pct: steps.length
+               ? Math.round(done / steps.length * 100) : 0 };
+  }
+  /* Study-break planner: blocks with breaks built in, linked to
+     the Focus timer. Rest is part of the schedule. */
+  function studyBreakPlan(focusMinutes, breakMinutes, blocks) {
+    var f = Math.max(10, Math.min(90,
+      Math.round(Number(focusMinutes) || 25)));
+    var b = Math.max(3, Math.min(30,
+      Math.round(Number(breakMinutes) || 5)));
+    var n = Math.max(1, Math.min(12,
+      Math.round(Number(blocks) || 4)));
+    var items = [];
+    for (var i = 1; i <= n; i++) {
+      items.push({ kind: "focus", minutes: f,
+                   label: "Focus block " + i });
+      if (i < n) items.push({ kind: "break", minutes: b,
+        label: "Break — stand, water, look far away" });
+    }
+    return { focusMinutes: f, breakMinutes: b, blocks: n,
+             items: items,
+             totalMinutes: f * n + b * (n - 1),
+             focusTotal: f * n };
+  }
+
+  /* ---- 7. peer support circles (pseudonym, moderated) ---- */
+  var PEER_CIRCLE_RULES = [
+    "Kind first: support, do not diagnose or give medical advice.",
+    "Share your experience, not instructions for someone else's health.",
+    "No contact details, no meeting strangers, no private messages from here.",
+    "What is shared here stays here — do not screenshot or repeat it.",
+    "If someone may be harmed, point them to 988 / Crisis Text Line and report the post so moderators see it.",
+    "Minors: guardian-consent and verified-student gates apply, exactly like chat."
+  ];
+  function validateWellbeingCircle(input) {
+    input = input || {}; var errors = {};
+    if (!String(input.name || "").trim() ||
+        String(input.name).trim().length < 3)
+      errors.name = "Name the circle, e.g. Exam-season support.";
+    else if (String(input.name).trim().length > 120)
+      errors.name = "Name is too long (120 max).";
+    if (String(input.description || "").length > 600)
+      errors.description = "Description is too long (600 max).";
+    if (String(input.college || "").length > 160)
+      errors.college = "College name is too long (160 max).";
+    if (containsContactInfo(input.name) ||
+        containsContactInfo(input.description))
+      errors.description = "Remove contact details — support " +
+        "stays inside the circle.";
+    if (!input.rules_accepted)
+      errors.rules_accepted = "Accept the peer-support rules: " +
+        "kind, no diagnosis, no contact details.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Pseudonym: peers see the chosen name only. The author id is
+     never granted to clients (migration 28); moderators act via
+     report auto-hide and owner delete. */
+  function cleanPseudonym(name) {
+    var n = String(name || "").trim().replace(/\s+/g, " ")
+      .slice(0, 40);
+    return n || "Quiet student";
+  }
+  function validateWellbeingPost(input) {
+    input = input || {}; var errors = {};
+    if (!String(input.body || "").trim())
+      errors.body = "Write something first — short and kind counts.";
+    else if (String(input.body).trim().length > 2000)
+      errors.body = "Post is too long (2000 max).";
+    if (String(input.pseudonym || "").length > 40)
+      errors.pseudonym = "Pseudonym is too long (40 max).";
+    if (containsContactInfo(input.body) ||
+        containsContactInfo(input.pseudonym))
+      errors.body = "Remove contact details — keep support " +
+        "inside the circle, under your pseudonym.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function wellbeingPostDisplay(post) {
+    post = post || {};
+    return { name: cleanPseudonym(post.pseudonym),
+             sample: !!post.is_sample };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -8960,7 +9614,47 @@
     FEATURED_DAYS: FEATURED_DAYS,
     sellerAnalytics: sellerAnalytics,
     featuredState: featuredState,
-    sortWithFeatured: sortWithFeatured
+    sortWithFeatured: sortWithFeatured,
+    WELLBEING_NOTE: WELLBEING_NOTE,
+    CRISIS_RESOURCES: CRISIS_RESOURCES,
+    crisisResource: crisisResource,
+    MOOD_TAGS: MOOD_TAGS, SCALE_LABELS: SCALE_LABELS,
+    scaleLabel: scaleLabel, cleanMoodTags: cleanMoodTags,
+    validateMoodCheckin: validateMoodCheckin,
+    moodTrends: moodTrends,
+    JOURNAL_PROMPT_KINDS: JOURNAL_PROMPT_KINDS,
+    JOURNAL_PROMPTS: JOURNAL_PROMPTS,
+    journalPrompt: journalPrompt,
+    validateJournalEntry: validateJournalEntry,
+    searchJournal: searchJournal,
+    journalExportText: journalExportText,
+    BREATHING_PATTERNS: BREATHING_PATTERNS,
+    breathingPattern: breathingPattern,
+    breathingPlan: breathingPlan,
+    MINDFULNESS_EXERCISES: MINDFULNESS_EXERCISES,
+    mindfulnessExercise: mindfulnessExercise,
+    breakReminderDue: breakReminderDue,
+    timeToMinutes: timeToMinutes,
+    sleepDurationMinutes: sleepDurationMinutes,
+    validateSleepLog: validateSleepLog,
+    sleepStats: sleepStats,
+    WIND_DOWN_ITEMS: WIND_DOWN_ITEMS,
+    windDownProgress: windDownProgress,
+    SUPPORT_KINDS: SUPPORT_KINDS,
+    supportKindLabel: supportKindLabel,
+    validateSupportResource: validateSupportResource,
+    filterSupportResources: filterSupportResources,
+    GROUNDING_EXERCISES: GROUNDING_EXERCISES,
+    examStressPlanTemplate: examStressPlanTemplate,
+    validateExamStressPlan: validateExamStressPlan,
+    normalizePlanSteps: normalizePlanSteps,
+    examPlanProgress: examPlanProgress,
+    studyBreakPlan: studyBreakPlan,
+    PEER_CIRCLE_RULES: PEER_CIRCLE_RULES,
+    validateWellbeingCircle: validateWellbeingCircle,
+    cleanPseudonym: cleanPseudonym,
+    validateWellbeingPost: validateWellbeingPost,
+    wellbeingPostDisplay: wellbeingPostDisplay
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

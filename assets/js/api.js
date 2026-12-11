@@ -2747,6 +2747,218 @@
       }));
     },
 
+    /* ---- v1.28 wellbeing & support (migration 28): mood,
+       journal, sleep, settings, mindfulness, exam plans are
+       owner-private in RLS (no public read ever); campus
+       resources are owner-moderated; peer posts are pseudonym
+       only (author_id is never selected — no client grant).
+       No anon access anywhere. ---- */
+    myMoodCheckins: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mood_checkins").select("*")
+        .eq("profile_id", uid)
+        .order("checkin_date", { ascending: false }).limit(90));
+    },
+    saveMoodCheckin: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      return wrap(client.from("mood_checkins")
+        .upsert(row, { onConflict: "profile_id,checkin_date" })
+        .select().single());
+    },
+    deleteMoodCheckin: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mood_checkins").delete()
+        .eq("id", id));
+    },
+    myJournal: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("journal_entries").select("*")
+        .eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(200));
+    },
+    createJournal: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("journal_entries").insert(row)
+        .select().single());
+    },
+    updateJournal: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.profile_id;
+      return wrap(client.from("journal_entries").update(patch)
+        .eq("id", id).select().single());
+    },
+    deleteJournal: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("journal_entries").delete()
+        .eq("id", id));
+    },
+    mySleepLogs: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("sleep_logs").select("*")
+        .eq("profile_id", uid)
+        .order("log_date", { ascending: false }).limit(90));
+    },
+    saveSleepLog: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      return wrap(client.from("sleep_logs")
+        .upsert(row, { onConflict: "profile_id,log_date" })
+        .select().single());
+    },
+    deleteSleepLog: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("sleep_logs").delete().eq("id", id));
+    },
+    myWellbeingSettings: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_settings").select("*")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveWellbeingSettings: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      return wrap(client.from("wellbeing_settings")
+        .upsert(row, { onConflict: "profile_id" })
+        .select().single());
+    },
+    myMindfulness: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mindfulness_sessions").select("*")
+        .eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(90));
+    },
+    logMindfulness: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mindfulness_sessions").insert(row)
+        .select().single());
+    },
+    myExamStressPlans: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("exam_stress_plans").select("*")
+        .eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    createExamStressPlan: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("exam_stress_plans").insert(row)
+        .select().single());
+    },
+    updateExamStressPlan: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.profile_id;
+      return wrap(client.from("exam_stress_plans").update(patch)
+        .eq("id", id).select().single());
+    },
+    deleteExamStressPlan: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("exam_stress_plans").delete()
+        .eq("id", id));
+    },
+    listSupportResources: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var cols = "id,submitted_by,college,name,kind,description," +
+        "url,phone,location_label,hours_label,status,is_sample," +
+        "created_at,updated_at";
+      var q = client.from("campus_support_resources").select(cols)
+        .order("college", { ascending: true });
+      if (opts.status) q = q.eq("status", opts.status);
+      return wrap(q.limit(Math.min(opts.limit || 100, 100)));
+    },
+    createSupportResource: function (row) {
+      if (!client) return Promise.resolve(off());
+      var cols = "id,submitted_by,college,name,kind,description," +
+        "url,phone,location_label,hours_label,status,is_sample," +
+        "created_at,updated_at";
+      return wrap(client.from("campus_support_resources")
+        .insert(row).select(cols).single());
+    },
+    updateSupportResource: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.submitted_by; delete patch.is_sample;
+      return wrap(client.from("campus_support_resources")
+        .update(patch).eq("id", id));
+    },
+    deleteSupportResource: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("campus_support_resources")
+        .delete().eq("id", id));
+    },
+    listWellbeingCircles: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_circles")
+        .select("id,slug,name,college,description,is_sample,created_by,member_count,created_at")
+        .order("member_count", { ascending: false }).limit(60));
+    },
+    createWellbeingCircle: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_circles").insert(row)
+        .select("id,slug,name,college,description,is_sample,created_by,member_count,created_at")
+        .single());
+    },
+    deleteWellbeingCircle: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_circles").delete()
+        .eq("id", id));
+    },
+    myWellbeingMemberships: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_circle_members")
+        .select("circle_id,joined_at").eq("profile_id", uid)
+        .limit(100));
+    },
+    joinWellbeingCircle: function (circleId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_circle_members")
+        .insert({ circle_id: circleId, profile_id: uid }));
+    },
+    leaveWellbeingCircle: function (circleId, uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_circle_members").delete()
+        .eq("circle_id", circleId).eq("profile_id", uid));
+    },
+    listWellbeingPosts: function (circleId) {
+      if (!client) return Promise.resolve(off());
+      /* Pseudonym only — author_id has no client grant and is
+         never requested. */
+      return wrap(client.from("wellbeing_posts")
+        .select("id,circle_id,pseudonym,body,is_sample,created_at")
+        .eq("circle_id", circleId)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    createWellbeingPost: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_posts").insert(row)
+        .select("id,circle_id,pseudonym,body,is_sample,created_at")
+        .single());
+    },
+    deleteWellbeingPost: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_posts").delete()
+        .eq("id", id));
+    },
+    myWellbeingPostIds: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("my_wellbeing_post_ids"));
+    },
+    reportWellbeingPost: function (postId, uid, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("wellbeing_post_reports").insert({
+        post_id: postId, reporter_id: uid,
+        reason: reason || "other"
+      }));
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

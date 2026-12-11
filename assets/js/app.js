@@ -1,4 +1,4 @@
-/* ClassCircle v1.27.0 — real product app.
+/* ClassCircle v1.28.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -4115,7 +4115,8 @@
           b.addEventListener("click", function () {
             current = L.INTERVIEW_QUESTIONS.filter(function (q) {
               return q.id === b.dataset.ivQ; })[0];
-            stopInterviewTimer(); elapsed = 0; startedAt = null;
+            stopInterviewTimer();
+    stopWellbeingTimer(); elapsed = 0; startedAt = null;
             drawQuestions(); drawPractice();
           });
         });
@@ -17781,6 +17782,1220 @@
   }
 
 
+  /* ---------- wellbeing & support (v1.28, pillar 12) ----------
+     Mood check-in, private journal, breathing/mindfulness,
+     sleep, campus counseling directory, exam-stress toolkit,
+     pseudonym peer circles. Crisis resources render on every
+     tab. Private rows are owner-only in RLS; nothing here
+     diagnoses or scores worth; wellbeing is never paywalled. */
+  var wellbeingTimer = null;
+  function stopWellbeingTimer() {
+    if (wellbeingTimer) { clearInterval(wellbeingTimer);
+      wellbeingTimer = null; }
+  }
+  var WELLBEING_TABS = [
+    { id: "today", label: "Check-in", icon: "heart" },
+    { id: "journal", label: "Journal", icon: "pen-line" },
+    { id: "breathe", label: "Breathe", icon: "refresh" },
+    { id: "sleep", label: "Sleep", icon: "moon" },
+    { id: "support", label: "Support", icon: "shield" },
+    { id: "exam", label: "Exam stress", icon: "alarm-clock" },
+    { id: "peers", label: "Peer circles", icon: "users" }
+  ];
+  function crisisPanelHtml() {
+    return '<section class="card crisis-panel" ' +
+      'aria-label="Crisis and support resources">' +
+      '<h2 class="card-title">' + icon("shield", 18) +
+      ' Need support now? Free, confidential, 24/7</h2>' +
+      '<div class="grid grid--2">' +
+      L.CRISIS_RESOURCES.map(function (r) {
+        return '<div class="list-item"><span><strong>' +
+          esc(r.name) + '</strong><br><span class="small muted">' +
+          esc(r.detail) + '</span></span><span class="row">' +
+          '<a class="btn btn--primary btn--sm" href="tel:' +
+          esc(r.tel) + '">' + esc(r.action) + '</a>' +
+          (r.url ? '<a class="btn btn--soft btn--sm" href="' +
+            esc(r.url) + '" target="_blank" rel="noopener">' +
+            'Website</a>' : "") + '</span></div>';
+      }).join("") + '</div>' +
+      '<p class="small muted">If you might act on thoughts of ' +
+      'harming yourself, call 988 or 911 now, or tell a person ' +
+      'near you. You deserve support today, not someday.</p>' +
+      '</section>';
+  }
+  function vWellbeing(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Wellbeing & support", "Finish your profile first",
+          "Your private check-ins, journal and sleep log save to " +
+          "your profile — visible to you alone.") +
+        crisisPanelHtml() +
+        '<a class="btn btn--primary" href="#/onboarding">' +
+        "Finish profile</a></div>";
+      return;
+    }
+    var me = state.profile, uid = me.id;
+    var tab = WELLBEING_TABS.some(function (t) {
+      return t.id === params.tab; }) ? params.tab : "today";
+    var today = new Date().toISOString().slice(0, 10);
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myMoodCheckins(uid), API.myJournal(uid),
+      API.mySleepLogs(uid), API.myWellbeingSettings(uid),
+      API.myMindfulness(uid), API.myExamStressPlans(uid),
+      API.listSupportResources({ limit: 100 }),
+      API.listWellbeingCircles(), API.myWellbeingMemberships(uid),
+      API.myWellbeingPostIds()
+    ]).then(function (res) {
+      render({
+        moods: res[0].data || [], journal: res[1].data || [],
+        sleep: res[2].data || [], settings: res[3].data || null,
+        mindfulness: res[4].data || [], plans: res[5].data || [],
+        resources: res[6].data || [], circles: res[7].data || [],
+        memberships: (res[8].data || []).map(function (m) {
+          return m.circle_id; }),
+        myPostIds: (res[9].data || []).map(function (r) {
+          return typeof r === "string" ? r : r.my_wellbeing_post_ids;
+        }),
+        failed: res.slice(0, 6).some(function (r) { return r.error; })
+      });
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Wellbeing & support", "Could not load just now",
+          "Your private records are safe — try again in a moment.") +
+        crisisPanelHtml() +
+        '<a class="btn btn--primary" href="#/wellbeing">Try again</a></div>';
+    });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function firstError(v) {
+      var keys = Object.keys(v.errors || {});
+      if (keys.length) toast(v.errors[keys[0]], "error");
+      return !keys.length;
+    }
+    function reload(nextTab) {
+      stopWellbeingTimer();
+      vWellbeing({ tab: nextTab || tab });
+    }
+    function field(id, label, inner, hint) {
+      return '<div class="field"><label class="label" for="' + id +
+        '">' + esc(label) + "</label>" + inner +
+        (hint ? '<div class="field-hint">' + esc(hint) + "</div>"
+              : "") + "</div>";
+    }
+    function input(id, value, attrs) {
+      return '<input class="input" id="' + id + '" value="' +
+        esc(value || "") + '"' + (attrs || "") + ">";
+    }
+    function select(id, options, value) {
+      return '<select class="select" id="' + id + '">' +
+        options.map(function (o) {
+          var v = typeof o === "string" ? o : o.id;
+          var label = typeof o === "string" ? o : o.label;
+          return '<option value="' + esc(v) + '"' +
+            (String(v) === String(value) ? " selected" : "") +
+            ">" + esc(label) + "</option>";
+        }).join("") + "</select>";
+    }
+    function val(id) {
+      var el = document.getElementById(id);
+      return el ? el.value.trim() : "";
+    }
+    function sampleBadge(row) {
+      return row && row.is_sample
+        ? ' <span class="badge badge--demo">Sample</span>' : "";
+    }
+    function scaleSelect(id, kind, value) {
+      return select(id, [1, 2, 3, 4, 5].map(function (n) {
+        return { id: n, label: n + " — " + L.scaleLabel(kind, n) };
+      }), value || 3);
+    }
+
+    function render(D) {
+      view.innerHTML = '<div class="page wellbeing-page">' +
+        pageHead("Wellbeing & support",
+          "Notice, rest, reach out",
+          "Private check-ins, journal, breathing, sleep and " +
+          "real support — free for every student, forever. " +
+          "ClassCircle never diagnoses and never scores your worth.") +
+        (D.failed ? '<div class="banner banner--warn">' +
+          icon("alert-circle", 16) +
+          "<span>Some private records could not load. Refresh " +
+          "in a moment — nothing was shared anywhere.</span></div>"
+          : "") +
+        crisisPanelHtml() +
+        '<div class="banner banner--info">' + icon("heart", 16) +
+        "<span>" + esc(L.WELLBEING_NOTE) + "</span></div>" +
+        '<nav class="segmented wellbeing-tabs" role="tablist" ' +
+        'aria-label="Wellbeing">' +
+        WELLBEING_TABS.map(function (t) {
+          return '<button type="button" role="tab" ' +
+            'data-wellbeing-tab="' + t.id + '"' +
+            (t.id === tab ? ' class="active" aria-selected="true"'
+                          : ' aria-selected="false"') + ">" +
+            iconLabel(t.icon, t.label, 15) + "</button>";
+        }).join("") + "</nav>" +
+        '<div id="wellbeing-body"></div></div>';
+      $all("[data-wellbeing-tab]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          go("wellbeing?tab=" + b.dataset.wellbeingTab);
+        });
+      });
+      ({ today: renderToday, journal: renderJournal,
+         breathe: renderBreathe, sleep: renderSleep,
+         support: renderSupport, exam: renderExam,
+         peers: renderPeers })[tab](D);
+    }
+
+    /* ---- 1. daily mood check-in ---- */
+    function renderToday(D) {
+      var body = $("#wellbeing-body");
+      var todays = D.moods.filter(function (m) {
+        return m.checkin_date === today; })[0] || {};
+      var trends = L.moodTrends(D.moods, today);
+      var settings = D.settings || {};
+      var breakState = L.breakReminderDue(
+        localGet("cc-last-break", null),
+        settings.break_every_minutes === undefined
+          ? 50 : settings.break_every_minutes);
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("heart", 18) + ' Daily check-in</h2>' +
+        '<p class="muted">One honest tap a day. Private to you ' +
+        'alone — no public read, no diagnosis, no score of ' +
+        'worth, never compared with other students.</p>' +
+        '<form id="mood-form"><div class="grid grid--3">' +
+        field("md-mood", "Mood", scaleSelect("md-mood", "mood",
+          todays.mood)) +
+        field("md-energy", "Energy", scaleSelect("md-energy",
+          "energy", todays.energy)) +
+        field("md-stress", "Stress", scaleSelect("md-stress",
+          "stress", todays.stress)) +
+        '</div><fieldset class="field"><legend class="label">' +
+        'What is in the mix today? (optional)</legend>' +
+        '<div class="row">' + L.MOOD_TAGS.map(function (t) {
+          var on = (todays.tags || []).indexOf(t) !== -1;
+          return '<label class="check-row"><input type="checkbox" ' +
+            'data-mood-tag="' + t + '"' + (on ? " checked" : "") +
+            '> ' + esc(t.replace(/-/g, " ")) + '</label>';
+        }).join("") + '</div></fieldset>' +
+        field("md-note", "One-line note (optional)",
+          input("md-note", todays.note || "",
+            ' maxlength="500" placeholder="Slept badly, exam Friday"')) +
+        '<button class="btn btn--primary" type="submit">' +
+        (todays.id ? "Update today's check-in"
+                   : "Save today's check-in") +
+        '</button></form></section>' +
+        '<section class="card"><h3 class="card-title">' +
+        icon("trending-up", 18) + ' Your gentle trends</h3>' +
+        '<p>' + esc(trends.note) + '</p>' +
+        (trends.last7Count
+          ? '<div class="grid grid--3">' +
+            '<div class="list-item"><span>Mood (7 days)</span>' +
+            '<strong>' + trends.moodAvg7 + ' / 5</strong></div>' +
+            '<div class="list-item"><span>Energy (7 days)</span>' +
+            '<strong>' + trends.energyAvg7 + ' / 5</strong></div>' +
+            '<div class="list-item"><span>Stress (7 days)</span>' +
+            '<strong>' + trends.stressAvg7 + ' / 5</strong></div>' +
+            '</div>' +
+            (trends.topTags.length
+              ? '<p class="small muted">Most-tagged this week: ' +
+                trends.topTags.map(function (t) {
+                  return esc(t.tag.replace(/-/g, " ")) +
+                    " (" + t.count + ")";
+                }).join(", ") + '</p>' : "")
+          : '<p class="muted">Trends appear after your first ' +
+            'check-ins.</p>') +
+        (trends.series.length
+          ? '<div class="stack stack--sm">' +
+            trends.series.slice().reverse().map(function (r) {
+              return '<div class="list-item"><span>' + esc(r.date) +
+                '</span><span class="small muted">mood ' + r.mood +
+                ' · energy ' + r.energy + ' · stress ' + r.stress +
+                '</span></div>';
+            }).join("") + '</div>' : "") +
+        '</section>' +
+        '<section class="card"><h3 class="card-title">' +
+        icon("bell", 18) + ' Break reminders</h3>' +
+        '<p class="muted">' + esc(breakState.note) +
+        ' Pairs with the <a href="#/focus">Focus timer</a> — ' +
+        'rest is part of studying, not a reward for finishing.</p>' +
+        '<form id="break-form" class="row">' +
+        field("wb-break", "Remind me every (minutes, 0 = off)",
+          input("wb-break",
+            settings.break_every_minutes === undefined
+              ? 50 : settings.break_every_minutes,
+            ' type="number" min="0" max="240" step="5"')) +
+        '<button class="btn btn--soft" type="submit">Save</button>' +
+        '<button class="btn btn--primary" type="button" ' +
+        'id="wb-took-break">I took a break</button></form>' +
+        '<p class="small muted">Also here: ' +
+        '<a href="#/help">help board</a> for practical kindness, ' +
+        'and kudos in your circles.</p></section>';
+      $("#mood-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          profile_id: uid, checkin_date: today,
+          mood: Number(val("md-mood")),
+          energy: Number(val("md-energy")),
+          stress: Number(val("md-stress")),
+          tags: $all("[data-mood-tag]").filter(function (c) {
+            return c.checked;
+          }).map(function (c) { return c.dataset.moodTag; }),
+          note: val("md-note") || null
+        };
+        if (!firstError(L.validateMoodCheckin(row))) return;
+        API.saveMoodCheckin(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Check-in saved — private to you.", "success");
+          reload("today");
+        });
+      });
+      $("#break-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        API.saveWellbeingSettings({
+          profile_id: uid,
+          break_every_minutes: Math.max(0, Math.min(240,
+            Number(val("wb-break")) || 0)),
+          wind_down_done: settings.wind_down_done || [],
+          pseudonym: settings.pseudonym || null
+        }).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Break reminder saved.", "success");
+          reload("today");
+        });
+      });
+      $("#wb-took-break").addEventListener("click", function () {
+        localSet("cc-last-break", new Date().toISOString());
+        toast("Break logged. Back when you are ready.", "success");
+        reload("today");
+      });
+    }
+
+    /* ---- 2. private journal ---- */
+    function renderJournal(D) {
+      var body = $("#wellbeing-body");
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("pen-line", 18) + ' Private journal</h2>' +
+        '<p class="muted">Owner-only in the database — no public ' +
+        'read ever, not even for moderators. Search, export or ' +
+        'delete your entries anytime; they are yours.</p>' +
+        '<div class="grid grid--3">' + L.JOURNAL_PROMPTS.map(
+          function (p) {
+            return '<button type="button" class="btn btn--soft" ' +
+              'data-journal-prompt="' + p.id + '">' +
+              esc(p.kind.replace(/-/g, " ")) + ': ' +
+              esc(p.text.slice(0, 60)) + '…</button>';
+          }).join("") + '</div>' +
+        '<form id="journal-form">' +
+        field("jn-title", "Title (optional)",
+          input("jn-title", "", ' maxlength="160"')) +
+        field("jn-kind", "Prompt kind", select("jn-kind",
+          L.JOURNAL_PROMPT_KINDS.map(function (k) {
+            return { id: k, label: k.replace(/-/g, " ") };
+          }), "free")) +
+        '<input type="hidden" id="jn-prompt-id" value="">' +
+        field("jn-body", "Entry",
+          '<textarea class="input" id="jn-body" rows="7" ' +
+          'maxlength="20000" placeholder="Nobody reads this but you."></textarea>') +
+        '<button class="btn btn--primary" type="submit">' +
+        'Save entry</button></form></section>' +
+        '<section class="card"><h3 class="card-title">' +
+        'Your entries</h3>' +
+        '<div class="row"><input class="input" id="jn-search" ' +
+        'type="search" placeholder="Search your own entries" ' +
+        'aria-label="Search your journal">' +
+        '<button type="button" class="btn btn--soft" ' +
+        'id="jn-export">Export all (.txt)</button></div>' +
+        '<div id="jn-list"></div></section>';
+      function listHtml(rows) {
+        if (!rows.length)
+          return '<p class="muted">No entries match. Your first ' +
+            'entry can be one honest line.</p>';
+        return '<div class="stack stack--sm">' + rows.map(
+          function (e) {
+            return '<article class="list-item"><span><strong>' +
+              esc(e.title || "Untitled") + '</strong> ' +
+              '<span class="small muted">' +
+              esc(String(e.created_at || "").slice(0, 10)) +
+              ' · ' + esc((e.prompt_kind || "free")
+                .replace(/-/g, " ")) + '</span><br>' +
+              esc(String(e.body || "").slice(0, 400)) +
+              (String(e.body || "").length > 400 ? "…" : "") +
+              '</span><button type="button" ' +
+              'class="btn btn--ghost btn--sm" data-journal-del="' +
+              esc(e.id) + '">Delete</button></article>';
+          }).join("") + '</div>';
+      }
+      function wireList() {
+        $all("[data-journal-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            if (!window.confirm("Delete this journal entry " +
+                "forever?")) return;
+            API.deleteJournal(b.dataset.journalDel)
+              .then(function (r) {
+                if (r.error) return fail(r);
+                toast("Entry deleted.", "success");
+                reload("journal");
+              });
+          });
+        });
+      }
+      $("#jn-list").innerHTML = listHtml(L.searchJournal(D.journal, ""));
+      wireList();
+      $("#jn-search").addEventListener("input", function (e) {
+        $("#jn-list").innerHTML =
+          listHtml(L.searchJournal(D.journal, e.target.value));
+        wireList();
+      });
+      $all("[data-journal-prompt]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var p = L.journalPrompt(b.dataset.journalPrompt);
+          if (!p) return;
+          document.getElementById("jn-kind").value = p.kind;
+          document.getElementById("jn-prompt-id").value = p.id;
+          var ta = document.getElementById("jn-body");
+          ta.placeholder = p.text;
+          ta.focus();
+          toast("Prompt ready — write in your own words.");
+        });
+      });
+      $("#journal-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          profile_id: uid, title: val("jn-title") || null,
+          body: val("jn-body"), prompt_kind: val("jn-kind"),
+          prompt_id: val("jn-prompt-id") || null
+        };
+        if (!firstError(L.validateJournalEntry(row))) return;
+        API.createJournal(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Journal entry saved — private to you.", "success");
+          reload("journal");
+        });
+      });
+      $("#jn-export").addEventListener("click", function () {
+        var blob = new Blob([L.journalExportText(D.journal)],
+          { type: "text/plain" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "classcircle-journal.txt";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast("Journal exported — keep it somewhere safe.",
+          "success");
+      });
+    }
+
+    /* ---- 3. breathing + mindfulness ---- */
+    function renderBreathe(D) {
+      var body = $("#wellbeing-body");
+      var sessions = D.mindfulness.length;
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("refresh", 18) + ' Guided breathing</h2>' +
+        '<p class="muted">Follow the circle. Stop anytime — ' +
+        'stopping is allowed, always. If breathing exercises ' +
+        'feel uncomfortable, skip them and use a grounding ' +
+        'exercise instead.</p>' +
+        '<div class="grid grid--3">' + L.BREATHING_PATTERNS.map(
+          function (p) {
+            return '<article class="card"><h3 class="card-title">' +
+              esc(p.label) + '</h3><p class="small muted">' +
+              esc(p.detail) + '</p><p class="small">' +
+              p.phases.map(function (ph) {
+                return esc(ph[0]) + " " + ph[1];
+              }).join(" · ") + '</p></article>';
+          }).join("") + '</div>' +
+        '<form id="breath-form" class="row">' +
+        field("br-pattern", "Pattern", select("br-pattern",
+          L.BREATHING_PATTERNS.map(function (p) {
+            return { id: p.id, label: p.label };
+          }), "box")) +
+        field("br-cycles", "Cycles",
+          input("br-cycles", 4,
+            ' type="number" min="1" max="20"')) +
+        '<button class="btn btn--primary" type="submit">' +
+        'Start breathing</button>' +
+        '<button class="btn btn--ghost" type="button" ' +
+        'id="br-stop">Stop</button></form>' +
+        '<div class="breath-stage" aria-live="polite">' +
+        '<div id="breath-circle" class="breath-circle"></div>' +
+        '<p id="breath-label" class="breath-label">' +
+        'Choose a pattern and start when ready.</p></div>' +
+        '<p class="small muted">Sessions logged privately: ' +
+        sessions + '. Break reminder lives on the Check-in tab; ' +
+        'study blocks live in <a href="#/focus">Focus</a>.</p>' +
+        '</section>' +
+        '<section class="card"><h3 class="card-title">' +
+        icon("sparkles", 18) + ' Short exercises</h3>' +
+        '<div class="grid grid--2">' +
+        L.MINDFULNESS_EXERCISES.map(function (ex) {
+          return '<article class="card"><h4 class="card-title">' +
+            esc(ex.title) + ' <span class="badge">' + ex.minutes +
+            ' min</span></h4><ol class="checklist">' +
+            ex.steps.map(function (s) {
+              return "<li>" + esc(s) + "</li>";
+            }).join("") + '</ol>' +
+            '<button type="button" class="btn btn--soft btn--sm" ' +
+            'data-mindful-done="' + ex.id + '">I did this</button>' +
+            '</article>';
+        }).join("") + '</div></section>';
+      var circle = $("#breath-circle"), label = $("#breath-label");
+      $("#br-stop").addEventListener("click", function () {
+        stopWellbeingTimer();
+        label.textContent = "Stopped. Rest is allowed.";
+        circle.style.transform = "scale(1)";
+      });
+      $("#breath-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        stopWellbeingTimer();
+        var plan = L.breathingPlan(val("br-pattern"),
+          Number(val("br-cycles")));
+        var phaseIdx = 0, cycle = 1;
+        var left = plan.phases[0].seconds;
+        function show() {
+          var ph = plan.phases[phaseIdx];
+          label.textContent = ph.label + " — " + left +
+            "s (cycle " + cycle + " of " + plan.cycles + ")";
+          circle.style.transform =
+            ph.label === "Breathe in" ? "scale(1.35)"
+            : ph.label === "Breathe out" ? "scale(0.85)"
+            : circle.style.transform || "scale(1.1)";
+        }
+        show();
+        wellbeingTimer = setInterval(function () {
+          left -= 1;
+          if (left > 0) { show(); return; }
+          phaseIdx += 1;
+          if (phaseIdx >= plan.phases.length) {
+            phaseIdx = 0; cycle += 1;
+            if (cycle > plan.cycles) {
+              stopWellbeingTimer();
+              label.textContent = "Done. Notice how you feel — " +
+                "no grade, just noticing.";
+              circle.style.transform = "scale(1)";
+              API.logMindfulness({
+                profile_id: uid, exercise_id: plan.id,
+                kind: "breathing",
+                minutes: Math.max(1,
+                  Math.round(plan.totalSeconds / 60))
+              }).then(function () {});
+              return;
+            }
+          }
+          left = plan.phases[phaseIdx].seconds;
+          show();
+        }, 1000);
+      });
+      $all("[data-mindful-done]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var ex = L.mindfulnessExercise(b.dataset.mindfulDone);
+          if (!ex) return;
+          API.logMindfulness({
+            profile_id: uid, exercise_id: ex.id,
+            kind: ex.kind === "grounding" ? "grounding"
+              : "mindfulness",
+            minutes: ex.minutes
+          }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Logged privately. Well done resting on " +
+              "purpose.", "success");
+            reload("breathe");
+          });
+        });
+      });
+    }
+
+    /* ---- 4. sleep tracker ---- */
+    function renderSleep(D) {
+      var body = $("#wellbeing-body");
+      var stats = L.sleepStats(D.sleep);
+      var settings = D.settings || {};
+      var wind = L.windDownProgress(settings.wind_down_done || []);
+      var maxMin = Math.max.apply(null,
+        stats.series.map(function (r) { return r.minutes; })
+          .concat([480]));
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("moon", 18) + ' Sleep log</h2>' +
+        '<p class="muted">Two times a day — bed and wake. ' +
+        'Private to you alone; plain duration and consistency, ' +
+        'no sleep-stage claims and no diagnosis.</p>' +
+        '<form id="sleep-form"><div class="grid grid--3">' +
+        field("sl-date", "Night of",
+          input("sl-date", today, ' type="date"')) +
+        field("sl-bed", "Went to bed",
+          input("sl-bed", "23:00", ' type="time"')) +
+        field("sl-wake", "Woke up",
+          input("sl-wake", "07:00", ' type="time"')) +
+        field("sl-quality", "Felt quality (1-5)",
+          select("sl-quality", [1, 2, 3, 4, 5].map(function (n) {
+            return { id: n, label: String(n) };
+          }), 3)) +
+        field("sl-note", "Note (optional)",
+          input("sl-note", "", ' maxlength="300"')) +
+        '</div><button class="btn btn--primary" type="submit">' +
+        'Save sleep log</button></form></section>' +
+        '<section class="card"><h3 class="card-title">' +
+        icon("bar-chart", 18) + ' Consistency</h3>' +
+        '<p>' + esc(stats.note) + '</p>' +
+        (stats.count
+          ? '<p class="small muted">Average ' + stats.avgHours +
+            ' hours over ' + stats.count + ' logged nights · ' +
+            'wake-time spread about ' + stats.wakeSpreadMinutes +
+            ' minutes.</p>' +
+            '<div class="sleep-chart" role="img" ' +
+            'aria-label="Sleep duration, last ' +
+            stats.series.length + ' nights">' +
+            stats.series.map(function (r) {
+              var h = Math.max(8,
+                Math.round(r.minutes / maxMin * 100));
+              return '<div class="sleep-bar" title="' +
+                esc(r.date) + ': ' +
+                Math.round(r.minutes / 6) / 10 + ' hours">' +
+                '<span style="height:' + h + '%"></span>' +
+                '<small>' + esc(String(r.date).slice(5)) +
+                '</small></div>';
+            }).join("") + '</div>' +
+            '<div class="stack stack--sm">' +
+            D.sleep.slice(0, 7).map(function (r) {
+              var mins = L.sleepDurationMinutes(r.bed_time,
+                r.wake_time);
+              return '<div class="list-item"><span>' +
+                esc(r.log_date) + ' · ' +
+                esc(String(r.bed_time).slice(0, 5)) + ' to ' +
+                esc(String(r.wake_time).slice(0, 5)) +
+                '</span><span class="row"><span class="small ' +
+                'muted">' + (mins
+                  ? Math.round(mins / 6) / 10 + " hours" : "") +
+                '</span><button type="button" ' +
+                'class="btn btn--ghost btn--sm" data-sleep-del="' +
+                esc(r.id) + '">Delete</button></span></div>';
+            }).join("") + '</div>'
+          : '') +
+        '</section>' +
+        '<section class="card"><h3 class="card-title">' +
+        icon("check-circle", 18) + ' Wind-down checklist</h3>' +
+        '<p class="muted">' + wind.done + ' of ' + wind.total +
+        ' tonight (' + wind.pct + '%). Small and repeatable ' +
+        'beats perfect.</p>' +
+        '<form id="wind-form">' + L.WIND_DOWN_ITEMS.map(
+          function (item) {
+            var on = (settings.wind_down_done || [])
+              .indexOf(item.id) !== -1;
+            return '<label class="check-row">' +
+              '<input type="checkbox" data-wind="' + item.id + '"' +
+              (on ? " checked" : "") + '> ' + esc(item.label) +
+              '</label>';
+          }).join("") +
+        '<button class="btn btn--primary" type="submit">' +
+        'Save tonight</button></form></section>';
+      $("#sleep-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          profile_id: uid, log_date: val("sl-date") || today,
+          bed_time: val("sl-bed"), wake_time: val("sl-wake"),
+          quality: Number(val("sl-quality")),
+          note: val("sl-note") || null
+        };
+        if (!firstError(L.validateSleepLog(row))) return;
+        API.saveSleepLog(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Sleep logged — private to you.", "success");
+          reload("sleep");
+        });
+      });
+      $all("[data-sleep-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteSleepLog(b.dataset.sleepDel)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("sleep");
+            });
+        });
+      });
+      $("#wind-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        API.saveWellbeingSettings({
+          profile_id: uid,
+          break_every_minutes:
+            settings.break_every_minutes === undefined
+              ? 50 : settings.break_every_minutes,
+          wind_down_done: $all("[data-wind]").filter(function (c) {
+            return c.checked;
+          }).map(function (c) { return c.dataset.wind; }),
+          pseudonym: settings.pseudonym || null
+        }).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Wind-down saved. Sleep well.", "success");
+          reload("sleep");
+        });
+      });
+    }
+
+    /* ---- 5. campus counseling directory ---- */
+    function renderSupport(D) {
+      var body = $("#wellbeing-body");
+      var approved = D.resources.filter(function (r) {
+        return r.status === "approved"; });
+      var mine = D.resources.filter(function (r) {
+        return r.submitted_by === uid; });
+      var pending = D.resources.filter(function (r) {
+        return r.status === "pending"; });
+      function resourceCard(r) {
+        return '<article class="card card--hover">' +
+          '<div class="row row--between"><span class="badge">' +
+          esc(L.supportKindLabel(r.kind)) + '</span>' +
+          (r.status !== "approved"
+            ? '<span class="badge badge--pending">' +
+              esc(r.status) + '</span>' : "") + '</div>' +
+          '<h3 class="card-title">' + esc(r.name) +
+          sampleBadge(r) + '</h3>' +
+          '<p class="small muted">' + esc(r.college) +
+          (r.location_label ? ' · ' + esc(r.location_label) : "") +
+          (r.hours_label ? ' · ' + esc(r.hours_label) : "") +
+          '</p><p>' + esc(r.description || "") + '</p>' +
+          '<div class="row">' +
+          (r.phone ? '<a class="btn btn--primary btn--sm" ' +
+            'href="tel:' + esc(r.phone.replace(/[^+\d]/g, "")) +
+            '">' + esc(r.phone) + '</a>' : "") +
+          (r.url ? '<a class="btn btn--soft btn--sm" href="' +
+            esc(r.url) + '" target="_blank" rel="noopener">' +
+            'Official page</a>' : "") +
+          (isOwner() && r.status === "pending"
+            ? '<button type="button" class="btn btn--primary ' +
+              'btn--sm" data-support-approve="' + esc(r.id) +
+              '">Approve</button>' +
+              '<button type="button" class="btn btn--ghost ' +
+              'btn--sm" data-support-reject="' + esc(r.id) +
+              '">Reject</button>' : "") +
+          ((r.submitted_by === uid && !r.is_sample) || isOwner()
+            ? '<button type="button" class="btn btn--ghost ' +
+              'btn--sm" data-support-del="' + esc(r.id) +
+              '">Delete</button>' : "") +
+          '</div></article>';
+      }
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("shield", 18) + ' Campus support directory</h2>' +
+        '<p class="muted">National crisis resources are always ' +
+        'at the top of this page. Below: campus counseling, ' +
+        'health, accessibility and basic-needs services. ' +
+        'Student-added listings are moderated — they appear ' +
+        'after owner approval, with official links only. ' +
+        'Verify hours on the official page.</p>' +
+        '<input class="input" id="sup-search" type="search" ' +
+        'placeholder="Search college or service" ' +
+        'aria-label="Search support resources">' +
+        '<div id="sup-list">' +
+        (approved.length
+          ? '<div class="grid grid--2">' +
+            approved.map(resourceCard).join("") + '</div>'
+          : emptyState("No campus listings yet",
+              "National resources above work right now. Add " +
+              "your campus counseling center below — it goes " +
+              "live after a quick moderation check.",
+              "wellbeing?tab=support", "Refresh")) +
+        '</div></section>' +
+        (isOwner() && pending.length
+          ? '<section class="card"><h3 class="card-title">' +
+            'Pending moderation (' + pending.length + ')</h3>' +
+            '<div class="grid grid--2">' +
+            pending.map(resourceCard).join("") + '</div></section>'
+          : "") +
+        (mine.length && !isOwner()
+          ? '<section class="card"><h3 class="card-title">' +
+            'Your suggestions</h3><div class="grid grid--2">' +
+            mine.map(resourceCard).join("") + '</div></section>'
+          : "") +
+        '<form class="card form-card" id="support-form">' +
+        '<h3 class="card-title">Add a campus resource</h3>' +
+        '<div class="grid grid--2">' +
+        field("sup-college", "College",
+          input("sup-college", me.school || "",
+            ' maxlength="160"')) +
+        field("sup-name", "Service name",
+          input("sup-name", "",
+            ' maxlength="160" placeholder="Student Counseling Center"')) +
+        field("sup-kind", "Kind", select("sup-kind",
+          L.SUPPORT_KINDS.map(function (k) {
+            return { id: k, label: L.supportKindLabel(k) };
+          }), "counseling")) +
+        field("sup-phone", "Published phone (optional)",
+          input("sup-phone", "", ' maxlength="25"')) +
+        field("sup-url", "Official https link (optional)",
+          input("sup-url", "", ' maxlength="500" placeholder="https://…"')) +
+        field("sup-location", "Location (optional)",
+          input("sup-location", "", ' maxlength="160"')) +
+        field("sup-hours", "Hours (optional)",
+          input("sup-hours", "", ' maxlength="160" placeholder="Mon-Fri 8-5"')) +
+        '</div>' +
+        field("sup-desc", "What it offers",
+          '<textarea class="input" id="sup-desc" rows="3" ' +
+          'maxlength="1000"></textarea>') +
+        '<button class="btn btn--primary" type="submit">' +
+        'Suggest for review</button>' +
+        '<p class="small muted">Suggestions land as pending; ' +
+        'the owner approves before students see them.</p></form>';
+      $("#sup-search").addEventListener("input", function (e) {
+        var rows = L.filterSupportResources(approved,
+          { q: e.target.value });
+        $("#sup-list").innerHTML = rows.length
+          ? '<div class="grid grid--2">' +
+            rows.map(resourceCard).join("") + '</div>'
+          : '<p class="muted">No listings match — national ' +
+            'resources above still work.</p>';
+        wireSupport();
+      });
+      function wireSupport() {
+        $all("[data-support-approve]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.updateSupportResource(b.dataset.supportApprove,
+              { status: "approved" }).then(function (r) {
+              if (r.error) return fail(r);
+              toast("Resource approved and live.", "success");
+              reload("support");
+            });
+          });
+        });
+        $all("[data-support-reject]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.updateSupportResource(b.dataset.supportReject,
+              { status: "rejected" }).then(function (r) {
+              if (r.error) return fail(r);
+              reload("support");
+            });
+          });
+        });
+        $all("[data-support-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteSupportResource(b.dataset.supportDel)
+              .then(function (r) {
+                if (r.error) return fail(r);
+                reload("support");
+              });
+          });
+        });
+      }
+      wireSupport();
+      $("#support-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          submitted_by: uid, college: val("sup-college"),
+          name: val("sup-name"), kind: val("sup-kind"),
+          description: val("sup-desc") || null,
+          url: val("sup-url") || null,
+          phone: val("sup-phone") || null,
+          location_label: val("sup-location") || null,
+          hours_label: val("sup-hours") || null,
+          status: "pending"
+        };
+        if (!firstError(L.validateSupportResource(row))) return;
+        API.createSupportResource(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Thank you — sent for moderation.", "success");
+          reload("support");
+        });
+      });
+    }
+
+    /* ---- 6. exam stress toolkit ---- */
+    function renderExam(D) {
+      var body = $("#wellbeing-body");
+      var breakPlan = L.studyBreakPlan(25, 5, 4);
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("alarm-clock", 18) + ' Exam stress toolkit</h2>' +
+        '<p class="muted">A kind, realistic plan beats a panic ' +
+        'marathon. Rest is scheduled, not earned. Study blocks ' +
+        'run in <a href="#/focus">Focus</a>; revision plans in ' +
+        '<a href="#/exams">Exam planner</a>.</p>' +
+        '<form id="exam-template-form" class="row">' +
+        field("ex-days", "Days until the exam",
+          input("ex-days", 7, ' type="number" min="0" max="120"')) +
+        '<button class="btn btn--soft" type="submit">' +
+        'Show plan template</button></form>' +
+        '<div id="ex-template"></div></section>' +
+        '<form class="card form-card" id="exam-plan-form">' +
+        '<h3 class="card-title">My exam plan</h3>' +
+        '<div class="grid grid--2">' +
+        field("ex-title", "Exam",
+          input("ex-title", "",
+            ' maxlength="160" placeholder="Biology final"')) +
+        field("ex-date", "Exam date",
+          input("ex-date", "", ' type="date"')) +
+        '</div>' +
+        field("ex-steps", "Steps (one per line)",
+          '<textarea class="input" id="ex-steps" rows="5" ' +
+          'placeholder="List shaky topics&#10;Two 25-minute blocks with breaks&#10;Early night before"></textarea>') +
+        '<button class="btn btn--primary" type="submit">' +
+        'Save private plan</button></form>' +
+        (D.plans.length
+          ? '<section class="card"><h3 class="card-title">' +
+            'Your plans</h3>' + D.plans.map(function (plan) {
+              var prog = L.examPlanProgress(plan);
+              return '<article class="card"><div class="row ' +
+                'row--between"><strong>' + esc(plan.title) +
+                '</strong><span class="small muted">' +
+                (plan.exam_date ? esc(plan.exam_date) + " · " : "") +
+                prog.done + "/" + prog.total + " steps (" +
+                prog.pct + '%)</span></div>' +
+                L.normalizePlanSteps(plan.steps).map(
+                  function (s, i) {
+                    return '<label class="check-row">' +
+                      '<input type="checkbox" data-plan-step="' +
+                      esc(plan.id) + ":" + i + '"' +
+                      (s.done ? " checked" : "") + '> ' +
+                      esc(s.text) + '</label>';
+                  }).join("") +
+                '<button type="button" class="btn btn--ghost ' +
+                'btn--sm" data-plan-del="' + esc(plan.id) +
+                '">Delete plan</button></article>';
+            }).join("") + '</section>'
+          : "") +
+        '<section class="card"><h3 class="card-title">' +
+        icon("heart", 18) + ' Grounding, right now</h3>' +
+        '<div class="grid grid--3">' +
+        L.GROUNDING_EXERCISES.map(function (g) {
+          return '<article class="card"><h4 class="card-title">' +
+            esc(g.title) + '</h4><ol class="checklist">' +
+            g.steps.map(function (s) {
+              return "<li>" + esc(s) + "</li>";
+            }).join("") + '</ol></article>';
+        }).join("") + '</div>' +
+        '<p class="small muted">More in the ' +
+        '<a href="#/wellbeing?tab=breathe">Breathe tab</a> — ' +
+        'exam doorway pause was made for this.</p></section>' +
+        '<section class="card"><h3 class="card-title">' +
+        icon("clock", 18) + ' Study-break planner</h3>' +
+        '<form id="break-plan-form" class="row">' +
+        field("bp-focus", "Focus minutes",
+          input("bp-focus", 25, ' type="number" min="10" max="90"')) +
+        field("bp-break", "Break minutes",
+          input("bp-break", 5, ' type="number" min="3" max="30"')) +
+        field("bp-blocks", "Blocks",
+          input("bp-blocks", 4, ' type="number" min="1" max="12"')) +
+        '<button class="btn btn--soft" type="submit">Plan</button>' +
+        '</form><div id="bp-out"></div></section>';
+      function templateHtml(days) {
+        return '<ol class="checklist">' +
+          L.examStressPlanTemplate(days).map(function (s) {
+            return "<li>" + esc(s) + "</li>";
+          }).join("") + '</ol>';
+      }
+      $("#ex-template").innerHTML = templateHtml(7);
+      $("#exam-template-form").addEventListener("submit",
+        function (e) {
+          e.preventDefault();
+          $("#ex-template").innerHTML =
+            templateHtml(Number(val("ex-days")));
+        });
+      function breakHtml(plan) {
+        return '<p class="small muted">' + plan.blocks +
+          ' blocks · ' + plan.focusTotal + ' focus minutes · ' +
+          plan.totalMinutes + ' minutes total with breaks.</p>' +
+          '<div class="stack stack--sm">' + plan.items.map(
+            function (item) {
+              return '<div class="list-item"><span>' +
+                esc(item.label) + '</span><strong>' +
+                item.minutes + ' min</strong></div>';
+            }).join("") + '</div>' +
+          '<p class="small"><a href="#/focus">Run it in the ' +
+          'Focus timer</a></p>';
+      }
+      $("#bp-out").innerHTML = breakHtml(breakPlan);
+      $("#break-plan-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        $("#bp-out").innerHTML = breakHtml(L.studyBreakPlan(
+          Number(val("bp-focus")), Number(val("bp-break")),
+          Number(val("bp-blocks"))));
+      });
+      $("#exam-plan-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          profile_id: uid, title: val("ex-title"),
+          exam_date: val("ex-date") || null,
+          steps: L.normalizePlanSteps(
+            val("ex-steps").split("\n"))
+        };
+        if (!firstError(L.validateExamStressPlan(row))) return;
+        API.createExamStressPlan(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Exam plan saved — private to you.", "success");
+          reload("exam");
+        });
+      });
+      $all("[data-plan-step]").forEach(function (c) {
+        c.addEventListener("change", function () {
+          var parts = c.dataset.planStep.split(":");
+          var plan = D.plans.filter(function (p) {
+            return p.id === parts[0]; })[0];
+          if (!plan) return;
+          var steps = L.normalizePlanSteps(plan.steps);
+          steps[Number(parts[1])].done = c.checked;
+          API.updateExamStressPlan(plan.id, { steps: steps })
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("exam");
+            });
+        });
+      });
+      $all("[data-plan-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteExamStressPlan(b.dataset.planDel)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("exam");
+            });
+        });
+      });
+    }
+
+    /* ---- 7. peer support circles ---- */
+    function renderPeers(D) {
+      var body = $("#wellbeing-body");
+      var settings = D.settings || {};
+      var minorBlocked = me.is_minor && !me.guardian_consent;
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("users", 18) + ' Peer support circles</h2>' +
+        '<p class="muted">Support from students who get it — ' +
+        'under a pseudonym you choose. Peers never see your ' +
+        'account identity; moderators can remove posts and ' +
+        'three reports auto-hide a post. This is peer support, ' +
+        'not counseling: crisis resources stay at the top.</p>' +
+        '<ul class="checklist">' + L.PEER_CIRCLE_RULES.map(
+          function (r) { return "<li>" + esc(r) + "</li>"; }
+        ).join("") + '</ul>' +
+        (minorBlocked
+          ? '<div class="banner banner--warn"><strong>' +
+            'Guardian consent needed.</strong> Peer circles ' +
+            'open once guardian consent is on record — the ' +
+            'same safeguarding gate as chat, enforced in the ' +
+            'database. Check-in, journal, breathing, sleep ' +
+            'and support resources stay open to you now.</div>'
+          : "") +
+        (D.circles.length
+          ? '<div class="grid grid--2">' + D.circles.map(
+              function (c) {
+                var joined = D.memberships.indexOf(c.id) !== -1;
+                return '<article class="card card--hover">' +
+                  '<h3 class="card-title">' + esc(c.name) +
+                  sampleBadge(c) + '</h3>' +
+                  '<p class="small muted">' +
+                  esc(c.college || "Any college") + ' · ' +
+                  c.member_count + ' members</p><p>' +
+                  esc(c.description || "") + '</p>' +
+                  '<div class="row">' +
+                  (joined
+                    ? '<button type="button" class="btn ' +
+                      'btn--primary btn--sm" data-peer-open="' +
+                      esc(c.id) + '">Open circle</button>' +
+                      '<button type="button" class="btn ' +
+                      'btn--ghost btn--sm" data-peer-leave="' +
+                      esc(c.id) + '">Leave</button>'
+                    : '<button type="button" class="btn ' +
+                      'btn--primary btn--sm" data-peer-join="' +
+                      esc(c.id) + '"' +
+                      (minorBlocked ? " disabled" : "") +
+                      '>Join with pseudonym</button>') +
+                  ((c.created_by === uid && !c.is_sample) ||
+                      isOwner()
+                    ? '<button type="button" class="btn ' +
+                      'btn--ghost btn--sm" data-peer-del-circle="' +
+                      esc(c.id) + '">Delete circle</button>' : "") +
+                  '</div></article>';
+              }).join("") + '</div>'
+          : emptyState("No peer circles yet",
+              "Start one for your college or exam season — " +
+              "kind rules, pseudonyms, moderation built in.",
+              "wellbeing?tab=peers", "Refresh")) +
+        '<div id="peer-posts"></div></section>' +
+        (minorBlocked ? "" :
+        '<form class="card form-card" id="peer-circle-form">' +
+        '<h3 class="card-title">Start a peer circle</h3>' +
+        '<div class="grid grid--2">' +
+        field("pc-name", "Circle name",
+          input("pc-name", "",
+            ' maxlength="120" placeholder="Exam-season support"')) +
+        field("pc-college", "College (optional)",
+          input("pc-college", me.school || "",
+            ' maxlength="160"')) +
+        '</div>' +
+        field("pc-desc", "Description",
+          '<textarea class="input" id="pc-desc" rows="3" ' +
+          'maxlength="600"></textarea>') +
+        '<label class="check-row"><input type="checkbox" ' +
+        'id="pc-rules"> I accept the peer-support rules: kind, ' +
+        'no diagnosis, no contact details, moderation on.</label>' +
+        '<button class="btn btn--primary" type="submit">' +
+        'Create circle</button></form>');
+      function openCircle(circle) {
+        API.listWellbeingPosts(circle.id).then(function (r) {
+          if (r.error) return fail(r);
+          var posts = r.data || [];
+          $("#peer-posts").innerHTML =
+            '<section class="card"><h3 class="card-title">' +
+            esc(circle.name) + sampleBadge(circle) + '</h3>' +
+            (posts.length
+              ? '<div class="stack stack--sm">' + posts.map(
+                  function (p) {
+                    var disp = L.wellbeingPostDisplay(p);
+                    var minePost =
+                      D.myPostIds.indexOf(p.id) !== -1;
+                    return '<article class="list-item"><span>' +
+                      '<strong>' + esc(disp.name) + '</strong>' +
+                      (disp.sample
+                        ? ' <span class="badge badge--demo">' +
+                          'Sample</span>' : "") +
+                      ' <span class="small muted">' +
+                      esc(String(p.created_at || "")
+                        .slice(0, 10)) + '</span><br>' +
+                      esc(p.body) + '</span><span class="row">' +
+                      (minePost || circle.created_by === uid ||
+                          isOwner()
+                        ? '<button type="button" class="btn ' +
+                          'btn--ghost btn--sm" ' +
+                          'data-peer-del-post="' + esc(p.id) +
+                          '">Delete</button>' : "") +
+                      (p.is_sample ? "" :
+                        '<button type="button" class="btn ' +
+                        'btn--ghost btn--sm" ' +
+                        'data-peer-report="' + esc(p.id) +
+                        '">Report</button>') +
+                      '</span></article>';
+                  }).join("") + '</div>'
+              : '<p class="muted">No posts yet. A kind first ' +
+                'post helps the next student.</p>') +
+            '<form id="peer-post-form">' +
+            field("pp-pseudonym", "Your pseudonym in this circle",
+              input("pp-pseudonym",
+                settings.pseudonym || "Quiet student",
+                ' maxlength="40"'),
+              "Peers see only this name — never your account.") +
+            field("pp-body", "Post",
+              '<textarea class="input" id="pp-body" rows="4" ' +
+              'maxlength="2000" placeholder="Share kindly. No contact details."></textarea>') +
+            '<button class="btn btn--primary" type="submit">' +
+            'Post as pseudonym</button></form></section>';
+          $("#peer-post-form").addEventListener("submit",
+            function (e) {
+              e.preventDefault();
+              var row = {
+                circle_id: circle.id, author_id: uid,
+                pseudonym: L.cleanPseudonym(val("pp-pseudonym")),
+                body: val("pp-body")
+              };
+              if (!firstError(L.validateWellbeingPost(row)))
+                return;
+              API.saveWellbeingSettings({
+                profile_id: uid,
+                break_every_minutes:
+                  settings.break_every_minutes === undefined
+                    ? 50 : settings.break_every_minutes,
+                wind_down_done: settings.wind_down_done || [],
+                pseudonym: row.pseudonym
+              }).then(function () {});
+              API.createWellbeingPost(row).then(function (r2) {
+                if (r2.error) return fail(r2);
+                toast("Posted under your pseudonym.", "success");
+                reload("peers");
+              });
+            });
+          $all("[data-peer-report]").forEach(function (b) {
+            b.addEventListener("click", function () {
+              API.reportWellbeingPost(b.dataset.peerReport, uid,
+                "other").then(function (r2) {
+                if (r2.error) return fail(r2);
+                toast("Reported — thank you. Three reports " +
+                  "auto-hide a post pending review.", "success");
+                openCircle(circle);
+              });
+            });
+          });
+          $all("[data-peer-del-post]").forEach(function (b) {
+            b.addEventListener("click", function () {
+              API.deleteWellbeingPost(b.dataset.peerDelPost)
+                .then(function (r2) {
+                  if (r2.error) return fail(r2);
+                  reload("peers");
+                });
+            });
+          });
+        });
+      }
+      $all("[data-peer-join]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.joinWellbeingCircle(b.dataset.peerJoin, uid)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Joined. Be kind; pseudonyms protect " +
+                "everyone here.", "success");
+              reload("peers");
+            });
+        });
+      });
+      $all("[data-peer-leave]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.leaveWellbeingCircle(b.dataset.peerLeave, uid)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("peers");
+            });
+        });
+      });
+      $all("[data-peer-open]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var circle = D.circles.filter(function (c) {
+            return c.id === b.dataset.peerOpen; })[0];
+          if (circle) openCircle(circle);
+        });
+      });
+      $all("[data-peer-del-circle]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (!window.confirm("Delete this peer circle and " +
+              "its posts?")) return;
+          API.deleteWellbeingCircle(b.dataset.peerDelCircle)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              reload("peers");
+            });
+        });
+      });
+      var form = $("#peer-circle-form");
+      if (form) form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var inputRow = {
+          name: val("pc-name"), college: val("pc-college"),
+          description: val("pc-desc"),
+          rules_accepted: document.getElementById("pc-rules")
+            .checked
+        };
+        if (!firstError(L.validateWellbeingCircle(inputRow)))
+          return;
+        API.createWellbeingCircle({
+          slug: L.circleSlug(inputRow.name) + "-" +
+            Math.random().toString(36).slice(2, 8),
+          name: inputRow.name,
+          college: inputRow.college || null,
+          description: inputRow.description || null,
+          created_by: uid
+        }).then(function (r) {
+          if (r.error) return fail(r);
+          API.joinWellbeingCircle(r.data.id, uid)
+            .then(function () { reload("peers"); });
+        });
+      });
+    }
+  }
+
+
   var FEATURE_META = {
     colleges: ["Colleges", "154 US colleges to explore (plus 6 international) — search yours, save to your list, compare side by side."],
     courses: ["What you will study", "Typical semester maps and courses for every major."],
@@ -17803,6 +19018,7 @@
     community: ["People & Community", "Class activity feed, campus events, peer mentors, studying now and subject Q&A — belonging is free."],
     rooms: ["Study rooms", "Same course, same exam date — small member-only rooms with a countdown and a simple plan."],
     ai: ["Circle AI", "Advisor, essay coach and study coach with integrity guardrails."],
+    wellbeing: ["Wellbeing & Support", "Mood check-in, private journal, breathing, sleep, campus counseling and peer support — free, private, never a diagnosis. Crisis resources always visible."],
     focus: ["Focus & Productivity", "Habits, smart reminders, planner, challenges, accountability partner and honest focus analytics — no worth score."],
     study: ["Study Buddy", "Quizzes, flashcards with spaced review, timed practice tests, document tutor, lecture summaries and a revision planner."],
     earn: ["Earn as a tutor", "Teach what you aced and keep 90% — 95% on Pro."],
@@ -17874,6 +19090,7 @@
         '<li>Semester planner + Autopilot parser</li>' +
         '<li>Circle AI — 10 requests/day</li>' +
         '<li>Sell tutoring &amp; notes — keep 90% (10% fee)</li>' +
+        '<li>Wellbeing &amp; support — mood, journal, breathing, sleep, counseling directory, peer circles</li>' +
         '<li>Safety, belonging, minors protections — always</li></ul>' +
         (state.session
           ? '<p class="small muted">Your current plan: <strong>' + planName() + '</strong></p>'
@@ -18729,7 +19946,7 @@
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
-    circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp, community: vCommunity,
+    circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp, community: vCommunity, wellbeing: vWellbeing,
     profile: vProfile, ai: vAI,
     tour: vTour, signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
     onboarding: vOnboarding, admin: vAdmin,

@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-394%20passing-brightgreen.svg" alt="Tests: 394 passing">
+  <img src="https://img.shields.io/badge/tests-407%20passing-brightgreen.svg" alt="Tests: 407 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -219,6 +219,20 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   flags, report auto-hide); Pro seller analytics (views/requests/
   conversion from real recorded events) and points-based featured
   listings (50 circle points, no payment, never buys rating).
+- **Wellbeing & Support** (v1.28, `#/wellbeing`,
+  docs/WELLBEING.md) — pillar 12 complete, the last missing
+  pillar: daily mood/energy/stress check-in with private
+  history and gentle trends; private journal (prompts, search,
+  export, delete — owner-only in RLS, no public read ever);
+  guided breathing (box, 4-7-8, calm) with a visual timer and a
+  mindfulness library; sleep log with consistency chart and
+  wind-down checklist; moderated campus counseling directory
+  with curated national crisis resources (988, Crisis Text
+  Line, SAMHSA) always visible on the page; exam-stress
+  toolkit with grounding and a study-break planner;
+  pseudonym peer-support circles with extra moderation and
+  strict minors gates. Never diagnoses, never scores worth,
+  **never paywalled**.
 - **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
 - **Exam planner** — revision plan from days left and your confidence.
@@ -275,7 +289,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (365)
+node --test tests/*.mjs  # logic + backend + product + design (378)
 ```
 
 ## Data products

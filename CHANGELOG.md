@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.28.0 — 2026-12-11
+
+Wellbeing & Support complete (pillar 12 shipped — the last
+missing pillar; now 11 shipped · 1 partial · 0 missing).
+Docs in docs/WELLBEING.md. Hand-built release
+(factory/harness code generation remains quota-bound;
+labelled honestly). 407 tests (378 Node + 29 Python).
+
+Shipped, one page `#/wellbeing` with seven tabs and crisis
+resources (988, Crisis Text Line, SAMHSA, 911) rendered at
+the top of every tab: **daily check-in** — mood/energy/stress
+1-5 scales, tags (sleep, exams, friends…), private history,
+gentle plain-word trends, never a diagnosis or worth score;
+break reminders integrated with Focus. **Journal** —
+owner-only entries, gratitude/reflection/exam-stress prompts,
+search own entries, plain-text export, delete forever.
+**Breathe** — guided breathing timer with visual circle
+(box, 4-7-8, calm; stop anytime, reduced-motion respected),
+text-guided mindfulness library, private session log.
+**Sleep** — bed/wake log, duration across midnight,
+consistency chart, wake-spread in plain words, wind-down
+checklist. **Support** — moderated campus counseling
+directory (student-added rows land pending, owner approves,
+official https links only) under always-visible national
+resources. **Exam stress** — plan templates by days left,
+private checkable plans, grounding exercises, study-break
+planner linked to Focus. **Peer circles** — wellbeing circle
+type with extra moderation rules, pseudonym-to-peers posting
+(author_id has no client select grant; authors delete via
+my_wellbeing_post_ids), report auto-hide at three, creator/
+owner moderation, minors need guardian consent in the
+database to create/join/post. Migration 28 (eleven tables,
+owner-private RLS for mood/journal/sleep/settings/
+mindfulness/exam plans — no public read ever, no anon grant)
+applied live; demo seed is one labeled sample peer circle —
+no fake mental-health data, no fake counseling listing.
+Wellbeing is never paywalled. Remaining honest gaps:
+institution-verified counseling listings, wearable sleep
+import.
+
 ## 1.27.0 — 2026-12-11
 
 Marketplace extras complete (pillar 11 shipped; still

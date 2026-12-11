@@ -1,4 +1,4 @@
-// v1.27.0 College/Admissions extras (pillar 7 complete):
+// v1.28.0 College/Admissions extras (pillar 7 complete):
 // scholarship search + eligibility matching, tuition/net-price
 // calculator, interview prep, resume builder, recommendation
 // tracker, financial-aid comparison.
@@ -30,12 +30,12 @@ const COLLEGE = { role: "student", level: "college" };
 const COLLEGE_SCH = { role: "student", level: "college",
   application_paths: ["scholarships"] };
 
-test("version 1.27.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.27.0">'));
+test("version 1.28.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.28.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.27.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.28.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.27.0"));
+  assert.ok(app.includes("v1.28.0"));
   assert.ok(index.includes('data-route="admissions"'));
 });
 
@@ -50,7 +50,7 @@ test("pillar 7 shipped honestly, remaining gaps named", () => {
   assert.match(p7.shipped, /aid offer comparison/);
   assert.match(p7.missing, /Live scholarship deadline feed/);
   assert.deepEqual(L.pillarSummary(),
-    { shipped: 10, partial: 1, missing: 1 });
+    { shipped: 11, partial: 1, missing: 0 });
   const row = L.FEATURE_MATRIX.find(
     (r) => /Admissions extras/.test(r.feature));
   assert.ok(row && /never paywalled/.test(row.free));

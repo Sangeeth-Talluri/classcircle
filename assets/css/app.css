@@ -2026,3 +2026,19 @@ button.door { font: inherit; color: inherit; background: var(--surface); cursor:
     display: block !important; border: none !important;
     box-shadow: none !important; }
 }
+
+/* Wellbeing (v1.28): crisis panel, breathing stage, sleep chart */
+.crisis-panel { border: 2px solid var(--accent); }
+.wellbeing-tabs { flex-wrap: wrap; }
+.breath-stage { display: grid; justify-items: center; gap: 1rem; padding: 1.5rem 0; }
+.breath-circle { width: 140px; height: 140px; border-radius: 50%;
+  background: var(--accent-soft); border: 2px solid var(--accent);
+  transition: transform 3.5s ease-in-out; }
+.breath-label { font-weight: 700; text-align: center; }
+.sleep-chart { display: flex; align-items: flex-end; gap: .4rem; height: 140px; padding-top: 1rem; }
+.sleep-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: .25rem; }
+.sleep-bar span { display: block; width: 100%; min-height: 8px; border-radius: 6px 6px 0 0; background: var(--accent-bright); }
+.sleep-bar small { color: var(--muted); font-size: var(--text-xs); }
+@media (prefers-reduced-motion: reduce) {
+  .breath-circle { transition: none; }
+}
