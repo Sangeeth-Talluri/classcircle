@@ -13,10 +13,10 @@ const api = read("assets/js/api.js");
 const index = read("index.html");
 const mig14 = read("supabase/migrations/20261210000014_buddies_healthy_chat.sql");
 
-test("version 1.13.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.13.0">'));
+test("version 1.14.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.14.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.13.0"), refs.join(","));
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.14.0"), refs.join(","));
 });
 
 test("USA-first: 154 US by default scope, 6 international behind toggle", () => {
@@ -89,8 +89,9 @@ test("plain college actions: save to my list, compare, start application after s
   assert.ok(app.includes("On my list"));
   assert.ok(app.includes("Start application"));
   assert.ok(!app.includes("Track application"));
-  // Start application renders only for saved colleges.
-  assert.ok(/isSaved\s*\?\s*'<button[^']*data-start/.test(app));
+  // Start application renders only for saved colleges, and only
+  // when Apply applies to your persona (v1.14).
+  assert.ok(/isSaved && L\.showsApply\(state\.profile\)/.test(app));
 });
 
 test("buddies purpose is plain; samples labeled; dead marketplace code gone", () => {

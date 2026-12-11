@@ -1723,3 +1723,7 @@ table.matrix th .icon { color: var(--accent); }
 .tour-stat { display: flex; flex-direction: column; }
 .tour-stat strong { font-size: 1.5rem; line-height: 1.1; }
 .tour-stat span { font-size: .8rem; opacity: .75; }
+
+/* Persona picker active state (v1.14) */
+button.door { font: inherit; color: inherit; background: var(--surface); cursor: pointer; }
+.door--active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft, rgba(67,56,202,.18)); }

@@ -2440,6 +2440,201 @@
              proposedCount: proposed.length, sharedGoal: goal };
   }
 
+  /* ---------- personas: relevance by who you are (v1.14) ----------
+     Owner point, Dec 11 2026: applications are for high schoolers.
+     A student already in college should not carry a high-school
+     application tracker in their nav, dashboard or profile — it
+     makes no sense for them. One persona model drives nav, home
+     doors, dashboard widgets, profile sections and page guards so
+     every surface agrees. College students can opt INTO the
+     application paths that do apply to them (transfer, graduate
+     school, scholarships); those are off by default. See
+     docs/PERSONAS.md for the full matrix. */
+
+  var PERSONAS = ["high_school", "college", "tutor", "mentor"];
+  var APPLICATION_PATHS = [
+    { id: "transfer", label: "Transfer to another college",
+      body: "Moving colleges — deadlines, credits and essays for the move." },
+    { id: "grad_school", label: "Graduate school",
+      body: "Master's, PhD or professional programs after your degree." },
+    { id: "scholarships", label: "Scholarships",
+      body: "Scholarship applications and their deadlines, tracked calmly." }
+  ];
+
+  /* Who is this profile? Tutor/mentor role wins (their earning
+     surfaces lead), then school level. No profile = guest, who sees
+     the public discovery product. */
+  function personaOf(profile) {
+    if (!profile) return "guest";
+    var role = norm(profile.role);
+    if (role === "tutor" || role === "mentor") return role;
+    return norm(profile.level) === "high_school" ? "high_school" : "college";
+  }
+  function personaLabel(profile) {
+    return { guest: "Guest", high_school: "High school student",
+      college: "College student", tutor: "Tutor", mentor: "Mentor"
+    }[personaOf(profile)];
+  }
+  /* Sanitized opt-in application paths for a profile. */
+  function applicationPaths(profile) {
+    var valid = APPLICATION_PATHS.map(function (p) { return p.id; });
+    var raw = (profile && profile.application_paths) || [];
+    if (!Array.isArray(raw)) raw = [raw];
+    return raw.map(norm).filter(function (p, i, a) {
+      return valid.indexOf(p) !== -1 && a.indexOf(p) === i;
+    });
+  }
+  /* The Apply journey belongs to high schoolers. Everyone else sees
+     it only after opting into a path that applies to them. */
+  function showsApply(profile) {
+    if (!profile) return true; /* guest discovery / signup wall */
+    if (personaOf(profile) === "high_school") return true;
+    return applicationPaths(profile).length > 0;
+  }
+  function applyLabel(profile) {
+    if (personaOf(profile) === "high_school" || !profile) return "Apply";
+    var paths = applicationPaths(profile);
+    if (paths.length === 1)
+      return { transfer: "Transfer", grad_school: "Grad school",
+               scholarships: "Scholarships" }[paths[0]];
+    return "Applications";
+  }
+  /* Selling/earning surfaces: college students and up. High
+     schoolers buy and pass things on; they are never prompted to
+     sell dorm furniture or tutor for money (minors cannot sell at
+     all — the database enforces that separately). */
+  function showsEarn(profile) {
+    return personaOf(profile) !== "high_school";
+  }
+
+  /* Nav visibility matrix. Route names match data-route in
+     index.html. Guests keep full discovery (signup wall handles
+     access); signed-in personas see only what makes sense. */
+  var PERSONA_NAV = {
+    guest: ["home", "colleges", "circles", "help", "buddies", "tutors",
+      "marketplace", "apply", "exams", "majors", "lecturers", "questions",
+      "professions", "courses", "ai", "semester", "earn", "pricing",
+      "dashboard", "pilot", "tour", "signup", "login"],
+    high_school: ["home", "colleges", "apply", "circles", "help",
+      "buddies", "tutors", "marketplace", "questions", "exams", "majors",
+      "professions", "ai", "pricing", "dashboard", "pilot", "tour"],
+    college: ["home", "circles", "help", "buddies", "tutors",
+      "marketplace", "semester", "questions", "courses", "lecturers",
+      "exams", "majors", "professions", "ai", "earn", "pricing",
+      "dashboard", "pilot", "tour"],
+    tutor: ["home", "earn", "marketplace", "circles", "help", "buddies",
+      "tutors", "semester", "questions", "courses", "lecturers", "exams",
+      "professions", "ai", "pricing", "dashboard", "pilot", "tour"],
+    mentor: ["home", "earn", "circles", "help", "buddies", "tutors",
+      "marketplace", "professions", "questions", "ai", "pricing",
+      "dashboard", "pilot", "tour"]
+  };
+  function navForPersona(profile) {
+    var routes = (PERSONA_NAV[personaOf(profile)] || PERSONA_NAV.guest).slice();
+    /* Opted-in application paths bring Colleges + Apply back for
+       college students, tutors and mentors. */
+    if (profile && showsApply(profile) &&
+        personaOf(profile) !== "high_school") {
+      if (routes.indexOf("apply") === -1) routes.push("apply");
+      if (routes.indexOf("colleges") === -1) routes.push("colleges");
+    }
+    return routes;
+  }
+  function navShows(profile, route) {
+    return navForPersona(profile).indexOf(norm(route)) !== -1;
+  }
+
+  /* Dashboard widgets per persona, in display order. A college
+     student never gets an essay-deadline widget; a high schooler
+     never gets seller earnings; tutors/mentors lead with requests
+     and earnings. */
+  function dashboardWidgets(profile) {
+    var persona = personaOf(profile);
+    if (persona === "high_school")
+      return ["next_step", "applications", "buddies", "sessions",
+              "exams", "ai", "invite", "profile"];
+    if (persona === "tutor" || persona === "mentor")
+      return ["earnings", "sessions", "buddies", "semester", "ai",
+              "invite", "profile"];
+    var widgets = ["next_step", "semester", "buddies", "sessions",
+                   "exams", "ai", "invite", "profile"];
+    if (showsApply(profile)) widgets.splice(1, 0, "applications");
+    return widgets;
+  }
+
+  /* One clear next step, persona-specific. data: {apps, components,
+     exams, sessions, semesterPlan, pendingRequests} — all optional. */
+  function dashboardNextStep(profile, data, today) {
+    data = data || {};
+    var persona = personaOf(profile);
+    if (persona === "high_school" ||
+        (showsApply(profile) && (data.apps || []).length)) {
+      var step = nextApplicationStep(data.apps || [],
+                                     data.components || [], today);
+      return { title: step.title, detail: step.detail,
+               action: step.action, route: "apply" };
+    }
+    if (persona === "tutor" || persona === "mentor") {
+      var pending = Number(data.pendingRequests || 0);
+      if (pending > 0)
+        return { title: pending + " session request(s) waiting on you",
+          detail: "Students asked for your help. Answering fast keeps " +
+                  "your circle — and your earnings — growing.",
+          action: "See requests", route: "dashboard" };
+      return { title: "Your next student is one listing away",
+        detail: "Keep your subjects and availability fresh so students " +
+                "at your college find you first.",
+        action: "Manage listings", route: "earn" };
+    }
+    var exam = (data.exams || []).filter(function (e) {
+      return daysUntil(e.exam_date, today) >= 0;
+    }).sort(function (a, b) {
+      return String(a.exam_date).localeCompare(String(b.exam_date));
+    })[0];
+    if (exam)
+      return { title: exam.subject + " exam in " +
+                 daysUntil(exam.exam_date, today) + " day(s)",
+        detail: "Your revision plan fits the time you actually have.",
+        action: "Open exam plan", route: "exams" };
+    var sem = semesterProgress(data.semesterPlan || {});
+    if (!sem.milestonesTotal)
+      return { title: "Plan your semester in minutes",
+        detail: "Paste a syllabus and get a calm weekly plan with " +
+                "every deadline in one place.",
+        action: "Open semester plan", route: "semester" };
+    return { title: "Study together, not alone",
+      detail: "Find a buddy in your hardest course and set a shared goal.",
+      action: "Find study buddies", route: "buddies" };
+  }
+
+  /* Test-date windows that belong to each persona: SAT/ACT/AP are
+     high-school concerns; college students get midterms/finals. */
+  function examWindowsFor(profile) {
+    if (personaOf(profile) === "high_school")
+      return "SAT/ACT run most months of the school year; AP exams " +
+             "sit in early May.";
+    if (!profile)
+      return "SAT/ACT run most months of the school year; AP exams " +
+             "sit in early May; college finals cluster in Dec/May.";
+    return "Midterms cluster mid-term; finals cluster in Dec/May. " +
+           "Add your exact dates and the plan counts down to them.";
+  }
+
+  /* Profile sections per persona: what the settings page shows.
+     Major is a college concept; application paths are a college
+     opt-in; high schoolers get their college list instead. */
+  function profileSections(profile) {
+    var persona = personaOf(profile);
+    if (persona === "high_school")
+      return ["identity", "subjects", "college_list", "presence",
+              "plan", "invite"];
+    if (persona === "tutor" || persona === "mentor")
+      return ["identity", "subjects", "major", "earning", "presence",
+              "application_paths", "plan", "invite"];
+    return ["identity", "subjects", "major", "presence",
+            "application_paths", "plan", "invite"];
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -2560,7 +2755,22 @@
     normalizeForModeration: normalizeForModeration,
     canChat: canChat,
     validateStudySession: validateStudySession,
-    pairProgress: pairProgress
+    pairProgress: pairProgress,
+    PERSONAS: PERSONAS,
+    APPLICATION_PATHS: APPLICATION_PATHS,
+    PERSONA_NAV: PERSONA_NAV,
+    personaOf: personaOf,
+    personaLabel: personaLabel,
+    applicationPaths: applicationPaths,
+    showsApply: showsApply,
+    applyLabel: applyLabel,
+    showsEarn: showsEarn,
+    navForPersona: navForPersona,
+    navShows: navShows,
+    dashboardWidgets: dashboardWidgets,
+    dashboardNextStep: dashboardNextStep,
+    examWindowsFor: examWindowsFor,
+    profileSections: profileSections
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

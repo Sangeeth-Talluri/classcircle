@@ -1,4 +1,4 @@
-/* ClassCircle v1.13.0 — real product app.
+/* ClassCircle v1.14.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -187,7 +187,37 @@
       'lock the founding offer. <a href="#/pricing">See Free vs Pro</a></span></div>';
   }
 
+  /* Persona-aware chrome (v1.14): nav shows only what makes sense
+     for who you are. A college student has no Apply/Colleges in
+     their nav unless they opted into transfer/grad/scholarships;
+     a high schooler has no Earn/Lecturers/Semester. Guests keep
+     full discovery. Matrix lives in logic.js (docs/PERSONAS.md). */
+  function applyPersonaNav() {
+    var allowed = L.navForPersona(state.profile);
+    $all("[data-route]").forEach(function (a) {
+      a.style.display = allowed.indexOf(a.dataset.route) === -1 ? "none" : "";
+    });
+    /* Mobile bottom bar stays at six doors, persona-prioritized. */
+    var bottomPriority = {
+      guest: ["home", "colleges", "circles", "tutors", "ai", "dashboard"],
+      high_school: ["home", "colleges", "apply", "circles", "ai", "dashboard"],
+      college: ["home", "circles", "tutors", "marketplace", "ai", "dashboard"],
+      tutor: ["home", "circles", "tutors", "marketplace", "ai", "dashboard"],
+      mentor: ["home", "circles", "tutors", "marketplace", "ai", "dashboard"]
+    }[L.personaOf(state.profile)];
+    $all("#bottomnav [data-route]").forEach(function (a) {
+      a.style.display = bottomPriority.indexOf(a.dataset.route) === -1
+        ? "none" : "";
+    });
+    $all('[data-route="apply"]').forEach(function (a) {
+      var span = a.querySelector("span");
+      if (span) span.textContent = L.applyLabel(state.profile);
+      else if (a.childNodes.length && a.lastChild.nodeType === 3)
+        a.lastChild.textContent = L.applyLabel(state.profile);
+    });
+  }
   function renderChrome() {
+    applyPersonaNav();
     var area = document.getElementById("auth-area");
     if (state.session) {
       var name = (state.profile && state.profile.display_name) ||
@@ -210,8 +240,15 @@
     var promo = document.getElementById("side-promo");
     if (promo) {
       promo.innerHTML = state.profile
-        ? '<strong>Invite your circle</strong><p class="small muted">Bring classmates in — your circle gets better with every friend.</p>' +
-          '<button class="btn btn--primary btn--sm btn--block" id="side-invite">Copy invite link</button>'
+        ? (L.personaOf(state.profile) === "high_school"
+          ? '<strong>Your college list</strong><p class="small muted">Reach, match and safety — deadlines in one calm list.</p>' +
+            '<a class="btn btn--primary btn--sm btn--block" href="#/apply">Open my applications</a>'
+          : (L.personaOf(state.profile) === "tutor" ||
+             L.personaOf(state.profile) === "mentor")
+          ? '<strong>Your earning</strong><p class="small muted">Listings, requests and tracked earnings in one place.</p>' +
+            '<a class="btn btn--primary btn--sm btn--block" href="#/earn">Manage listings</a>'
+          : '<strong>Invite your circle</strong><p class="small muted">Bring classmates in — your circle gets better with every friend.</p>' +
+            '<button class="btn btn--primary btn--sm btn--block" id="side-invite">Copy invite link</button>')
         : '<strong>Earn as a tutor</strong><p class="small muted">Teach what you know. Keep 90% — we publish our fee.</p>' +
           '<a class="btn btn--primary btn--sm btn--block" href="#/earn">Start earning</a>';
       var inv = $("#side-invite");
@@ -302,20 +339,33 @@
         '</div>' +
         '<span class="preview-float preview-float--a">' + icon("check", 15) + ' Matched</span>' +
       '</div></section>' +
-    /* ---- persona doors: painful problems as clear doors (v1.10) ---- */
-    '<section class="section reveal"><div class="section-head"><div>' +
-    '<h2>Where are you right now?</h2>' +
-    '<p class="muted">Pick your door. Every painful problem has a place here.</p></div></div>' +
-    '<h3 class="door-group">' + icon("backpack", 20) + ' I\'m in high school</h3><div class="doors">' +
-      L.personaDoors("highschool").map(function (d) {
-        return '<a class="door" href="#/' + d.route + '"><span class="door-icon" aria-hidden="true">' +
-          icon(d.icon, 22) + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
-      }).join("") + '</div>' +
-    '<h3 class="door-group">' + icon("school", 20) + ' I\'m in college</h3><div class="doors">' +
-      L.personaDoors("college").map(function (d) {
-        return '<a class="door" href="#/' + d.route + '"><span class="door-icon" aria-hidden="true">' +
-          icon(d.icon, 22) + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
-      }).join("") + '</div></section>' +
+    /* ---- persona doors (v1.10; persona-aware v1.14): guests pick
+       a door; signed-in members see only their own journey. ---- */
+    (function () {
+      function doors(persona) {
+        return '<div class="doors">' + L.personaDoors(persona).map(function (d) {
+          return '<a class="door" href="#/' + d.route + '"><span class="door-icon" aria-hidden="true">' +
+            icon(d.icon, 22) + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
+        }).join("") + '</div>';
+      }
+      if (state.profile) {
+        var persona = L.personaOf(state.profile);
+        var group = persona === "high_school" ? "highschool" : "college";
+        return '<section class="section reveal"><div class="section-head"><div>' +
+          '<h2>Your next doors</h2>' +
+          '<p class="muted">Built for you as a ' +
+          esc(L.personaLabel(state.profile).toLowerCase()) +
+          ' — nothing that does not apply to you.</p></div></div>' +
+          doors(group) + '</section>';
+      }
+      return '<section class="section reveal"><div class="section-head"><div>' +
+        '<h2>Where are you right now?</h2>' +
+        '<p class="muted">Pick your door. Every painful problem has a place here.</p></div></div>' +
+        '<h3 class="door-group">' + icon("backpack", 20) + ' I\'m in high school</h3>' +
+        doors("highschool") +
+        '<h3 class="door-group">' + icon("school", 20) + ' I\'m in college</h3>' +
+        doors("college") + '</section>';
+    })() +
     /* ---- bento features ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
     '<h2>Everything student life throws at you</h2>' +
@@ -338,17 +388,19 @@
         "College fit, essay feedback (never ghostwriting), study hints, practice questions and a calm deadline plan — grounded in your journey.",
         "ai", "bento-card--wide",
         '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>AI</strong><small>coach</small></span></div>') +
+      (!L.showsEarn(state.profile) ? "" :
       bentoCard("wallet", "Teach &amp; earn — keep 90%",
         "Turn the subject you already aced into income. One published 10% fee when payments launch; " +
         "listing is free today.",
         "earn", "bento-card--tall",
-        '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>90%</strong><small>kept</small></span></div>') +
+        '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>90%</strong><small>kept</small></span></div>')) +
       bentoCard("shopping-bag", "Course marketplace",
         "Scholars sell tutoring, notes and study guides for your exact courses — and pass on books, materials and dorm stuff when they move up a year. Sellers keep 90%; free giveaways are always $0.",
         "marketplace") +
+      (state.profile && !L.showsApply(state.profile) ? "" :
       bentoCard("graduation-cap", "Choose your college",
         "Search 154 US colleges, save your favorites, compare side by side — then start applications when you are ready.",
-        "colleges") +
+        "colleges")) +
       bentoCard("lightbulb", "Tutors &amp; mentors",
         "Real students and lecturers, honest rates, ratings only from completed sessions.",
         "tutors") +
@@ -358,9 +410,10 @@
       bentoCard("compass", "Majors, decoded",
         "Interests to subjects to careers, with the honest note nobody puts in the brochure.",
         "majors") +
+      (L.personaOf(state.profile) === "high_school" ? "" :
       bentoCard("school", "Pick lecturers wisely",
         "How to read a syllabus, grading split and teaching style before you commit a semester.",
-        "lecturers") +
+        "lecturers")) +
       bentoCard("pen-line", "Past questions, honest practice",
         "Timed practice from labeled samples and moderated student-shared questions — rights-checked, never leaked exams.",
         "questions") +
@@ -373,7 +426,8 @@
       step(2, "Meet your circle", "Buddies and tutors from your college surface first. Send a request with a real intro.") +
       step(3, "Learn — and earn", "Book sessions, hit deadlines, and when you are ready, teach others and keep 90%.") +
     "</div></section>" +
-    /* ---- earn visual ---- */
+    /* ---- earn visual (not shown to high schoolers, v1.14) ---- */
+    (!L.showsEarn(state.profile) ? "" :
     '<section class="section reveal"><div class="section-head"><div>' +
     '<h2>Teach what you know. Keep 90%.</h2>' +
     '<p class="muted">Other platforms take 18–33% and bury it in the small print. ' +
@@ -393,7 +447,7 @@
       '<p class="small muted">Marketplaces take 18–33% — bar shown at 33%; even at 18% you would keep only $41</p>' +
       '<p class="small muted">Honest note: payments are not live yet. Listing as a tutor is free today, ' +
       'sessions are tracked, and no money moves until payments launch.</p>' +
-    "</div></section>" +
+    "</div></section>") +
     /* ---- student voices (illustrative, labeled) ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
     '<h2>What students tell us they need</h2></div></div>' +
@@ -772,19 +826,34 @@
     if (!requireAuth("onboarding")) return;
     if (state.profile) { go("dashboard"); return; }
     var meta = state.session.user.user_metadata || {};
-    var role = "student";
+    /* Persona first (v1.14): who you are decides what the product
+       shows you. Applications belong to high schoolers; college
+       students opt into transfer/grad/scholarship paths below. */
+    var persona = "college";
+    var PERSONA_CARDS = [
+      { id: "high_school", icon: "backpack", title: "High school student",
+        body: "Find colleges, build my list, essays and deadlines." },
+      { id: "college", icon: "school", title: "College student",
+        body: "Subjects, buddies, semester, sell & earn, career." },
+      { id: "tutor", icon: "lightbulb", title: "Tutor (earn)",
+        body: "Teach what you know and keep 90%." },
+      { id: "mentor", icon: "compass", title: "Mentor",
+        body: "Guide students through the journey you finished." }
+    ];
     view.innerHTML = '<div class="page auth-wrap"><div class="auth-card auth-card--wide">' +
       '<div class="eyebrow">Almost there</div><h1 class="page-title">Set up your circle</h1>' +
-      '<p class="page-sub">Under two minutes. Skip anything optional — you can finish later.</p>' +
+      '<p class="page-sub">Under two minutes. Tell us who you are and we will ' +
+      'show you only what applies to you.</p>' +
       '<form id="ob-form" novalidate>' +
-      '<div class="field"><label class="label">I am here as a…</label>' +
-      '<div class="segmented" id="ob-role" role="group" aria-label="Role">' +
-      ["student","tutor","mentor"].map(function (r) {
-        return '<button type="button" data-role="' + r + '"' +
-          (r === role ? ' class="active"' : "") + ">" +
-          (r === "student" ? iconLabel("graduation-cap", "Student") :
-            r === "tutor" ? iconLabel("lightbulb", "Tutor (earn)") :
-            iconLabel("compass", "Mentor")) + "</button>";
+      '<div class="field"><label class="label">I am a…</label>' +
+      '<div class="grid grid--2" id="ob-persona" role="group" aria-label="Who are you">' +
+      PERSONA_CARDS.map(function (c) {
+        return '<button type="button" class="door' +
+          (c.id === persona ? ' door--active' : "") + '" data-persona="' + c.id +
+          '" aria-pressed="' + (c.id === persona) + '">' +
+          '<span class="door-icon" aria-hidden="true">' + icon(c.icon, 22) + "</span>" +
+          "<strong>" + c.title + '</strong><span class="small muted">' + c.body +
+          "</span></button>";
       }).join("") + "</div></div>" +
       '<div class="grid grid--2">' +
       '<div class="field"><label class="label" for="ob-name">Display name</label>' +
@@ -792,15 +861,22 @@
       '<div class="field"><label class="label" for="ob-dob">Date of birth</label>' +
       '<input class="input" id="ob-dob" type="date" required>' +
       '<div class="field-hint">Used only for safety: under-18 profiles stay private.</div></div>' +
-      '<div class="field"><label class="label" for="ob-level">Level</label>' +
-      '<select class="select" id="ob-level"><option value="college">College</option>' +
-      '<option value="high_school">High school</option></select></div>' +
+
       '<div class="field"><label class="label" for="ob-school">Your college / school</label>' +
       '<input class="input" id="ob-school" list="college-list" placeholder="Start typing…" value="' +
       esc((state.invite && state.invite.school) || "") + '">' +
       '<datalist id="college-list">' + collegeNames().map(function (n) {
         return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
       '<div class="field-hint">Your campus circle surfaces first.</div></div></div>' +
+      '<div class="field hidden" id="ob-paths"><label class="label">' +
+      'Applying to anything next? (optional)</label>' +
+      '<div class="field-hint">Off by default. Turn on only what applies ' +
+      'to you — you can change this anytime in your profile.</div>' +
+      L.APPLICATION_PATHS.map(function (path) {
+        return '<label class="label"><input type="checkbox" data-ob-path="' +
+          path.id + '"> ' + esc(path.label) + '</label>' +
+          '<div class="field-hint">' + esc(path.body) + "</div>";
+      }).join("") + "</div>" +
       '<div class="field"><label class="label">Subjects you study or teach</label>' +
       subjectPicker([]) + "</div>" +
       '<div class="grid grid--2">' +
@@ -816,17 +892,36 @@
       "</form></div></div>";
     wireSubjectPicker();
     collegeAC($("#ob-school"));
-    $all("#ob-role button").forEach(function (b) {
+    function syncPersona() {
+      $all("#ob-persona button").forEach(function (x) {
+        var on = x.dataset.persona === persona;
+        x.classList.toggle("door--active", on);
+        x.setAttribute("aria-pressed", on);
+      });
+      /* Application paths are a college-and-up opt-in; major is a
+         college concept. High schoolers see neither. */
+      $("#ob-paths").classList.toggle("hidden", persona === "high_school");
+      var majorField = $("#ob-major").closest(".field");
+      if (majorField) majorField.classList.toggle("hidden",
+        persona === "high_school");
+      var schoolLabel = document.querySelector('label[for="ob-school"]');
+      if (schoolLabel) schoolLabel.textContent = persona === "high_school"
+        ? "Your high school" : "Your college";
+    }
+    $all("#ob-persona button").forEach(function (b) {
       b.addEventListener("click", function () {
-        role = b.dataset.role;
-        $all("#ob-role button").forEach(function (x) { x.classList.toggle("active", x === b); });
+        persona = b.dataset.persona; syncPersona();
       });
     });
+    syncPersona();
     $("#ob-form").addEventListener("submit", function (e) {
       e.preventDefault();
+      var role = persona === "tutor" || persona === "mentor"
+        ? persona : "student";
       var input = {
         displayName: $("#ob-name").value.trim(), role: role,
-        level: $("#ob-level").value, birthDate: $("#ob-dob").value,
+        level: persona === "high_school" ? "high_school" : "college",
+        birthDate: $("#ob-dob").value,
         subjects: pickedSubjects(), school: $("#ob-school").value.trim()
       };
       var v = L.validateOnboarding(input);
@@ -842,7 +937,10 @@
         goals: $("#ob-goals").value.trim() || null,
         study_style: $("#ob-style").value || null,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
-        languages: ["English"]
+        languages: ["English"],
+        application_paths: persona === "high_school" ? [] :
+          $all("[data-ob-path]").filter(function (c) { return c.checked; })
+            .map(function (c) { return c.dataset.obPath; })
       };
       if (state.invite && state.invite.id) row.invited_by = state.invite.id;
       API.createProfile(row).then(function (r) {
@@ -956,11 +1054,14 @@
           source: c._source || (datasetFreshness("colleges").source),
           cycleYear: c._cycle || datasetFreshness("colleges").cycleYear,
           verifiedAt: c._verifiedAt })) + "</p>" +
-        '<div class="row"><button class="btn btn--soft btn--sm" data-save="' +
-        esc(c.id) + '">' + (isSaved ? iconLabel("heart", "On my list") : iconLabel("heart", "Save to my list")) + "</button>" +
+        '<div class="row">' +
+        (L.showsApply(state.profile)
+          ? '<button class="btn btn--soft btn--sm" data-save="' +
+            esc(c.id) + '">' + (isSaved ? iconLabel("heart", "On my list") : iconLabel("heart", "Save to my list")) + "</button>"
+          : "") +
         '<button class="btn btn--ghost btn--sm" data-compare="' + esc(c.id) + '">' +
         (comparing ? iconLabel("check", "Comparing") : "Compare") + "</button>" +
-        (isSaved
+        (isSaved && L.showsApply(state.profile)
           ? '<button class="btn btn--primary btn--sm" data-start="' + esc(c.id) +
             '">Start application</button>'
           : "") +
@@ -2134,7 +2235,11 @@
       var deadlineGroups = L.groupDeadlines(upcoming);
       view.innerHTML = '<div class="page apply-page">' +
         pageHead("Your college applications", "One next step at a time.",
-          "Find colleges, build your list, write essays, watch deadlines and money — calmly, in one place.") +
+          L.personaOf(state.profile) === "high_school" || !state.profile
+            ? "Find colleges, build your list, write essays, watch deadlines and money — calmly, in one place."
+            : "Your " + L.applyLabel(state.profile).toLowerCase() +
+              " applications — deadlines, essays and money in one calm place. " +
+              "Turn paths on or off in your profile.") +
         '<section class="next-step card"><span class="match-ring" style="--p:' + journey.percent +
         '"><span class="match-score">' + journey.percent + '<small>% there</small></span></span>' +
         '<div style="flex:1"><p class="small muted">Your next step</p><h2>' + esc(nextStep.title) + '</h2>' +
@@ -2596,9 +2701,7 @@
           "Confidence-aware revision — honest about short timelines, kind about long ones.") +
         '<div class="card"><h3 class="card-title">' + icon("calendar", 20) + ' Test-date windows</h3>' +
         '<p class="small muted">Typical windows, labeled — always verify official dates: ' +
-        'SAT/ACT run most months of the school year; AP exams sit in early May; ' +
-        'college finals cluster in Dec/May. Add your exact date below and the plan ' +
-        'counts down to it. ' + esc(L.freshnessLabel({ cycleYear: "2025-26",
+        esc(L.examWindowsFor(state.profile)) + ' ' + esc(L.freshnessLabel({ cycleYear: "2025-26",
           source: "typical windows, editorial" })) + "</p></div>" +
         '<div class="banner banner--info">Pair the plan with timed practice: ' +
         '<a href="#/questions">past questions bank</a> · ' +
@@ -4039,14 +4142,33 @@
       var semProgress = L.semesterProgress(semPlan);
       var nextDeadline = apps.filter(function (a) {
         return a.deadline && L.daysUntil(a.deadline) >= 0; })[0];
+      /* Persona dashboard (v1.14): widgets + next step follow who
+         you are — no essay deadlines for college students, no
+         seller earnings for high schoolers. */
+      var persona = L.personaOf(state.profile);
+      var widgets = L.dashboardWidgets(state.profile);
+      var pendingForMe = sessions.filter(function (x) {
+        return x.tutor_id === uid && x.status === "requested"; }).length;
+      var nextStep = L.dashboardNextStep(state.profile, {
+        apps: apps, exams: exams, semesterPlan: semPlan,
+        pendingRequests: pendingForMe });
       view.innerHTML = '<div class="page">' +
         '<div class="page-head"><div class="eyebrow">Dashboard</div>' +
         '<h1 class="page-title">Hey, ' + esc(state.profile.display_name.split(" ")[0]) + '</h1>' +
         '<p class="page-sub">' + esc(state.profile.school || "Your circle") +
-        " · " + esc(state.profile.role) + "</p></div>" +
+        " · " + esc(L.personaLabel(state.profile)) + "</p></div>" +
         (state.profile.is_minor ? '<div class="banner banner--warn">Private profile (under 18). ' +
           "Requests need guardian consent on record.</div>" : "") +
         '<div class="dash-grid">' +
+        (widgets.indexOf("next_step") !== -1
+          ? '<section class="widget"><div class="row row--between">' +
+            '<h2 class="widget-title">Your next step</h2></div>' +
+            "<p><strong>" + esc(nextStep.title) + "</strong></p>" +
+            '<p class="small muted">' + esc(nextStep.detail) + "</p>" +
+            '<a class="btn btn--primary btn--sm" href="#/' + nextStep.route +
+            '">' + esc(nextStep.action) + "</a></section>"
+          : "") +
+        (widgets.indexOf("applications") === -1 ? "" :
         '<section class="widget"><div class="row row--between"><h2 class="widget-title">Next deadline</h2>' +
         '<a class="small" href="#/apply">All applications</a></div>' +
         (nextDeadline
@@ -4057,7 +4179,7 @@
             esc(nextDeadline.round || "regular") + " round</p>"
           : emptyState("No deadlines coming", "Add an application and we will watch the clock.",
               "applications", "Add application")) +
-        "</section>" +
+        "</section>") +
         '<section class="widget"><div class="row row--between"><h2 class="widget-title">Buddy requests</h2>' +
         '<a class="small" href="#/buddies">Find buddies</a></div>' +
         (incoming.length ? incoming.map(function (b) {
@@ -4092,11 +4214,13 @@
         }).join("")
         : emptyState("No sessions yet", "Request help, or teach and earn.", "tutors", "Browse tutors")) +
         "</section>" +
+        (widgets.indexOf("earnings") === -1 && !mySessionsAsTutor.length ? "" :
         '<section class="widget earnings-hero"><h2 class="widget-title">Tutor earnings</h2>' +
         '<div class="money">' + L.formatMoney(earn.netCents) + "</div>" +
         '<p class="small muted">' + earn.completedCount + " completed session(s) · " +
         L.formatMoney(earn.pendingCents) + " booked · you keep 90% when payments launch</p>" +
-        '<a class="btn btn--soft btn--sm" href="#/earn">Manage listings</a></section>' +
+        '<a class="btn btn--soft btn--sm" href="#/earn">Manage listings</a></section>') +
+        (widgets.indexOf("semester") === -1 ? "" :
         '<section class="widget"><div class="row row--between"><h2 class="widget-title">Semester journey</h2>' +
         '<a class="small" href="#/semester">Open planner</a></div>' +
         '<div class="row">' + semesterRingHtml(semPlan) +
@@ -4106,10 +4230,14 @@
         semProgress.creditsPlanned + " credits planned" +
         (semProgress.projectedGpa != null
           ? " · projected GPA " + semProgress.projectedGpa.toFixed(2) : "") +
-        "</p></div></div></section>" +
+        "</p></div></div></section>") +
         '<section class="widget ai-widget"><div class="row row--between"><h2 class="widget-title">' + icon("sparkles", 20) + ' Circle AI</h2>' +
         '<a class="small" href="#/ai">Open advisor</a></div>' +
-        '<p class="muted">A calm plan for this week, essay feedback, or study hints — grounded in your deadlines and subjects.</p>' +
+        '<p class="muted">' + (persona === "high_school"
+          ? "College fit, essay feedback and a calm deadline plan — grounded in your list."
+          : persona === "tutor" || persona === "mentor"
+          ? "Session prep, explanations and study hints for the students you help."
+          : "A calm plan for this week and study hints — grounded in your courses.") + '</p>' +
         '<div class="row"><a class="btn btn--primary btn--sm" href="#/ai?mode=deadline_plan&auto=1">Plan my week</a>' +
         '<a class="btn btn--soft btn--sm" href="#/ai?mode=study_coach">Study coach</a></div></section>' +
         '<section class="widget"><h2 class="widget-title">Invite your circle</h2>' +
@@ -4282,6 +4410,11 @@
         if (!me)
           return '<div class="banner banner--info">Finish your profile first, ' +
             'then you can sell. <a href="#/onboarding">Complete onboarding</a></div>';
+        if (L.personaOf(me) === "high_school")
+          return '<div class="banner banner--info"><strong>Your marketplace:</strong> ' +
+            "request tutoring, notes and study help, grab free pass-it-on " +
+            "books, and post on the wanted board. Selling opens when you " +
+            "are in college — for now, your circle helps you get in.</div>";
         if (me.is_minor)
           return '<div class="banner banner--warn"><strong>Selling opens at 18.</strong> ' +
             "Payments and safeguarding rules mean under-18 students cannot sell " +
@@ -5251,7 +5384,8 @@
     view.innerHTML = '<div class="page auth-wrap"><div class="auth-card auth-card--wide">' +
       '<div class="row">' + avatar(p.display_name, "lg") + "<div>" +
       '<h1 class="page-title">' + esc(p.display_name) + "</h1>" +
-      '<p class="page-sub">' + esc(p.role) + " · " + esc(p.school || "no college set") +
+      '<p class="page-sub">' + esc(L.personaLabel(p)) + " · " +
+      esc(p.school || (L.personaOf(p) === "high_school" ? "no school set" : "no college set")) +
       (p.verified_student ? ' · <span class="badge badge--verified">Verified student</span>' : "") +
       proBadge(p) +
       "</p></div></div>" +
@@ -5270,12 +5404,36 @@
       '<select class="select" id="p-role">' + ["student","tutor","mentor"].map(function (r) {
         return '<option value="' + r + '"' + (p.role === r ? " selected" : "") + ">" + r + "</option>";
       }).join("") + "</select></div></div>" +
+      '<div class="field"><label class="label" for="p-level">I am a…</label>' +
+      '<select class="select" id="p-level">' +
+      '<option value="high_school"' + (p.level === "high_school" ? " selected" : "") +
+      '>High school student</option>' +
+      '<option value="college"' + (p.level !== "high_school" ? " selected" : "") +
+      '>College student</option></select>' +
+      '<div class="field-hint">This decides what ClassCircle shows you. ' +
+      'Applications belong to high school; college students see semester, ' +
+      'subjects, earning and career. Switch anytime — nothing is deleted.</div></div>' +
+      (L.personaOf(p) === "high_school"
+        ? '<div class="banner banner--info">Your journey: ' +
+          '<a href="#/colleges">explore colleges</a> · ' +
+          '<a href="#/apply">my applications &amp; deadlines</a> · ' +
+          '<a href="#/buddies">study buddies</a></div>'
+        : '<div class="field"><label class="label">Applying to anything next? (optional)</label>' +
+          '<div class="field-hint">Off by default. Turn on only what applies ' +
+          'to you and it joins your nav and dashboard.</div>' +
+          L.APPLICATION_PATHS.map(function (path) {
+            return '<label class="label"><input type="checkbox" data-p-path="' +
+              path.id + '"' +
+              (L.applicationPaths(p).indexOf(path.id) !== -1 ? " checked" : "") +
+              "> " + esc(path.label) + "</label>";
+          }).join("") + "</div>") +
       '<div class="field"><label class="label" for="p-bio">Bio</label>' +
       '<textarea class="textarea" id="p-bio" rows="3" maxlength="600">' + esc(p.bio || "") + "</textarea></div>" +
       '<div class="field"><label class="label">Subjects</label>' + subjectPicker(p.subjects || []) + "</div>" +
       '<div class="grid grid--2">' +
+      (L.personaOf(p) === "high_school" ? "" :
       '<div class="field"><label class="label" for="p-major">Major</label>' +
-      '<input class="input" id="p-major" maxlength="80" value="' + esc(p.major || "") + '"></div>' +
+      '<input class="input" id="p-major" maxlength="80" value="' + esc(p.major || "") + '"></div>') +
       '<div class="field"><label class="label" for="p-goals">Goal this term</label>' +
       '<input class="input" id="p-goals" value="' + esc(p.goals || "") + '"></div>' +
       '<div class="field"><label class="label" for="p-style">Study style</label>' +
@@ -5294,7 +5452,11 @@
       '<div class="section plan-card"><h3 class="card-title">Your plan: ' + planName() + '</h3>' +
       '<p class="small muted">' + (isPro()
         ? "Unlimited applications, 100 Circle AI requests/day, 5% seller fee. Thank you for backing ClassCircle."
-        : "Free forever: 5 tracked colleges, 10 Circle AI requests/day, 10% seller fee. " +
+        : L.personaOf(p) === "high_school"
+        ? "Free forever: 5 tracked colleges, 10 Circle AI requests/day. " +
+          "Pro ($4.99/mo or $39/yr at launch) removes limits — free for " +
+          "high schoolers through application season."
+        : "Free forever: 10 Circle AI requests/day, 10% seller fee. " +
           "Pro ($4.99/mo or $39/yr at launch) removes limits and halves your seller fee.") +
       '</p><a class="btn btn--soft" href="#/pricing">' +
       (isPro() ? "See plan details" : "Explore Pro") + '</a></div>' +
@@ -5312,9 +5474,13 @@
         headline: $("#p-headline").value.trim() || null,
         school: $("#p-school").value.trim() || null,
         role: $("#p-role").value,
+        level: $("#p-level").value,
+        application_paths: $("#p-level").value === "high_school" ? [] :
+          $all("[data-p-path]").filter(function (c) { return c.checked; })
+            .map(function (c) { return c.dataset.pPath; }),
         bio: $("#p-bio").value.trim() || null,
         subjects: pickedSubjects(),
-        major: $("#p-major").value.trim() || null,
+        major: $("#p-major") ? $("#p-major").value.trim() || null : null,
         is_online_optin: p.is_minor ? false : $("#p-presence").checked,
         goals: $("#p-goals").value.trim() || null,
         study_style: $("#p-style").value || null
@@ -6073,6 +6239,78 @@
   }
 
   /* ---------- router & boot ---------- */
+  /* Persona gate (v1.14): a direct link to a page that does not
+     apply to you explains why and offers the right door — never a
+     confusing tracker, never a dead end. */
+  function vApplyOptIn() {
+    view.innerHTML = '<div class="page">' +
+      pageHead("Applications", "Not part of your circle — unless you want it",
+        "College applications are for high schoolers. You are already " +
+        "in college, so we keep application tracking out of your nav, " +
+        "dashboard and profile. If one of these does apply to you, " +
+        "turn it on and it appears everywhere it should.") +
+      '<div class="grid grid--3">' +
+      L.APPLICATION_PATHS.map(function (path) {
+        return '<article class="card"><h3 class="card-title">' +
+          esc(path.label) + '</h3><p class="muted">' + esc(path.body) +
+          '</p><button class="btn btn--primary" data-enable-path="' +
+          path.id + '">Turn on ' + esc(path.label.toLowerCase()) +
+          "</button></article>";
+      }).join("") + "</div>" +
+      '<p class="small muted">Your everyday circle is unchanged: ' +
+      '<a href="#/semester">semester plan</a> · <a href="#/buddies">buddies</a> · ' +
+      '<a href="#/marketplace">marketplace</a> · <a href="#/professions">career next</a>.</p></div>';
+    $all("[data-enable-path]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var paths = L.applicationPaths(state.profile);
+        if (paths.indexOf(b.dataset.enablePath) === -1)
+          paths.push(b.dataset.enablePath);
+        API.updateProfile(state.profile.id,
+          { application_paths: paths }).then(function (r) {
+          if (r.error) { toast(L.authErrorMessage(r.error), "error"); return; }
+          loadProfile().then(function () {
+            renderChrome();
+            toast("Turned on — it is in your nav now.", "success");
+            go("apply");
+          });
+        });
+      });
+    });
+  }
+  function vPersonaExplainer(title, body, routeName, action) {
+    view.innerHTML = '<div class="page">' + pageHead(title, title, body) +
+      '<a class="btn btn--primary btn--lg" href="#/' + routeName + '">' +
+      esc(action) + "</a></div>";
+  }
+  /* Returns true when the route was handled by a persona gate. */
+  function personaGate(name) {
+    if (!state.profile) return false;
+    var persona = L.personaOf(state.profile);
+    if ((name === "apply" || name === "applications") &&
+        !L.showsApply(state.profile)) { vApplyOptIn(); return true; }
+    if (persona === "high_school" && name === "semester") {
+      vPersonaExplainer("Semester plan",
+        "The semester planner is built for college courses and credits. " +
+        "Your calm list is your application deadlines.",
+        "apply", "Open my applications"); return true;
+    }
+    if (persona === "high_school" && name === "earn") {
+      vPersonaExplainer("Earn as a tutor",
+        "Tutor earning opens in college (and at 18, for payments and " +
+        "safeguarding). Right now your circle is about getting in: " +
+        "colleges, essays, deadlines and study buddies.",
+        "apply", "Open my applications"); return true;
+    }
+    if (persona === "high_school" &&
+        (name === "lecturers" || name === "courses")) {
+      vPersonaExplainer(name === "lecturers" ? "Lecturers" : "Courses",
+        "Lecturer ratings and course maps matter once you are enrolled. " +
+        "For now, explore colleges and what you will study there.",
+        "colleges", "Explore colleges"); return true;
+    }
+    return false;
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
@@ -6115,6 +6353,7 @@
     var fn = ROUTES[name] || vHome;
     window.scrollTo(0, 0);
     if (!state.session && !PUBLIC_ROUTES[name]) { vGate(name, params); return; }
+    if (personaGate(name)) return;
     fn(params);
   }
   function loadProfile() {

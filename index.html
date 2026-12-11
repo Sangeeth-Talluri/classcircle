@@ -6,7 +6,7 @@
 <title>ClassCircle — your circle for college life</title>
 <meta name="description" content="ClassCircle helps high-school and college students find colleges, study buddies and tutors, earn as a tutor, track applications, and plan exams — one trusted circle.">
 <meta name="theme-color" content="#4338ca">
-<meta name="version" content="1.13.0">
+<meta name="version" content="1.14.0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%234338ca' stroke-width='9'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23d97706'/%3E%3Ccircle cx='50' cy='14' r='7' fill='%237c3aed'/%3E%3C/svg%3E">
 <script>
   /* Theme init — runs before first paint to avoid a flash of the wrong theme. */
@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=1.13.0">
+<link rel="stylesheet" href="assets/css/app.css?v=1.14.0">
 </head>
 <body>
 <div id="app">
@@ -126,6 +126,14 @@
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
         <span>Semester plan</span>
       </a>
+      <a href="#/earn" data-route="earn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5Z"/><path d="M16 12.5h.01"/></svg>
+        <span>Earn &amp; listings</span>
+      </a>
+      <a href="#/dashboard" data-route="dashboard">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+        <span>Dashboard</span>
+      </a>
     </nav>
 
     <div class="side-card" id="side-promo"></div>
@@ -153,6 +161,14 @@
     <a href="#/ai" data-route="ai" class="bottom-nav-ai">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9.2l-4.3 1.6L12 15.4l-1.7-4.6L6 9.2l4.3-1.6Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>
       <span>AI</span>
+    </a>
+    <a href="#/apply" data-route="apply">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="m8.5 13.5 2.5 2.5 4.5-5"/><path d="M8.5 7.5h7"/></svg>
+      <span>Apply</span>
+    </a>
+    <a href="#/marketplace" data-route="marketplace">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l-1.2 11a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8Z"/><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4"/></svg>
+      <span>Market</span>
     </a>
     <a href="#/dashboard" data-route="dashboard">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
@@ -226,12 +242,12 @@
 
 </div>
 
-<script src="assets/js/data.js?v=1.13.0"></script>
-<script src="assets/js/logic.js?v=1.13.0"></script>
-<script src="assets/js/config.js?v=1.13.0"></script>
+<script src="assets/js/data.js?v=1.14.0"></script>
+<script src="assets/js/logic.js?v=1.14.0"></script>
+<script src="assets/js/config.js?v=1.14.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/ai.js?v=1.13.0"></script>
-<script src="assets/js/api.js?v=1.13.0"></script>
-<script src="assets/js/app.js?v=1.13.0"></script>
+<script src="assets/js/ai.js?v=1.14.0"></script>
+<script src="assets/js/api.js?v=1.14.0"></script>
+<script src="assets/js/app.js?v=1.14.0"></script>
 </body>
 </html>

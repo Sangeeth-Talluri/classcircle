@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.14.0 — 2026-12-11
+
+Persona relevance (owner point: applications are for high
+schoolers; an applications section makes no sense for students
+already in college). One persona model in logic.js drives nav,
+home doors, dashboard widgets/next step, profile sections and
+page guards (docs/PERSONAS.md): HS students get the full Apply
+journey; college students/tutors/mentors have no Apply/Colleges
+in nav, no essay-deadline widget and no application profile
+section unless they opt into Transfer / Graduate school /
+Scholarships (profiles.application_paths, migration 16, off by
+default, private). Onboarding asks persona with four clear cards;
+persona switchable in profile settings. Direct links to
+non-applicable pages explain and offer the right door. Audit
+fixes: SAT windows hidden from college students, marketplace
+sell prompts hidden from high schoolers, Save/Start-application
+hidden when Apply does not apply, persona sidebar promo and
+mobile bottom bar. Demo community already reflects it (Maya HS
+sees Apply, Jordan college does not), locked by persona tests.
+
 ## 1.13.0 — 2026-12-10
 
 Living demo community + end-to-end proof (owner critique: dummy

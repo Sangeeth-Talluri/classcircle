@@ -80,3 +80,12 @@ where email like 'demo+%@classcircle.example';
 Verify first with `select count(*) from profiles where is_demo;`
 (12 at seed time). Circles created by demo members cascade-delete
 with their creator profile; sample circles are unaffected.
+
+## Personas in the demo (v1.14)
+
+The demo community already spans the personas: Maya (HS senior)
+sees the Apply journey; Jordan (GSU freshman) and the other
+college members do not — no Apply/Colleges in nav, no essay
+deadlines on the dashboard. Priya (tutor) and Grace (mentor) lead
+with earnings and requests. See docs/PERSONAS.md; locked by
+tests/test_v114_personas.mjs with demo-shaped profiles.
