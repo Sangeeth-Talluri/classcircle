@@ -60,6 +60,9 @@ test("primary buttons: gradient light, cyan neon dark", () => {
     "theme-color is brand violet");
 });
 
-test("version markers", () => {
-  assert.match(index, /ClassCircle<\/strong> v\d+\.\d+\.\d+/, "footer version");
+test("version marker is meta, footer stays clean (v1.2.2)", () => {
+  assert.match(index, /<meta name="version" content="\d+\.\d+\.\d+">/, "meta version");
+  const footer = index.slice(index.indexOf("<footer"), index.indexOf("</footer>"));
+  assert.ok(!/v\d+\.\d+\.\d+/.test(footer), "no version number in footer");
+  assert.ok(!/sample data/i.test(footer), "no sample-data boilerplate in footer");
 });

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.2 — 2026-12-10
+
+Declutter polish (owner feedback: page busy; footer showed version
++ sample-data boilerplate). Landing: trust rows cut on home/pilot/
+earn (hero badge carries it), stat row cut (repeated badge + earn
+section), "Honest by design" grid cut (FAQ covers it), section
+eyebrows cut, hero floating chips 3→1, bento visual chips stripped,
+earn copy trimmed; mesh gradient intensity halved (color kept, noise
+cut), section spacing and card gaps widened. App cards: subject chips
+capped at 3 + "+n". Footer: version number and sample-data text
+removed from user-facing chrome — version now in <meta name="version">
+(asset ?v= test reads it there); sample labels remain in context on
+sample cards. 91 tests green (65 Node + 26 Python).
+
 ## 1.2.1 — 2026-12-10
 
 Cache + mobile overflow fix. Owner's phone showed the old

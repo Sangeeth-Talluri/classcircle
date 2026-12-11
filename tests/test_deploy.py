@@ -190,7 +190,7 @@ class TestCacheBustingAndMobileOverflow(unittest.TestCase):
         self.cfg = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
 
     def test_asset_refs_carry_current_version(self):
-        version = re.search(r"ClassCircle</strong> v([\d.]+)", self.html).group(1)
+        version = re.search(r'<meta name="version" content="([\d.]+)">', self.html).group(1)
         refs = re.findall(r'(?:href|src)="(assets/[^"]+)"', self.html)
         self.assertGreaterEqual(len(refs), 6)
         for ref in refs:

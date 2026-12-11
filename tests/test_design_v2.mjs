@@ -44,7 +44,7 @@ test("landing component classes are implemented in CSS", () => {
 test("landing markup: preview, bento, earn visual, final CTA", () => {
   for (const marker of [
     "hero--v2", "preview", "bento", "earn-visual", "earn-split",
-    "final-cta", "trust-row",
+    "final-cta",
   ]) {
     assert.ok(app.includes(marker), `app.js landing uses ${marker}`);
   }
@@ -76,4 +76,13 @@ test("reduced motion covers new animations", () => {
   const rm = css.slice(css.indexOf("prefers-reduced-motion"));
   assert.ok(rm.length > 0, "reduced-motion block exists");
   assert.ok(/animation/.test(rm), "animations tamed under reduced motion");
+});
+
+test("decluttered landing (v1.2.2): no duplicated trust/stat/honesty blocks", () => {
+  assert.ok(!app.includes("trust-row"), "trust rows cut (badge carries it)");
+  assert.ok(!app.includes("Honest by design"), "honesty grid cut (FAQ covers it)");
+  assert.ok(!app.includes("section-eyebrow"), "section eyebrows cut");
+  assert.equal((app.match(/preview-float--/g) || []).length, 1, "one floating chip");
+  // Sample honesty stays in context where sample cards render.
+  assert.ok(app.includes("badge--sample"), "in-context sample labels kept");
 });

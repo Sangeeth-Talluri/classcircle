@@ -58,18 +58,18 @@
   --grad-deep:  linear-gradient(135deg, #2e1065 0%, #6d28d9 45%, #db2777 100%);
   --glass:        rgba(255,255,255,.68);
   --glass-border: rgba(255,255,255,.8);
-  --glow-violet: 0 18px 44px -12px rgba(109,40,217,.50), 0 0 0 1px rgba(109,40,217,.16);
+  --glow-violet: 0 18px 44px -12px rgba(109,40,217,.50), 0 0 0 1px rgba(109,40,217,.08);
   --glow-pink:   0 18px 44px -12px rgba(219,39,119,.50), 0 0 0 1px rgba(219,39,119,.16);
-  --glow-amber:  0 18px 44px -12px rgba(245,158,11,.50), 0 0 0 1px rgba(245,158,11,.18);
-  --glow-cyan:   0 18px 44px -12px rgba(6,182,212,.45), 0 0 0 1px rgba(6,182,212,.16);
-  --grad-mesh: radial-gradient(720px 460px at 92% -6%, rgba(245,158,11,.26), transparent 62%),
-               radial-gradient(680px 520px at -10% 12%, rgba(219,39,119,.20), transparent 62%),
-               radial-gradient(620px 480px at 55% 112%, rgba(6,182,212,.16), transparent 64%),
-               radial-gradient(560px 440px at 78% 68%, rgba(109,40,217,.16), transparent 64%);
+  --glow-amber:  0 18px 44px -12px rgba(245,158,11,.50), 0 0 0 1px rgba(245,158,11,.09);
+  --glow-cyan:   0 18px 44px -12px rgba(6,182,212,.45), 0 0 0 1px rgba(6,182,212,.08);
+  --grad-mesh: radial-gradient(720px 460px at 92% -6%, rgba(245,158,11,.13), transparent 62%),
+               radial-gradient(680px 520px at -10% 12%, rgba(219,39,119,.10), transparent 62%),
+               radial-gradient(620px 480px at 55% 112%, rgba(6,182,212,.08), transparent 64%),
+               radial-gradient(560px 440px at 78% 68%, rgba(109,40,217,.08), transparent 64%);
   --grad-text: linear-gradient(100deg, #6d28d9 0%, #db2777 70%, #e11d63 100%);
-  --grad-hero:  radial-gradient(560px 380px at 88% -10%, rgba(245,158,11,.30), transparent 62%),
-                radial-gradient(520px 420px at -8% 18%, rgba(219,39,119,.24), transparent 62%),
-                radial-gradient(460px 360px at 55% 115%, rgba(109,40,217,.20), transparent 62%);
+  --grad-hero:  radial-gradient(560px 380px at 88% -10%, rgba(245,158,11,.16), transparent 62%),
+                radial-gradient(520px 420px at -8% 18%, rgba(219,39,119,.12), transparent 62%),
+                radial-gradient(460px 360px at 55% 115%, rgba(109,40,217,.10), transparent 62%);
 
   /* Type — bold geometric sans display + body */
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -149,14 +149,14 @@
   --glow-pink:   0 18px 48px -12px rgba(219,39,119,.50), 0 0 0 1px rgba(219,39,119,.25);
   --glow-amber:  0 18px 48px -12px rgba(245,158,11,.42), 0 0 0 1px rgba(245,158,11,.22);
   --glow-cyan:   0 0 24px rgba(34,211,238,.45), 0 18px 48px -12px rgba(34,211,238,.40), 0 0 0 1px rgba(34,211,238,.25);
-  --grad-mesh: radial-gradient(720px 460px at 92% -6%, rgba(245,158,11,.14), transparent 62%),
-               radial-gradient(680px 520px at -10% 12%, rgba(219,39,119,.18), transparent 62%),
-               radial-gradient(620px 480px at 55% 112%, rgba(34,211,238,.13), transparent 64%),
-               radial-gradient(560px 440px at 78% 68%, rgba(124,58,237,.20), transparent 64%);
+  --grad-mesh: radial-gradient(720px 460px at 92% -6%, rgba(245,158,11,.07), transparent 62%),
+               radial-gradient(680px 520px at -10% 12%, rgba(219,39,119,.09), transparent 62%),
+               radial-gradient(620px 480px at 55% 112%, rgba(34,211,238,.07), transparent 64%),
+               radial-gradient(560px 440px at 78% 68%, rgba(124,58,237,.10), transparent 64%);
   --grad-text: linear-gradient(100deg, #a78bfa 0%, #f472b6 55%, #fbbf24 100%);
-  --grad-hero: radial-gradient(560px 380px at 88% -10%, rgba(245,158,11,.18), transparent 62%),
-               radial-gradient(520px 420px at -8% 18%, rgba(219,39,119,.22), transparent 62%),
-               radial-gradient(460px 360px at 55% 115%, rgba(34,211,238,.16), transparent 62%);
+  --grad-hero: radial-gradient(560px 380px at 88% -10%, rgba(245,158,11,.09), transparent 62%),
+               radial-gradient(520px 420px at -8% 18%, rgba(219,39,119,.11), transparent 62%),
+               radial-gradient(460px 360px at 55% 115%, rgba(34,211,238,.08), transparent 62%);
 
   --shadow-sm: 0 1px 2px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.35);
   --shadow-md: 0 2px 4px rgba(0,0,0,.4), 0 12px 28px -8px rgba(0,0,0,.6);
@@ -381,7 +381,7 @@ button { font: inherit; cursor: pointer; }
 .page-title { font-size: clamp(2rem, 5vw, var(--text-4xl)); font-weight: 800; }
 .page-sub { margin-top: var(--space-3); color: var(--muted); font-size: var(--text-lg); line-height: 1.55; }
 
-.section { margin-top: var(--space-12); }
+.section { margin-top: clamp(3.5rem, 9vw, 6rem); }
 .section-head {
   display: flex; align-items: flex-end; justify-content: space-between;
   gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5);
@@ -1240,3 +1240,9 @@ button.chip:hover, .chip:hover { border-color: var(--accent-bright); color: var(
   .bottom-nav a { min-width: 0; }
   .feedback-fab { max-width: calc(100vw - 2rem); }
 }
+
+/* ---------- v1.2.2 declutter ---------- */
+.chip--more { opacity: .75; font-weight: 600; }
+.bento { gap: var(--space-6); }
+.grid { gap: var(--space-6); }
+.hero-cta { margin-top: var(--space-6); }

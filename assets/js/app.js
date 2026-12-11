@@ -1,4 +1,4 @@
-/* ClassCircle v1.2.1 — real product app.
+/* ClassCircle v1.2.2 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -30,8 +30,11 @@
       esc(L.initials(name || "?")) + "</span>";
   }
   function chips(list) {
-    return '<div class="tag-list">' + (list || []).map(function (x) {
-      return '<span class="chip">' + esc(x) + "</span>"; }).join("") + "</div>";
+    var items = list || [];
+    var shown = items.slice(0, 3).map(function (x) {
+      return '<span class="chip">' + esc(x) + "</span>"; }).join("");
+    if (items.length > 3) shown += '<span class="chip chip--more">+' + (items.length - 3) + "</span>";
+    return '<div class="tag-list">' + shown + "</div>";
   }
   function skeleton(n) {
     var h = '<div class="page"><div class="skeleton skeleton-line" style="width:40%"></div><div class="grid grid--3">';
@@ -155,7 +158,7 @@
       '. <a href="#/signup">Join free</a> and find your circle.</div>' : "") +
     /* ---- hero v2 with CSS product-preview illustration ---- */
     '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
-      '<span class="hero-badge">Free for students · No ads · Built for your campus</span>' +
+      '<span class="hero-badge">Free for students · No ads</span>' +
       '<h1 class="hero-title">College is hard.<br>Your <span class="accent">circle</span> makes it lighter.</h1>' +
       '<p class="hero-sub">Find study buddies in your classes, tutors who actually get it, ' +
       'deadlines that never sneak up on you — and earn by teaching what you know.</p>' +
@@ -166,12 +169,6 @@
           : '<a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free — 2 minutes</a>' +
             '<a class="btn btn--ghost btn--lg" href="#/colleges">Explore colleges</a>') +
       '</div>' +
-      '<div class="trust-row">' +
-        '<span class="trust-item">Free for students</span>' +
-        '<span class="trust-item">No ads</span>' +
-        '<span class="trust-item">Minors protected</span>' +
-        '<span class="trust-item">Tutors keep 90%</span>' +
-      '</ul></div>' +
       '<div class="preview" aria-hidden="true">' +
         '<div class="preview-bar"><span class="preview-dot"></span><span class="preview-dot"></span>' +
           '<span class="preview-dot"></span><span class="preview-title">Your circle · Today</span>' +
@@ -192,19 +189,9 @@
             '<span class="preview-stat"><strong>6</strong><small>days left</small></span></div>' +
         '</div>' +
         '<span class="preview-float preview-float--a">✓ Matched</span>' +
-        '<span class="preview-float preview-float--b">90% kept</span>' +
-        '<span class="preview-float preview-float--c" style="left:auto;right:1rem">+$45 earned</span>' +
       '</div></section>' +
-    /* ---- real-numbers stats ---- */
-    '<div class="stat-row reveal" aria-label="ClassCircle in numbers">' +
-      '<div class="stat"><div class="stat-num">' + colleges.length + '</div><div class="stat-label">colleges to explore</div></div>' +
-      '<div class="stat"><div class="stat-num">90%</div><div class="stat-label">tutors keep of every session</div></div>' +
-      '<div class="stat"><div class="stat-num">10%</div><div class="stat-label">one published fee, nothing hidden</div></div>' +
-      '<div class="stat"><div class="stat-num">$0</div><div class="stat-label">to join, forever for students</div></div>' +
-    '</div>' +
     /* ---- bento features ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
-    '<div class="section-eyebrow">Your whole student life</div>' +
     '<h2>Everything student life throws at you</h2>' +
     '<p class="muted">One trusted circle — not ten apps, not an ad feed.</p></div></div>' +
     '<div class="bento">' +
@@ -217,14 +204,12 @@
           '<span class="avatar-ring">' + avatar("Marcus Lee") + '</span>' +
           '<span class="avatar-ring">' + avatar("Priya Nair") + '</span>' +
           '<span class="avatar-ring">' + avatar("Jordan Kim") + '</span>' +
-          '<span class="chip">Biology</span><span class="chip">Same dorm</span>' +
-          '<span class="chip">92 match</span><span class="chip">Sample</span></div>') +
+          '</div>') +
       bentoCard("💰", "Teach &amp; earn — keep 90%",
         "Turn the subject you already aced into income. One published 10% fee when payments launch; " +
         "listing is free today.",
         "earn", "bento-card--tall",
-        '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>90%</strong><small>kept</small></span>' +
-          '<span class="chip">of every session</span><span class="chip">Listing free today</span></div>') +
+        '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>90%</strong><small>kept</small></span></div>') +
       bentoCard("🎓", "Choose your college",
         "Compare colleges by strengths, cost and vibe — then track every application deadline in one calm place.",
         "colleges") +
@@ -233,9 +218,7 @@
         "tutors") +
       bentoCard("📅", "Exam planner",
         "Tell us the date and your confidence — get a revision plan that fits the time you actually have.",
-        "exams", "",
-        '<div class="bento-visual" aria-hidden="true"><span class="chip">Exam in 6 days</span>' +
-          '<span class="chip">Plan: 45 min/day</span></div>') +
+        "exams") +
       bentoCard("🧭", "Majors, decoded",
         "Interests to subjects to careers, with the honest note nobody puts in the brochure.",
         "majors") +
@@ -245,7 +228,7 @@
     "</div></section>" +
     /* ---- how it works ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
-    '<div class="section-eyebrow">Getting started</div><h2>How it works</h2></div></div>' +
+    '<h2>How it works</h2></div></div>' +
     '<div class="steps">' +
       step(1, "Join in 2 minutes", "Google or email. Tell us your college, subjects and goals — skip anything, finish later.") +
       step(2, "Meet your circle", "Buddies and tutors from your college surface first. Send a request with a real intro.") +
@@ -253,7 +236,6 @@
     "</div></section>" +
     /* ---- earn visual ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
-    '<div class="section-eyebrow">Tutor earning</div>' +
     '<h2>Teach what you know. Keep 90%.</h2>' +
     '<p class="muted">Other platforms take 18–33% and bury it in the small print. ' +
     'ClassCircle publishes one honest fee — 10%.</p></div>' +
@@ -264,7 +246,6 @@
       '<div class="earn-bar" role="img" aria-label="ClassCircle: on a 50 dollar session the tutor keeps 45 dollars and the published fee is 5 dollars">' +
         '<span class="earn-split earn-split--tutor" style="--w:90%;width:90%">You keep $45</span>' +
         '<span class="earn-split earn-split--platform" style="--w:10%;width:10%">$5 fee</span></div>' +
-      '<p class="small muted">90% to you · 10% published fee, charged only when payments launch</p>' +
       '<div class="row row--between"><strong>Typical marketplace</strong>' +
         '<span class="small muted">$50 session</span></div>' +
       '<div class="earn-bar" role="img" aria-label="Typical marketplace: platforms take 18 to 33 percent, so on a 50 dollar session the tutor keeps between 33 dollars 50 and 41 dollars">' +
@@ -276,7 +257,6 @@
     "</div></section>" +
     /* ---- student voices (illustrative, labeled) ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
-    '<div class="section-eyebrow">Student voices</div>' +
     '<h2>What students tell us they need</h2></div></div>' +
     '<p class="voice-label">Illustrative examples from student research themes — not real testimonials.</p>' +
     '<div class="voices">' +
@@ -289,7 +269,7 @@
     "</div></section>" +
     /* ---- FAQ ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
-    '<div class="section-eyebrow">Questions</div><h2>Questions, answered</h2></div></div>' +
+    '<h2>Questions, answered</h2></div></div>' +
     '<div class="faq">' +
       faqItem("Is ClassCircle really free?",
         "Yes — free for students, forever: colleges, buddies, tutors, applications and exam planning. " +
@@ -312,14 +292,7 @@
         "student can join today and explore colleges, majors and lecturers. Add your college when you " +
         "join and your campus circle surfaces first as it grows.") +
     "</div></section>" +
-    /* ---- honest by design + final CTA ---- */
-    '<section class="section reveal"><div class="section-head"><div>' +
-    '<div class="section-eyebrow">Trust</div><h2>Honest by design</h2></div></div>' +
-    '<div class="grid grid--3">' +
-      '<div class="card"><h3 class="card-title">No ads, no lead-selling</h3><p class="muted">College search elsewhere sells your data to recruiters. We do not.</p></div>' +
-      '<div class="card"><h3 class="card-title">Minors are protected</h3><p class="muted">Under-18 profiles are never public, and contact needs guardian consent — enforced in the database.</p></div>' +
-      '<div class="card"><h3 class="card-title">Sample data is labeled</h3><p class="muted">Anything fictional says so. Ratings come only from completed sessions.</p></div>' +
-    "</div></section>" +
+    /* ---- final CTA ---- */
     '<section class="cta-band final-cta reveal"><div><h2>Your circle is waiting.</h2>' +
     '<p>Join free in two minutes. Find your people, calm your deadlines, ' +
     'and teach what you know — keeping 90%.</p></div>' +
@@ -340,12 +313,6 @@
       'The first 100 students shape what it becomes.</p>' +
       '<div class="hero-cta"><a class="btn btn--primary btn--lg btn--glow" href="#/signup">Claim your spot</a>' +
       '<button class="btn btn--ghost btn--lg" id="pilot-share">Share with classmates</button></div>' +
-      '<div class="trust-row">' +
-        '<span class="trust-item">Free for students</span>' +
-        '<span class="trust-item">No ads</span>' +
-        '<span class="trust-item">Minors protected</span>' +
-        '<span class="trust-item">Tutors keep 90%</span>' +
-      '</div>' +
       '<p class="small muted">Short link for posters &amp; QR codes: <strong>' +
       esc(location.host + location.pathname) + '#/pilot</strong></p></div>' +
       '<div class="hero-art" aria-hidden="true"><div class="hero-card hero-card--a">' +
@@ -1160,16 +1127,6 @@
       '<p class="hero-sub">Marketplaces take 18–33% of tutor earnings. ClassCircle publishes ' +
       'one fee — ' + feePct + "% — charged only when payments launch. Today: list free, " +
       "get booked, build ratings from completed sessions.</p>" +
-      '<div class="stat-row">' +
-      '<div class="stat"><div class="stat-num">$25/hr</div><div class="stat-label">typical campus tutor rate</div></div>' +
-      '<div class="stat"><div class="stat-num">' + feePct + '%</div><div class="stat-label">planned platform fee</div></div>' +
-      '<div class="stat"><div class="stat-num">$0</div><div class="stat-label">to list, today</div></div></div>' +
-      '<div class="trust-row">' +
-        '<span class="trust-item">Listing free today</span>' +
-        '<span class="trust-item">Payments not live yet</span>' +
-        '<span class="trust-item">' + feePct + '% published fee</span>' +
-        '<span class="trust-item">No ads</span>' +
-      '</ul></div>' +
       '<div class="hero-art" aria-hidden="true"><div class="hero-card hero-card--b">' +
       "<strong>Example week</strong><div class=\"small muted\">4 sessions × $25 = $100 gross → " +
       "you keep $90 when payments launch. No payment moves today.</div></div></div></section>" +
