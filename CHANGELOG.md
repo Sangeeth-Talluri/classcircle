@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.3.0 — 2026-12-10
+
+Four features, decluttered design kept. **Past questions bank**
+(#/questions): browse/search/filter by subject/course/exam
+type/year, 12 labeled original sample questions, timed practice
+with reveal + self-check, moderated share flow (rights attestation
+required in UI and DB check, submissions start pending, contributor
+never identifiable, no contact info), report/takedown action with
+auto-hide at 3 distinct reports. **Lecturer ratings** (#/lecturers):
+verified-student-only structured ratings (clarity/fairness/support/
+workload, guided tags, moderated optional comment, one per
+lecturer/course/term); raw rows never public, aggregates publish
+only at 3+ ratings via RPC; fictional examples carry labeled sample
+aggregates including a below-threshold case. **Professions explorer**
+(#/professions): 12 professions from majors — day in life, skills,
+entry path, mentor CTA, approximate US salary bands with BLS source
+note. **Semester journey** (#/semester + dashboard ring): courses,
+credits, GPA goal, milestones, projected GPA; owner-only
+`semester_plans` persistence with honest guest/local fallback.
+Migration 6 adds the four tables with RLS, column grants, rate caps
+and indexes; frontend degrades honestly until it is applied live
+(samples show, community areas say unavailable — nothing faked).
+104 tests green (75 Node + 29 Python).
+
 ## 1.2.2 — 2026-12-10
 
 Declutter polish (owner feedback: page busy; footer showed version

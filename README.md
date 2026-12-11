@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-91%20passing-brightgreen.svg" alt="Tests: 91 passing">
+  <img src="https://img.shields.io/badge/tests-104%20passing-brightgreen.svg" alt="Tests: 104 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -47,6 +47,16 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
 - 🧭 **Subject & major guide** — interests → subjects → careers, with
   honest notes (about 4 in 10 graduates would pick a different major;
   clear pathways prevent most regret).
+- 📝 **Past questions bank** (v1.3) — labeled sample practice questions,
+  timed practice, and moderated student sharing with rights attestation
+  and report/takedown.
+- 🏫 **Lecturer ratings, safely** (v1.3) — verified students only,
+  structured scores, averages publish only at 3+ ratings; raters are
+  never shown.
+- 💼 **Professions explorer** (v1.3) — day in the life, skills, and
+  approximate salary bands (BLS-sourced, labeled).
+- 🗓 **Semester journey** (v1.3) — courses, credits, GPA goal and
+  milestones with a progress ring on the dashboard.
 
 **Honest scope:** v0.1 has no accounts, no messaging, and no payments.
 Sample profiles are labeled as samples. Everything you enter stays in your
@@ -80,8 +90,8 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 ## Tests
 
 ```bash
-python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (26)
-node --test tests/*.mjs  # logic + backend + product + design (65)
+python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
+node --test tests/*.mjs  # logic + backend + product + design + v1.3 (75)
 ```
 
 ## Data products

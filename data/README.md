@@ -10,6 +10,8 @@ keep the honesty notes attached.
 | `tutors.json` | Tutor & mentor profiles | **Sample/fictional** - shows the schema |
 | `lecturers.json` | How-to-choose guidance + example lecturer cards | Examples are **fictional** |
 | `majors.json` | Interests → subjects → careers guidance cards | Editorial guidance, not statistics |
+| `past-questions.json` | Practice questions by subject/course/exam type/year | **Sample** originals written for ClassCircle — not real exam papers |
+| `professions.json` | Professions from majors: day in life, skills, entry path, salary band | Salary bands **approximate** US, summarized from BLS Occupational Outlook Handbook — verify at bls.gov/ooh |
 
 Rules for contributors (human or agent):
 

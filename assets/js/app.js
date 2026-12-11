@@ -1,4 +1,4 @@
-/* ClassCircle v1.2.2 — real product app.
+/* ClassCircle v1.3.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -225,6 +225,9 @@
       bentoCard("🏫", "Pick lecturers wisely",
         "How to read a syllabus, grading split and teaching style before you commit a semester.",
         "lecturers") +
+      bentoCard("📝", "Past questions, honest practice",
+        "Timed practice from labeled samples and moderated student-shared questions — rights-checked, never leaked exams.",
+        "questions") +
     "</div></section>" +
     /* ---- how it works ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
@@ -911,6 +914,8 @@
       view.innerHTML = '<div class="page">' +
         pageHead("Exam planner", "A plan that fits the time you have",
           "Confidence-aware revision — honest about short timelines, kind about long ones.") +
+        '<div class="banner banner--info">Pair the plan with timed practice: ' +
+        '<a href="#/questions">past questions bank</a>.</div>' +
         '<form class="card form-card" id="exam-form"><div class="grid grid--4">' +
         '<div class="field"><label class="label" for="e-subject">Subject</label>' +
         '<input class="input" id="e-subject" required placeholder="Organic Chemistry"></div>' +
@@ -961,41 +966,726 @@
     });
   }
 
-  /* ---------- majors & lecturers ---------- */
+  /* ---------- majors, professions, lecturers ---------- */
   function vMajors() {
     var majors = (DATA.majors && DATA.majors.majors) || [];
     view.innerHTML = '<div class="page">' +
       pageHead("Major guide", "Interests in, direction out",
         "What each major actually studies, where it leads, and the honest note.") +
+      '<div class="banner banner--info">Wondering what the job actually looks like? ' +
+      '<a href="#/professions">Explore professions</a> — day in the life, skills, ' +
+      'and approximate salary bands.</div>' +
       '<div class="grid grid--3">' + majors.map(function (m) {
         return '<article class="card card--hover"><h3 class="card-title">' + esc(m.name) + "</h3>" +
           '<p class="small muted">If you like: ' + esc((m.interests || []).join(", ")) + "</p>" +
           chips(m.subjects) +
           '<p><strong>Leads to:</strong> ' + esc((m.careers || []).join(", ")) + "</p>" +
           '<p class="muted">' + esc(m.honestNote) + "</p>" +
-          '<p class="small"><strong>Try first:</strong> ' + esc(m.tryFirst) + "</p></article>";
+          '<p class="small"><strong>Try first:</strong> ' + esc(m.tryFirst) + "</p>" +
+          '<a class="small" href="#/professions?major=' + esc(m.id) +
+          '">See professions from this major →</a></article>';
       }).join("") + "</div></div>";
   }
+
+  function vProfessions(params) {
+    var profs = (DATA.professions && DATA.professions.professions) || [];
+    var majors = (DATA.majors && DATA.majors.majors) || [];
+    var majorName = {};
+    majors.forEach(function (m) { majorName[m.id] = m.name; });
+    view.innerHTML = '<div class="page">' +
+      pageHead("Professions explorer", "What the job is really like",
+        "Day in the life, skills that matter, and honest approximate pay — so a major is a choice, not a guess.") +
+      '<div class="card filter-bar"><div class="grid grid--2">' +
+      '<div class="field"><label class="label" for="pf-q">Search</label>' +
+      '<input class="input" id="pf-q" placeholder="Nurse, design, data…"></div>' +
+      '<div class="field"><label class="label" for="pf-major">From major</label>' +
+      '<select class="select" id="pf-major"><option value="">Any major</option>' +
+      majors.map(function (m) {
+        return '<option value="' + esc(m.id) + '"' +
+          (params && params.major === m.id ? " selected" : "") + ">" +
+          esc(m.name) + "</option>";
+      }).join("") + "</select></div></div></div>" +
+      '<div class="grid grid--3" id="prof-grid"></div>' +
+      '<p class="small muted">' + esc((DATA.professions && DATA.professions.note) || "") +
+      "</p></div>";
+    function render() {
+      var list = L.filterProfessions(profs, {
+        query: $("#pf-q").value, majorId: $("#pf-major").value
+      });
+      $("#prof-grid").innerHTML = list.length ? list.map(function (p) {
+        return '<article class="card card--hover"><div class="row row--between">' +
+          '<h3 class="card-title">' + esc(p.title) + "</h3>" +
+          '<span class="badge" title="Approximate US band — see source note below">≈ ' +
+          esc(p.salaryBand) + "/yr</span></div>" +
+          '<p class="small muted">From: ' +
+          esc((p.majorIds || []).map(function (id) { return majorName[id] || id; }).join(", ")) +
+          "</p><p><strong>A day in the life:</strong> " + esc(p.dayInLife) + "</p>" +
+          chips(p.skills) +
+          '<p class="small"><strong>Getting in:</strong> ' + esc(p.entryPath) + "</p>" +
+          '<a class="btn btn--soft btn--sm" href="#/tutors">Find a mentor · ' +
+          esc(p.mentorSubject) + "</a></article>";
+      }).join("") : emptyState("No professions match", "Loosen the search — your path is in here.");
+    }
+    $("#pf-q").addEventListener("input", render);
+    $("#pf-major").addEventListener("input", render);
+    render();
+  }
+
+  /* Aggregate bars shared by sample cards and live RPC results.
+     Below the threshold there are no averages — by design, in the
+     database and here. */
+  function aggBars(agg, sampleLabel) {
+    agg = agg || {};
+    var count = Number(agg.count != null ? agg.count : agg.rating_count) || 0;
+    var enough = agg.enough != null ? agg.enough
+      : count >= L.LECTURER_AGGREGATE_THRESHOLD && agg.clarity != null;
+    if (!enough) {
+      return '<p class="small muted"><strong>Not enough ratings yet</strong> — ' +
+        "averages publish only at " + L.LECTURER_AGGREGATE_THRESHOLD +
+        "+ verified-student ratings, so no single rater can be identified." +
+        (count ? " (" + count + " so far" + (sampleLabel ? ", sample" : "") + ")" : "") +
+        "</p>";
+    }
+    function bar(label, v, note) {
+      var pct = Math.max(0, Math.min(100, Number(v) / 5 * 100));
+      return '<div class="agg-row"><span>' + label + (note ? " " + note : "") +
+        '</span><span class="agg-track"><span class="agg-fill" style="width:' +
+        pct + '%"></span></span><strong>' + Number(v).toFixed(1) + "</strong></div>";
+    }
+    var tags = (agg.topTags || agg.top_tags || agg.tags || []).map(function (t) {
+      return typeof t === "string" ? t : t.tag;
+    });
+    return '<div class="agg-bars">' +
+      bar("Clarity", agg.clarity) + bar("Fairness", agg.fairness) +
+      bar("Support", agg.support) + bar("Workload", agg.workload, "(5 = heaviest)") +
+      "</div>" + (tags.length ? chips(tags) : "") +
+      '<p class="small muted">' + (sampleLabel
+        ? "Sample aggregate · " + count + " fictional ratings"
+        : count + " verified-student ratings · averages only, raters never shown") +
+      "</p>";
+  }
+
   function vLecturers() {
     var d = DATA.lecturers || {};
+    var verified = !!(state.profile && state.profile.verified_student);
+    var minorBlocked = !!(state.profile && state.profile.is_minor &&
+      !state.profile.guardian_consent);
+    var canRate = verified && !minorBlocked;
     view.innerHTML = '<div class="page">' +
       pageHead("Lecturer insights", "Choose who teaches you, wisely",
-        "No anonymous star ratings. Learn to read the signals that predict your semester.") +
+        "Structured ratings from verified students only — averages publish at 3+ ratings, raters are never shown. No anonymous pile-ons.") +
       '<div class="grid grid--2">' + (d.howToChoose || []).map(function (g) {
-        return '<article class="card"><h3 class="card-title">' + esc(g.title) + "</h3><p class=\"muted\">" +
+        return '<article class="card"><h3 class="card-title">' + esc(g.title) + '</h3><p class="muted">' +
           esc(g.detail) + "</p></article>";
       }).join("") + "</div>" +
-      '<div class="section-head"><h2>What profiles will look like</h2>' +
-      '<p class="muted">Fictional examples — real lecturer profiles arrive with campus verification.</p></div>' +
+      '<div class="section-head"><h2>Example profiles</h2>' +
+      '<p class="muted">Fictional lecturers with labeled sample aggregates — including one below the publishing threshold.</p></div>' +
       '<div class="grid grid--3">' + (d.examples || []).map(function (x) {
         return '<article class="card person-card"><div class="row">' + avatar(x.name, "lg") +
           '<div><h3 class="card-title">' + esc(x.name) + '</h3><p class="small muted">' +
           esc(x.course) + '</p></div><span class="badge badge--sample">Fictional</span></div>' +
           '<p><strong>Style:</strong> ' + esc(x.style) + "</p>" +
           '<p><strong>Grading:</strong> ' + esc(x.grading) + "</p>" +
-          '<p><strong>Workload:</strong> ' + esc(x.workload) + "</p>" +
-          '<p class="muted">Best for: ' + esc(x.bestFor) + "</p></article>";
-      }).join("") + "</div></div>";
+          '<p class="muted">Best for: ' + esc(x.bestFor) + "</p>" +
+          aggBars(x.sampleAggregate, true) + "</article>";
+      }).join("") + "</div>" +
+      '<div class="section-head"><h2>Look up a lecturer</h2>' +
+      '<p class="muted">Real aggregates from verified students at any college. ' +
+      'Below 3 ratings you will see “not enough ratings yet” — that is the safety rule working.</p></div>' +
+      '<form class="card form-card" id="lec-lookup"><div class="grid grid--2">' +
+      '<div class="field"><label class="label" for="lk-name">Lecturer name</label>' +
+      '<input class="input" id="lk-name" required placeholder="Prof. Rivera"></div>' +
+      '<div class="field"><label class="label">&nbsp;</label>' +
+      '<button class="btn btn--primary btn--block" type="submit">See aggregate</button></div>' +
+      '</div><div id="lk-result"></div></form>' +
+      '<div class="section-head"><h2>Rate a lecturer you had</h2>' +
+      '<p class="muted">One rating per lecturer, course and term. Structured scores and guided tags; ' +
+      'optional comments are moderated before any future display and are never shown with your name.</p></div>' +
+      (state.profile ? "" :
+        '<div class="banner banner--info">Rating needs an account with verified student status. ' +
+        '<a href="#/signup">Join free</a> to get started.</div>') +
+      (state.profile && !verified ?
+        '<div class="banner banner--warn">Your profile is not verified as a student yet, so rating is ' +
+        'locked — that gate is what keeps these ratings trustworthy. Verification rolls out with the ' +
+        'campus pilot; until then you can still read aggregates and guides.</div>' : "") +
+      (minorBlocked ?
+        '<div class="banner banner--warn">Under-18 profiles need guardian consent on record before rating.</div>' : "") +
+      '<form class="card form-card" id="lec-rate"><div class="grid grid--2">' +
+      '<div class="field"><label class="label" for="lr-name">Lecturer name</label>' +
+      '<input class="input" id="lr-name" required placeholder="Prof. Rivera"></div>' +
+      '<div class="field"><label class="label" for="lr-school">College (optional)</label>' +
+      '<input class="input" id="lr-school" placeholder="Your college"></div>' +
+      '<div class="field"><label class="label" for="lr-course">Course</label>' +
+      '<input class="input" id="lr-course" required placeholder="Calculus I"></div>' +
+      '<div class="field"><label class="label" for="lr-term">Term</label>' +
+      '<input class="input" id="lr-term" required placeholder="Fall 2026"></div></div>' +
+      '<div class="grid grid--4">' +
+      [["clarity", "Clarity"], ["fairness", "Fairness"], ["support", "Support"],
+       ["workload", "Workload (5 = heaviest)"]].map(function (f) {
+        return '<div class="field"><label class="label" for="lr-' + f[0] + '">' + f[1] +
+          '</label><select class="select" id="lr-' + f[0] + '">' +
+          [1, 2, 3, 4, 5].map(function (n) {
+            return '<option value="' + n + '"' + (n === 3 ? " selected" : "") + ">" + n + "</option>";
+          }).join("") + "</select></div>";
+      }).join("") + "</div>" +
+      '<div class="field"><label class="label">Guided tags (pick up to 5)</label>' +
+      '<div class="subject-picker" id="lr-tags">' + L.LECTURER_TAGS.map(function (t) {
+        return '<button type="button" class="chip" data-tag="' + esc(t) +
+          '" aria-pressed="false">' + esc(t) + "</button>";
+      }).join("") + "</div></div>" +
+      '<div class="field"><label class="label" for="lr-comment">Comment (optional, moderated)</label>' +
+      '<textarea class="textarea" id="lr-comment" rows="3" maxlength="500" ' +
+      'placeholder="What should the next student know? No contact details."></textarea></div>' +
+      '<div class="field-error hidden" id="lr-err" role="alert"></div>' +
+      '<button class="btn btn--primary" type="submit"' + (canRate ? "" : " disabled") +
+      ">Submit rating</button>" +
+      (canRate ? "" : '<p class="small muted">Submit unlocks with verified student status.</p>') +
+      "</form></div>";
+    $("#lec-lookup").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = $("#lk-name").value.trim();
+      var box = $("#lk-result");
+      box.innerHTML = '<p class="small muted">Loading…</p>';
+      API.lecturerAggregates([name]).then(function (r) {
+        if (r.error) {
+          box.innerHTML = '<p class="small muted">Aggregates are unavailable right now — ' +
+            "please try again later.</p>";
+          return;
+        }
+        var row = (r.data || [])[0] || { rating_count: 0, enough: false };
+        box.innerHTML = '<h3 class="card-title">' + esc(name) + "</h3>" + aggBars(row, false);
+      });
+    });
+    $all("#lr-tags .chip").forEach(function (c) {
+      c.addEventListener("click", function () {
+        var active = $all("#lr-tags .chip--active");
+        if (!c.classList.contains("chip--active") && active.length >= 5) {
+          toast("Pick at most 5 tags."); return;
+        }
+        c.classList.toggle("chip--active");
+        c.setAttribute("aria-pressed", c.classList.contains("chip--active"));
+      });
+    });
+    $("#lec-rate").addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!canRate) return;
+      var input = {
+        lecturerName: $("#lr-name").value.trim(),
+        course: $("#lr-course").value.trim(),
+        term: $("#lr-term").value.trim(),
+        clarity: Number($("#lr-clarity").value),
+        fairness: Number($("#lr-fairness").value),
+        support: Number($("#lr-support").value),
+        workload: Number($("#lr-workload").value),
+        tags: $all("#lr-tags .chip--active").map(function (c) { return c.dataset.tag; }),
+        comment: $("#lr-comment").value.trim()
+      };
+      var v = L.validateLecturerRating(input);
+      var err = $("#lr-err");
+      if (!v.ok) {
+        err.textContent = Object.keys(v.errors).map(function (k) { return v.errors[k]; }).join(" ");
+        err.classList.remove("hidden"); return;
+      }
+      err.classList.add("hidden");
+      API.submitLecturerRating({
+        rater_id: state.profile.id,
+        lecturer_name: input.lecturerName,
+        school: $("#lr-school").value.trim() || null,
+        course: input.course, term: input.term,
+        clarity: input.clarity, fairness: input.fairness,
+        support: input.support, workload: input.workload,
+        tags: input.tags, comment: input.comment || null
+      }).then(function (r) {
+        if (r.error) {
+          var msg = String((r.error && r.error.message) || "");
+          toast(/duplicate|unique/i.test(msg)
+            ? "You already rated this lecturer for that course and term."
+            : L.authErrorMessage(r.error), "error");
+        } else {
+          toast("Rating submitted — thank you. It counts toward the aggregate once 3+ verified ratings exist.", "success");
+          e.target.reset();
+          $all("#lr-tags .chip--active").forEach(function (c) {
+            c.classList.remove("chip--active"); c.setAttribute("aria-pressed", "false");
+          });
+        }
+      });
+    });
+  }
+
+  /* ---------- past questions bank ---------- */
+  var practiceTimer = null;
+  function stopPracticeTimer() {
+    if (practiceTimer) { clearInterval(practiceTimer); practiceTimer = null; }
+  }
+
+  function vQuestions() {
+    stopPracticeTimer();
+    var samples = ((DATA["past-questions"] || {}).questions || []).map(L.normalizeQuestion);
+    view.innerHTML = skeleton(6);
+    var load = API.connected
+      ? API.listPastQuestions({ limit: 50 })
+      : Promise.resolve({ data: null, error: { message: "local" } });
+    var mineLoad = state.profile
+      ? API.myPastQuestions()
+      : Promise.resolve({ data: [], error: null });
+    Promise.all([load, mineLoad]).then(function (res) {
+      var live = (res[0].data || []).map(L.normalizeQuestion)
+        .filter(function (q) { return !q.isSample; });
+      var liveUnavailable = !!res[0].error && API.connected;
+      var all = live.concat(samples);
+      var mine = res[1].data || [];
+      var subjects = [];
+      all.forEach(function (q) {
+        if (subjects.indexOf(q.subject) === -1) subjects.push(q.subject);
+      });
+      var years = [];
+      all.forEach(function (q) {
+        if (q.year && years.indexOf(q.year) === -1) years.push(q.year);
+      });
+      years.sort(function (a, b) { return b - a; });
+      view.innerHTML = '<div class="page">' +
+        pageHead("Past questions", "Old questions, honest practice",
+          "Practice material shared by students and moderated before it appears. For learning — never for cheating.") +
+        '<div class="banner banner--info"><strong>How this stays honest:</strong> sample questions are ' +
+        'original practice material written for ClassCircle and labeled. Student-shared questions need a ' +
+        'rights attestation (“I may share this”) and moderator approval before anyone sees them. ' +
+        'Think something should not be here? Report it — 3 reports hide it pending review, and copyright ' +
+        'owners can use the same path for takedown.</div>' +
+        (liveUnavailable
+          ? '<p class="small muted">Community questions are unavailable right now; showing labeled samples.</p>'
+          : "") +
+        '<div class="card filter-bar"><div class="grid grid--4">' +
+        '<div class="field"><label class="label" for="q-q">Search</label>' +
+        '<input class="input" id="q-q" placeholder="Topic or course…"></div>' +
+        '<div class="field"><label class="label" for="q-subject">Subject</label>' +
+        '<select class="select" id="q-subject"><option value="">All subjects</option>' +
+        subjects.map(function (s) { return "<option>" + esc(s) + "</option>"; }).join("") +
+        "</select></div>" +
+        '<div class="field"><label class="label" for="q-type">Exam type</label>' +
+        '<select class="select" id="q-type"><option value="">Any type</option>' +
+        L.EXAM_TYPES.map(function (t) { return "<option>" + t + "</option>"; }).join("") +
+        "</select></div>" +
+        '<div class="field"><label class="label" for="q-year">Year</label>' +
+        '<select class="select" id="q-year"><option value="">Any year</option>' +
+        years.map(function (y) { return "<option>" + y + "</option>"; }).join("") +
+        "</select></div></div>" +
+        '<div class="row row--between"><p class="small muted" id="q-count"></p>' +
+        '<span class="row"><label class="small" for="q-mins">Minutes per question</label>' +
+        '<select class="select" id="q-mins" style="width:auto">' +
+        '<option value="1">1</option><option value="2" selected>2</option><option value="3">3</option>' +
+        '</select><button class="btn btn--primary btn--sm" id="q-practice">Start timed practice</button></span>' +
+        "</div></div>" +
+        '<div id="practice-slot"></div>' +
+        '<div class="grid grid--2" id="q-grid"></div>' +
+        '<div class="section-head"><h2>Share a question</h2>' +
+        '<p class="muted">Your own practice questions, or material you have the right to redistribute. ' +
+        'No contact details, nothing that identifies a minor, no leaked or upcoming exam content.</p></div>' +
+        (state.profile ? shareFormHtml() :
+          '<div class="banner banner--info">Sharing needs an account, so every submission has an ' +
+          'accountable owner. <a href="#/signup">Join free</a> to share.</div>') +
+        (state.profile && mine.length
+          ? '<div class="section-head"><h2>Your submissions</h2></div><div class="stack">' +
+            mine.map(function (q) {
+              return '<div class="list-item"><span><strong>' + esc(q.title) + '</strong> ' +
+                '<span class="small muted">' + esc(q.subject) + " · " + esc(q.course) +
+                '</span></span><span class="badge">' + esc(q.status) + "</span></div>";
+            }).join("") + "</div>"
+          : "") +
+        "</div>";
+      function currentFilters() {
+        return { query: $("#q-q").value, subject: $("#q-subject").value,
+                 examType: $("#q-type").value, year: $("#q-year").value };
+      }
+      function render() {
+        var list = L.filterPastQuestions(all, currentFilters());
+        $("#q-count").textContent = list.length + " question(s) · " +
+          list.filter(function (q) { return q.isSample; }).length + " labeled sample";
+        $("#q-grid").innerHTML = list.length ? list.map(function (q) {
+          return '<article class="card"><div class="row row--between">' +
+            '<span class="badge">' + esc(q.subject) + " · " + esc(q.examType) +
+            (q.year ? " · " + q.year : "") + "</span>" +
+            (q.isSample ? '<span class="badge badge--sample">Sample</span>' : "") + "</div>" +
+            '<h3 class="card-title">' + esc(q.title) + "</h3>" +
+            '<p class="small muted">' + esc(q.course) + "</p><p>" + esc(q.body) + "</p>" +
+            (q.answer
+              ? '<details class="faq-item"><summary>Reveal answer</summary><p>' +
+                esc(q.answer) + "</p></details>"
+              : '<p class="small muted">No answer provided — discuss it with your circle.</p>') +
+            (q.isSample ? "" :
+              '<button class="btn btn--ghost btn--sm" data-report="' + esc(q.id) +
+              '">Report / takedown</button>') +
+            "</article>";
+        }).join("") : emptyState("No questions match", "Loosen a filter, or share the first one for this course.");
+        $all("[data-report]").forEach(function (b) {
+          b.addEventListener("click", function () { openReport(b.dataset.report); });
+        });
+      }
+      ["q-q", "q-subject", "q-type", "q-year"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", render);
+      });
+      render();
+      $("#q-practice").addEventListener("click", function () {
+        var list = L.filterPastQuestions(all, currentFilters()).slice(0, 20);
+        if (!list.length) { toast("No questions match those filters yet."); return; }
+        startPractice(list, Number($("#q-mins").value) || 2);
+      });
+      if (state.profile) wireShareForm();
+    });
+  }
+
+  function shareFormHtml() {
+    return '<form class="card form-card" id="share-form"><div class="grid grid--2">' +
+      '<div class="field"><label class="label" for="sh-subject">Subject</label>' +
+      '<input class="input" id="sh-subject" list="subject-list" required placeholder="Biology">' +
+      '<datalist id="subject-list">' + SUBJECTS.map(function (s) {
+        return '<option value="' + esc(s) + '">'; }).join("") + "</datalist></div>" +
+      '<div class="field"><label class="label" for="sh-course">Course</label>' +
+      '<input class="input" id="sh-course" required placeholder="Intro Biology"></div>' +
+      '<div class="field"><label class="label" for="sh-type">Exam type</label>' +
+      '<select class="select" id="sh-type">' +
+      L.EXAM_TYPES.map(function (t) { return "<option>" + t + "</option>"; }).join("") +
+      "</select></div>" +
+      '<div class="field"><label class="label" for="sh-year">Year (optional)</label>' +
+      '<input class="input" id="sh-year" type="number" min="1950" max="2100" placeholder="2025"></div></div>' +
+      '<div class="field"><label class="label" for="sh-title">Title</label>' +
+      '<input class="input" id="sh-title" maxlength="160" required placeholder="Cell respiration basics"></div>' +
+      '<div class="field"><label class="label" for="sh-body">Question</label>' +
+      '<textarea class="textarea" id="sh-body" rows="4" maxlength="8000" required></textarea></div>' +
+      '<div class="field"><label class="label" for="sh-answer">Answer / explanation (optional)</label>' +
+      '<textarea class="textarea" id="sh-answer" rows="3" maxlength="8000"></textarea></div>' +
+      '<label class="check-row"><input type="checkbox" id="sh-rights"> ' +
+      "I attest I have the right to share this — it is my own work, or material I may " +
+      "redistribute. I understand it will be moderated before publishing and removed on a " +
+      "valid copyright takedown.</label>" +
+      '<div class="field-error hidden" id="sh-err" role="alert"></div>' +
+      '<button class="btn btn--primary" type="submit">Submit for moderation</button>' +
+      '<p class="small muted">Submissions start private (pending). Nothing you share is public ' +
+      "until a moderator approves it, and your name is never shown with it.</p></form>";
+  }
+
+  function wireShareForm() {
+    var form = $("#share-form");
+    if (!form) return;
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var input = {
+        subject: $("#sh-subject").value.trim(),
+        course: $("#sh-course").value.trim(),
+        examType: $("#sh-type").value,
+        year: $("#sh-year").value ? Number($("#sh-year").value) : null,
+        title: $("#sh-title").value.trim(),
+        body: $("#sh-body").value.trim(),
+        answer: $("#sh-answer").value.trim(),
+        rightsAttested: $("#sh-rights").checked
+      };
+      var v = L.validatePastQuestion(input);
+      var err = $("#sh-err");
+      if (!v.ok) {
+        err.textContent = Object.keys(v.errors).map(function (k) { return v.errors[k]; }).join(" ");
+        err.classList.remove("hidden"); return;
+      }
+      err.classList.add("hidden");
+      API.createPastQuestion({
+        contributor_id: state.profile.id,
+        subject: input.subject, course: input.course,
+        exam_type: input.examType, year: input.year,
+        title: input.title, body: input.body,
+        answer: input.answer || null, rights_attested: true
+      }).then(function (r) {
+        if (r.error) toast(L.authErrorMessage(r.error), "error");
+        else {
+          toast("Submitted for moderation — it stays private until approved.", "success");
+          vQuestions();
+        }
+      });
+    });
+  }
+
+  function openReport(questionId) {
+    if (!requireAuth("questions")) return;
+    modal('<div class="modal-head"><h3>Report this question</h3></div>' +
+      '<p class="muted small">Reports are private. Three reports from different students ' +
+      "hide a question pending review. Copyright owners: choose “Copyright” for takedown.</p>" +
+      '<div class="field"><label class="label" for="rp-reason">Reason</label>' +
+      '<select class="select" id="rp-reason">' +
+      '<option value="copyright">Copyright — takedown request</option>' +
+      '<option value="inaccurate">Inaccurate</option>' +
+      '<option value="unsafe">Unsafe / identifies someone</option>' +
+      '<option value="other">Other</option></select></div>' +
+      '<div class="row"><button class="btn btn--primary" id="rp-send">Send report</button>' +
+      '<button class="btn btn--ghost" id="rp-cancel">Cancel</button></div>');
+    $("#rp-cancel").addEventListener("click", closeModal);
+    $("#rp-send").addEventListener("click", function () {
+      API.reportPastQuestion(questionId, $("#rp-reason").value).then(function (r) {
+        closeModal();
+        if (r.error) toast(L.authErrorMessage(r.error), "error");
+        else toast("Report sent. Thank you for keeping the bank trustworthy.", "success");
+      });
+    });
+  }
+
+  function startPractice(questions, minsPerQuestion) {
+    stopPracticeTimer();
+    var slot = $("#practice-slot");
+    var idx = 0, marks = {}, revealed = false;
+    var secondsLeft = Math.round(minsPerQuestion * 60 * questions.length);
+    function fmt(s) {
+      return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+    function finish(timeUp) {
+      stopPracticeTimer();
+      var score = L.practiceScore(questions, marks);
+      slot.innerHTML = '<section class="card practice-panel"><h2 class="card-title">' +
+        (timeUp ? "Time up — " : "") + "Practice complete</h2>" +
+        '<p>You marked <strong>' + score.correct + " of " + score.answered +
+        "</strong> answered questions correct (" + score.percent + "%), out of " +
+        score.total + " in the set.</p>" +
+        '<p class="small muted">Self-checked against the provided answers — an honest ' +
+        "mirror, not a grade. Revisit the ones you missed with a study buddy.</p>" +
+        '<div class="row"><button class="btn btn--primary btn--sm" id="pr-again">Practice again</button>' +
+        '<button class="btn btn--ghost btn--sm" id="pr-close">Close</button>' +
+        '<a class="btn btn--soft btn--sm" href="#/buddies">Find a study buddy</a></div></section>';
+      $("#pr-again").addEventListener("click", function () {
+        startPractice(questions, minsPerQuestion);
+      });
+      $("#pr-close").addEventListener("click", function () { slot.innerHTML = ""; });
+      slot.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    function renderQ() {
+      var q = questions[idx];
+      slot.innerHTML = '<section class="card practice-panel">' +
+        '<div class="row row--between"><strong>Question ' + (idx + 1) + " of " +
+        questions.length + '</strong><span class="practice-timer" id="pr-timer" ' +
+        'aria-label="Time remaining">' + fmt(secondsLeft) + "</span></div>" +
+        '<div class="progress"><div class="progress-bar" style="--w:' +
+        Math.round(idx / questions.length * 100) + '%"></div></div>' +
+        '<p class="small muted">' + esc(q.subject) + " · " + esc(q.course) +
+        (q.isSample ? " · sample" : "") + "</p>" +
+        '<h3 class="card-title">' + esc(q.title) + "</h3><p>" + esc(q.body) + "</p>" +
+        (revealed
+          ? (q.answer
+              ? '<div class="banner banner--info"><strong>Answer:</strong> ' + esc(q.answer) + "</div>"
+              : '<p class="small muted">No answer provided for this one — mark it honestly.</p>') +
+            '<div class="row"><button class="btn btn--primary btn--sm" id="pr-right">I got it right</button>' +
+            '<button class="btn btn--soft btn--sm" id="pr-wrong">I missed it</button></div>'
+          : '<button class="btn btn--primary btn--sm" id="pr-reveal">Reveal answer</button>') +
+        '<div class="row"><button class="btn btn--ghost btn--sm" id="pr-finish">Finish now</button></div>' +
+        "</section>";
+      var reveal = $("#pr-reveal");
+      if (reveal) reveal.addEventListener("click", function () { revealed = true; renderQ(); });
+      function mark(ok) {
+        marks[q.id] = ok;
+        idx++; revealed = false;
+        if (idx >= questions.length) finish(false); else renderQ();
+      }
+      var right = $("#pr-right"), wrong = $("#pr-wrong");
+      if (right) right.addEventListener("click", function () { mark(true); });
+      if (wrong) wrong.addEventListener("click", function () { mark(false); });
+      $("#pr-finish").addEventListener("click", function () { finish(false); });
+    }
+    practiceTimer = setInterval(function () {
+      secondsLeft--;
+      var t = document.getElementById("pr-timer");
+      if (t) t.textContent = fmt(Math.max(secondsLeft, 0));
+      if (secondsLeft <= 0) finish(true);
+    }, 1000);
+    renderQ();
+    slot.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /* ---------- semester journey ---------- */
+  function normalizePlan(row) {
+    row = row || {};
+    return {
+      id: row.id || null,
+      termLabel: row.termLabel || row.term_label || "",
+      courses: (row.courses || []).map(function (c) {
+        return { name: c.name || "", credits: Number(c.credits) || 3,
+                 expectedGrade: c.expectedGrade || c.expected_grade || "" };
+      }),
+      milestones: (row.milestones && row.milestones.length)
+        ? row.milestones.map(function (m) {
+            return { label: m.label || "", done: !!m.done }; })
+        : L.defaultMilestones(),
+      creditsTarget: row.creditsTarget != null ? row.creditsTarget
+        : (row.credits_target != null ? Number(row.credits_target) : 15),
+      gpaGoal: row.gpaGoal != null ? row.gpaGoal
+        : (row.gpa_goal != null ? Number(row.gpa_goal) : 3.5)
+    };
+  }
+
+  function semesterRingHtml(plan) {
+    var p = L.semesterProgress(plan);
+    return '<span class="match-ring progress-ring" id="sem-ring" style="--p:' +
+      p.percent + '" role="img" aria-label="Semester progress ' + p.percent +
+      ' percent"><span class="match-score" id="sem-ring-num">' + p.percent +
+      "<small>%</small></span></span>";
+  }
+
+  function vSemester() {
+    view.innerHTML = skeleton(3);
+    var load = state.profile
+      ? API.mySemesterPlans(state.profile.id)
+      : Promise.resolve({ data: null, error: null });
+    load.then(function (res) {
+      var fromDb = res.data && res.data[0];
+      var plan = normalizePlan(fromDb || localGet("cc-semester-plan", null) || {});
+      var syncNote = state.profile
+        ? (res.error
+            ? "Sync is unavailable right now — saving on this device."
+            : "Synced to your account (only you can see it).")
+        : "Saved on this device. Join free to sync everywhere.";
+      view.innerHTML = '<div class="page">' +
+        pageHead("Semester journey", "One calm plan for the term",
+          "Courses, credits, a GPA goal, and milestones — progress you can see. " + syncNote) +
+        '<div class="card"><div class="row">' + semesterRingHtml(plan) +
+        '<div style="flex:1"><h2 class="card-title" id="sem-summary"></h2>' +
+        '<p class="small muted" id="sem-detail"></p></div></div></div>' +
+        '<form class="card form-card" id="sem-form">' +
+        '<div class="grid grid--3">' +
+        '<div class="field"><label class="label" for="sem-term">Term</label>' +
+        '<input class="input" id="sem-term" required placeholder="Fall 2026" value="' +
+        esc(plan.termLabel) + '"></div>' +
+        '<div class="field"><label class="label" for="sem-credits">Credit target</label>' +
+        '<input class="input" id="sem-credits" type="number" min="1" max="40" step="0.5" value="' +
+        esc(plan.creditsTarget) + '"></div>' +
+        '<div class="field"><label class="label" for="sem-gpa">GPA goal</label>' +
+        '<input class="input" id="sem-gpa" type="number" min="0" max="5" step="0.1" value="' +
+        esc(plan.gpaGoal) + '"></div></div>' +
+        '<h3 class="card-title">Courses</h3><div id="sem-courses"></div>' +
+        '<button class="btn btn--soft btn--sm" type="button" id="sem-add-course">Add course</button>' +
+        '<h3 class="card-title" style="margin-top:1.25rem">Milestones</h3>' +
+        '<div class="checklist" id="sem-milestones"></div>' +
+        '<div class="row"><input class="input" id="sem-new-milestone" ' +
+        'placeholder="Add a milestone…" style="flex:1">' +
+        '<button class="btn btn--soft btn--sm" type="button" id="sem-add-milestone">Add</button></div>' +
+        '<div class="field-error hidden" id="sem-err" role="alert"></div>' +
+        '<button class="btn btn--primary" type="submit">Save my plan</button>' +
+        '<p class="small muted">Progress ring: milestones count 70%, planned credits vs target 30%. ' +
+        "Projected GPA uses your expected grades — a planning mirror, not a promise.</p></form></div>";
+      function collect() {
+        plan.termLabel = $("#sem-term").value.trim();
+        plan.creditsTarget = Number($("#sem-credits").value) || null;
+        plan.gpaGoal = $("#sem-gpa").value === "" ? null : Number($("#sem-gpa").value);
+        plan.courses = $all("#sem-courses .course-row").map(function (row) {
+          return {
+            name: row.querySelector(".c-name").value.trim(),
+            credits: Number(row.querySelector(".c-credits").value) || 0,
+            expectedGrade: row.querySelector(".c-grade").value
+          };
+        }).filter(function (c) { return c.name; });
+        plan.milestones = $all("#sem-milestones .check-row").map(function (row) {
+          return { label: row.querySelector(".m-label").textContent,
+                   done: row.querySelector("input").checked };
+        });
+        return plan;
+      }
+      function refreshSummary() {
+        collect();
+        var p = L.semesterProgress(plan);
+        var ring = $("#sem-ring");
+        ring.style.setProperty("--p", p.percent);
+        $("#sem-ring-num").innerHTML = p.percent + "<small>%</small>";
+        $("#sem-summary").textContent =
+          (plan.termLabel || "This term") + " · " + p.percent + "% of the journey";
+        $("#sem-detail").textContent =
+          p.milestonesDone + "/" + p.milestonesTotal + " milestones · " +
+          p.creditsPlanned + (p.creditsTarget ? "/" + p.creditsTarget : "") +
+          " credits planned" +
+          (p.projectedGpa != null
+            ? " · projected GPA " + p.projectedGpa.toFixed(2) +
+              (plan.gpaGoal ? " vs goal " + Number(plan.gpaGoal).toFixed(1) : "")
+            : " · add expected grades to see a projected GPA");
+      }
+      function renderCourses() {
+        $("#sem-courses").innerHTML = plan.courses.length
+          ? plan.courses.map(function (c, i) {
+              return '<div class="course-row">' +
+                '<input class="input c-name" placeholder="Course name" value="' +
+                esc(c.name) + '" aria-label="Course name">' +
+                '<input class="input c-credits" type="number" min="0.5" max="12" step="0.5" value="' +
+                esc(c.credits) + '" aria-label="Credits">' +
+                '<select class="select c-grade" aria-label="Expected grade">' +
+                '<option value="">Grade?</option>' +
+                Object.keys(L.GRADE_POINTS).map(function (g) {
+                  return '<option value="' + g + '"' +
+                    (c.expectedGrade === g ? " selected" : "") + ">" + g + "</option>";
+                }).join("") + "</select>" +
+                '<button class="btn btn--ghost btn--sm" type="button" data-del-course="' +
+                i + '">Remove</button></div>';
+            }).join("")
+          : '<p class="small muted">No courses yet — add your first one.</p>';
+        $all("#sem-courses [data-del-course]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            collect();
+            plan.courses.splice(Number(b.dataset.delCourse), 1);
+            renderCourses(); refreshSummary();
+          });
+        });
+        $all("#sem-courses input, #sem-courses select").forEach(function (el) {
+          el.addEventListener("input", refreshSummary);
+        });
+      }
+      function renderMilestones() {
+        $("#sem-milestones").innerHTML = plan.milestones.map(function (m) {
+          return '<label class="check-row"><input type="checkbox"' +
+            (m.done ? " checked" : "") + '> <span class="m-label">' +
+            esc(m.label) + "</span></label>";
+        }).join("");
+        $all("#sem-milestones input").forEach(function (cb) {
+          cb.addEventListener("change", refreshSummary);
+        });
+      }
+      renderCourses(); renderMilestones(); refreshSummary();
+      ["sem-term", "sem-credits", "sem-gpa"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", refreshSummary);
+      });
+      $("#sem-add-course").addEventListener("click", function () {
+        collect();
+        plan.courses.push({ name: "", credits: 3, expectedGrade: "" });
+        renderCourses();
+        var names = $all("#sem-courses .c-name");
+        if (names.length) names[names.length - 1].focus();
+      });
+      $("#sem-add-milestone").addEventListener("click", function () {
+        var input = $("#sem-new-milestone");
+        if (!input.value.trim()) return;
+        collect();
+        plan.milestones.push({ label: input.value.trim(), done: false });
+        input.value = "";
+        renderMilestones(); refreshSummary();
+      });
+      $("#sem-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        collect();
+        var v = L.validateSemesterPlan(plan);
+        var err = $("#sem-err");
+        if (!v.ok) {
+          err.textContent = Object.keys(v.errors).map(function (k) { return v.errors[k]; }).join(" ");
+          err.classList.remove("hidden"); return;
+        }
+        err.classList.add("hidden");
+        localSet("cc-semester-plan", plan);
+        if (!state.profile) {
+          toast("Plan saved on this device.", "success"); return;
+        }
+        API.saveSemesterPlan({
+          id: plan.id || undefined,
+          profile_id: state.profile.id,
+          term_label: plan.termLabel,
+          courses: plan.courses, milestones: plan.milestones,
+          credits_target: plan.creditsTarget, gpa_goal: plan.gpaGoal
+        }).then(function (r) {
+          if (r.error) {
+            toast("Saved on this device; account sync is unavailable right now.", "error");
+          } else {
+            if (r.data && r.data.id) plan.id = r.data.id;
+            localSet("cc-semester-plan", plan);
+            toast("Semester plan saved.", "success");
+          }
+        });
+      });
+    });
   }
 
   /* ---------- dashboard ---------- */
@@ -1007,7 +1697,8 @@
     var uid = state.profile.id;
     Promise.all([
       API.myApplications(uid), API.myBuddyRequests(uid), API.mySessions(uid),
-      API.myExams(uid), API.inviteCount(), API.listProfiles({ limit: 60 })
+      API.myExams(uid), API.inviteCount(), API.listProfiles({ limit: 60 }),
+      API.mySemesterPlans(uid)
     ]).then(function (res) {
       var apps = L.sortApplications(res[0].data || []);
       var buddies = res[1].data || [];
@@ -1024,6 +1715,9 @@
       var accepted = buddies.filter(function (b) { return b.status === "accepted"; });
       var mySessionsAsTutor = sessions.filter(function (s) { return s.tutor_id === uid; });
       var earn = L.sessionEarnings(mySessionsAsTutor);
+      var semPlan = normalizePlan((res[6].data && res[6].data[0]) ||
+        localGet("cc-semester-plan", null) || {});
+      var semProgress = L.semesterProgress(semPlan);
       var nextDeadline = apps.filter(function (a) {
         return a.deadline && L.daysUntil(a.deadline) >= 0; })[0];
       view.innerHTML = '<div class="page">' +
@@ -1082,6 +1776,16 @@
         '<p class="small muted">' + earn.completedCount + " completed session(s) · " +
         L.formatMoney(earn.pendingCents) + " booked · you keep 90% when payments launch</p>" +
         '<a class="btn btn--soft btn--sm" href="#/earn">Manage listings</a></section>' +
+        '<section class="widget"><div class="row row--between"><h2 class="widget-title">Semester journey</h2>' +
+        '<a class="small" href="#/semester">Open planner</a></div>' +
+        '<div class="row">' + semesterRingHtml(semPlan) +
+        '<div><strong>' + esc(semPlan.termLabel || "Plan your term") + '</strong>' +
+        '<p class="small muted">' + semProgress.milestonesDone + "/" +
+        semProgress.milestonesTotal + " milestones · " +
+        semProgress.creditsPlanned + " credits planned" +
+        (semProgress.projectedGpa != null
+          ? " · projected GPA " + semProgress.projectedGpa.toFixed(2) : "") +
+        "</p></div></div></section>" +
         '<section class="widget"><h2 class="widget-title">Invite your circle</h2>' +
         "<p><strong>" + invites + "</strong> friend(s) joined from your link.</p>" +
         '<div class="row"><button class="btn btn--primary btn--sm" id="dash-invite">Copy invite link</button>' +
@@ -1345,12 +2049,15 @@
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
-    majors: vMajors, exams: vExams, applications: vApplications,
+    majors: vMajors, professions: vProfessions, careers: vProfessions,
+    questions: vQuestions, semester: vSemester,
+    exams: vExams, applications: vApplications,
     dashboard: vDashboard, earn: vEarn, profile: vProfile,
     signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset,
     onboarding: vOnboarding, admin: vAdmin
   };
   function route() {
+    stopPracticeTimer();
     var hash = location.hash.replace(/^#\/?/, "");
     var parts = hash.split("?");
     var name = parts[0].split("/")[0];

@@ -225,6 +225,81 @@
       return wrap(client.from("exam_plans").delete().eq("id", id));
     },
 
+    /* ---- v1.3: past questions ----
+       Public read returns approved rows only (RLS); contributor_id is
+       not in the public column grant and is never requested. Bounded
+       page size per docs/SCALE.md. */
+    listPastQuestions: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("past_questions")
+        .select("id,subject,course,exam_type,year,title,body,answer,status,is_sample,created_at")
+        .eq("status", "approved")
+        .order("created_at", { ascending: false });
+      if (opts.subject) q = q.eq("subject", opts.subject);
+      if (opts.examType) q = q.eq("exam_type", opts.examType);
+      if (opts.year) q = q.eq("year", Number(opts.year));
+      if (opts.query) {
+        var safe = String(opts.query).replace(/[%_,()]/g, " ").trim();
+        if (safe) q = q.or("title.ilike.%" + safe + "%,course.ilike.%" + safe + "%");
+      }
+      var lim = Math.min(opts.limit || 50, 100);
+      var off3 = opts.offset || 0;
+      return wrap(q.range(off3, off3 + lim - 1));
+    },
+    myPastQuestions: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("my_past_questions"));
+    },
+    createPastQuestion: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("past_questions").insert(row).select("id,status").single());
+    },
+    deletePastQuestion: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("past_questions").delete().eq("id", id));
+    },
+    reportPastQuestion: function (id, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("report_past_question",
+        { question_id: id, reason: reason || "other" }));
+    },
+
+    /* ---- v1.3: lecturer ratings ----
+       Aggregates only via RPC (thresholded in the database); raw
+       rows are never requested by the client. */
+    lecturerAggregates: function (names) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("lecturer_aggregates",
+        { lecturer_names: (names || []).slice(0, 50) }));
+    },
+    submitLecturerRating: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("lecturer_ratings").insert(row).select("id").single());
+    },
+
+    /* ---- v1.3: semester plans (owner-only rows) ---- */
+    mySemesterPlans: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("semester_plans").select("*")
+        .eq("profile_id", uid)
+        .order("updated_at", { ascending: false }).limit(20));
+    },
+    saveSemesterPlan: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row, { updated_at: new Date().toISOString() });
+        delete patch.id; delete patch.profile_id;
+        return wrap(client.from("semester_plans").update(patch).eq("id", row.id)
+          .select().single());
+      }
+      return wrap(client.from("semester_plans").insert(row).select().single());
+    },
+    deleteSemesterPlan: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("semester_plans").delete().eq("id", id));
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());

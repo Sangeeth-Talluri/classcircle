@@ -97,5 +97,51 @@ class TestSyncAndSpecs(unittest.TestCase):
         self.assertIn("Verification pending", app)
 
 
+class TestV13Datasets(unittest.TestCase):
+    def test_past_questions_labeled_sample_originals(self):
+        data = load("past-questions")
+        self.assertIn("SAMPLE", data["note"])
+        self.assertIn("NOT real exam papers", data["note"])
+        self.assertGreaterEqual(len(data["questions"]), 10)
+        ids = [q["id"] for q in data["questions"]]
+        self.assertEqual(len(set(ids)), len(ids))
+        for q in data["questions"]:
+            self.assertTrue(q["isSample"], q["id"])
+            self.assertIn("(sample)", q["title"])
+            for field in ("subject", "course", "examType", "year", "body", "answer"):
+                self.assertIn(field, q, q["id"])
+            self.assertIn(q["examType"],
+                          ("midterm", "final", "quiz", "practice", "other"))
+
+    def test_professions_salary_bands_labeled_approximate(self):
+        data = load("professions")
+        self.assertIn("APPROXIMATE", data["note"])
+        self.assertIn("bls.gov/ooh", data["note"])
+        major_ids = {m["id"] for m in load("majors")["majors"]}
+        self.assertGreaterEqual(len(data["professions"]), 10)
+        for prof in data["professions"]:
+            for field in ("id", "title", "majorIds", "dayInLife", "skills",
+                          "salaryBand", "entryPath", "mentorSubject"):
+                self.assertIn(field, prof, prof.get("id"))
+            self.assertTrue(set(prof["majorIds"]) <= major_ids, prof["id"])
+            self.assertIn("$", prof["salaryBand"])
+
+    def test_lecturer_sample_aggregates_labeled_and_thresholded(self):
+        data = load("lecturers")
+        self.assertIn("FICTIONAL SAMPLE", data["note"])
+        under = 0
+        for e in data["examples"]:
+            agg = e["sampleAggregate"]
+            if agg["count"] < 3:
+                under += 1
+                self.assertIsNone(agg["clarity"], e["id"])
+            else:
+                for k in ("clarity", "fairness", "support", "workload"):
+                    self.assertGreaterEqual(agg[k], 1)
+                    self.assertLessEqual(agg[k], 5)
+        self.assertGreaterEqual(under, 1,
+                                "one example must show the below-threshold state")
+
+
 if __name__ == "__main__":
     unittest.main()

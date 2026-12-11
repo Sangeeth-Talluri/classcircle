@@ -1246,3 +1246,24 @@ button.chip:hover, .chip:hover { border-color: var(--accent-bright); color: var(
 .bento { gap: var(--space-6); }
 .grid { gap: var(--space-6); }
 .hero-cta { margin-top: var(--space-6); }
+
+/* ---------- v1.3.0: questions, lecturer aggregates, semester ---------- */
+.agg-bars { display: flex; flex-direction: column; gap: .45rem; margin-block: .75rem; }
+.agg-row { display: grid; grid-template-columns: 9.5rem 1fr 2rem; align-items: center;
+  gap: .6rem; font-size: var(--text-sm); }
+.agg-track { height: 8px; border-radius: var(--radius-pill); background: var(--ring-track);
+  overflow: hidden; }
+.agg-fill { display: block; height: 100%; border-radius: var(--radius-pill);
+  background: var(--grad-btn); transition: width .6s var(--ease); }
+.practice-panel { margin-block: var(--space-5); display: flex; flex-direction: column;
+  gap: var(--space-4); }
+.practice-timer { font-family: var(--font-display); font-weight: 800; font-size: var(--text-xl);
+  color: var(--accent); font-variant-numeric: tabular-nums; }
+.progress-ring { --size: 96px; }
+.course-row { display: grid; grid-template-columns: 1fr 6rem 7rem auto; gap: .6rem;
+  margin-bottom: .6rem; align-items: center; }
+@media (max-width: 640px) {
+  .agg-row { grid-template-columns: 7.5rem 1fr 2rem; }
+  .course-row { grid-template-columns: 1fr 5rem; }
+  .course-row .c-grade, .course-row .btn { grid-column: span 1; }
+}

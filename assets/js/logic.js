@@ -574,6 +574,259 @@
     return "abcdef".charAt(hash % 6);
   }
 
+  /* ---- v1.3: past questions ---- */
+
+  var EXAM_TYPES = ["midterm", "final", "quiz", "practice", "other"];
+
+  /* Email-shaped text must never ride along in shared material or
+     rating comments: no contact side-channel, minors-safe. Mirrors
+     the check constraints in migration 6. */
+  function containsContactInfo(text) {
+    return /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(String(text || ""));
+  }
+
+  /* Normalize a question row from either source (static sample data
+     uses camelCase, Postgres rows use snake_case) to one shape. */
+  function normalizeQuestion(q) {
+    q = q || {};
+    return {
+      id: q.id, subject: q.subject || "", course: q.course || "",
+      examType: q.examType || q.exam_type || "practice",
+      year: q.year == null ? null : Number(q.year),
+      title: q.title || "", body: q.body || "", answer: q.answer || null,
+      status: q.status || "approved",
+      isSample: !!(q.isSample || q.is_sample)
+    };
+  }
+
+  /* filters: {query, subject, course, examType, year}; empty matches all. */
+  function filterPastQuestions(questions, filters) {
+    filters = filters || {};
+    var q = norm(filters.query);
+    return (questions || []).map(normalizeQuestion).filter(function (x) {
+      if (q && norm([x.title, x.body, x.course, x.subject].join(" ")).indexOf(q) === -1)
+        return false;
+      if (filters.subject && norm(x.subject) !== norm(filters.subject)) return false;
+      if (filters.course && norm(x.course).indexOf(norm(filters.course)) === -1)
+        return false;
+      if (filters.examType && x.examType !== filters.examType) return false;
+      if (filters.year && x.year !== Number(filters.year)) return false;
+      return true;
+    });
+  }
+
+  /* Validate a share submission before it reaches the API. The
+     rights attestation is required here AND by DB check constraint;
+     submissions still start pending moderation. */
+  function validatePastQuestion(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.subject || "").trim()) errors.subject = "Pick a subject.";
+    if (!String(input.course || "").trim()) errors.course = "Name the course.";
+    if (EXAM_TYPES.indexOf(input.examType) === -1)
+      errors.examType = "Pick an exam type.";
+    if (input.year != null && input.year !== "" &&
+        (!Number.isInteger(Number(input.year)) ||
+         Number(input.year) < 1950 || Number(input.year) > 2100))
+      errors.year = "Year looks off.";
+    if (!String(input.title || "").trim()) errors.title = "Give it a short title.";
+    if (String(input.title || "").length > 160) errors.title = "Title is too long (160 max).";
+    if (!String(input.body || "").trim()) errors.body = "Write the question.";
+    if (String(input.body || "").length > 8000) errors.body = "Question is too long (8000 max).";
+    if (String(input.answer || "").length > 8000) errors.answer = "Answer is too long (8000 max).";
+    if (!input.rightsAttested)
+      errors.rightsAttested =
+        "Confirm you have the right to share this (your own work, or material you may redistribute).";
+    if (containsContactInfo(input.title) || containsContactInfo(input.body) ||
+        containsContactInfo(input.answer))
+      errors.body = "Remove contact details (email addresses) — shared questions carry no contact info.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Practice self-check. marks: {questionId: true|false} for
+     questions the student marked right/wrong after revealing the
+     answer. Unmarked questions are simply not counted as answered. */
+  function practiceScore(questions, marks) {
+    marks = marks || {};
+    var total = (questions || []).length, answered = 0, correct = 0;
+    (questions || []).forEach(function (q) {
+      var id = q && q.id;
+      if (id != null && Object.prototype.hasOwnProperty.call(marks, id)) {
+        answered++;
+        if (marks[id]) correct++;
+      }
+    });
+    return {
+      total: total, answered: answered, correct: correct,
+      percent: answered ? Math.round(correct / answered * 100) : 0
+    };
+  }
+
+  /* ---- v1.3: lecturer ratings ---- */
+
+  /* Guided tags only — mirrors the DB check constraint. No free-form
+     tags, so feedback stays structured and hard to weaponize. */
+  var LECTURER_TAGS = [
+    "clear explanations", "worked examples", "fast pace", "slow pace",
+    "generous office hours", "tough grading", "fair grading",
+    "lots of homework", "project based", "exam heavy", "great feedback",
+    "recorded lectures", "discussion based", "approachable"
+  ];
+  var LECTURER_AGGREGATE_THRESHOLD = 3;
+
+  function validateLecturerRating(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.lecturerName || "").trim())
+      errors.lecturerName = "Name the lecturer.";
+    if (!String(input.course || "").trim()) errors.course = "Name the course.";
+    if (!String(input.term || "").trim())
+      errors.term = "Name the term (for example Fall 2026).";
+    ["clarity", "fairness", "support", "workload"].forEach(function (k) {
+      var v = Number(input[k]);
+      if (!Number.isInteger(v) || v < 1 || v > 5)
+        errors[k] = "Rate " + k + " from 1 to 5.";
+    });
+    var tags = input.tags || [];
+    if (tags.length > 5) errors.tags = "Pick at most 5 tags.";
+    if (tags.some(function (t) { return LECTURER_TAGS.indexOf(t) === -1; }))
+      errors.tags = "Tags must come from the guided list.";
+    if (String(input.comment || "").length > 500)
+      errors.comment = "Comment is too long (500 max).";
+    if (containsContactInfo(input.comment))
+      errors.comment = "Remove contact details from the comment.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Pure mirror of the lecturer_aggregates() RPC threshold rule, for
+     sample/local display and tests: below the threshold there are no
+     averages to show, only "not enough ratings yet". */
+  function aggregateLecturerRatings(rows, threshold) {
+    var min = threshold == null ? LECTURER_AGGREGATE_THRESHOLD : threshold;
+    rows = rows || [];
+    var count = rows.length;
+    if (count < min)
+      return { count: count, enough: false, clarity: null, fairness: null,
+               support: null, workload: null, topTags: [] };
+    function avg(k) {
+      var s = rows.reduce(function (a, r) { return a + Number(r[k] || 0); }, 0);
+      return Math.round(s / count * 10) / 10;
+    }
+    var tagCounts = {};
+    rows.forEach(function (r) {
+      (r.tags || []).forEach(function (t) { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+    });
+    var topTags = Object.keys(tagCounts).map(function (t) {
+      return { tag: t, count: tagCounts[t] };
+    }).sort(function (a, b) {
+      return b.count - a.count || (a.tag < b.tag ? -1 : 1);
+    }).slice(0, 5);
+    return { count: count, enough: true, clarity: avg("clarity"),
+             fairness: avg("fairness"), support: avg("support"),
+             workload: avg("workload"), topTags: topTags };
+  }
+
+  /* ---- v1.3: professions explorer ---- */
+
+  /* filters: {query, majorId}; empty matches all. */
+  function filterProfessions(professions, filters) {
+    filters = filters || {};
+    var q = norm(filters.query);
+    return (professions || []).filter(function (p) {
+      if (filters.majorId &&
+          (p.majorIds || []).indexOf(filters.majorId) === -1) return false;
+      if (q) {
+        var hay = norm([p.title, p.dayInLife, p.entryPath]
+          .concat(p.skills || []).join(" "));
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  /* ---- v1.3: semester journey ---- */
+
+  var GRADE_POINTS = { "A": 4, "A-": 3.7, "B+": 3.3, "B": 3, "B-": 2.7,
+                       "C+": 2.3, "C": 2, "C-": 1.7, "D": 1, "F": 0 };
+
+  function defaultMilestones() {
+    return [
+      { label: "Syllabi read, key dates in calendar", done: false },
+      { label: "Meet one study buddy per hard course", done: false },
+      { label: "Office hours visited at least once", done: false },
+      { label: "Midterm review plan made", done: false },
+      { label: "Finals revision started two weeks out", done: false }
+    ];
+  }
+
+  function validateSemesterPlan(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.termLabel || "").trim())
+      errors.termLabel = "Name the term (for example Fall 2026).";
+    if (input.creditsTarget != null && input.creditsTarget !== "" &&
+        (!(Number(input.creditsTarget) > 0) || Number(input.creditsTarget) > 40))
+      errors.creditsTarget = "Credit target must be between 1 and 40.";
+    if (input.gpaGoal != null && input.gpaGoal !== "" &&
+        (!(Number(input.gpaGoal) >= 0) || Number(input.gpaGoal) > 5))
+      errors.gpaGoal = "GPA goal must be between 0 and 5.";
+    var courses = input.courses || [];
+    if (courses.length > 12) errors.courses = "At most 12 courses per plan.";
+    if (courses.some(function (c) {
+          return !String(c.name || "").trim() ||
+                 !(Number(c.credits) > 0) || Number(c.credits) > 12 ||
+                 (c.expectedGrade &&
+                  !Object.prototype.hasOwnProperty.call(GRADE_POINTS, c.expectedGrade));
+        }))
+      errors.courses = "Each course needs a name, 1-12 credits, and a valid expected grade.";
+    if ((input.milestones || []).length > 30)
+      errors.milestones = "At most 30 milestones.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Projected GPA from expected grades, credit-weighted. Null when
+     no course carries an expected grade (no fake precision). */
+  function projectedGpa(courses) {
+    var pts = 0, credits = 0;
+    (courses || []).forEach(function (c) {
+      if (c.expectedGrade &&
+          Object.prototype.hasOwnProperty.call(GRADE_POINTS, c.expectedGrade) &&
+          Number(c.credits) > 0) {
+        pts += GRADE_POINTS[c.expectedGrade] * Number(c.credits);
+        credits += Number(c.credits);
+      }
+    });
+    if (!credits) return null;
+    return Math.round(pts / credits * 100) / 100;
+  }
+
+  /* Journey progress for the ring: milestones carry 70%, planned
+     credits vs target 30% (capped). With only one of the two set,
+     that one carries the whole ring; with neither, 0. */
+  function semesterProgress(plan) {
+    plan = plan || {};
+    var milestones = plan.milestones || [];
+    var done = milestones.filter(function (m) { return m && m.done; }).length;
+    var creditsPlanned = (plan.courses || []).reduce(function (a, c) {
+      return a + (Number(c.credits) > 0 ? Number(c.credits) : 0);
+    }, 0);
+    var target = Number(plan.creditsTarget || plan.credits_target) || 0;
+    var milestonePct = milestones.length ? done / milestones.length * 100 : null;
+    var creditPct = target > 0 ? Math.min(creditsPlanned / target, 1) * 100 : null;
+    var percent;
+    if (milestonePct != null && creditPct != null)
+      percent = Math.round(milestonePct * 0.7 + creditPct * 0.3);
+    else if (milestonePct != null) percent = Math.round(milestonePct);
+    else if (creditPct != null) percent = Math.round(creditPct);
+    else percent = 0;
+    return {
+      percent: percent,
+      milestonesDone: done, milestonesTotal: milestones.length,
+      creditsPlanned: creditsPlanned, creditsTarget: target || null,
+      projectedGpa: projectedGpa(plan.courses)
+    };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -601,7 +854,23 @@
     sortApplications: sortApplications,
     authErrorMessage: authErrorMessage,
     initials: initials,
-    avatarVariant: avatarVariant
+    avatarVariant: avatarVariant,
+    EXAM_TYPES: EXAM_TYPES,
+    containsContactInfo: containsContactInfo,
+    normalizeQuestion: normalizeQuestion,
+    filterPastQuestions: filterPastQuestions,
+    validatePastQuestion: validatePastQuestion,
+    practiceScore: practiceScore,
+    LECTURER_TAGS: LECTURER_TAGS,
+    LECTURER_AGGREGATE_THRESHOLD: LECTURER_AGGREGATE_THRESHOLD,
+    validateLecturerRating: validateLecturerRating,
+    aggregateLecturerRatings: aggregateLecturerRatings,
+    filterProfessions: filterProfessions,
+    GRADE_POINTS: GRADE_POINTS,
+    defaultMilestones: defaultMilestones,
+    validateSemesterPlan: validateSemesterPlan,
+    projectedGpa: projectedGpa,
+    semesterProgress: semesterProgress
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

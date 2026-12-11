@@ -149,3 +149,14 @@ set hourly rates, keep 90%, platform fee 10% published in UI;
 booking/accept/complete/rate works today, money movement waits for
 Stripe Connect + Vercel Pro + verification (no fake checkout).
 Pilot: 100 users from one college — see docs/PILOT.md.
+
+## v1.3.0 — questions, lecturer ratings, professions, semester (Dec 10, 2026)
+
+Past questions bank (labeled original samples + moderated,
+rights-attested student submissions; report/takedown with auto-hide
+at 3 reports; timed practice), structured lecturer ratings
+(verified students only, aggregate-only at 3+, raw rows never
+public), professions explorer (approximate BLS-sourced salary
+bands), and semester journey planner (owner-only persistence, guest
+local fallback, dashboard progress ring). Migration 6; see
+`specs/v13-questions-lecturers-professions-semester.md`.
