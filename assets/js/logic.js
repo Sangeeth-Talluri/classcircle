@@ -2659,6 +2659,12 @@
     { group: "Earn", feature: "Tutor + marketplace selling (incl. pass-it-on)",
       free: "Sell, keep 90% (10% fee); free giveaways always $0 fee",
       pro: "Sell, keep 95% (5% fee)", gate: "earnings ledger fee by plan" },
+    { group: "Earn", feature: "Marketplace extras (rentals, roommates, accommodation, student deals)",
+      free: "Full access — safety gates are never paywalled; roommate/accommodation adults-only",
+      pro: "Full access", gate: "none — adults-only + verified-poster gates in DB" },
+    { group: "Earn", feature: "Seller analytics (views, requests, conversion)",
+      free: "Earnings ledger totals", pro: "Per-listing views/requests/conversion from real events",
+      gate: "my_seller_analytics plan check in DB" },
     { group: "Identity", feature: "Pro badge + priority support",
       free: "—", pro: "Included", gate: "label" },
     { group: "Safety", feature: "Minors protections, moderation, reporting",
@@ -4219,24 +4225,24 @@
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions", "books",
+      "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions", "books",
       "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "admissions", "circles", "help",
-      "buddies", "community", "tutors", "marketplace", "questions", "books", "exams", "majors", "discover",
+      "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
       "professions", "career", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "semester", "questions", "books", "courses", "lecturers",
+      "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers",
       "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
-    tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
+    tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "exams",
       "professions", "career", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
+      "marketplace", "marketplace-extras", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     alumni: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
+      "marketplace", "marketplace-extras", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
   function navForPersona(profile) {
@@ -4401,9 +4407,9 @@
       shipped: "Portfolio builder (public/private, share link, print), internship program discovery (official links, typical windows) + student-added tracker pipeline with reminders, mock interview practice by field (behavioral/technical, timed, self-review, AI feedback), LinkedIn guidance checklist + templates, alumni mentor role + opt-in directory + give-back, career progress dashboard with certifications tracked (v1.26); professions explorer, resume builder (v1.23), roadmaps (v1.24)",
       missing: "Live job/internship listing feed, employer partnerships (curated program types + official links today; never fake listings or referrals)" },
     { n: 11, id: "marketplace", title: "Student Marketplace", icon: "shopping-bag",
-      status: "shipped", routes: ["marketplace", "earn"],
-      shipped: "Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions",
-      missing: "Payments live (Stripe gate), rentals, roommate/accommodation listings, student discounts" },
+      status: "shipped", routes: ["marketplace", "earn", "marketplace-extras"],
+      shipped: "Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions; rentals with deposit labels and return confirmation, adults-only roommate discovery and accommodation listings (coarse area only, scam-safety, report auto-hide), curated student deals board (official links, verify on provider, sponsored-label framework with none sponsored), Pro seller analytics from real events and points-based featured listings (v1.27)",
+      missing: "Payments live (Stripe gate) — no money moves today; deposits are handled between students, never held by ClassCircle" },
     { n: 12, id: "wellbeing", title: "Wellbeing & Support", icon: "heart",
       status: "missing", routes: ["help"],
       shipped: "Help board, kudos, AI self-harm safe completion with crisis lines",
@@ -4435,7 +4441,7 @@
             "tutors", "lecturers"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "seller", "earn"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn"],
     profile: ["profile", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4498,6 +4504,8 @@
       body: "Portfolio, internship tracker, mock interviews, LinkedIn, alumni mentors — launch honestly." },
     { door: "explore", route: "marketplace", icon: "shopping-bag", title: "Marketplace",
       body: "Buy help, sell what you know, pass it on. Keep 90%." },
+    { door: "explore", route: "marketplace-extras", icon: "key", title: "Rent, roommates & deals",
+      body: "Rent textbooks and dorm gear, find adult roommates and rooms safely, and claim curated student deals." },
     { door: "explore", route: "earn", icon: "wallet", title: "Sell & earn",
       body: "Tutor, sell notes and services. One published fee." }
   ];
@@ -4542,6 +4550,10 @@
              "book review", "find my textbook", "required reading",
              "free textbook"]))
       return { route: "books", params: { q: q }, kind: "books" };
+    if (has(["rent a", "rental", "roommate", "sublet", "accommodation",
+             "student discount", "student deal", "seller analytics",
+             "featured listing", "room near campus", "housing near"]))
+      return { route: "marketplace-extras", params: { q: q }, kind: "extras" };
     if (has(["buy", "sell", "book", "textbook", "notes", "dorm", "furniture", "cheap"]))
       return { route: "marketplace", params: { q: q }, kind: "listings" };
     if (has(["scholarship", "net price", "tuition calculator",
@@ -8131,6 +8143,393 @@
       body: "Portfolio, internship pipeline, mock interviews, LinkedIn, alumni mentors, and certifications — one dashboard for the move from college to first job." };
   }
 
+  /* ---------- marketplace extras (v1.27, pillar 11 complete) ----------
+     Rentals, roommate discovery (adults only), curated student
+     deals, accommodation listings (adults only) and Pro seller
+     analytics + points-based featured listings. Safety is
+     structural: minors are excluded from roommate/accommodation
+     in the database (migration 27), there is no column anywhere
+     that can hold an exact home address, deals are curated
+     program links (never coupons, never sponsored today), and
+     analytics count only real recorded events. */
+  var EXTRAS_HONESTY_NOTE =
+    "Rentals and rooms are arranged between students — ClassCircle " +
+    "moves no money today and holds no deposit. Roommate and " +
+    "accommodation boards are adults-only, show coarse areas only " +
+    "(never an exact address), and contact stays inside " +
+    "ClassCircle until both sides accept.";
+  var SCAM_SAFETY_TIPS = [
+    "Never pay a deposit or rent before you have seen the room in " +
+      "person (or on a live video walk-through with a trusted person).",
+    "A price far below similar rooms, pressure to pay today, or a " +
+      "poster who cannot meet or show the place are classic scam signs.",
+    "Pay only by a method you can dispute, never gift cards, crypto " +
+      "or wire transfer to a stranger.",
+    "Check the lease allows subletting, get the agreement in writing, " +
+      "and confirm who legally holds the lease.",
+    "Meet in a public place first, tell a friend where you are going, " +
+      "and report anything that feels wrong — reports auto-hide " +
+      "listings at three."
+  ];
+  /* Street-address-shaped text must never ride in coarse-location
+     or about fields: "123 Main Street", "45 College Ave". Mirrors
+     the check constraints in migration 27. */
+  function containsStreetAddress(text) {
+    return /\b\d{1,6}\s+[A-Za-z0-9.'-]+\s+(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|ct|court|pl|place|way|ter|terrace|cir|circle)\b/i
+      .test(String(text || ""));
+  }
+  function extrasAdultGate(profile) {
+    /* Adults only means 18+ on record. A profile with no birth
+       date cannot prove adulthood, so the gate stays shut — the
+       database applies the same rule via is_minor. */
+    if (!profile) return { ok: false, reason: "sign_in" };
+    if (profile.is_minor) return { ok: false, reason: "minor" };
+    if (personaOf(profile) === "high_school")
+      return { ok: false, reason: "high_school" };
+    return { ok: true, reason: "" };
+  }
+
+  /* ---- rentals ---- */
+  var RENTAL_KINDS = ["textbook", "calculator", "dorm_item",
+                      "lab_gear", "other"];
+  var RENTAL_PERIODS = ["day", "week", "semester"];
+  var RENTAL_STATUSES = ["requested", "accepted", "declined",
+    "active", "returned", "completed", "cancelled"];
+  function rentalPeriodLabel(period) {
+    return { day: "per day", week: "per week",
+             semester: "per semester" }[norm(period)] || "per week";
+  }
+  function validateRentalListing(input, profile) {
+    input = input || {}; var errors = {};
+    if (!extrasAdultGate(profile).ok && profile && profile.is_minor)
+      errors.seller = "Renting out items is for adult students — " +
+        "minors cannot sell or rent out in the marketplace.";
+    if (RENTAL_KINDS.indexOf(norm(input.kind)) === -1)
+      errors.kind = "Choose textbook, calculator, dorm item, lab gear, or other.";
+    if (!String(input.college || "").trim())
+      errors.college = "Name your college — rentals are for your own campus.";
+    else if (String(input.college).trim().length > 160)
+      errors.college = "College name is too long (160 max).";
+    if (!String(input.title || "").trim() ||
+        String(input.title).trim().length < 3)
+      errors.title = "Give the item a short title.";
+    else if (String(input.title).trim().length > 160)
+      errors.title = "Title is too long (160 max).";
+    if (String(input.description || "").trim().length > 2000)
+      errors.description = "Description is too long (2000 max).";
+    var price = Number(input.price_cents);
+    if (!isFinite(price) || Math.round(price) !== price ||
+        price < 0 || price > 50000)
+      errors.price_cents = "Rental price must be between $0 (free) and $500 per period.";
+    var deposit = Number(input.deposit_cents || 0);
+    if (!isFinite(deposit) || Math.round(deposit) !== deposit ||
+        deposit < 0 || deposit > 100000)
+      errors.deposit_cents = "Deposit must be between $0 and $1,000. It is refundable and handled between students — ClassCircle never holds it.";
+    if (RENTAL_PERIODS.indexOf(norm(input.period)) === -1)
+      errors.period = "Choose per day, per week, or per semester.";
+    if (input.avail_from && input.avail_to &&
+        String(input.avail_from) > String(input.avail_to))
+      errors.avail_to = "Availability end must be after the start.";
+    if (!input.own_item_attested)
+      errors.own_item_attested =
+        "Confirm this is your own item and you may rent it out.";
+    if (containsContactInfo(input.title) ||
+        containsContactInfo(input.description))
+      errors.description =
+        "Remove contact details — requests stay inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Whole periods between two dates, minimum one period. Day =
+     calendar days, week = ceil(days/7), semester = 1 flat. */
+  function rentalQuote(listing, startDate, endDate) {
+    listing = listing || {};
+    var start = new Date(startDate), end = new Date(endDate);
+    var days = Math.round((end - start) / 86400000);
+    if (!isFinite(days) || days < 0) days = 0;
+    var period = norm(listing.period) || "week";
+    var units = period === "day" ? Math.max(1, days)
+      : period === "semester" ? 1
+      : Math.max(1, Math.ceil(days / 7));
+    var price = Math.max(0, Math.round(Number(listing.price_cents) || 0));
+    var deposit = Math.max(0,
+      Math.round(Number(listing.deposit_cents) || 0));
+    return { days: days, units: units, period: period,
+      rentCents: price * units, depositCents: deposit,
+      totalDueCents: price * units + deposit };
+  }
+  function validateRentalRequest(input, listing) {
+    input = input || {}; var errors = {};
+    if (!input.start_date) errors.start_date = "Pick a start date.";
+    if (!input.end_date) errors.end_date = "Pick a return date.";
+    if (input.start_date && input.end_date &&
+        String(input.end_date) <= String(input.start_date))
+      errors.end_date = "Return date must be after the start date.";
+    if (listing && input.start_date && listing.avail_from &&
+        String(input.start_date) < String(listing.avail_from))
+      errors.start_date = "That is before this item is available.";
+    if (listing && input.end_date && listing.avail_to &&
+        String(input.end_date) > String(listing.avail_to))
+      errors.end_date = "That is after this item's availability ends.";
+    if (String(input.message || "").length > 500)
+      errors.message = "Message is too long (500 max).";
+    if (containsContactInfo(input.message))
+      errors.message = "Remove contact details — keep it in ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Who may move a rental to which status. Owner accepts/declines,
+     hands over (active) and confirms the return + deposit
+     (completed); renter cancels or marks returned. Mirrors the
+     update policies + transition trigger in migration 27. */
+  var RENTAL_TRANSITIONS = {
+    owner: { requested: ["accepted", "declined"],
+             accepted: ["active", "declined"],
+             returned: ["completed"] },
+    renter: { requested: ["cancelled"], accepted: ["cancelled"],
+              active: ["returned"] }
+  };
+  function rentalCanTransition(role, from, to) {
+    var map = RENTAL_TRANSITIONS[role] || {};
+    return (map[norm(from)] || []).indexOf(norm(to)) !== -1;
+  }
+  /* Ledger honesty: completed rentals only, deposit excluded (it
+     is refundable, never income), same published fee split. */
+  function rentalLedger(requests, profile) {
+    var done = (requests || []).filter(function (r) {
+      return norm(r.status) === "completed"; });
+    var gross = done.reduce(function (s, r) {
+      return s + Math.max(0, Math.round(Number(r.rent_cents) || 0));
+    }, 0);
+    var split = commissionSplit(gross, profile);
+    return { completed: done.length, grossCents: split.gross,
+      platformCents: split.platform, sellerCents: split.seller,
+      note: "Ledger only — no money has moved. Deposits are " +
+        "refundable and never counted as earnings." };
+  }
+
+  /* ---- roommate discovery (adults only) ---- */
+  var ROOMMATE_SLEEP = ["early", "flexible", "night_owl"];
+  var ROOMMATE_CLEAN = ["tidy", "moderate", "relaxed"];
+  var ROOMMATE_GUESTS = ["rarely", "sometimes", "often"];
+  function validateRoommateProfile(input, profile) {
+    input = input || {}; var errors = {};
+    var gate = extrasAdultGate(profile);
+    if (profile && !gate.ok)
+      errors.profile = "Roommate discovery is adults-only (18+). " +
+        "Minors are excluded entirely — this is enforced in the database.";
+    if (!String(input.college || "").trim())
+      errors.college = "Name your college.";
+    var min = Number(input.budget_min_cents || 0);
+    var max = Number(input.budget_max_cents || 0);
+    if (!isFinite(min) || !isFinite(max) || min < 0 ||
+        max < min || max > 500000)
+      errors.budget = "Budget range must be sensible (max at least min, up to $5,000/month).";
+    if (input.sleep_schedule &&
+        ROOMMATE_SLEEP.indexOf(norm(input.sleep_schedule)) === -1)
+      errors.sleep_schedule = "Choose early, flexible, or night owl.";
+    if (input.cleanliness &&
+        ROOMMATE_CLEAN.indexOf(norm(input.cleanliness)) === -1)
+      errors.cleanliness = "Choose tidy, moderate, or relaxed.";
+    if (input.guests &&
+        ROOMMATE_GUESTS.indexOf(norm(input.guests)) === -1)
+      errors.guests = "Choose rarely, sometimes, or often.";
+    if (String(input.about || "").length > 1000)
+      errors.about = "About is too long (1000 max).";
+    if (containsContactInfo(input.about) ||
+        containsStreetAddress(input.about))
+      errors.about = "Remove contact details and any exact address — " +
+        "coarse area only, contact after mutual accept.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Compatibility from stated preferences only — college, budget
+     overlap, move-in closeness, habits. Never protected traits. */
+  function roommateMatch(mine, other) {
+    mine = mine || {}; other = other || {};
+    var score = 0, reasons = [];
+    if (mine.college && norm(mine.college) === norm(other.college)) {
+      score += 40; reasons.push("Same college");
+    }
+    var lo = Math.max(Number(mine.budget_min_cents) || 0,
+                      Number(other.budget_min_cents) || 0);
+    var hi = Math.min(Number(mine.budget_max_cents) || 0,
+                      Number(other.budget_max_cents) || 0);
+    if (hi >= lo && hi > 0) {
+      score += 25; reasons.push("Budgets overlap");
+    }
+    if (mine.move_in && other.move_in) {
+      var days = Math.abs(new Date(mine.move_in) -
+                          new Date(other.move_in)) / 86400000;
+      if (days <= 31) { score += 15; reasons.push("Move-in dates are close"); }
+    }
+    [["sleep_schedule", "Similar sleep schedule"],
+     ["cleanliness", "Similar cleanliness"],
+     ["guests", "Similar guest habits"]].forEach(function (pair) {
+      if (mine[pair[0]] && norm(mine[pair[0]]) === norm(other[pair[0]])) {
+        score += 7; reasons.push(pair[1]);
+      }
+    });
+    if (mine.study_at_home != null && other.study_at_home != null &&
+        !!mine.study_at_home === !!other.study_at_home) {
+      score += 6; reasons.push("Same study-at-home habit");
+    }
+    return { score: Math.min(100, score), reasons: reasons };
+  }
+  function rankRoommates(mine, profiles) {
+    return (profiles || []).map(function (p) {
+      return { profile: p, match: roommateMatch(mine, p) };
+    }).sort(function (a, b) { return b.match.score - a.match.score; });
+  }
+
+  /* ---- student deals board (curated, never fake coupons) ---- */
+  var DEAL_CATEGORIES = ["software", "tech", "transport", "food",
+                         "media", "other"];
+  function dealLabel(deal) {
+    deal = deal || {};
+    if (deal.sponsored)
+      return "Sponsored" + (deal.sponsor ? " by " + deal.sponsor : "") +
+        " — verify on the provider";
+    return "Curated — verify on the provider";
+  }
+  function filterDeals(deals, filters) {
+    filters = filters || {};
+    var q = norm(filters.query), cat = norm(filters.category);
+    return (deals || []).filter(function (d) {
+      if (cat && norm(d.category) !== cat) return false;
+      if (!q) return true;
+      return norm(d.provider + " " + d.title + " " + d.benefit)
+        .indexOf(q) !== -1;
+    });
+  }
+  function validateDeal(deal) {
+    deal = deal || {}; var errors = {};
+    if (!deal.id || !deal.provider || !deal.title)
+      errors.deal = "Deal needs id, provider and title.";
+    if (DEAL_CATEGORIES.indexOf(norm(deal.category)) === -1)
+      errors.category = "Unknown deal category.";
+    if (!/^https:\/\//.test(String(deal.url || "")))
+      errors.url = "Deals link only to the provider's https page.";
+    if (!deal.expiryLabel)
+      errors.expiryLabel = "Every deal carries a typical-expiry label.";
+    if (deal.sponsored && !deal.sponsor)
+      errors.sponsor = "A sponsored deal must name its sponsor.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* ---- accommodation (adults only, coarse area only) ---- */
+  var ACCOMMODATION_KINDS = ["sublet", "room", "shared_room",
+                             "whole_place"];
+  function validateAccommodation(input, profile) {
+    input = input || {}; var errors = {};
+    var gate = extrasAdultGate(profile);
+    if (profile && !gate.ok)
+      errors.profile = "Accommodation listings are adults-only (18+). " +
+        "Minors are excluded entirely — enforced in the database.";
+    if (profile && !profile.verified_student && !input.is_sample)
+      errors.verified = "Only verified students may post accommodation. " +
+        "Verify your student status first.";
+    if (ACCOMMODATION_KINDS.indexOf(norm(input.kind)) === -1)
+      errors.kind = "Choose sublet, room, shared room, or whole place.";
+    if (!String(input.college || "").trim())
+      errors.college = "Name the college this is near.";
+    if (!String(input.area_label || "").trim())
+      errors.area_label = "Give a coarse area only, like \"Near campus — north side\".";
+    else if (containsStreetAddress(input.area_label) ||
+             containsContactInfo(input.area_label))
+      errors.area_label = "Coarse area only — never an exact address or contact details.";
+    var price = Number(input.price_cents);
+    if (!isFinite(price) || Math.round(price) !== price ||
+        price <= 0 || price > 500000)
+      errors.price_cents = "Monthly price must be between $1 and $5,000.";
+    if (input.avail_from && input.avail_to &&
+        String(input.avail_from) > String(input.avail_to))
+      errors.avail_to = "Availability end must be after the start.";
+    if (String(input.description || "").length > 2000)
+      errors.description = "Description is too long (2000 max).";
+    if (containsContactInfo(input.description) ||
+        containsStreetAddress(input.description))
+      errors.description = "Remove contact details and any exact address — " +
+        "share the address only after mutual accept, off the public board.";
+    if (!input.right_to_list_attested)
+      errors.right_to_list_attested =
+        "Confirm you have the right to list this place and your lease allows it.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function accommodationScamFlags(listing, medianCents) {
+    listing = listing || {}; var flags = [];
+    var price = Number(listing.price_cents) || 0;
+    if (medianCents && price > 0 && price < medianCents * 0.5)
+      flags.push("Priced far below similar listings — verify in person before paying anything.");
+    if (/wire|gift card|crypto|pay today|deposit now/i
+        .test(String(listing.description || "")))
+      flags.push("Mentions urgent or hard-to-dispute payment — a classic scam sign.");
+    return flags;
+  }
+
+  /* ---- seller analytics (Pro) + featured (points, no payment) ---- */
+  var FEATURED_POINTS_COST = 50;
+  var FEATURED_DAYS = 7;
+  /* Views/requests/conversion from real events only. Conversion =
+     completed / requests; null (not 0%) when there are no
+     requests yet — honest empty states over fake precision. */
+  function sellerAnalytics(listings, views, requests) {
+    var byListing = {};
+    (listings || []).forEach(function (l) {
+      byListing[l.id] = { listingId: l.id, title: l.title || "",
+        views: 0, requests: 0, completed: 0, conversionPct: null,
+        viewToRequestPct: null };
+    });
+    (views || []).forEach(function (v) {
+      var row = byListing[v.listing_id];
+      if (row) row.views++;
+    });
+    (requests || []).forEach(function (r) {
+      var row = byListing[r.listing_id];
+      if (!row) return;
+      row.requests++;
+      if (norm(r.status) === "completed") row.completed++;
+    });
+    var rows = Object.keys(byListing).map(function (id) {
+      var row = byListing[id];
+      if (row.requests > 0)
+        row.conversionPct =
+          Math.round(row.completed / row.requests * 100);
+      if (row.views > 0)
+        row.viewToRequestPct =
+          Math.round(row.requests / row.views * 100);
+      return row;
+    }).sort(function (a, b) { return b.views - a.views; });
+    var totals = rows.reduce(function (t, r) {
+      t.views += r.views; t.requests += r.requests;
+      t.completed += r.completed; return t;
+    }, { views: 0, requests: 0, completed: 0 });
+    totals.conversionPct = totals.requests > 0
+      ? Math.round(totals.completed / totals.requests * 100) : null;
+    return { rows: rows, totals: totals,
+      note: "Counts real recorded events only — a view is one " +
+        "signed-in student opening your listing, at most once a day." };
+  }
+  function featuredState(featured, today) {
+    if (!featured) return { active: false, label: "" };
+    var ends = featured.ends_at || featured.endsAt;
+    var active = norm(featured.status) === "active" &&
+      (!ends || String(ends).slice(0, 10) >= String(today || ""));
+    return { active: active,
+      label: active ? "Featured — boosted with circle points, " +
+        "not paid placement; ratings are never for sale" : "" };
+  }
+  /* Featured sorts first inside its college group only; it never
+     buys rating, rank over safety, or a better review. */
+  function sortWithFeatured(listings, featuredIds, myCollege) {
+    var featured = {};
+    (featuredIds || []).forEach(function (id) { featured[id] = 1; });
+    return marketplaceSort(listings, myCollege).sort(function (a, b) {
+      var mine = norm(myCollege);
+      var aSame = mine && norm(a.college) === mine ? 0 : 1;
+      var bSame = mine && norm(b.college) === mine ? 0 : 1;
+      if (aSame !== bSame) return aSame - bSame;
+      return (featured[b.id] ? 1 : 0) - (featured[a.id] ? 1 : 0);
+    });
+  }
+
 
   var api = {
     filterColleges: filterColleges,
@@ -8534,7 +8933,34 @@
     CERT_TRACK_STATUSES: CERT_TRACK_STATUSES,
     validateCertTrack: validateCertTrack,
     careerDashboard: careerDashboard,
-    careerFraming: careerFraming
+    careerFraming: careerFraming,
+    EXTRAS_HONESTY_NOTE: EXTRAS_HONESTY_NOTE,
+    SCAM_SAFETY_TIPS: SCAM_SAFETY_TIPS,
+    containsStreetAddress: containsStreetAddress,
+    extrasAdultGate: extrasAdultGate,
+    RENTAL_KINDS: RENTAL_KINDS, RENTAL_PERIODS: RENTAL_PERIODS,
+    RENTAL_STATUSES: RENTAL_STATUSES,
+    rentalPeriodLabel: rentalPeriodLabel,
+    validateRentalListing: validateRentalListing,
+    rentalQuote: rentalQuote,
+    validateRentalRequest: validateRentalRequest,
+    rentalCanTransition: rentalCanTransition,
+    rentalLedger: rentalLedger,
+    ROOMMATE_SLEEP: ROOMMATE_SLEEP,
+    ROOMMATE_CLEAN: ROOMMATE_CLEAN,
+    ROOMMATE_GUESTS: ROOMMATE_GUESTS,
+    validateRoommateProfile: validateRoommateProfile,
+    roommateMatch: roommateMatch, rankRoommates: rankRoommates,
+    DEAL_CATEGORIES: DEAL_CATEGORIES, dealLabel: dealLabel,
+    filterDeals: filterDeals, validateDeal: validateDeal,
+    ACCOMMODATION_KINDS: ACCOMMODATION_KINDS,
+    validateAccommodation: validateAccommodation,
+    accommodationScamFlags: accommodationScamFlags,
+    FEATURED_POINTS_COST: FEATURED_POINTS_COST,
+    FEATURED_DAYS: FEATURED_DAYS,
+    sellerAnalytics: sellerAnalytics,
+    featuredState: featuredState,
+    sortWithFeatured: sortWithFeatured
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

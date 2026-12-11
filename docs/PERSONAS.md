@@ -51,6 +51,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 | Community (feed, events, mentors, studying now, Q&A) | ✓ | ✓ | ✓ | ✓ |
 | Tutors | ✓ book + group seats | ✓ book + group seats | ✓ book + availability/groups/packages/verification on Earn | ✓ book; mentor matching in Community |
 | Marketplace | buy / wanted / pass-it-on | buy + sell | buy + sell | buy + sell |
+| Marketplace extras (rentals, roommates, deals, accommodation, analytics) | rentals + deals; roommate/accommodation adults-only (locked panel) | full (roommate/accommodation 18+) | full | full |
 | Earn & listings | — | ✓ | ✓ front | ✓ front |
 | Semester plan | — | ✓ | ✓ | — |
 | Courses / lecturers | — | ✓ | ✓ | — |

@@ -95,3 +95,61 @@ completed requests; meet-safely guidance (public, on-campus,
 daytime) for in-person exchange; sample listings labeled and
 non-requestable. Payments launch with Stripe Connect + Vercel Pro;
 until then the ledger records what would be owed and says so.
+
+## Marketplace extras (v1.27.0, Dec 11, 2026)
+
+Pillar 11 complete: one page `#/marketplace-extras` with five
+tabs, migration 27, `data/deals.json`.
+
+- **Rentals** — textbooks, calculators, dorm items and lab gear
+  rented per day/week/semester with availability dates and a
+  refundable-deposit label. Adult owners only; minor renters need
+  guardian consent. Request flow is a two-sided state machine
+  (requested → accepted → active → returned → completed) enforced
+  by trigger, with one active rental per item (overlap guard) and
+  the rent recomputed from period + dates in SQL so snapshots
+  cannot be forged. The deposit is arranged and returned between
+  students — ClassCircle never holds it — and the rental ledger
+  (`my_rental_earnings`) excludes deposits and records only what
+  would be owed when payments launch. No money moves today.
+- **Roommate discovery — adults-only.** Profile cards show
+  college, budget range, move-in date and habits preferences;
+  match scores use stated preferences only. Minors are excluded
+  entirely in the database (create and read policies require a
+  non-minor profile, samples included). No exact address and no
+  contact details can be stored; interest is mutual-accept inside
+  ClassCircle under the existing request rules (blocks honored),
+  and accepted interest opens in-app contact via buddy request.
+- **Student discounts/deals board** — 19 curated student programs
+  (software, tech, transport, food aggregators, media) in
+  `data/deals.json`, each labeled "Curated — verify on the
+  provider" with eligibility and a typical-expiry label and a
+  link to the provider's own page. No fake coupons, no countdown
+  timers, no affiliate ranking. The sponsored-label framework is
+  ready (`sponsored`/`sponsor` fields, label renders "Sponsored
+  by …") and **none sponsored** today. Students can save deals.
+- **Accommodation listings — adults-only.** Sublets/rooms with
+  coarse college-area location only (there is no address column;
+  street-address-shaped text is rejected by check constraint),
+  price, dates, furnished/utilities flags. Posters must be
+  verified students with a right-to-list attestation. Report +
+  auto-hide at 3, scam-safety guidance on the page, below-market
+  and urgent-payment flags on cards, interest mutual-accept with
+  blocks honored. The exact address is shared only after mutual
+  accept, off the public board.
+- **Seller analytics (Pro)** — per-listing views, requests,
+  completed and conversion from real recorded events only
+  (`marketplace_listing_views`: one view per signed-in viewer per
+  listing per day, never own views; raw viewer rows are not
+  client-readable). `my_seller_analytics()` is Pro-gated in SQL;
+  conversion is null, not 0%, until the first request.
+  **Featured listings** are a points-based boost framework: 50
+  non-cash circle points for 7 days, at most 3 active boosts per
+  seller and 1 per listing, always labeled "Featured — points
+  boost". No payment is taken today and featured never buys a
+  rating, a review, or rank over safety.
+
+Schema: ten tables, RLS on, no anon grants, column grants keep
+`report_count`/`owner_adult` client-invisible, indexes ship with
+the tables, bounded lists (docs/SCALE.md). Demo seed:
+`tools/seed-extras-demo.sql` (labeled samples, non-requestable).

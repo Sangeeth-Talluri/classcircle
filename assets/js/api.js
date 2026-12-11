@@ -966,6 +966,253 @@
     },
 
 
+    /* ---- v1.27 marketplace extras (migration 27): rentals,
+       adults-only roommates + accommodation, saved deals, seller
+       analytics + featured. report_count / owner_adult columns
+       are never requested (no client grant). No anon access:
+       roommate/accommodation rows are adult signed-in only in
+       RLS, minors excluded entirely. ---- */
+    listRentals: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("rental_listings")
+        .select("id,seller_id,display_name,college,kind,title,description,price_cents,period,deposit_cents,avail_from,avail_to,active,is_sample,created_at,updated_at")
+        .eq("active", true)
+        .order("created_at", { ascending: false });
+      if (opts.kind) q = q.eq("kind", opts.kind);
+      if (opts.college)
+        q = q.ilike("college",
+          String(opts.college).replace(/[%_]/g, " ").trim());
+      return wrap(q.limit(Math.min(opts.limit || 60, 100)));
+    },
+    myRentals: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("rental_listings")
+        .select("id,seller_id,display_name,college,kind,title,description,price_cents,period,deposit_cents,avail_from,avail_to,active,is_sample,created_at,updated_at")
+        .eq("seller_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    createRental: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("rental_listings").insert(row)
+        .select("id,seller_id,display_name,college,kind,title,description,price_cents,period,deposit_cents,avail_from,avail_to,active,is_sample,created_at,updated_at")
+        .single());
+    },
+    updateRental: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.seller_id; delete patch.is_sample;
+      delete patch.report_count; delete patch.owner_adult;
+      return wrap(client.from("rental_listings").update(patch)
+        .eq("id", id));
+    },
+    deleteRental: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("rental_listings").delete()
+        .eq("id", id));
+    },
+    requestRental: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("rental_requests").insert(row)
+        .select().single());
+    },
+    myRentalRequests: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("rental_requests").select("*")
+        .or("renter_id.eq." + uid + ",owner_id.eq." + uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    updateRentalRequest: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("rental_requests")
+        .update({ status: status,
+                  updated_at: new Date().toISOString() })
+        .eq("id", id));
+    },
+    rentalEarnings: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("my_rental_earnings"))
+        .then(function (r) {
+          return { data: (r.data && r.data[0]) || null,
+                   error: r.error };
+        });
+    },
+    listRoommates: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("roommate_profiles")
+        .select("id,profile_id,display_name,college,budget_min_cents,budget_max_cents,move_in,sleep_schedule,cleanliness,guests,study_at_home,about,looking,is_sample,created_at,updated_at")
+        .eq("looking", true)
+        .order("created_at", { ascending: false });
+      if (opts.college)
+        q = q.ilike("college",
+          String(opts.college).replace(/[%_]/g, " ").trim());
+      return wrap(q.limit(Math.min(opts.limit || 60, 100)));
+    },
+    myRoommateProfile: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("roommate_profiles")
+        .select("id,profile_id,display_name,college,budget_min_cents,budget_max_cents,move_in,sleep_schedule,cleanliness,guests,study_at_home,about,looking,is_sample,created_at,updated_at")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveRoommateProfile: function (row) {
+      if (!client) return Promise.resolve(off());
+      var cols = "id,profile_id,display_name,college,budget_min_cents,budget_max_cents,move_in,sleep_schedule,cleanliness,guests,study_at_home,about,looking,is_sample,created_at,updated_at";
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.is_sample; delete patch.created_at;
+        patch.updated_at = new Date().toISOString();
+        return wrap(client.from("roommate_profiles").update(patch)
+          .eq("id", row.id).select(cols).single());
+      }
+      return wrap(client.from("roommate_profiles").insert(row)
+        .select(cols).single());
+    },
+    deleteRoommateProfile: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("roommate_profiles").delete()
+        .eq("id", id));
+    },
+    sendRoommateInterest: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("roommate_interests").insert(row)
+        .select().single());
+    },
+    myRoommateInterests: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("roommate_interests").select("*")
+        .or("from_id.eq." + uid + ",to_id.eq." + uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    updateRoommateInterest: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("roommate_interests")
+        .update({ status: status,
+                  updated_at: new Date().toISOString() })
+        .eq("id", id));
+    },
+    listAccommodation: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("accommodation_listings")
+        .select("id,poster_id,display_name,college,kind,area_label,price_cents,avail_from,avail_to,furnished,utilities_included,description,active,is_sample,created_at,updated_at")
+        .eq("active", true)
+        .order("created_at", { ascending: false });
+      if (opts.kind) q = q.eq("kind", opts.kind);
+      if (opts.college)
+        q = q.ilike("college",
+          String(opts.college).replace(/[%_]/g, " ").trim());
+      return wrap(q.limit(Math.min(opts.limit || 60, 100)));
+    },
+    myAccommodation: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("accommodation_listings")
+        .select("id,poster_id,display_name,college,kind,area_label,price_cents,avail_from,avail_to,furnished,utilities_included,description,active,is_sample,created_at,updated_at")
+        .eq("poster_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    createAccommodation: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("accommodation_listings").insert(row)
+        .select("id,poster_id,display_name,college,kind,area_label,price_cents,avail_from,avail_to,furnished,utilities_included,description,active,is_sample,created_at,updated_at")
+        .single());
+    },
+    updateAccommodation: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch,
+        { updated_at: new Date().toISOString() });
+      delete patch.poster_id; delete patch.is_sample;
+      delete patch.report_count; delete patch.owner_adult;
+      return wrap(client.from("accommodation_listings")
+        .update(patch).eq("id", id));
+    },
+    deleteAccommodation: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("accommodation_listings").delete()
+        .eq("id", id));
+    },
+    sendAccommodationInterest: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("accommodation_interests")
+        .insert(row).select().single());
+    },
+    myAccommodationInterests: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("accommodation_interests")
+        .select("*")
+        .or("requester_id.eq." + uid + ",poster_id.eq." + uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    updateAccommodationInterest: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("accommodation_interests")
+        .update({ status: status,
+                  updated_at: new Date().toISOString() })
+        .eq("id", id));
+    },
+    /* Write-only reports (auto-hide at 3 in the database). */
+    reportExtras: function (targetType, targetId, uid, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("extras_reports").insert({
+        target_type: targetType, target_id: targetId,
+        reporter_id: uid, reason: reason || "other"
+      }));
+    },
+    mySavedDeals: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("saved_deals")
+        .select("deal_id,created_at").eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    saveDeal: function (uid, dealId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("saved_deals")
+        .insert({ profile_id: uid, deal_id: dealId }));
+    },
+    unsaveDeal: function (uid, dealId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("saved_deals").delete()
+        .eq("profile_id", uid).eq("deal_id", dealId));
+    },
+    /* Real view events: one per signed-in viewer per listing per
+       day (unique index); duplicates are ignored by the caller. */
+    recordListingView: function (listingId, viewerId, sellerId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_listing_views").insert({
+        listing_id: listingId, viewer_id: viewerId,
+        seller_id: sellerId
+      }));
+    },
+    /* Pro-gated in the database; free plans get an empty result
+       and the UI shows the honest upgrade note. */
+    sellerAnalytics: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("my_seller_analytics"));
+    },
+    listFeatured: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("featured_listings")
+        .select("id,listing_id,seller_id,points_spent,status,starts_at,ends_at,created_at")
+        .eq("status", "active")
+        .gte("ends_at", new Date().toISOString())
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    myFeatured: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("featured_listings")
+        .select("id,listing_id,seller_id,points_spent,status,starts_at,ends_at,created_at")
+        .eq("seller_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    featureListing: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("featured_listings").insert(row)
+        .select("id,listing_id,seller_id,points_spent,status,starts_at,ends_at,created_at")
+        .single());
+    },
+
     /* ---- v1.26 career & future (migration 26): portfolio,
        internship tracker, mock interview practice, LinkedIn
        progress, alumni directory, certification tracking.

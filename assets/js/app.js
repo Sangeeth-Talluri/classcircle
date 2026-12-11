@@ -1,4 +1,4 @@
-/* ClassCircle v1.26.0 — real product app.
+/* ClassCircle v1.27.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -103,7 +103,10 @@
     "upload": '<path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/>',
     "bell": '<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/>',
     "moon": '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
-    "play": '<path d="M7 4.5v15l13-7.5Z"/>'
+    "play": '<path d="M7 4.5v15l13-7.5Z"/>',
+    "key": '<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M17 6l3 3M14 9l2.5 2.5"/>',
+    "tag": '<path d="M3.5 12.5v-9h9L21 12l-8.5 8.5Z"/><circle cx="8" cy="8" r="1.4"/>',
+    "eye": '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>'
   };
   function icon(name, size, cls) {
     var s = size || 18;
@@ -9775,6 +9778,997 @@
     });
   }
 
+  /* ---------- marketplace extras (v1.27) ----------
+     Rentals, adults-only roommate discovery, curated student
+     deals, adults-only accommodation, Pro seller analytics +
+     points-based featured listings. Minors never see roommate or
+     accommodation rows (RLS excludes them entirely); the locked
+     panels below explain why instead of showing a dead end. */
+  var EXTRAS_TABS = [
+    { id: "rentals", label: "Rentals", icon: "package" },
+    { id: "roommates", label: "Roommates", icon: "users" },
+    { id: "deals", label: "Student deals", icon: "tag" },
+    { id: "accommodation", label: "Accommodation", icon: "key" },
+    { id: "analytics", label: "Seller analytics", icon: "bar-chart" }
+  ];
+  function vMarketplaceExtras(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Marketplace extras", "Finish your profile first",
+          "Rentals, roommates, deals and rooms save to your profile.") +
+        '<a class="btn btn--primary" href="#/onboarding">' +
+        "Finish profile</a></div>";
+      return;
+    }
+    var me = state.profile, uid = me.id;
+    var tab = EXTRAS_TABS.some(function (t) {
+      return t.id === params.tab; }) ? params.tab : "rentals";
+    var gate = L.extrasAdultGate(me);
+    var deals = (DATA.deals && DATA.deals.deals) || [];
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.listRentals({ limit: 60 }), API.myRentals(uid),
+      API.myRentalRequests(uid), API.rentalEarnings(),
+      gate.ok ? API.listRoommates({ limit: 60 })
+              : Promise.resolve({ data: [], error: null }),
+      API.myRoommateProfile(uid), API.myRoommateInterests(uid),
+      gate.ok ? API.listAccommodation({ limit: 60 })
+              : Promise.resolve({ data: [], error: null }),
+      API.myAccommodation(uid), API.myAccommodationInterests(uid),
+      API.mySavedDeals(uid), API.myMarketplaceListings(uid),
+      API.myMarketplaceRequests(uid), API.sellerAnalytics(),
+      API.listFeatured(), API.myFeatured(uid)
+    ]).then(function (res) {
+      render({
+        rentals: res[0].data || [], myRentals: res[1].data || [],
+        rentalReqs: res[2].data || [], rentalEarn: res[3].data || null,
+        roommates: res[4].data || [],
+        myRoommate: res[5].data || null,
+        roommateInterests: res[6].data || [],
+        rooms: res[7].data || [], myRooms: res[8].data || [],
+        roomInterests: res[9].data || [],
+        savedDeals: (res[10].data || []).map(function (d) {
+          return d.deal_id; }),
+        myListings: res[11].data || [],
+        myRequests: res[12].data || [],
+        analytics: res[13].data || [],
+        featured: res[14].data || [], myFeatured: res[15].data || [],
+        failed: res.slice(0, 4).some(function (r) { return r.error; })
+      });
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Marketplace extras", "Could not load just now",
+          "Your records are safe — try again in a moment.") +
+        '<a class="btn btn--primary" ' +
+        'href="#/marketplace-extras">Try again</a></div>';
+    });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function reload(nextTab) {
+      vMarketplaceExtras({ tab: nextTab || tab });
+    }
+    function sampleBadge(row) {
+      return row && row.is_sample
+        ? ' <span class="badge badge--demo">Sample</span>' : "";
+    }
+    function field(id, label, inner, hint) {
+      return '<div class="field"><label class="label" for="' + id +
+        '">' + esc(label) + "</label>" + inner +
+        (hint ? '<div class="field-hint">' + esc(hint) + "</div>"
+              : "") + "</div>";
+    }
+    function input(id, value, attrs) {
+      return '<input class="input" id="' + id + '" value="' +
+        esc(value || "") + '"' + (attrs || "") + ">";
+    }
+    function select(id, options, value) {
+      return '<select class="select" id="' + id + '">' +
+        options.map(function (o) {
+          var v = typeof o === "string" ? o : o.id;
+          var label = typeof o === "string" ? o : o.label;
+          return '<option value="' + esc(v) + '"' +
+            (v === value ? " selected" : "") + ">" + esc(label) +
+            "</option>";
+        }).join("") + "</select>";
+    }
+    function val(id) {
+      var el = document.getElementById(id);
+      return el ? el.value.trim() : "";
+    }
+    function dollarsToCents(id) {
+      return Math.round((parseFloat(val(id)) || 0) * 100);
+    }
+    function lockedPanel(title) {
+      return '<section class="card"><h2 class="card-title">' +
+        icon("shield", 18) + " " + esc(title) + " is adults-only</h2>" +
+        '<p class="muted">Roommate and accommodation boards are for ' +
+        "students aged 18 and over. Minors are excluded entirely — " +
+        "enforced in the database, not just hidden here — because " +
+        "housing contact is exactly where safeguarding matters most. " +
+        "Rentals and student deals stay open to you.</p></section>";
+    }
+    function scamPanel() {
+      return '<section class="card"><h2 class="card-title">' +
+        icon("shield", 18) + ' Stay scam-safe</h2><ul class="checklist">' +
+        L.SCAM_SAFETY_TIPS.map(function (t) {
+          return "<li>" + esc(t) + "</li>"; }).join("") +
+        "</ul></section>";
+    }
+    function reportBtn(type, id) {
+      return '<button type="button" class="btn btn--ghost btn--sm" ' +
+        'data-extras-report="' + type + ":" + esc(id) +
+        '">Report</button>';
+    }
+    function wireReports() {
+      $all("[data-extras-report]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var parts = b.dataset.extrasReport.split(":");
+          API.reportExtras(parts[0], parts[1], uid, "other")
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Reported — thank you. Three reports auto-hide " +
+                "a listing pending review.", "success");
+              reload();
+            });
+        });
+      });
+    }
+
+    function render(D) {
+      view.innerHTML = '<div class="page extras-page">' +
+        pageHead("Marketplace extras",
+          "Rent, live, save — safely",
+          "Rent textbooks and dorm gear, find adult roommates and " +
+          "rooms near campus, and claim curated student deals.") +
+        (D.failed ? '<div class="banner banner--warn">' +
+          icon("alert-circle", 16) +
+          "<span>Some records could not load. What you see may be " +
+          "incomplete — refresh in a moment.</span></div>" : "") +
+        '<div class="banner banner--info">' + icon("shield", 16) +
+        "<span>" + esc(L.EXTRAS_HONESTY_NOTE) + "</span></div>" +
+        '<nav class="segmented extras-tabs" role="tablist" ' +
+        'aria-label="Marketplace extras">' +
+        EXTRAS_TABS.map(function (t) {
+          return '<button type="button" role="tab" data-extras-tab="' +
+            t.id + '"' + (t.id === tab
+              ? ' class="active" aria-selected="true"'
+              : ' aria-selected="false"') + ">" +
+            iconLabel(t.icon, t.label, 15) + "</button>";
+        }).join("") + "</nav>" +
+        '<div id="extras-body"></div></div>';
+      $all("[data-extras-tab]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          go("marketplace-extras?tab=" + b.dataset.extrasTab);
+        });
+      });
+      ({ rentals: renderRentals, roommates: renderRoommates,
+         deals: renderDeals, accommodation: renderAccommodation,
+         analytics: renderAnalytics })[tab](D);
+      wireReports();
+    }
+
+    /* ---- 1. rentals ---- */
+    function renderRentals(D) {
+      var body = $("#extras-body");
+      var ledger = L.rentalLedger(D.rentalReqs.filter(function (r) {
+        return r.owner_id === uid; }), me);
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("package", 18) + " Rent from students at your college</h2>" +
+        '<p class="muted">Textbooks for a semester, a calculator for ' +
+        "exam week, dorm gear for a term. The deposit is refundable " +
+        "and handled between you and the owner — ClassCircle never " +
+        "holds money, and the ledger below records what would be " +
+        "owed when payments launch.</p>" +
+        (D.rentals.length
+          ? '<div class="grid grid--3">' + D.rentals.map(function (l) {
+              var own = l.seller_id === uid;
+              return '<article class="card card--hover">' +
+                '<div class="row row--between"><span class="badge">' +
+                esc(l.kind.replace(/_/g, " ")) + "</span>" +
+                '<span class="price">' + L.formatPrice(l.price_cents) +
+                " " + L.rentalPeriodLabel(l.period) + "</span></div>" +
+                '<h3 class="card-title">' + esc(l.title) +
+                sampleBadge(l) + "</h3>" +
+                '<p class="small muted">' + esc(l.college) +
+                (l.avail_from ? " · available " + esc(l.avail_from) +
+                  (l.avail_to ? " to " + esc(l.avail_to) : "") : "") +
+                "</p><p>" + esc(l.description || "") + "</p>" +
+                '<p class="small muted">Refundable deposit: ' +
+                L.formatPrice(l.deposit_cents) +
+                " (label only — arranged between students, never " +
+                "held by ClassCircle) · " +
+                esc(l.display_name || "Student") + "</p>" +
+                (l.is_sample
+                  ? '<p class="small muted">Sample listing — real ' +
+                    "students appear here as they join.</p>"
+                  : own
+                    ? '<p class="small muted">Your rental — manage ' +
+                      "it below.</p>"
+                    : '<div class="row">' +
+                      '<button type="button" class="btn btn--primary" ' +
+                      'data-rent-request="' + esc(l.id) +
+                      '">Request rental</button>' +
+                      reportBtn("rental", l.id) + "</div>") +
+                "</article>";
+            }).join("") + "</div>"
+          : emptyState("No rentals yet",
+              "Be the first to rent out a textbook or calculator.",
+              "marketplace-extras", "Refresh")) +
+        "</section>" +
+        (me.is_minor
+          ? '<div class="banner banner--warn"><strong>Renting out ' +
+            "opens at 18.</strong> You can request rentals" +
+            (me.guardian_consent
+              ? " — your guardian consent is on record."
+              : " once guardian consent is on record.") + "</div>"
+          : '<form class="card form-card" id="rental-form">' +
+            '<h3 class="card-title">Rent out an item</h3>' +
+            '<div class="grid grid--2">' +
+            field("rn-kind", "Item type", select("rn-kind",
+              L.RENTAL_KINDS.map(function (k) {
+                return { id: k, label: k.replace(/_/g, " ") }; }))) +
+            field("rn-college", "Your college",
+              input("rn-college", me.school || "")) +
+            field("rn-title", "Title", input("rn-title", "",
+              ' maxlength="160" placeholder="TI-84 Plus calculator"')) +
+            field("rn-price", "Price per period ($)",
+              input("rn-price", "", ' type="number" min="0" step="0.50"')) +
+            field("rn-period", "Period", select("rn-period",
+              L.RENTAL_PERIODS.map(function (p) {
+                return { id: p, label: L.rentalPeriodLabel(p) }; }),
+              "week")) +
+            field("rn-deposit", "Refundable deposit ($)",
+              input("rn-deposit", "0", ' type="number" min="0" step="1"'),
+              "Label only — you arrange and return it directly.") +
+            field("rn-from", "Available from",
+              input("rn-from", "", ' type="date"')) +
+            field("rn-to", "Available until",
+              input("rn-to", "", ' type="date"')) +
+            "</div>" +
+            field("rn-desc", "Description",
+              '<textarea class="input" id="rn-desc" rows="3" ' +
+              'maxlength="2000"></textarea>') +
+            '<label class="check-row"><input type="checkbox" ' +
+            'id="rn-own"> This is my own item and I may rent it out.' +
+            "</label>" +
+            '<button class="btn btn--primary" type="submit">' +
+            "Publish rental</button></form>") +
+        (D.myRentals.length
+          ? '<section class="card"><h3 class="card-title">Your rentals</h3>' +
+            '<div class="stack stack--sm">' + D.myRentals.map(function (l) {
+              return '<div class="list-item"><span><strong>' +
+                esc(l.title) + '</strong> <span class="small muted">' +
+                L.formatPrice(l.price_cents) + " " +
+                L.rentalPeriodLabel(l.period) + " · deposit " +
+                L.formatPrice(l.deposit_cents) + "</span></span>" +
+                '<span class="row"><span class="badge ' +
+                (l.active ? "badge--verified" : "badge--pending") + '">' +
+                (l.active ? "Live" : "Paused") + "</span>" +
+                '<button type="button" class="btn btn--soft btn--sm" ' +
+                'data-rental-toggle="' + esc(l.id) + '" data-active="' +
+                l.active + '">' + (l.active ? "Pause" : "Resume") +
+                "</button>" +
+                '<button type="button" class="btn btn--ghost btn--sm" ' +
+                'data-rental-del="' + esc(l.id) + '">Delete</button>' +
+                "</span></div>";
+            }).join("") + "</div></section>"
+          : "") +
+        '<section class="card"><h3 class="card-title">' +
+        icon("wallet", 18) + " Rental requests &amp; ledger</h3>" +
+        '<p class="small muted">' + esc(ledger.note) + " Completed: " +
+        ledger.completed + " · gross " + L.formatMoney(ledger.grossCents) +
+        " · you would keep " + L.formatMoney(ledger.sellerCents) +
+        (D.rentalEarn ? " · server ledger agrees: " +
+          L.formatMoney(D.rentalEarn.seller_cents) : "") + ".</p>" +
+        (D.rentalReqs.length
+          ? '<div class="stack stack--sm">' +
+            D.rentalReqs.map(function (r) {
+              var role = r.owner_id === uid ? "owner" : "renter";
+              var next = { owner: { requested: ["accepted", "declined"],
+                  accepted: ["active", "declined"],
+                  returned: ["completed"] },
+                renter: { requested: ["cancelled"],
+                  accepted: ["cancelled"], active: ["returned"] }
+              }[role][r.status] || [];
+              var labels = { accepted: "Accept", declined: "Decline",
+                active: "Handed over", returned: "Mark returned",
+                completed: "Confirm return + deposit",
+                cancelled: "Cancel" };
+              return '<div class="list-item"><span><strong>' +
+                esc(r.listing_title || "Rental") + "</strong> " +
+                '<span class="small muted">' + esc(r.start_date) +
+                " to " + esc(r.end_date) + " · rent " +
+                L.formatPrice(r.rent_cents) + " · deposit " +
+                L.formatPrice(r.deposit_cents) + " · you are the " +
+                role + "</span></span>" +
+                '<span class="row"><span class="badge">' +
+                esc(r.status) + "</span>" +
+                next.map(function (s) {
+                  return '<button type="button" ' +
+                    'class="btn btn--soft btn--sm" data-rental-req="' +
+                    esc(r.id) + '" data-status="' + s + '">' +
+                    labels[s] + "</button>";
+                }).join("") + "</span></div>";
+            }).join("") + "</div>"
+          : '<p class="muted">No rental requests yet.</p>') +
+        "</section>";
+      var form = $("#rental-form");
+      if (form) form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { seller_id: uid,
+          display_name: me.display_name || "Student",
+          college: val("rn-college"), kind: val("rn-kind"),
+          title: val("rn-title"), description: val("rn-desc"),
+          price_cents: dollarsToCents("rn-price"),
+          period: val("rn-period"),
+          deposit_cents: dollarsToCents("rn-deposit"),
+          avail_from: val("rn-from") || null,
+          avail_to: val("rn-to") || null,
+          own_item_attested: $("#rn-own").checked };
+        var v = L.validateRentalListing(row, me);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.createRental(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Rental published.", "success"); reload("rentals");
+        });
+      });
+      $all("[data-rent-request]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var l = D.rentals.filter(function (x) {
+            return x.id === b.dataset.rentRequest; })[0];
+          if (!l) return;
+          if (me.is_minor && !me.guardian_consent) {
+            toast("Rental requests need guardian consent on record.",
+              "error"); return;
+          }
+          modal('<h2 class="card-title">Request: ' + esc(l.title) +
+            '</h2><p class="muted">' + L.formatPrice(l.price_cents) +
+            " " + L.rentalPeriodLabel(l.period) +
+            " · refundable deposit " + L.formatPrice(l.deposit_cents) +
+            " arranged directly with the owner. No money moves " +
+            "through ClassCircle.</p>" +
+            field("rq-start", "Start date",
+              input("rq-start", l.avail_from || "", ' type="date"')) +
+            field("rq-end", "Return date",
+              input("rq-end", "", ' type="date"')) +
+            field("rq-msg", "Message",
+              '<textarea class="input" id="rq-msg" rows="2" ' +
+              'maxlength="500"></textarea>') +
+            '<p class="small muted" id="rq-quote"></p>' +
+            '<div class="row"><button type="button" ' +
+            'class="btn btn--primary" id="rq-send">Send request</button>' +
+            '<button type="button" class="btn btn--ghost" ' +
+            'id="rq-cancel">Cancel</button></div>');
+          $("#rq-cancel").addEventListener("click", closeModal);
+          function quote() {
+            var q = L.rentalQuote(l, val("rq-start"), val("rq-end"));
+            $("#rq-quote").textContent = val("rq-start") &&
+              val("rq-end")
+              ? q.units + " " + q.period + "(s): rent " +
+                L.formatPrice(q.rentCents) + " + refundable deposit " +
+                L.formatPrice(q.depositCents) + " = " +
+                L.formatPrice(q.totalDueCents) + " arranged in person."
+              : "";
+          }
+          ["rq-start", "rq-end"].forEach(function (id) {
+            document.getElementById(id)
+              .addEventListener("change", quote);
+          });
+          $("#rq-send").addEventListener("click", function () {
+            var inputRow = { start_date: val("rq-start"),
+              end_date: val("rq-end"), message: val("rq-msg") };
+            var v = L.validateRentalRequest(inputRow, l);
+            if (!v.ok) {
+              toast(Object.values(v.errors)[0], "error"); return;
+            }
+            var q = L.rentalQuote(l, inputRow.start_date,
+                                  inputRow.end_date);
+            API.requestRental({ listing_id: l.id, renter_id: uid,
+              owner_id: l.seller_id, listing_title: l.title,
+              message: inputRow.message,
+              start_date: inputRow.start_date,
+              end_date: inputRow.end_date,
+              rent_cents: q.rentCents,
+              deposit_cents: q.depositCents }).then(function (r) {
+              if (r.error) return fail(r);
+              closeModal();
+              toast("Rental request sent.", "success");
+              reload("rentals");
+            });
+          });
+        });
+      });
+      $all("[data-rental-toggle]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateRental(b.dataset.rentalToggle,
+            { active: b.dataset.active !== "true" }).then(function (r) {
+            if (r.error) return fail(r); reload("rentals");
+          });
+        });
+      });
+      $all("[data-rental-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteRental(b.dataset.rentalDel).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Rental deleted.", "success"); reload("rentals");
+          });
+        });
+      });
+      $all("[data-rental-req]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateRentalRequest(b.dataset.rentalReq,
+            b.dataset.status).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Rental " + b.dataset.status + ".", "success");
+            reload("rentals");
+          });
+        });
+      });
+    }
+
+    /* ---- 2. roommates (adults only) ---- */
+    function renderRoommates(D) {
+      var body = $("#extras-body");
+      if (!gate.ok) { body.innerHTML = lockedPanel("Roommate discovery"); return; }
+      var mine = D.myRoommate;
+      var ranked = mine ? L.rankRoommates(mine, D.roommates.filter(
+        function (p) { return p.profile_id !== uid; }))
+        : D.roommates.filter(function (p) {
+            return p.profile_id !== uid; }).map(function (p) {
+            return { profile: p, match: { score: null, reasons: [] } };
+          });
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("users", 18) + " Roommate discovery — adults only</h2>" +
+        '<p class="muted">Profile cards show college, budget range, ' +
+        "move-in date and living habits — never an exact address or " +
+        "contact details. Send interest inside ClassCircle; contact " +
+        "opens only when both sides accept, and even then it stays " +
+        "in-app (send a buddy request to chat). Match scores use " +
+        "stated preferences only.</p>" +
+        (ranked.length
+          ? '<div class="grid grid--3">' + ranked.map(function (x) {
+              var p = x.profile;
+              return '<article class="card card--hover">' +
+                '<div class="row row--between"><strong>' +
+                esc(p.display_name || "Student") + sampleBadge(p) +
+                "</strong>" +
+                (x.match.score != null
+                  ? '<span class="badge badge--match">' +
+                    x.match.score + "% match</span>" : "") + "</div>" +
+                '<p class="small muted">' + esc(p.college) +
+                " · budget " + L.formatPrice(p.budget_min_cents) +
+                "–" + L.formatPrice(p.budget_max_cents) + "/month" +
+                (p.move_in ? " · move-in " + esc(p.move_in) : "") +
+                "</p>" +
+                '<p class="small">' +
+                [p.sleep_schedule, p.cleanliness, p.guests]
+                  .filter(Boolean).map(function (h) {
+                    return esc(String(h).replace(/_/g, " ")); })
+                  .join(" · ") +
+                (p.study_at_home ? " · studies at home" : "") + "</p>" +
+                "<p>" + esc(p.about || "") + "</p>" +
+                (x.match.reasons.length
+                  ? '<p class="small muted">' +
+                    esc(x.match.reasons.join(" · ")) + "</p>" : "") +
+                (p.is_sample || !p.profile_id
+                  ? '<p class="small muted">Sample profile — real ' +
+                    "students appear here as they join.</p>"
+                  : '<div class="row"><button type="button" ' +
+                    'class="btn btn--primary" data-roommate-interest="' +
+                    esc(p.profile_id) + '">Send interest</button>' +
+                    reportBtn("roommate", p.id) + "</div>") +
+                "</article>";
+            }).join("") + "</div>"
+          : emptyState("No roommate profiles yet",
+              "Publish yours below so classmates can find you.",
+              "marketplace-extras", "Refresh")) +
+        "</section>" + scamPanel() +
+        '<form class="card form-card" id="roommate-form">' +
+        '<h3 class="card-title">' +
+        (mine ? "Your roommate profile" : "Publish your roommate profile") +
+        '</h3><div class="grid grid--2">' +
+        field("rm-college", "College",
+          input("rm-college", (mine && mine.college) || me.school || "")) +
+        field("rm-movein", "Move-in date",
+          input("rm-movein", (mine && mine.move_in) || "",
+            ' type="date"')) +
+        field("rm-min", "Budget min ($/month)",
+          input("rm-min", mine ? mine.budget_min_cents / 100 : "",
+            ' type="number" min="0" step="10"')) +
+        field("rm-max", "Budget max ($/month)",
+          input("rm-max", mine ? mine.budget_max_cents / 100 : "",
+            ' type="number" min="0" step="10"')) +
+        field("rm-sleep", "Sleep schedule", select("rm-sleep",
+          L.ROOMMATE_SLEEP.map(function (s) {
+            return { id: s, label: s.replace(/_/g, " ") }; }),
+          (mine && mine.sleep_schedule) || "flexible")) +
+        field("rm-clean", "Cleanliness", select("rm-clean",
+          L.ROOMMATE_CLEAN, (mine && mine.cleanliness) || "moderate")) +
+        field("rm-guests", "Guests", select("rm-guests",
+          L.ROOMMATE_GUESTS, (mine && mine.guests) || "sometimes")) +
+        '<label class="check-row"><input type="checkbox" id="rm-study"' +
+        (mine && mine.study_at_home ? " checked" : "") +
+        "> I study at home</label>" +
+        '<label class="check-row"><input type="checkbox" id="rm-looking"' +
+        (!mine || mine.looking ? " checked" : "") +
+        "> I am looking now (visible to adult students)</label>" +
+        "</div>" +
+        field("rm-about", "About living with you",
+          '<textarea class="input" id="rm-about" rows="3" ' +
+          'maxlength="1000">' + esc((mine && mine.about) || "") +
+          "</textarea>",
+          "Habits and preferences only — no address, no contact details.") +
+        '<div class="row"><button class="btn btn--primary" ' +
+        'type="submit">Save profile</button>' +
+        (mine ? '<button type="button" class="btn btn--ghost" ' +
+          'id="rm-delete">Delete profile</button>' : "") +
+        "</div></form>" +
+        '<section class="card"><h3 class="card-title">Interest</h3>' +
+        (D.roommateInterests.length
+          ? '<div class="stack stack--sm">' +
+            D.roommateInterests.map(function (r) {
+              var incoming = r.to_id === uid;
+              return '<div class="list-item"><span><strong>' +
+                (incoming ? "Interest in you" : "Interest you sent") +
+                '</strong> <span class="small muted">' +
+                esc(r.message || "") + "</span></span>" +
+                '<span class="row"><span class="badge">' +
+                esc(r.status) + "</span>" +
+                (incoming && r.status === "pending"
+                  ? '<button type="button" class="btn btn--soft btn--sm" ' +
+                    'data-interest-accept="' + esc(r.id) +
+                    '">Accept</button>' +
+                    '<button type="button" class="btn btn--ghost btn--sm" ' +
+                    'data-interest-decline="' + esc(r.id) +
+                    '">Decline</button>' : "") +
+                (r.status === "accepted"
+                  ? '<a class="btn btn--soft btn--sm" href="#/buddies">' +
+                    "Chat via buddy request</a>" : "") +
+                "</span></div>";
+            }).join("") + "</div>"
+          : '<p class="muted">No interest yet. Contact details are ' +
+            "never shown — accepted interest opens in-app contact " +
+            "only.</p>") + "</section>";
+      $("#roommate-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { profile_id: uid,
+          display_name: me.display_name || "Student",
+          college: val("rm-college"),
+          budget_min_cents: dollarsToCents("rm-min"),
+          budget_max_cents: dollarsToCents("rm-max"),
+          move_in: val("rm-movein") || null,
+          sleep_schedule: val("rm-sleep"),
+          cleanliness: val("rm-clean"), guests: val("rm-guests"),
+          study_at_home: $("#rm-study").checked,
+          looking: $("#rm-looking").checked, about: val("rm-about") };
+        if (mine) row.id = mine.id;
+        var v = L.validateRoommateProfile(row, me);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveRoommateProfile(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Roommate profile saved.", "success");
+          reload("roommates");
+        });
+      });
+      var del = $("#rm-delete");
+      if (del) del.addEventListener("click", function () {
+        API.deleteRoommateProfile(mine.id).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Profile deleted.", "success"); reload("roommates");
+        });
+      });
+      $all("[data-roommate-interest]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.sendRoommateInterest({ from_id: uid,
+            to_id: b.dataset.roommateInterest,
+            message: "Hi — our budgets and habits look compatible. " +
+              "Open to a chat inside ClassCircle?" })
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Interest sent. Contact opens only if they " +
+                "accept too.", "success");
+              reload("roommates");
+            });
+        });
+      });
+      $all("[data-interest-accept]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateRoommateInterest(b.dataset.interestAccept,
+            "accepted").then(function (r) {
+            if (r.error) return fail(r);
+            toast("Accepted — send a buddy request to chat in-app.",
+              "success"); reload("roommates");
+          });
+        });
+      });
+      $all("[data-interest-decline]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateRoommateInterest(b.dataset.interestDecline,
+            "declined").then(function (r) {
+            if (r.error) return fail(r); reload("roommates");
+          });
+        });
+      });
+    }
+
+    /* ---- 3. student deals ---- */
+    function renderDeals(D) {
+      var body = $("#extras-body");
+      var cat = params.cat || "";
+      var shown = L.filterDeals(deals, { category: cat,
+        query: params.q || "" });
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("tag", 18) + " Student discounts &amp; deals</h2>" +
+        '<p class="muted">Curated student programs — software, tech, ' +
+        "transport, food aggregators and media. These are not " +
+        "coupons and nothing here is sponsored today; every card " +
+        "links to the provider's own page, where you verify current " +
+        "terms, price and expiry before relying on it. If a deal is " +
+        "ever sponsored, it will say so on the card.</p>" +
+        '<div class="row">' +
+        '<button type="button" class="chip' +
+        (!cat ? " chip--active" : "") + '" data-deal-cat="">All</button>' +
+        L.DEAL_CATEGORIES.map(function (c) {
+          return '<button type="button" class="chip' +
+            (cat === c ? " chip--active" : "") + '" data-deal-cat="' +
+            c + '">' + esc(c) + "</button>";
+        }).join("") + "</div>" +
+        '<div class="grid grid--3">' + shown.map(function (d) {
+          var saved = D.savedDeals.indexOf(d.id) !== -1;
+          return '<article class="card card--hover">' +
+            '<div class="row row--between"><span class="badge">' +
+            esc(d.category) + '</span><span class="badge ' +
+            (d.sponsored ? "badge--pending" : "badge--verified") +
+            '">' + esc(L.dealLabel(d)) + "</span></div>" +
+            '<h3 class="card-title">' + esc(d.title) + "</h3>" +
+            '<p class="small muted">' + esc(d.provider) + "</p>" +
+            "<p>" + esc(d.benefit) + "</p>" +
+            '<p class="small muted">Eligibility: ' +
+            esc(d.eligibility) + "<br>Expiry: " +
+            esc(d.expiryLabel) + "</p>" +
+            '<div class="row"><a class="btn btn--primary btn--sm" ' +
+            'href="' + esc(d.url) + '" target="_blank" ' +
+            'rel="noopener noreferrer">Verify on ' + esc(d.provider) +
+            '</a><button type="button" class="btn btn--ghost btn--sm" ' +
+            'data-deal-save="' + esc(d.id) + '">' +
+            (saved ? "Saved" : "Save") + "</button></div></article>";
+        }).join("") + "</div>" +
+        '<p class="small muted">No fake coupons, no countdown timers, ' +
+        "no affiliate ranking. Aggregators (UNiDAYS, Student Beans) " +
+        "set their own offers — check the brand's terms too.</p>" +
+        "</section>";
+      $all("[data-deal-cat]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          go("marketplace-extras?tab=deals" +
+            (b.dataset.dealCat ? "&cat=" + b.dataset.dealCat : ""));
+        });
+      });
+      $all("[data-deal-save]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.dealSave;
+          var saved = D.savedDeals.indexOf(id) !== -1;
+          (saved ? API.unsaveDeal(uid, id) : API.saveDeal(uid, id))
+            .then(function (r) {
+              if (r.error) return fail(r); reload("deals");
+            });
+        });
+      });
+    }
+
+    /* ---- 4. accommodation (adults only) ---- */
+    function renderAccommodation(D) {
+      var body = $("#extras-body");
+      if (!gate.ok) {
+        body.innerHTML = lockedPanel("Accommodation listings");
+        return;
+      }
+      var prices = D.rooms.map(function (r) {
+        return r.price_cents; }).sort(function (a, b) { return a - b; });
+      var median = prices.length
+        ? prices[Math.floor(prices.length / 2)] : 0;
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("key", 18) + " Rooms &amp; sublets near campus</h2>" +
+        '<p class="muted">Adults only. Posters are verified ' +
+        "students, locations are coarse areas only — the exact " +
+        "address is never public and is shared only after mutual " +
+        "accept, off this board. Report anything suspicious; three " +
+        "reports auto-hide a listing.</p>" +
+        (D.rooms.length
+          ? '<div class="grid grid--3">' + D.rooms.map(function (r) {
+              var own = r.poster_id === uid;
+              var flags = L.accommodationScamFlags(r, median);
+              return '<article class="card card--hover">' +
+                '<div class="row row--between"><span class="badge">' +
+                esc(r.kind.replace(/_/g, " ")) + "</span>" +
+                '<span class="price">' + L.formatPrice(r.price_cents) +
+                "/month</span></div>" +
+                '<h3 class="card-title">' + esc(r.area_label) +
+                sampleBadge(r) + "</h3>" +
+                '<p class="small muted">Near ' + esc(r.college) +
+                (r.avail_from ? " · " + esc(r.avail_from) +
+                  (r.avail_to ? " to " + esc(r.avail_to) : "") : "") +
+                (r.furnished ? " · furnished" : "") +
+                (r.utilities_included ? " · utilities included" : "") +
+                "</p><p>" + esc(r.description || "") + "</p>" +
+                '<p class="small muted">' +
+                esc(r.display_name || "Student") +
+                ' <span class="badge badge--verified">' +
+                "Verified student poster</span></p>" +
+                flags.map(function (f) {
+                  return '<div class="banner banner--warn">' +
+                    icon("alert-circle", 14) + "<span>" + esc(f) +
+                    "</span></div>";
+                }).join("") +
+                (r.is_sample
+                  ? '<p class="small muted">Sample listing — real ' +
+                    "students appear here as they join.</p>"
+                  : own
+                    ? '<p class="small muted">Your listing — manage ' +
+                      "it below.</p>"
+                    : '<div class="row"><button type="button" ' +
+                      'class="btn btn--primary" data-room-interest="' +
+                      esc(r.id) + '">Send interest</button>' +
+                      reportBtn("accommodation", r.id) + "</div>") +
+                "</article>";
+            }).join("") + "</div>"
+          : emptyState("No rooms listed yet",
+              "Verified students can post a sublet or room below.",
+              "marketplace-extras", "Refresh")) +
+        "</section>" + scamPanel() +
+        (me.verified_student
+          ? '<form class="card form-card" id="room-form">' +
+            '<h3 class="card-title">Post a room or sublet</h3>' +
+            '<div class="grid grid--2">' +
+            field("ac-kind", "Type", select("ac-kind",
+              L.ACCOMMODATION_KINDS.map(function (k) {
+                return { id: k, label: k.replace(/_/g, " ") }; }))) +
+            field("ac-college", "College it is near",
+              input("ac-college", me.school || "")) +
+            field("ac-area", "Coarse area only",
+              input("ac-area", "",
+                ' maxlength="120" placeholder="Near campus — north side"'),
+              "Never an exact address.") +
+            field("ac-price", "Price ($/month)",
+              input("ac-price", "", ' type="number" min="1" step="10"')) +
+            field("ac-from", "Available from",
+              input("ac-from", "", ' type="date"')) +
+            field("ac-to", "Available until",
+              input("ac-to", "", ' type="date"')) +
+            '<label class="check-row"><input type="checkbox" ' +
+            'id="ac-furnished"> Furnished</label>' +
+            '<label class="check-row"><input type="checkbox" ' +
+            'id="ac-utilities"> Utilities included</label>' +
+            "</div>" +
+            field("ac-desc", "Description",
+              '<textarea class="input" id="ac-desc" rows="3" ' +
+              'maxlength="2000"></textarea>',
+              "No contact details, no exact address.") +
+            '<label class="check-row"><input type="checkbox" ' +
+            'id="ac-right"> I have the right to list this place and ' +
+            "my lease allows it.</label>" +
+            '<button class="btn btn--primary" type="submit">' +
+            "Publish listing</button></form>"
+          : '<div class="banner banner--info">Only verified ' +
+            "students may post accommodation. Verify your student " +
+            "status in your profile first — browsing stays open to " +
+            "adult students.</div>") +
+        (D.myRooms.length
+          ? '<section class="card"><h3 class="card-title">Your listings</h3>' +
+            '<div class="stack stack--sm">' + D.myRooms.map(function (r) {
+              return '<div class="list-item"><span><strong>' +
+                esc(r.area_label) + '</strong> <span class="small muted">' +
+                L.formatPrice(r.price_cents) + "/month</span></span>" +
+                '<span class="row"><span class="badge ' +
+                (r.active ? "badge--verified" : "badge--pending") + '">' +
+                (r.active ? "Live" : "Paused") + "</span>" +
+                '<button type="button" class="btn btn--soft btn--sm" ' +
+                'data-room-toggle="' + esc(r.id) + '" data-active="' +
+                r.active + '">' + (r.active ? "Pause" : "Resume") +
+                "</button>" +
+                '<button type="button" class="btn btn--ghost btn--sm" ' +
+                'data-room-del="' + esc(r.id) + '">Delete</button>' +
+                "</span></div>";
+            }).join("") + "</div></section>"
+          : "") +
+        '<section class="card"><h3 class="card-title">Interest</h3>' +
+        (D.roomInterests.length
+          ? '<div class="stack stack--sm">' +
+            D.roomInterests.map(function (r) {
+              var incoming = r.poster_id === uid;
+              return '<div class="list-item"><span><strong>' +
+                esc(r.listing_area || "Room") + '</strong> ' +
+                '<span class="small muted">' +
+                (incoming ? "interest in your listing"
+                          : "interest you sent") + " · " +
+                esc(r.message || "") + "</span></span>" +
+                '<span class="row"><span class="badge">' +
+                esc(r.status) + "</span>" +
+                (incoming && r.status === "pending"
+                  ? '<button type="button" class="btn btn--soft btn--sm" ' +
+                    'data-room-accept="' + esc(r.id) + '">Accept</button>' +
+                    '<button type="button" class="btn btn--ghost btn--sm" ' +
+                    'data-room-decline="' + esc(r.id) +
+                    '">Decline</button>' : "") +
+                "</span></div>";
+            }).join("") + "</div>"
+          : '<p class="muted">No interest yet. Exact addresses are ' +
+            "shared only after mutual accept, never on this board.</p>") +
+        "</section>";
+      var form = $("#room-form");
+      if (form) form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { poster_id: uid,
+          display_name: me.display_name || "Student",
+          college: val("ac-college"), kind: val("ac-kind"),
+          area_label: val("ac-area"),
+          price_cents: dollarsToCents("ac-price"),
+          avail_from: val("ac-from") || null,
+          avail_to: val("ac-to") || null,
+          furnished: $("#ac-furnished").checked,
+          utilities_included: $("#ac-utilities").checked,
+          description: val("ac-desc"),
+          right_to_list_attested: $("#ac-right").checked };
+        var v = L.validateAccommodation(row, me);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.createAccommodation(row).then(function (r) {
+          if (r.error) return fail(r);
+          toast("Listing published.", "success");
+          reload("accommodation");
+        });
+      });
+      $all("[data-room-interest]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var r = D.rooms.filter(function (x) {
+            return x.id === b.dataset.roomInterest; })[0];
+          if (!r) return;
+          API.sendAccommodationInterest({ listing_id: r.id,
+            requester_id: uid, poster_id: r.poster_id,
+            listing_area: r.area_label,
+            message: "Hi — I am interested and would like to view " +
+              "the place in person before any payment." })
+            .then(function (res) {
+              if (res.error) return fail(res);
+              toast("Interest sent. Never pay before viewing.",
+                "success"); reload("accommodation");
+            });
+        });
+      });
+      $all("[data-room-toggle]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateAccommodation(b.dataset.roomToggle,
+            { active: b.dataset.active !== "true" }).then(function (r) {
+            if (r.error) return fail(r); reload("accommodation");
+          });
+        });
+      });
+      $all("[data-room-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteAccommodation(b.dataset.roomDel)
+            .then(function (r) {
+              if (r.error) return fail(r);
+              toast("Listing deleted.", "success");
+              reload("accommodation");
+            });
+        });
+      });
+      $all("[data-room-accept]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateAccommodationInterest(b.dataset.roomAccept,
+            "accepted").then(function (r) {
+            if (r.error) return fail(r);
+            toast("Accepted — arrange a public first meeting and " +
+              "share the address only when you are comfortable.",
+              "success"); reload("accommodation");
+          });
+        });
+      });
+      $all("[data-room-decline]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateAccommodationInterest(b.dataset.roomDecline,
+            "declined").then(function (r) {
+            if (r.error) return fail(r); reload("accommodation");
+          });
+        });
+      });
+    }
+
+    /* ---- 5. seller analytics (Pro) + featured ---- */
+    function renderAnalytics(D) {
+      var body = $("#extras-body");
+      var pro = L.isProPlan(me);
+      var local = L.sellerAnalytics(D.myListings, [],
+        D.myRequests.filter(function (r) {
+          return r.seller_id === uid; }));
+      var featuredIds = D.featured.map(function (f) {
+        return f.listing_id; });
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("bar-chart", 18) + " Seller analytics" +
+        (pro ? ' <span class="badge badge--pro">Pro</span>' : "") +
+        "</h2>" +
+        (pro
+          ? '<p class="muted">' + esc(local.note) + "</p>" +
+            (D.analytics.length
+              ? '<div class="stack stack--sm">' +
+                D.analytics.map(function (r) {
+                  return '<div class="list-item"><span><strong>' +
+                    esc(r.title) + '</strong> <span class="small muted">' +
+                    r.views + " views · " + r.requests +
+                    " requests · " + r.completed + " completed" +
+                    (r.conversion_pct != null
+                      ? " · " + r.conversion_pct + "% conversion"
+                      : " · conversion appears after your first request") +
+                    "</span></span></div>";
+                }).join("") + "</div>"
+              : '<p class="muted">No listings yet — publish in the ' +
+                '<a href="#/marketplace">marketplace</a> and real ' +
+                "views and requests will count here.</p>")
+          : '<p class="muted">Per-listing views, requests and ' +
+            "conversion are a Pro feature, counted from real " +
+            "recorded events only. Your earnings ledger stays free " +
+            "in the marketplace. Safety and belonging are never " +
+            'paywalled.</p><a class="btn btn--soft" href="#/pricing">' +
+            "See Free vs Pro</a>") +
+        "</section>" +
+        '<section class="card"><h2 class="card-title">' +
+        icon("trending-up", 18) + " Featured listings</h2>" +
+        '<p class="muted">Boost a listing for ' + L.FEATURED_DAYS +
+        " days with " + L.FEATURED_POINTS_COST + " circle points — " +
+        "non-cash points you earn by growing your circle. No payment " +
+        "is taken today, featured never buys a rating or review, " +
+        "and the label always says it is a points boost.</p>" +
+        (D.myListings.length
+          ? '<div class="stack stack--sm">' +
+            D.myListings.map(function (l) {
+              var isFeatured = featuredIds.indexOf(l.id) !== -1;
+              return '<div class="list-item"><span><strong>' +
+                esc(l.title) + '</strong> <span class="small muted">' +
+                esc(l.college) + "</span>" +
+                (isFeatured
+                  ? ' <span class="badge badge--match">Featured — ' +
+                    "points boost</span>" : "") + "</span>" +
+                (isFeatured
+                  ? '<span class="small muted">Boost active</span>'
+                  : '<button type="button" class="btn btn--soft btn--sm" ' +
+                    'data-feature="' + esc(l.id) + '">Feature for ' +
+                    L.FEATURED_POINTS_COST + " points</button>") +
+                "</div>";
+            }).join("") + "</div>"
+          : '<p class="muted">Publish a marketplace listing first, ' +
+            "then boost it here.</p>") +
+        (D.myFeatured.length
+          ? '<p class="small muted">Your boosts: ' +
+            D.myFeatured.map(function (f) {
+              return f.points_spent + " points, " + esc(f.status) +
+                " until " + esc(String(f.ends_at || "").slice(0, 10));
+            }).join(" · ") + "</p>" : "") +
+        "</section>";
+      $all("[data-feature]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var ends = new Date(Date.now() +
+            L.FEATURED_DAYS * 86400000).toISOString();
+          API.featureListing({ listing_id: b.dataset.feature,
+            seller_id: uid,
+            points_spent: L.FEATURED_POINTS_COST,
+            ends_at: ends }).then(function (r) {
+            if (r.error) return fail(r);
+            toast("Listing featured with circle points — no " +
+              "payment taken.", "success");
+            reload("analytics");
+          });
+        });
+      });
+    }
+  }
+
   /* ---------- marketplace (v1.6) ---------- */
   var MP_TYPE_LABELS = { tutoring: "Tutoring",
     tutoring_pack: "Tutoring pack", notes: "Notes",
@@ -9832,7 +10826,8 @@
       : Promise.resolve([{ data: [] }, { data: [] }, { data: null },
                          { data: [] }, { data: [] }, { data: [] }]);
     Promise.all([API.listMarketplace({ limit: 100 }),
-                 API.listWanted({ limit: 60 }), loadMine])
+                 API.listWanted({ limit: 60 }), loadMine,
+                 API.listFeatured()])
     .then(function (res) {
       var listings = res[0].data || [];
       var loadError = !!res[0].error;
@@ -9844,6 +10839,8 @@
         return f.listing_id; });
       var myWanted = res[2][4].data || [];
       var wantedResponses = res[2][5].data || [];
+      var featuredIds = ((res[3] && res[3].data) || []).map(
+        function (f) { return f.listing_id; });
       var activeType = "", activeCategory = "", showFavorites = false;
       var recentIds = localGet("cc-mp-recent", []);
       function markRecent(id) {
@@ -9866,6 +10863,8 @@
           (l.pack_sessions ? '<span class="badge badge--match">' +
             l.pack_sessions + "-session pack</span>" : "") +
           (sameCollege ? '<span class="badge badge--verified">Your college</span>' : "") +
+          (featuredIds.indexOf(l.id) !== -1
+            ? '<span class="badge badge--match" title="Boosted with circle points, not paid placement; ratings are never for sale">Featured — points boost</span>' : "") +
           "</span>" +
           '<span class="row"><span class="price">' +
           L.formatPrice(l.price_cents) + "</span>" +
@@ -10138,7 +11137,8 @@
         "essentials and free giveaways — from students at your college first. " +
         "Payments launch soon; requests stay inside ClassCircle.</p>" +
         '<div class="hero-cta"><a class="btn btn--primary btn--lg btn--glow" href="#mp-sell-anchor">Start selling</a>' +
-        '<a class="btn btn--soft btn--lg" href="#mp-wanted-anchor">Post what you need</a></div>' +
+        '<a class="btn btn--soft btn--lg" href="#mp-wanted-anchor">Post what you need</a>' +
+        '<a class="btn btn--soft btn--lg" href="#/marketplace-extras">' + iconLabel("key", "Rentals, roommates & deals", 16) + '</a></div>' +
         "</div></section>" + landingSections() +
         (loadError
           ? '<div class="banner banner--info">The marketplace is launching soon — ' +
@@ -10278,7 +11278,13 @@
         $all("[data-mp-request]").forEach(function (b) {
           b.addEventListener("click", function () {
             var l = listings.filter(function (x) { return x.id === b.dataset.mpRequest; })[0];
-            if (l) { markRecent(l.id); openMarketplaceRequest(l); }
+            if (l) { markRecent(l.id);
+              /* Real view event for Pro seller analytics: opening a
+                 listing, at most once per viewer per day (DB unique
+                 index; duplicates and own views are ignored). */
+              if (me && l.seller_id && l.seller_id !== me.id)
+                API.recordListingView(l.id, me.id, l.seller_id);
+              openMarketplaceRequest(l); }
           });
         });
         $all("[data-mp-report]").forEach(function (b) {
@@ -10300,8 +11306,8 @@
                           ? $("#mp-format-filter").value : "",
                         favoriteIds: showFavorites ? favoriteIds : null,
                         colleges: collegesData() };
-        var shown = L.marketplaceSort(L.marketplaceSearch(listings, filters),
-                                      myCollege);
+        var shown = L.sortWithFeatured(
+          L.marketplaceSearch(listings, filters), featuredIds, myCollege);
         var canonical = collegeText
           ? L.resolveCollege(collegeText, collegesData()) : null;
         var collegeLabel = canonical ? canonical.name : collegeText;
@@ -16783,6 +17789,7 @@
     buddies: ["Study buddies", "Study partners for your courses — same-college matching, healthy chat after both accept."],
     tutors: ["Tutors", "Honest rates, ratings only from completed sessions."],
     marketplace: ["Course marketplace", "Scholars at your college selling help for your exact courses."],
+    "marketplace-extras": ["Rent, roommates & deals", "Rentals, adults-only roommate and accommodation boards, curated student deals, and seller analytics."],
     questions: ["Past questions", "Practice bank with timed self-check, shared honestly."],
     lecturers: ["Lecturers", "Structured verified-student ratings — never anonymous toxicity."],
     apply: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
@@ -17721,7 +18728,7 @@
     exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
-    dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,
+    dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
     circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp, community: vCommunity,
     profile: vProfile, ai: vAI,
     tour: vTour, signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,

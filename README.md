@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-381%20passing-brightgreen.svg" alt="Tests: 381 passing">
+  <img src="https://img.shields.io/badge/tests-394%20passing-brightgreen.svg" alt="Tests: 394 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -204,6 +204,21 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   mentorship flow; career progress dashboard (roadmap, skills,
   portfolio, pipeline, certifications tracked). HS explores
   lightly, college launches, alumni gives back.
+- **Marketplace extras** (v1.27, `#/marketplace-extras`,
+  docs/MARKETPLACE.md) — pillar 11 complete: rentals (textbooks,
+  calculators, dorm gear per day/week/semester, refundable-deposit
+  labels, availability dates, two-sided return confirmation,
+  ledger that excludes deposits); **adults-only** roommate
+  discovery (college, budget, move-in, habits; mutual-interest
+  contact in-app, no exact address, minors excluded entirely in
+  the database); curated student deals board (19 programs,
+  official links, "verify on the provider", typical-expiry
+  labels, sponsored-label framework with none sponsored, no fake
+  coupons); **adults-only** accommodation listings (verified
+  student posters, coarse area only, scam-safety guidance and
+  flags, report auto-hide); Pro seller analytics (views/requests/
+  conversion from real recorded events) and points-based featured
+  listings (50 circle points, no payment, never buys rating).
 - **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
 - **Exam planner** — revision plan from days left and your confidence.
@@ -260,7 +275,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (352)
+node --test tests/*.mjs  # logic + backend + product + design (365)
 ```
 
 ## Data products

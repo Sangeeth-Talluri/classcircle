@@ -26,7 +26,7 @@ subject, right now), **Ask a Senior**, **Future Tracker**,
 **Circle Challenges**, and a personal progress scorecard that never
 reduces a student's worth to one number.
 
-## The 12 pillars — honest current state (v1.26.0)
+## The 12 pillars — honest current state (v1.27.0)
 
 Status key: **shipped** = real, usable, data-backed · **partial** =
 core shipped, named gaps remain · **missing** = not built yet.
@@ -45,7 +45,7 @@ this table mirrors it. A pillar is never called shipped for a stub.
 | 8 | Course & Career Discovery | shipped | Interest/skills assessment (RIASEC-style, guidance not destiny, saved + retake), degree-to-career mapping explorer with major comparison (workload/math/outcomes labeled), career roadmaps HS to first job with saved checklist, approximate salary bands + growth-outlook labels sourced to BLS OOH, certification discovery (IT/health/business/trades, typical cost ranges, official links), course discovery upgrade (prerequisite chains, major/minor comparison, open online courses) (v1.24, docs/DISCOVERY.md) | Live labor-market feed, institution-specific program outcomes (curated typical labels today) |
 | 9 | Books & Resources | shipped | Textbook search by title/author/ISBN (Open Library, cached with freshness, marketplace + library + open-edition options), required reading lists per course/college with owned/needed marks, curated open educational resources library (OpenStax, MIT OCW, Khan and more, license-labeled), personal shelf (want/reading/done, progress, notes, wishlist), shared original notes with attribution, helpful/save signals and report/takedown, shelf-checked book reviews, past questions bank, pass-it-on (v1.25, docs/BOOKS.md) | Live library availability, e-book lending (links out to library/Open Library today; never unauthorized copies) |
 | 10 | Career & Future | shipped | Portfolio builder (public/private, share link, print), internship program discovery (official links, typical windows) + student-added tracker pipeline with reminders, mock interview practice by field (behavioral/technical, timed, self-review, AI feedback), LinkedIn guidance checklist + templates, alumni mentor role + opt-in directory + give-back, career progress dashboard with certifications tracked (v1.26, docs/CAREER.md); professions explorer, resume builder (v1.23), roadmaps (v1.24) | Live job/internship listing feed, employer partnerships (curated program types + official links today; never fake listings or referrals) |
-| 11 | Student Marketplace | shipped | Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions | Payments live (Stripe gate), rentals, roommate/accommodation, student discounts |
+| 11 | Student Marketplace | shipped | Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions; rentals with deposit labels + return confirmation, adults-only roommate discovery and accommodation (coarse area only, scam-safety, report auto-hide), curated student deals (official links, verify on provider, sponsored-label framework, none sponsored), Pro seller analytics from real events, points-based featured listings (v1.27) | Payments live (Stripe gate) — no money moves today, deposits handled between students |
 | 12 | Wellbeing & Support | missing | Help board, kudos, AI self-harm safe completion with crisis lines | Mood check-in, journaling, sleep/balance tracking, campus counseling directory |
 
 Score at adoption: **2 shipped · 9 partial · 1 missing.**
@@ -65,6 +65,8 @@ At v1.25.0 (Books & Resources complete): **9 shipped ·
 2 partial · 1 missing.**
 At v1.26.0 (Career & Future complete): **10 shipped ·
 1 partial · 1 missing.**
+At v1.27.0 (Marketplace extras complete): **10 shipped ·
+1 partial · 1 missing** (pillar 11 deepened, not newly shipped).
 AI is the intelligence layer across all twelve, not a 13th feature:
 advisor, academic planner, subject tutor, college/career advisor,
 scholarship finder, exam/writing/focus coach, resource finder,

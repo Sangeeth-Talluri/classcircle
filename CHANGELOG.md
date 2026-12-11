@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.27.0 — 2026-12-11
+
+Marketplace extras complete (pillar 11 shipped; still
+10 shipped · 1 partial · 1 missing — pillar 11 deepened).
+Docs in docs/MARKETPLACE.md. Hand-built release
+(factory/harness code generation remains quota-bound;
+labelled honestly). 394 tests (365 Node + 29 Python).
+
+Shipped, one page `#/marketplace-extras` with five tabs:
+**Rentals** — textbooks/calculators/dorm items per
+day/week/semester, refundable-deposit labels, availability
+dates, request flow with two-sided return confirmation
+(requested → accepted → active → returned → completed,
+trigger-enforced, one active rental per item), rent
+recomputed in SQL from period + dates, ledger honesty
+(completed only, deposits excluded, no money moves).
+**Roommate discovery** — adults only, minors excluded
+entirely in the database (samples included); profile cards
+(college, budget range, move-in, habits), preference match
+with reasons, mutual-interest contact under the existing
+request rules (blocks honored), safety guidance, no exact
+address or contact details storable. **Student deals
+board** — 19 curated programs (software, tech, transport,
+food aggregators, media) in `data/deals.json`, labeled
+curated + verify on the provider, official links,
+typical-expiry labels, save-to-list; sponsored-label
+framework ready and none sponsored; no fake coupons.
+**Accommodation listings** — adults only, verified student
+posters with right-to-list attestation, coarse college-area
+location only (no address column exists), price/dates,
+report auto-hide at three, scam warnings and flags, mutual
+interest. **Seller analytics (Pro)** — views/requests/
+conversion per listing from real recorded events (one view
+per signed-in viewer per day, never own views), Pro-gated
+in SQL, honest null conversion; featured listing framework
+is points-based (50 circle points, 7 days, capped), labeled
+a points boost, no payment yet, never buys rating.
+Migration 27 (ten tables, RLS, no anon, capacity/overlap/
+transition triggers) applied live; demo seed with labeled
+samples. Remaining honest gap: payments live (Stripe gate).
 ## 1.26.0 — 2026-12-11
 
 Career & Future complete (pillar 10 shipped; now
