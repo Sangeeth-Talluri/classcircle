@@ -1,3 +1,10 @@
+---
+id: moderation-admin-ui
+title: Moderation admin UI
+areas: [admin, safety]
+acceptance: "Owner-only queue approving/rejecting pending past questions, reports, and lecturer comments without table editor; actions audited; tests cover gating."
+---
+
 # Spec: moderation-admin-ui
 
 Status: queued (roadmap from docs/JOURNEY.md, v1.3)

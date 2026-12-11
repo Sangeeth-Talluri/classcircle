@@ -1,3 +1,10 @@
+---
+id: basic-needs-resources
+title: Basic-needs resources directory
+areas: [wellbeing, money]
+acceptance: "Directory of food, housing, emergency-aid resources filterable by college/region, sources noted, sample labeled; tests cover filtering."
+---
+
 # Spec: basic-needs-resources
 
 Status: queued (roadmap from docs/JOURNEY.md, v1.3)

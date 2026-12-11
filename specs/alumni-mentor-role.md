@@ -1,3 +1,10 @@
+---
+id: alumni-mentor-role
+title: Alumni mentor role
+areas: [mentors, professions]
+acceptance: "Graduates keep accounts as alumni mentors, discoverable by profession/major, session requests reuse existing flow; tests cover role gating."
+---
+
 # Spec: alumni-mentor-role
 
 Status: queued (roadmap from docs/JOURNEY.md, v1.3)

@@ -1,3 +1,10 @@
+---
+id: net-cost-calculator
+title: Net-cost calculator for college offers
+areas: [colleges, money]
+acceptance: "Student enters aid offer figures and sees estimated net cost per year and 4-year total with assumptions labeled approximate; no lead-gen; tests cover math."
+---
+
 # Spec: net-cost-calculator
 
 Status: queued (roadmap from docs/JOURNEY.md, v1.3)

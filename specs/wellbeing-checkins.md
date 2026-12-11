@@ -1,3 +1,10 @@
+---
+id: wellbeing-checkins
+title: Wellbeing check-ins
+areas: [wellbeing, dashboard]
+acceptance: "Optional private weekly check-in (mood, belonging, workload) stored owner-only, trend view, supportive resources surfaced on low scores; minors-safe; tests cover logic and RLS assertions."
+---
+
 # Spec: wellbeing-checkins
 
 Status: queued (roadmap from docs/JOURNEY.md, v1.3)
