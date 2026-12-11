@@ -208,6 +208,20 @@
         '</div>' +
         '<span class="preview-float preview-float--a">✓ Matched</span>' +
       '</div></section>' +
+    /* ---- persona doors: painful problems as clear doors (v1.10) ---- */
+    '<section class="section reveal"><div class="section-head"><div>' +
+    '<h2>Where are you right now?</h2>' +
+    '<p class="muted">Pick your door. Every painful problem has a place here.</p></div></div>' +
+    '<h3 class="door-group">🎒 I\'m in high school</h3><div class="doors">' +
+      L.personaDoors("highschool").map(function (d) {
+        return '<a class="door" href="#/' + d.route + '"><span class="door-icon" aria-hidden="true">' +
+          d.icon + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
+      }).join("") + '</div>' +
+    '<h3 class="door-group">🏫 I\'m in college</h3><div class="doors">' +
+      L.personaDoors("college").map(function (d) {
+        return '<a class="door" href="#/' + d.route + '"><span class="door-icon" aria-hidden="true">' +
+          d.icon + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
+      }).join("") + '</div></section>' +
     /* ---- bento features ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
     '<h2>Everything student life throws at you</h2>' +
@@ -773,7 +787,7 @@
     collegeAC($("#f-q"));
     var corrBtn = $("#college-correction");
     if (corrBtn) corrBtn.addEventListener("click", function () {
-      correctionModal("college", $("#f-q").value.trim() || "College inventory");
+      correctionModal("college", $("#f-q").value.trim() || "College list");
     });
     /* Dynamic layer: DB inventory (with freshness) overrides the static
        seed when reachable; static data is the offline fallback. */
@@ -1162,7 +1176,7 @@
     });
   }
 
-  /* ---------- application command center ---------- */
+  /* ---------- guided college applications (v1.10) ---------- */
   function collegeById(id) {
     return ((DATA.colleges && DATA.colleges.colleges) || [])
       .filter(function (c) { return c.id === id; })[0] || null;
@@ -1240,12 +1254,13 @@
       function statusOptions(current) {
         return ["researching", "drafting", "ready", "submitted", "decision"].map(function (s) {
           return '<option value="' + s + '"' + (s === current ? " selected" : "") + ">" +
-            s.charAt(0).toUpperCase() + s.slice(1) + "</option>";
+            L.applicationStatusLabel(s) + "</option>";
         }).join("");
       }
       function componentStatusOptions(current) {
         return ["todo", "drafting", "ready", "submitted", "waived"].map(function (s) {
-          return '<option value="' + s + '"' + (s === current ? " selected" : "") + ">" + s + "</option>";
+          return '<option value="' + s + '"' + (s === current ? " selected" : "") + ">" +
+            L.componentStatusLabel(s) + "</option>";
         }).join("");
       }
       function curatedCard(item) {
@@ -1268,17 +1283,38 @@
           '<button class="btn ' + (already ? "btn--soft" : "btn--primary") +
           ' btn--sm btn--block" data-add-curated="' + esc(c.id) + '"' +
           (already ? " disabled" : "") + ">" +
-          (already ? "In your tracker ✓" : "Add to tracker") + "</button></article>";
+          (already ? "On my list ✓" : "Add to my list") + "</button></article>";
       }
 
+      var journey = L.applicationJourney(apps, components);
+      var nextStep = L.nextApplicationStep(apps, components);
+      var deadlineGroups = L.groupDeadlines(upcoming);
       view.innerHTML = '<div class="page apply-page">' +
-        pageHead("Application command center", "Every application. One calm place.",
-          "Build a balanced college list, see every essay and deadline, keep documents private, and know the cost before panic season.") +
-        '<div class="banner banner--info"><strong>ClassCircle tracks and prepares — you submit on the official portal.</strong> ' +
-        'Always confirm deadlines, fees and requirements on each college’s official site.</div>' +
+        pageHead("Your college applications", "One next step at a time.",
+          "Find colleges, build your list, write essays, watch deadlines and money — calmly, in one place.") +
+        '<section class="next-step card"><span class="match-ring" style="--p:' + journey.percent +
+        '"><span class="match-score">' + journey.percent + '<small>% there</small></span></span>' +
+        '<div style="flex:1"><p class="small muted">Your next step</p><h2>' + esc(nextStep.title) + '</h2>' +
+        '<p class="muted">' + esc(nextStep.detail) + '</p>' +
+        '<div class="journey-steps">' + journey.stages.map(function (st) {
+          return '<span class="journey-step' + (st.done ? " journey-step--done" : "") + '">' +
+            (st.done ? "✓ " : "") + esc(st.label) + '</span>';
+        }).join('<span class="journey-arrow" aria-hidden="true">→</span>') + '</div></div>' +
+        '<button class="btn btn--primary btn--lg btn--glow" data-scroll-to="' + esc(nextStep.target) + '">' +
+        esc(nextStep.action) + '</button></section>' +
+        '<nav class="doors doors--apply" aria-label="Application doors">' +
+        [["🎓", "Find colleges", "colleges"], ["📝", "Build my list", "build-list"],
+         ["✍️", "Essays", "my-colleges"], ["⏰", "Deadlines", "deadlines"],
+         ["💸", "Money & aid", "money"], ["🎉", "Decide", "money"]].map(function (d) {
+          return d[2] === "colleges"
+            ? '<a class="door" href="#/colleges"><span class="door-icon" aria-hidden="true">' + d[0] +
+              '</span><strong>' + d[1] + '</strong></a>'
+            : '<button class="door" data-scroll-to="' + d[2] + '"><span class="door-icon" aria-hidden="true">' +
+              d[0] + '</span><strong>' + d[1] + '</strong></button>';
+        }).join("") + '</nav>' +
 
-        '<section class="apply-hero card"><div><h2>One-shot balanced list</h2>' +
-        '<p class="muted">Tell us the basics once. We curate reach, match and safety options with reasons — no recruiter spam, no fake admissions promises.</p></div>' +
+        '<section class="apply-hero card" id="build-list"><div><h2>Build my list</h2>' +
+        '<p class="muted">Tell us the basics once. Get a balanced list — reach, match and safety — with honest reasons. No recruiter spam, no fake admissions promises.</p></div>' +
         '<form id="curate-form" class="apply-profile-form">' +
         '<div class="grid grid--4">' +
         '<div class="field"><label class="label" for="ap-gpa">GPA (optional)</label><input class="input" id="ap-gpa" type="number" min="0" max="4.5" step="0.01" placeholder="3.6" value="' + esc(savedProfile.gpa || "") + '"></div>' +
@@ -1303,18 +1339,20 @@
         }).join("") + '</select></div>' +
         '<label class="check-row apply-check"><input type="checkbox" id="ap-firstgen"' +
         (savedProfile.firstGen ? " checked" : "") + "> First-generation student</label>" +
-        '</div><button class="btn btn--primary btn--lg btn--glow" type="submit">Curate my balanced list</button>' +
+        '</div><button class="btn btn--primary btn--lg btn--glow" type="submit">Show my balanced list</button>' +
         '<p class="small muted">Bands are approximate guidance from public datasets — verify official figures before applying.</p></form>' +
         '<div id="curated-results"></div></section>' +
 
         '<section class="apply-summary grid grid--4">' +
-        '<div class="card stat-card"><strong>' + apps.length + '</strong><span>applications tracked</span></div>' +
+        '<div class="card stat-card"><strong>' + apps.length + '</strong><span>colleges on my list</span></div>' +
         '<div class="card stat-card"><strong>' + money(summary.feeTotalCents) + '</strong><span>estimated fees' +
         (summary.waivedCount ? " · " + summary.waivedCount + " waived" : "") + '</span></div>' +
         '<div class="card stat-card"><strong>' + money(summary.averageNetPriceCents) + '</strong><span>average est. net price / yr</span></div>' +
-        '<div class="card stat-card"><strong>' + upcoming.length + '</strong><span>upcoming deadline items</span></div></section>' +
+        '<div class="card stat-card"><strong>' + upcoming.length + '</strong><span>deadlines coming up</span></div></section>' +
 
-        '<section class="section apply-section"><div class="section-head"><div><h2>Your application workspaces</h2>' +
+        '<section class="section apply-section" id="my-colleges"><div class="section-head"><div><h2>My colleges</h2>' +
+        '<p class="muted">One card per college: what is done, what is next, and your private documents. You submit on each college’s official portal — we keep you calm and ready.</p></div></div>' +
+        '<div class="section-head"><div>' +
         '<p class="muted">' + (state.profile ? "Synced to your account. Documents are private to you." :
           "Saved on this device. Join free to sync and use the private document vault.") + '</p></div>' +
         '<a class="btn btn--soft" href="#/colleges">Browse ' + colleges.length + ' colleges</a></div>' +
@@ -1328,7 +1366,7 @@
         '<div class="field"><label class="label" for="a-round">Round</label><select class="select" id="a-round">' +
         '<option value="regular">Regular</option><option value="early">Early</option><option value="ea">Early Action</option>' +
         '<option value="ed">Early Decision</option><option value="rea">Restrictive Early</option><option value="rolling">Rolling</option><option value="transfer">Transfer</option></select></div>' +
-        '<div class="field"><label class="label">&nbsp;</label><button class="btn btn--primary btn--block" type="submit">Add workspace</button></div>' +
+        '<div class="field"><label class="label">&nbsp;</label><button class="btn btn--primary btn--block" type="submit">Add this college</button></div>' +
         '</div></form><div class="stack" id="app-list">' +
         (apps.length ? apps.map(function (a, i) {
           var college = collegeById(a.college_id) || collegeByName(a.college_name);
@@ -1337,16 +1375,17 @@
             Math.round(appSteps(a).filter(Boolean).length / L.APP_STEPS.length * 100);
           var days = a.deadline ? L.daysUntil(a.deadline) : null;
           var urg = L.deadlineUrgency(days);
-          return '<article class="card application-workspace" data-app-card="' + i + '">' +
+          return '<article class="card application-card" data-app-card="' + i + '">' +
             '<div class="row row--between row--top"><div><h3 class="card-title">' + esc(a.college_name) + '</h3>' +
             '<p class="small muted">' + esc(a.application_system || (college && (college.applicationSystems || []).join(", ")) || "Official portal") +
-            " · " + esc(a.round || "regular") +
+            " · " + esc(L.plainRound(a.round)) +
             (a.deadline ? " · due " + esc(a.deadline) : typicalDeadline(college) ? " · typical deadline " + esc(typicalDeadline(college)) + " (verify)" : " · set your deadline") +
             '</p></div>' +
             (days != null ? '<span class="countdown' + (["soon", "today", "overdue"].indexOf(urg) !== -1 ? " countdown--soon" : "") + '">' +
               (days < 0 ? Math.abs(days) + "d overdue" : days === 0 ? "Due today" : days + " days left") + "</span>" : "") +
-            '</div><div class="progress"><div class="progress-bar" style="--w:' + pct + '%"></div></div>' +
-            '<p class="small muted">' + pct + '% of components ready/submitted</p>' +
+            '</div><span class="badge status-chip">' + esc(L.applicationStatusLabel(a.status || "researching")) + '</span>' +
+            '<div class="progress"><div class="progress-bar" style="--w:' + pct + '%"></div></div>' +
+            '<p class="small muted">' + pct + '% ready — ' + esc(L.applicationStatusLabel(a.status || "researching")) + '</p>' +
             '<div class="grid grid--4 apply-controls">' +
             '<div class="field"><label class="label">Status</label><select class="select" data-app-status="' + i + '">' + statusOptions(a.status || "researching") + '</select></div>' +
             '<div class="field"><label class="label">Deadline</label><input class="input" type="date" data-app-deadline="' + i + '" value="' + esc(a.deadline || "") + '"></div>' +
@@ -1354,7 +1393,7 @@
             '<label class="check-row apply-check"><input type="checkbox" data-app-waiver="' + i + '"' + (a.fee_waiver ? " checked" : "") + "> Fee waiver</label>" +
             '</div>' +
             '<div class="field"><label class="label">Notes</label><textarea class="textarea apply-notes" data-app-notes="' + i + '" placeholder="Essay angle, recommender names, portal login reminder (never passwords)…">' + esc(a.notes || "") + '</textarea></div>' +
-            '<details class="apply-details" open><summary>Components checklist (' + comps.length + ')</summary>' +
+            '<details class="apply-details" open><summary>What this college needs (' + comps.length + ')</summary>' +
             (comps.length ? '<div class="component-list">' + comps.map(function (c, j) {
               return '<div class="component-row"><div><strong>' + esc(c.title) + '</strong>' +
                 '<p class="small muted">' + esc(c.kind.replace(/_/g, " ")) +
@@ -1362,9 +1401,9 @@
                 '<select class="select component-status" data-component-status="' + i + ':' + j + '" aria-label="Status for ' + esc(c.title) + '">' +
                 componentStatusOptions(c.status || "todo") + '</select></div>';
             }).join("") + '</div>' :
-              '<p class="muted">No components yet.</p><button class="btn btn--soft btn--sm" data-generate-components="' + i + '">Generate checklist</button>') +
+              '<p class="muted">Nothing listed yet.</p><button class="btn btn--soft btn--sm" data-generate-components="' + i + '">Show me what they need</button>') +
             '<form class="row apply-add-component" data-add-component="' + i + '">' +
-            '<input class="input" name="title" placeholder="Add component — e.g. Interview prep" required>' +
+            '<input class="input" name="title" placeholder="Add something — e.g. Interview prep" required>' +
             '<button class="btn btn--ghost btn--sm" type="submit">Add</button></form></details>' +
             '<details class="apply-details"><summary>✨ Essay coach — feedback, never ghostwriting</summary>' +
             '<div class="stack stack--sm"><p class="small muted">Paste your own draft. Circle AI gives structure, clarity, voice and prompt-fit feedback — it will not write or rewrite your essay. Check each college\'s AI policy; your ideas and final words must be yours.</p>' +
@@ -1389,27 +1428,44 @@
               '<p class="small muted">PDF/image/text/Word · max 10 MB · only your account can access these files.</p></div>'
               : '<p class="muted">Join free to upload documents into your private vault. Guests never upload files.</p>') +
             '</details>' +
-            '<div class="row"><button class="btn btn--soft btn--sm" data-save-app="' + i + '">Save workspace</button>' +
+            '<div class="row"><button class="btn btn--soft btn--sm" data-save-app="' + i + '">Save</button>' +
             '<button class="btn btn--ghost btn--sm" data-del-app="' + i + '">Remove</button></div></article>';
         }).join("") : emptyState("No applications yet", "Curate a balanced list above, or add your first college — future you says thanks.")) +
         '</div></section>' +
 
-        '<section class="section apply-section"><div class="section-head"><div><h2>Deadline calendar</h2>' +
-        '<p class="muted">Every application and component due date in one list. In-app reminders only for now.</p></div>' +
+        '<section class="section apply-section" id="deadlines"><div class="section-head"><div><h2>Deadlines</h2>' +
+        '<p class="muted">Simple and calm: what needs you this week, this month, and later.</p></div>' +
         '<a class="btn btn--soft" href="#/ai?mode=deadline_plan&auto=1">✨ Plan my week with AI</a></div>' +
-        (upcoming.length ? '<div class="stack stack--sm">' + upcoming.map(function (e) {
-          var d = L.daysUntil(e.date);
-          return '<div class="deadline-item"><span class="date-chip">' + esc(e.date.slice(5)) + '</span>' +
-            '<div style="flex:1"><strong>' + esc(e.title) + '</strong><p class="small muted">' +
-            esc(e.kind.replace(/_/g, " ")) + " · " + esc(e.status) + '</p></div>' +
-            '<span class="countdown' + (d <= 7 ? " countdown--soon" : "") + '">' +
-            (d < 0 ? Math.abs(d) + "d overdue" : d === 0 ? "Today" : d + " days") + '</span></div>';
-        }).join("") + '</div>' : emptyState("No deadlines yet", "Add deadlines to workspaces and they will line up here.")) +
+        (upcoming.length ? [["overdue", "Needs you now"], ["thisWeek", "This week"],
+          ["thisMonth", "This month"], ["later", "Later"]].map(function (g) {
+          var items = deadlineGroups[g[0]];
+          if (!items.length) return "";
+          return '<h3 class="door-group">' + g[1] + '</h3><div class="stack stack--sm">' + items.map(function (e) {
+            var d = L.daysUntil(e.date);
+            return '<div class="deadline-item"><span class="date-chip">' + esc(e.date.slice(5)) + '</span>' +
+              '<div style="flex:1"><strong>' + esc(e.title) + '</strong><p class="small muted">' +
+              esc(e.kind.replace(/_/g, " ")) + " · " + esc(L.componentStatusLabel(e.status)) + '</p></div>' +
+              '<span class="countdown' + (d <= 7 ? " countdown--soon" : "") + '">' +
+              (d < 0 ? Math.abs(d) + "d overdue" : d === 0 ? "Today" : d + " days") + '</span></div>';
+          }).join("") + '</div>';
+        }).join("") : emptyState("No deadlines yet", "Add a college above and its deadlines line up here — this week, this month, later.")) +
         '</section>' +
 
-        '<section class="section apply-section"><div class="section-head"><div><h2>Course inventory</h2>' +
-        '<p class="muted">See what you will actually study — typical major maps and searchable courses.</p></div>' +
-        '<a class="btn btn--soft" href="#/courses">Explore courses</a></div></section>' +
+        '<section class="section apply-section" id="money"><div class="section-head"><div><h2>Money &amp; aid</h2>' +
+        '<p class="muted">Know the real cost before you fall in love with a sticker price.</p></div></div>' +
+        '<div class="grid grid--3">' +
+        '<div class="card"><h3 class="card-title">Application fees</h3><p class="muted">Estimated total <strong>' +
+          money(summary.feeTotalCents) + '</strong>' + (summary.waivedCount ? " · " + summary.waivedCount + " waived" : "") +
+          '. Many colleges waive fees for low-income students — ask your counselor, it is normal and free to ask.</p></div>' +
+        '<div class="card"><h3 class="card-title">Real yearly cost</h3><p class="muted">Average estimated net price on your list: <strong>' +
+          money(summary.averageNetPriceCents) + '</strong>. Net price is what families like yours actually pay after aid — compare that, not tuition.</p></div>' +
+        '<div class="card"><h3 class="card-title">Aid forms</h3><p class="muted">FAFSA opens the door to federal aid; some colleges also want the CSS Profile. ' +
+          'File early, keep copies in your private documents, and confirm each college’s aid deadline on its official site.</p></div>' +
+        '</div><p class="small muted">Estimates are guidance from public bands — always confirm fees, aid and deadlines on the official college site. ClassCircle prepares you; you submit on the official portal.</p></section>' +
+
+        '<section class="section apply-section"><div class="section-head"><div><h2>What you will study</h2>' +
+        '<p class="muted">Curious what a major actually looks like, semester by semester? Peek before you pick.</p></div>' +
+        '<a class="btn btn--soft" href="#/courses">See what you will study</a></div></section>' +
         '</div>';
 
       localSet("cc-track-college", null);
@@ -1452,7 +1508,7 @@
           go("pricing"); return;
         }
         if (apps.some(function (a) { return a.college_id === college.id || a.college_name === college.name; })) {
-          toast(college.name + " is already in your tracker."); return;
+          toast(college.name + " is already on your list."); return;
         }
         var app = { college_id: college.id, college_name: college.name, deadline: null,
           round: round || "regular", checklist: {}, status: "researching",
@@ -1496,6 +1552,10 @@
         renderCurated(profile);
         $("#curated-results").scrollIntoView({ behavior: "smooth", block: "start" });
       });
+      $all("[data-scroll-to]").forEach(function (b) { b.addEventListener("click", function () {
+        var el = document.getElementById(b.dataset.scrollTo);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }); });
       collegeAC($("#a-name"));
     $("#app-form").addEventListener("submit", function (e) {
         e.preventDefault();
@@ -1516,11 +1576,11 @@
           var saved = state.profile ? r.data : app;
           if (!state.profile) apps.push(app);
           return createComponents(saved, college).then(function () {
-            toast("Workspace added with checklist.", "success"); vApplications();
+            toast("College added — here is what they need.", "success"); vApplications();
           });
         });
       });
-      function readWorkspace(i) {
+      function readCollegeCard(i) {
         var app = apps[i];
         app.status = $("[data-app-status='" + i + "']").value;
         app.deadline = $("[data-app-deadline='" + i + "']").value || null;
@@ -1531,10 +1591,10 @@
         return app;
       }
       $all("[data-save-app]").forEach(function (b) { b.addEventListener("click", function () {
-        var app = readWorkspace(Number(b.dataset.saveApp));
+        var app = readCollegeCard(Number(b.dataset.saveApp));
         persistApp(app).then(function (r) {
           if (r.error) toast(L.authErrorMessage(r.error), "error");
-          else { toast("Workspace saved.", "success"); vApplications(); }
+          else { toast("Saved.", "success"); vApplications(); }
         });
       }); });
       $all("[data-del-app]").forEach(function (b) { b.addEventListener("click", function () {
@@ -1636,7 +1696,7 @@
     var majors = (DATA.majors && DATA.majors.majors) || [];
     var subjects = Array.from(new Set(catalog.map(function (c) { return c.subject; }))).sort();
     view.innerHTML = '<div class="page">' +
-      pageHead("Course inventory", "What you will actually study",
+      pageHead("What you will study", "Courses, in plain sight",
         "Typical semester-by-semester major maps and a searchable course catalog. Every college differs — use this to ask better questions.") +
       '<div class="card filter-bar"><div class="grid grid--4">' +
       '<div class="field"><label class="label" for="course-q">Search courses</label><input class="input" id="course-q" placeholder="Calculus, anatomy, writing…"></div>' +
@@ -1664,7 +1724,7 @@
       var list = L.filterCourses(catalog, { query: $("#course-q").value,
         subject: $("#course-subject").value, level: $("#course-level").value,
         majorId: $("#course-major").value });
-      $("#course-count").textContent = list.length + " courses · showing first " + Math.min(list.length, 60);
+      $("#course-count").textContent = list.length + " courses to explore · showing first " + Math.min(list.length, 60);
       $("#course-grid").innerHTML = list.slice(0, 60).map(function (c) {
         return '<article class="card card--hover"><div class="row row--between"><span class="badge">' +
           esc(c.subject) + '</span><span class="small muted">' + esc(c.level) + " · " + esc(c.credits) + ' credits</span></div>' +
@@ -4305,8 +4365,8 @@
 
   /* ---------- pricing & signup wall (v1.7 freemium) ---------- */
   var FEATURE_META = {
-    colleges: ["Colleges", "160-college inventory with fit bands, deadlines and net-price estimates."],
-    courses: ["Courses", "101-course inventory and typical semester maps for every major."],
+    colleges: ["Colleges", "160 colleges with fit, deadlines and real-cost estimates."],
+    courses: ["What you will study", "Typical semester maps and courses for every major."],
     majors: ["Majors", "Interest-to-major-to-career maps that prevent expensive regret."],
     professions: ["Professions", "Day-in-life, skills and honest salary bands for real careers."],
     buddies: ["Study buddies", "Same-college, same-course matching with explainable scores."],
@@ -4378,7 +4438,7 @@
         '<li>Circles, feed, help board, kudos, streaks — belonging is free</li>' +
         '<li>Profile + buddy matching</li>' +
         '<li>Tutor &amp; marketplace browse + requests</li>' +
-        '<li>Application tracker — up to 5 colleges</li>' +
+        '<li>College applications — up to 5 colleges</li>' +
         '<li>Past questions browse + basic practice</li>' +
         '<li>Semester planner + Autopilot parser</li>' +
         '<li>Circle AI — 10 requests/day</li>' +

@@ -2011,6 +2011,133 @@
     return null;
   }
 
+
+  /* ---- v1.10: guided Apply journey (plain language, one next step) ---- */
+  var APPLICATION_STATUS_LABELS = {
+    researching: "Not started", drafting: "In progress",
+    ready: "Ready to submit", submitted: "Submitted", decision: "Decision in"
+  };
+  var COMPONENT_STATUS_LABELS = {
+    todo: "Not started", drafting: "Working on it", ready: "Ready",
+    submitted: "Sent", waived: "Not needed"
+  };
+  function applicationStatusLabel(status) {
+    return APPLICATION_STATUS_LABELS[norm(status)] || "Not started";
+  }
+  function componentStatusLabel(status) {
+    return COMPONENT_STATUS_LABELS[norm(status)] || "Not started";
+  }
+  function plainRound(round) {
+    return { regular: "Regular decision", early: "Early", ea: "Early Action",
+      ed: "Early Decision", rea: "Restrictive Early Action",
+      rolling: "Rolling admissions", transfer: "Transfer" }[norm(round)] || "Regular decision";
+  }
+  function allComponents(apps, components) {
+    var fromApps = (apps || []).reduce(function (all, a) {
+      return all.concat((a.components || []).map(function (c) {
+        return Object.assign({}, c, { application_id: c.application_id || a.id || a.college_name,
+          college_name: c.college_name || a.college_name });
+      }));
+    }, []);
+    var names = {};
+    (apps || []).forEach(function (a) { names[a.id] = a.college_name; });
+    return fromApps.concat((components || []).map(function (c) {
+      return Object.assign({}, c, { college_name: c.college_name || names[c.application_id] || "" });
+    }));
+  }
+  /* Journey stages a family understands: list -> essays -> submitted -> decisions. */
+  function applicationJourney(apps, components) {
+    apps = apps || [];
+    var comps = allComponents(apps, components);
+    var essayDone = comps.some(function (c) {
+      return /essay|supplement/.test(norm(c.kind)) &&
+        ["ready", "submitted"].indexOf(norm(c.status)) !== -1;
+    }) || apps.some(function (a) {
+      return ["ready", "submitted", "decision"].indexOf(norm(a.status)) !== -1;
+    });
+    var stages = [
+      { id: "list", label: "List built", done: apps.length > 0 },
+      { id: "essays", label: "Essays underway", done: essayDone },
+      { id: "submitted", label: "Applications sent", done: apps.some(function (a) {
+          return ["submitted", "decision"].indexOf(norm(a.status)) !== -1; }) },
+      { id: "decisions", label: "Decisions in", done: apps.some(function (a) {
+          return norm(a.status) === "decision"; }) }
+    ];
+    var done = stages.filter(function (x) { return x.done; }).length;
+    return { stages: stages, percent: Math.round(done / stages.length * 100),
+      current: (stages.filter(function (x) { return !x.done; })[0] || {}).id || "done" };
+  }
+  /* The single most useful next action, in plain words. */
+  function nextApplicationStep(apps, components, today) {
+    apps = apps || [];
+    if (!apps.length) return { title: "Build your college list",
+      detail: "Answer a few questions and get a balanced list — reach, match and safety — in one go.",
+      action: "Build my list", target: "build-list" };
+    var comps = allComponents(apps, components).filter(function (c) {
+      return ["ready", "submitted", "waived"].indexOf(norm(c.status)) === -1;
+    }).sort(function (a, b) {
+      return String(a.due_date || "9999").localeCompare(String(b.due_date || "9999"));
+    });
+    var open = apps.filter(function (a) {
+      return ["submitted", "decision"].indexOf(norm(a.status)) === -1;
+    }).sort(function (a, b) {
+      return String(a.deadline || "9999").localeCompare(String(b.deadline || "9999"));
+    });
+    if (comps.length) {
+      var c = comps[0];
+      var days = c.due_date ? daysUntil(c.due_date, today) : null;
+      return { title: c.title + (c.college_name ? " — " + c.college_name : ""),
+        detail: days == null ? "This is the next unfinished piece on your list."
+          : days < 0 ? "This was due " + Math.abs(days) + " day(s) ago. Do this first."
+          : days === 0 ? "Due today. Do this first."
+          : "Due in " + days + " day(s). Small steps beat panic season.",
+        action: "Open my colleges", target: "my-colleges", college: c.college_name || "" };
+    }
+    if (open.length) {
+      var a = open[0];
+      var d = a.deadline ? daysUntil(a.deadline, today) : null;
+      return { title: "Send your " + a.college_name + " application",
+        detail: d == null ? "Everything on the checklist is ready. Submit on the official portal, then mark it sent here."
+          : "Deadline in " + d + " day(s). Submit on the official portal, then mark it sent here.",
+        action: "Open my colleges", target: "my-colleges", college: a.college_name };
+    }
+    if (apps.some(function (x) { return norm(x.status) === "submitted"; }))
+      return { title: "Decisions are coming — compare your offers",
+        detail: "When decisions land, compare real cost (net price), not sticker price, side by side.",
+        action: "Compare money", target: "money" };
+    return { title: "You did it — now choose your circle",
+      detail: "Compare offers, accept your place, and meet buddies at your college before day one.",
+      action: "Find buddies", target: "buddies" };
+  }
+  function groupDeadlines(events, today) {
+    var groups = { overdue: [], thisWeek: [], thisMonth: [], later: [] };
+    (events || []).forEach(function (e) {
+      var d = daysUntil(e.date, today);
+      if (d < 0) groups.overdue.push(e);
+      else if (d <= 7) groups.thisWeek.push(e);
+      else if (d <= 31) groups.thisMonth.push(e);
+      else groups.later.push(e);
+    });
+    return groups;
+  }
+  /* Persona doors: painful problems as clear doors, not feature names. */
+  function personaDoors(persona) {
+    if (persona === "college") return [
+      { icon: "📚", title: "Help with a subject", body: "Tutors and buddies from your own college.", route: "tutors" },
+      { icon: "👥", title: "Study together", body: "Circles, study rooms and past questions.", route: "circles" },
+      { icon: "💰", title: "Sell & earn", body: "Tutor, sell notes, pass on books — keep 90%.", route: "marketplace" },
+      { icon: "🗓️", title: "My semester", body: "Syllabus in, calm weekly plan out.", route: "semester" },
+      { icon: "🧭", title: "Career next", body: "Professions, mentors and what comes after.", route: "professions" }
+    ];
+    return [
+      { icon: "🎓", title: "Find colleges", body: "Real cost, fit and vibe — no recruiter spam.", route: "colleges" },
+      { icon: "📝", title: "Build my list", body: "Reach, match and safety in one go.", route: "apply" },
+      { icon: "✍️", title: "Essays", body: "Coach feedback on your words — never ghostwriting.", route: "apply" },
+      { icon: "⏰", title: "Deadlines", body: "One calm list. Nothing sneaks up on you.", route: "apply" },
+      { icon: "💸", title: "Money & aid", body: "Fees, waivers, net price and FAFSA, plainly.", route: "apply" }
+    ];
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -2111,7 +2238,14 @@
     studyStreak: studyStreak,
     challengeProgress: challengeProgress,
     FEATURE_MATRIX: FEATURE_MATRIX,
-    proFeature: proFeature
+    proFeature: proFeature,
+    applicationStatusLabel: applicationStatusLabel,
+    componentStatusLabel: componentStatusLabel,
+    plainRound: plainRound,
+    applicationJourney: applicationJourney,
+    nextApplicationStep: nextApplicationStep,
+    groupDeadlines: groupDeadlines,
+    personaDoors: personaDoors
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

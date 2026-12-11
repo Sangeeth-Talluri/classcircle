@@ -32,7 +32,7 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
 
 ## What's inside
 
-- 🎓 **College inventory** — search/filter 160 colleges by major, cost,
+- 🎓 **Find colleges** — search/filter 160 colleges by major, cost,
   region, size and selectivity, with approximate acceptance, tuition,
   net-price, test-score, deadline, supplement and fee bands.
 - 🗂 **Application command center** (`#/apply`) — one-shot reach/match/

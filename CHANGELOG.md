@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.10.0 — 2026-12-10
+
+Apply experience redesign: guided journey, not a database UI.
+Persona doors on home ("I'm in high school" — Find colleges /
+Build my list / Essays / Deadlines / Money & aid; "I'm in
+college" — subject help / study together / sell & earn / semester
+/ career). Apply home leads with one clear next step (nearest
+unfinished piece, plain words) plus journey progress ring
+(List built → Essays underway → Applications sent → Decisions
+in) and door navigation. College cards carry human status chips
+(Not started / In progress / Ready to submit / Submitted /
+Decision in); rounds in plain language. Deadlines grouped
+Needs you now / This week / This month / Later. Money & aid
+section: fees, waivers, net price, FAFSA/CSS guidance.
+Course inventory reframed as "What you will study" inside the
+journey. Banned jargon removed from UI copy: workspace, tracker,
+inventory, command center, one-shot. Backend/data/gates
+unchanged. New logic helpers (applicationJourney,
+nextApplicationStep, groupDeadlines, personaDoors, status
+labels) with tests; 189 tests green (160 Node + 29 Python).
+
 ## 1.9.0 — 2026-12-10
 
 Marketplace v2 (docs/MARKETPLACE.md category map with explicit

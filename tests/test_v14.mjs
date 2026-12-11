@@ -91,15 +91,15 @@ test("api + app wiring, official-portal honesty", () => {
     "myApplicationDocuments","uploadApplicationDocument",
     "downloadApplicationDocument","deleteApplicationDocumentFile"])
     assert.ok(api.includes(s), s);
-  for (const s of ["Application command center","One-shot balanced list",
-    "Private documents","Deadline calendar","Course inventory",
-    "you submit on the official portal","vCourses"])
+  for (const s of ["Your college applications","Build my list",
+    "Private documents","Deadlines","What you will study",
+    "official portal","vCourses"])
     assert.ok(app.includes(s), s);
   for (const r of ["apply", "courses"]) assert.ok(index.includes(`data-route="${r}"`), r);
 });
 
-test("version 1.9.0 in meta and asset refs", () => {
-  assert.ok(index.includes('<meta name="version" content="1.9.0">'));
+test("version 1.10.0 in meta and asset refs", () => {
+  assert.ok(index.includes('<meta name="version" content="1.10.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.9.0"), refs.join(","));
+  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.10.0"), refs.join(","));
 });
