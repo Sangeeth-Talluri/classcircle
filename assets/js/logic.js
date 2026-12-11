@@ -508,7 +508,7 @@
     return age !== null && age < 18;
   }
 
-  var ROLES = ["student", "tutor", "mentor"];
+  var ROLES = ["student", "tutor", "mentor", "alumni"];
   var LEVELS = ["high_school", "college"];
 
   /* Validate onboarding input {displayName, role, level, birthDate,
@@ -529,7 +529,7 @@
       errors.displayName = "Name must be 80 characters or fewer.";
 
     if (ROLES.indexOf(norm(input.role)) === -1)
-      errors.role = "Please choose whether you are a student, tutor, or mentor.";
+      errors.role = "Please choose whether you are a student, tutor, mentor, or alumni.";
 
     if (LEVELS.indexOf(norm(input.level)) === -1)
       errors.level = "Please choose high school or college.";
@@ -2643,6 +2643,9 @@
     { group: "Learn", feature: "Books & Resources (textbook/ISBN search, reading lists, open resources, shelf, shared notes, reviews)",
       free: "Full access — your books and reading are never paywalled", pro: "Full access",
       gate: "none" },
+    { group: "Learn", feature: "Career & Future (portfolio, internship tracker, mock interviews, LinkedIn, alumni mentors)",
+      free: "Full access — your career is never paywalled", pro: "Full access",
+      gate: "none" },
     { group: "Apply", feature: "Deadline reminders",
       free: "In-app reminder center (assignments, exams, sessions, deadlines, habits)",
       pro: "Email/push reminders as they ship — preferences saved, not sending yet",
@@ -4154,7 +4157,7 @@
      school, scholarships); those are off by default. See
      docs/PERSONAS.md for the full matrix. */
 
-  var PERSONAS = ["high_school", "college", "tutor", "mentor"];
+  var PERSONAS = ["high_school", "college", "tutor", "mentor", "alumni"];
   var APPLICATION_PATHS = [
     { id: "transfer", label: "Transfer to another college",
       body: "Moving colleges — deadlines, credits and essays for the move." },
@@ -4170,12 +4173,13 @@
   function personaOf(profile) {
     if (!profile) return "guest";
     var role = norm(profile.role);
-    if (role === "tutor" || role === "mentor") return role;
+    if (role === "tutor" || role === "mentor" || role === "alumni") return role;
     return norm(profile.level) === "high_school" ? "high_school" : "college";
   }
   function personaLabel(profile) {
     return { guest: "Guest", high_school: "High school student",
-      college: "College student", tutor: "Tutor", mentor: "Mentor"
+      college: "College student", tutor: "Tutor", mentor: "Mentor",
+      alumni: "Alumni"
     }[personaOf(profile)];
   }
   /* Sanitized opt-in application paths for a profile. */
@@ -4216,20 +4220,23 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "colleges", "circles", "rooms", "help", "buddies", "community", "tutors",
       "marketplace", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions", "books",
-      "professions", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "colleges", "apply", "admissions", "circles", "help",
       "buddies", "community", "tutors", "marketplace", "questions", "books", "exams", "majors", "discover",
-      "professions", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "career", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "circles", "rooms", "help", "buddies", "community", "tutors",
       "marketplace", "semester", "questions", "books", "courses", "lecturers",
-      "exams", "majors", "discover", "professions", "ai", "academic", "study", "focus", "earn", "pricing",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "earn", "marketplace", "circles", "rooms", "help", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "exams",
-      "professions", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "career", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
-      "marketplace", "professions", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
+      "marketplace", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
+      "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+    alumni: ["home", "learn", "mycircle", "explore", "profile", "earn", "circles", "rooms", "help", "buddies", "community", "tutors",
+      "marketplace", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"]
   };
   function navForPersona(profile) {
@@ -4257,7 +4264,7 @@
     if (persona === "high_school")
       return ["next_step", "applications", "buddies", "sessions",
               "exams", "ai", "invite", "profile"];
-    if (persona === "tutor" || persona === "mentor")
+    if (persona === "tutor" || persona === "mentor" || persona === "alumni")
       return ["earnings", "sessions", "buddies", "semester", "ai",
               "invite", "profile"];
     var widgets = ["next_step", "semester", "buddies", "sessions",
@@ -4277,6 +4284,12 @@
                                      data.components || [], today);
       return { title: step.title, detail: step.detail,
                action: step.action, route: "apply" };
+    }
+    if (persona === "alumni") {
+      return { title: "Give back: mentor one student",
+        detail: "List yourself in the alumni directory, hold office " +
+                "hours, and explain how hiring really works.",
+        action: "Open alumni mentors", route: "career" };
     }
     if (persona === "tutor" || persona === "mentor") {
       var pending = Number(data.pendingRequests || 0);
@@ -4332,7 +4345,7 @@
     if (persona === "high_school")
       return ["identity", "subjects", "college_list", "presence",
               "plan", "invite"];
-    if (persona === "tutor" || persona === "mentor")
+    if (persona === "tutor" || persona === "mentor" || persona === "alumni")
       return ["identity", "subjects", "major", "earning", "presence",
               "application_paths", "plan", "invite"];
     return ["identity", "subjects", "major", "presence",
@@ -4384,9 +4397,9 @@
       shipped: "Textbook search by title/author/ISBN (Open Library, cached with freshness, marketplace + library + open-edition options), required reading lists per course/college with owned/needed marks, curated open educational resources library (OpenStax, MIT OCW, Khan and more, license-labeled), personal shelf (want/reading/done, progress, notes, wishlist), shared original notes with attribution, helpful/save signals and report/takedown, shelf-checked book reviews, past questions bank, pass-it-on (v1.25)",
       missing: "Live library availability, e-book lending (links out to library/Open Library today; never unauthorized copies)" },
     { n: 10, id: "career-future", title: "Career & Future", icon: "briefcase",
-      status: "partial", routes: ["professions", "marketplace"],
-      shipped: "Professions explorer, mock-interview/resume services in marketplace, mentors",
-      missing: "Internship/job discovery + tracker, portfolio, alumni network (resume builder shipped v1.23 under Admissions, shared here next)" },
+      status: "shipped", routes: ["career", "professions", "marketplace"],
+      shipped: "Portfolio builder (public/private, share link, print), internship program discovery (official links, typical windows) + student-added tracker pipeline with reminders, mock interview practice by field (behavioral/technical, timed, self-review, AI feedback), LinkedIn guidance checklist + templates, alumni mentor role + opt-in directory + give-back, career progress dashboard with certifications tracked (v1.26); professions explorer, resume builder (v1.23), roadmaps (v1.24)",
+      missing: "Live job/internship listing feed, employer partnerships (curated program types + official links today; never fake listings or referrals)" },
     { n: 11, id: "marketplace", title: "Student Marketplace", icon: "shopping-bag",
       status: "shipped", routes: ["marketplace", "earn"],
       shipped: "Learn/Services/Stuff/Wanted, storefronts, favorites, commission ledger, integrity exclusions",
@@ -4422,7 +4435,7 @@
             "tutors", "lecturers"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "marketplace", "seller", "earn"],
+              "professions", "careers", "career", "marketplace", "seller", "earn"],
     profile: ["profile", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4481,6 +4494,8 @@
       body: "Interests to subjects to careers, honestly mapped." },
     { door: "explore", route: "professions", icon: "briefcase", title: "Careers",
       body: "Day-in-life, skills and honest salary bands." },
+    { door: "explore", route: "career", icon: "briefcase", title: "Career & future",
+      body: "Portfolio, internship tracker, mock interviews, LinkedIn, alumni mentors — launch honestly." },
     { door: "explore", route: "marketplace", icon: "shopping-bag", title: "Marketplace",
       body: "Buy help, sell what you know, pass it on. Keep 90%." },
     { door: "explore", route: "earn", icon: "wallet", title: "Sell & earn",
@@ -4514,6 +4529,10 @@
              "studying now", "peer mentor", "mentorship", "q&a",
              "ask a question"]))
       return { route: "community", params: {}, kind: "community" };
+    if (has(["portfolio", "internship", "linkedin", "alumni",
+             "mock interview", "career dashboard", "first job",
+             "job application", "referral"]))
+      return { route: "career", params: {}, kind: "career" };
     if (has(["tutor", "mentor", "senior", "teach me", "help with"]))
       return { route: "tutors", params: { q: q }, kind: "people" };
     if (has(["buddy", "study partner", "study group", "classmate", "friend"]))
@@ -4526,7 +4545,7 @@
     if (has(["buy", "sell", "book", "textbook", "notes", "dorm", "furniture", "cheap"]))
       return { route: "marketplace", params: { q: q }, kind: "listings" };
     if (has(["scholarship", "net price", "tuition calculator",
-             "interview prep", "mock interview", "resume builder",
+             "interview prep", "resume builder",
              "recommendation letter", "recommender", "aid offer",
              "financial aid comparison"]))
       return showsApply(profile)
@@ -4542,7 +4561,7 @@
              "salary", "how much do", "online course", "open course",
              "prerequisite", "minor in"]))
       return { route: "discover", params: {}, kind: "discover" };
-    if (has(["course", "major", "subject", "degree", "career", "job", "internship"]))
+    if (has(["course", "major", "subject", "degree", "career", "job"]))
       return { route: "majors", params: { q: q }, kind: "courses" };
     if (has(["assignment", "homework", "timetable", "schedule", "grades",
              "gpa", "attendance", "syllabus", "due"]))
@@ -5825,8 +5844,9 @@
           days: 0, route: "tutors" });
       });
     }
-    if (p.deadlines && showsApply(data.profile)) {
+    if (p.deadlines) {
       (data.savedScholarships || []).forEach(function (s) {
+        if (!showsApply(data.profile)) return;
         if (!s.deadline || ["submitted", "awarded", "not_awarded"]
             .indexOf(norm(s.status)) !== -1) return;
         var sd = daysBetween(day, String(s.deadline).slice(0, 10));
@@ -5841,6 +5861,7 @@
           params: { tab: "scholarships" } });
       });
       (data.recommenders || []).forEach(function (r) {
+        if (!showsApply(data.profile)) return;
         if (!r.deadline || ["received", "thanked"]
             .indexOf(norm(r.status)) !== -1) return;
         var rd = daysBetween(day, String(r.deadline).slice(0, 10));
@@ -5853,7 +5874,40 @@
           days: rd, route: "admissions",
           params: { tab: "recommenders" } });
       });
+      (data.internships || []).forEach(function (r) {
+        if (!r.deadline || ["offer", "rejected", "withdrawn"]
+            .indexOf(norm(r.status)) !== -1) return;
+        var idays = daysBetween(day, String(r.deadline).slice(0, 10));
+        if (idays < -7 || idays > p.deadline_lead_days) return;
+        push({ key: "internship:" + (r.id || r.company) + ":" +
+            r.deadline,
+          kind: "deadlines", icon: "briefcase",
+          title: (r.company || "Internship") + " — " +
+            (r.role_title || "application") + " deadline",
+          detail: idays < 0
+            ? "Deadline passed " + (-idays) + " day(s) ago — check the official page"
+            : idays === 0 ? "Due today" : "Due in " + idays + " day(s)",
+          days: idays, route: "career",
+          params: { tab: "internships" } });
+      });
+      (data.certifications || []).forEach(function (c) {
+        if (!c.target_date || ["earned", "expired"]
+            .indexOf(norm(c.status)) !== -1) return;
+        var cdays = daysBetween(day,
+          String(c.target_date).slice(0, 10));
+        if (cdays < -7 || cdays > p.deadline_lead_days) return;
+        push({ key: "certification:" + (c.id || c.name) + ":" +
+            c.target_date,
+          kind: "deadlines", icon: "trophy",
+          title: (c.name || "Certification") + " target date",
+          detail: cdays < 0 ? "Target passed " + (-cdays) + " day(s) ago"
+            : cdays === 0 ? "Target is today"
+            : "Target in " + cdays + " day(s)",
+          days: cdays, route: "career",
+          params: { tab: "dashboard" } });
+      });
       (data.apps || []).forEach(function (a) {
+        if (!showsApply(data.profile)) return;
         if (!a.deadline || a.status === "submitted" ||
             a.status === "decision") return;
         var d = daysBetween(day, String(a.deadline).slice(0, 10));
@@ -6764,9 +6818,9 @@
       errors.capacity = "Mentor 1 to 10 students at a time.";
     if (me && me.is_minor)
       errors.mentor = "Peer mentors are adult students.";
-    else if (me && !me.verified_student)
+    else if (me && !me.verified_student && norm(me.role) !== "alumni")
       errors.mentor =
-        "Mentors must be verified students — verification keeps juniors safe.";
+        "Mentors must be verified students (or alumni) — verification keeps juniors safe.";
     if (!communityTextOk(input.headline))
       errors.headline = "Remove contact details — mentoring stays inside ClassCircle.";
     return { ok: Object.keys(errors).length === 0, errors: errors };
@@ -7439,6 +7493,645 @@
         : "No shelf-checked reviews yet" };
   }
 
+  /* ---------- career & future (v1.26, pillar 10) ----------
+     Portfolio builder, internship program discovery + tracker,
+     mock interview practice by field, LinkedIn guidance, alumni
+     mentors, and a career progress dashboard. Honesty is
+     structural: ClassCircle never invents job or internship
+     listings (curated program types link to official pages with
+     typical windows labeled; tracked opportunities are added by
+     the student), never fabricates referrals (alumni may explain
+     how referrals work at their employer, nothing more), and
+     LinkedIn helpers are templates the student edits in their
+     own words. Resume builder + roadmaps + professions already
+     exist (v1.23/v1.24) and are linked, not duplicated. */
+  var CAREER_HONESTY_NOTE =
+    "No fake listings here: ClassCircle shows internship program " +
+    "types with official links and typical windows, and tracks " +
+    "only opportunities you found and added yourself. Always " +
+    "verify the current cycle and deadline on the official page.";
+  var REFERRAL_HONESTY_NOTE =
+    "Alumni can explain how referrals work at their employer and " +
+    "what a strong application looks like. Nobody here can " +
+    "promise you a referral, an interview, or a job — anyone " +
+    "selling that is scamming you.";
+  var LINKEDIN_HONESTY_NOTE =
+    "Templates to edit in your own true words — never copy a " +
+    "headline or summary that claims experience you do not have. " +
+    "Check LinkedIn's minimum-age rules for your country before " +
+    "creating an account.";
+
+  function isHttpsUrl(url) {
+    return /^https:\/\/[^\s]+\.[^\s]+$/.test(String(url || "").trim());
+  }
+  function cleanTags(tags, max, each) {
+    var raw = Array.isArray(tags) ? tags
+      : String(tags || "").split(",");
+    var seen = {}, out = [];
+    raw.forEach(function (t) {
+      var v = cleanText(t, each || 40);
+      if (v && !seen[norm(v)]) { seen[norm(v)] = true; out.push(v); }
+    });
+    return out.slice(0, max || 12);
+  }
+
+  /* ---- 1. portfolio builder ---- */
+  var PORTFOLIO_KINDS = [
+    { id: "project", label: "Project" },
+    { id: "experience", label: "Experience" },
+    { id: "research", label: "Research" },
+    { id: "volunteer", label: "Volunteering / service" },
+    { id: "award", label: "Award / honor" },
+    { id: "other", label: "Other" }
+  ];
+  var PORTFOLIO_VISIBILITIES = ["private", "public"];
+  function portfolioKindLabel(id) {
+    var k = PORTFOLIO_KINDS.filter(function (x) {
+      return x.id === norm(id); })[0];
+    return k ? k.label : "Project";
+  }
+  /* Public = visible to signed-in ClassCircle members through the
+     share link (anon stays blocked everywhere; minors need
+     guardian consent, enforced again in the database). */
+  function validatePortfolioItem(input, me) {
+    input = input || {};
+    var errors = {};
+    var title = cleanText(input.title, 160);
+    if (title.length < 3)
+      errors.title = "Give this work a clear title.";
+    if (!PORTFOLIO_KINDS.some(function (k) {
+          return k.id === norm(input.kind || "project"); }))
+      errors.kind = "Pick what kind of work this is.";
+    var visibility = norm(input.visibility || "private");
+    if (PORTFOLIO_VISIBILITIES.indexOf(visibility) === -1)
+      errors.visibility = "Choose private or public.";
+    if (input.link_url && !isHttpsUrl(input.link_url))
+      errors.link_url = "Links must start with https://";
+    ["title", "role_title", "org", "summary", "outcomes"]
+      .forEach(function (k) {
+        if (containsContactInfo(input[k]))
+          errors[k] = "Remove contact details — your portfolio " +
+            "is shared by link, not by email address.";
+      });
+    if (visibility === "public" && me && me.is_minor &&
+        !me.guardian_consent)
+      errors.visibility = "Guardian consent on record is needed " +
+        "before making portfolio items public.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  function portfolioStats(items) {
+    var rows = items || [];
+    var skills = {};
+    rows.forEach(function (r) {
+      (r.skills || []).forEach(function (s) {
+        var key = norm(s);
+        if (key) skills[key] = (skills[key] || 0) + 1;
+      });
+    });
+    return {
+      total: rows.length,
+      publicCount: rows.filter(function (r) {
+        return r.visibility === "public"; }).length,
+      withLink: rows.filter(function (r) {
+        return !!r.link_url; }).length,
+      withOutcomes: rows.filter(function (r) {
+        return cleanText(r.outcomes, 10).length > 0; }).length,
+      skills: Object.keys(skills).sort(function (a, b) {
+        return skills[b] - skills[a] || a.localeCompare(b);
+      }).map(function (k) {
+        var label = rows.reduce(function (found, r) {
+          return found || (r.skills || []).filter(function (s) {
+            return norm(s) === k; })[0];
+        }, null);
+        return { skill: label || k, count: skills[k] };
+      })
+    };
+  }
+  /* Print/share text: the same honest content, no invented claims. */
+  function portfolioPlainText(ownerName, headline, items) {
+    var lines = [ownerName || "Student portfolio"];
+    if (headline) lines.push(headline);
+    (items || []).forEach(function (r) {
+      lines.push("", portfolioKindLabel(r.kind).toUpperCase() +
+        ": " + r.title);
+      var meta = [r.role_title, r.org, r.dates_label]
+        .filter(Boolean).join(" · ");
+      if (meta) lines.push(meta);
+      if (r.summary) lines.push(r.summary);
+      if (r.outcomes) lines.push("Outcome: " + r.outcomes);
+      if ((r.skills || []).length)
+        lines.push("Skills: " + r.skills.join(", "));
+      if (r.link_url) lines.push(r.link_url);
+    });
+    return lines.join("\n");
+  }
+
+  /* ---- 2. internship discovery + tracker ---- */
+  function filterInternshipPrograms(programs, filters) {
+    filters = filters || {};
+    var q = norm(filters.query);
+    return (programs || []).filter(function (p) {
+      if (filters.field &&
+          (p.fields || []).indexOf(filters.field) === -1)
+        return false;
+      if (filters.type && p.type !== filters.type) return false;
+      if (q && norm([p.title, p.org, p.type, p.where,
+            (p.fields || []).join(" ")].join(" ")).indexOf(q) === -1)
+        return false;
+      return true;
+    });
+  }
+  var INTERNSHIP_STATUSES = [
+    { id: "saved", label: "Saved" },
+    { id: "applied", label: "Applied" },
+    { id: "interview", label: "Interviewing" },
+    { id: "offer", label: "Offer" },
+    { id: "rejected", label: "Not selected" },
+    { id: "withdrawn", label: "Withdrawn" }
+  ];
+  function internshipStatusLabel(id) {
+    var s = INTERNSHIP_STATUSES.filter(function (x) {
+      return x.id === norm(id); })[0];
+    return s ? s.label : "Saved";
+  }
+  function validateInternship(input) {
+    input = input || {};
+    var errors = {};
+    if (cleanText(input.company, 160).length < 2)
+      errors.company = "Which company or program is this?";
+    if (cleanText(input.role_title, 160).length < 2)
+      errors.role_title = "What role are you tracking?";
+    if (!INTERNSHIP_STATUSES.some(function (s) {
+          return s.id === norm(input.status || "saved"); }))
+      errors.status = "Pick a pipeline stage.";
+    if (input.url && !isHttpsUrl(input.url))
+      errors.url = "Links must start with https:// — paste the " +
+        "official posting link you found.";
+    ["deadline", "applied_on"].forEach(function (k) {
+      if (input[k] && !/^\d{4}-\d{2}-\d{2}$/.test(String(input[k])))
+        errors[k] = "Use a date like 2027-01-15.";
+    });
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Pipeline counts + the next honest action per row. */
+  function internshipPipeline(rows, today) {
+    var day = isoDay(today);
+    var counts = {};
+    INTERNSHIP_STATUSES.forEach(function (s) { counts[s.id] = 0; });
+    var next = [];
+    (rows || []).forEach(function (r) {
+      var st = norm(r.status || "saved");
+      if (counts[st] != null) counts[st]++;
+      if (["rejected", "withdrawn", "offer"].indexOf(st) !== -1)
+        return;
+      var d = r.deadline
+        ? daysBetween(day, String(r.deadline).slice(0, 10)) : null;
+      var action = st === "saved"
+        ? (d != null && d < 0
+            ? "Deadline passed — check the official page for the next cycle"
+            : "Finish and submit your application")
+        : st === "applied"
+          ? "Prepare one story per skill in the posting; watch for assessment invites"
+          : "Practice mock interviews and prepare your questions for them";
+      next.push({ id: r.id, company: r.company,
+        role_title: r.role_title, status: st, deadline: r.deadline,
+        days: d, action: action,
+        urgency: d != null && d <= 7 ? "high"
+          : d != null && d <= 21 ? "medium" : "low" });
+    });
+    next.sort(function (a, b) {
+      var ad = a.days == null ? 9999 : a.days;
+      var bd = b.days == null ? 9999 : b.days;
+      return ad - bd;
+    });
+    return { counts: counts, total: (rows || []).length, next: next };
+  }
+
+  /* ---- 3. mock interview practice by field ---- */
+  var MOCK_FIELDS = [
+    { id: "general", label: "Any field (behavioral core)" },
+    { id: "technology", label: "Technology / software" },
+    { id: "data", label: "Data" },
+    { id: "health", label: "Health" },
+    { id: "business", label: "Business & finance" },
+    { id: "engineering", label: "Engineering" },
+    { id: "education", label: "Education" },
+    { id: "public_service", label: "Public service / nonprofit" }
+  ];
+  var MOCK_KINDS = [
+    { id: "behavioral", label: "Behavioral" },
+    { id: "technical", label: "Technical / role skills" }
+  ];
+  /* Original practice questions (not copied from any employer).
+     Behavioral core applies everywhere; field sets add the
+     technical/role layer. Tips teach structure, never scripts. */
+  var MOCK_QUESTIONS = [
+    { id: "tell-me", field: "general", kind: "behavioral", seconds: 120,
+      question: "Tell me about yourself.",
+      tip: "Present, past, future in about two minutes: what you study/do now, one proof point, why this role next." },
+    { id: "why-role", field: "general", kind: "behavioral", seconds: 90,
+      question: "Why this role, and why us?",
+      tip: "Name something specific about the work and connect it to something you have already done." },
+    { id: "hard-problem", field: "general", kind: "behavioral", seconds: 150,
+      question: "Tell me about a hard problem you solved.",
+      tip: "STAR: Situation, Task, Action (yours), Result with a number if you honestly have one." },
+    { id: "team-conflict", field: "general", kind: "behavioral", seconds: 120,
+      question: "Describe a disagreement in a team and how you handled it.",
+      tip: "Show listening first, then what changed. Never blame the other person." },
+    { id: "failure", field: "general", kind: "behavioral", seconds: 120,
+      question: "Tell me about a time you failed or missed a deadline.",
+      tip: "Own your part early, then the system you built so it does not repeat." },
+    { id: "strength-weakness", field: "general", kind: "behavioral", seconds: 90,
+      question: "What is a strength you bring, and one thing you are working on?",
+      tip: "Prove the strength with an example; make the growth area real and already in progress." },
+    { id: "questions-for-us", field: "general", kind: "behavioral", seconds: 60,
+      question: "What questions do you have for us?",
+      tip: "Ask about the team's current work, how success is measured, and what interns/new hires learn first." },
+    { id: "tech-project", field: "technology", kind: "technical", seconds: 180,
+      question: "Walk me through a project you built: choices, trade-offs, what broke.",
+      tip: "Architecture in plain words, one hard bug, one thing you would redo. Link your portfolio item." },
+    { id: "tech-debug", field: "technology", kind: "technical", seconds: 150,
+      question: "A feature works for you but fails for some users. How do you debug it?",
+      tip: "Reproduce, narrow (who/when/where), logs and data, hypothesis, smallest fix, regression test." },
+    { id: "tech-data-structure", field: "technology", kind: "technical", seconds: 180,
+      question: "When would you choose a hash map over a list, and what does it cost?",
+      tip: "Lookup speed vs memory and ordering; name the time complexity honestly." },
+    { id: "data-messy", field: "data", kind: "technical", seconds: 150,
+      question: "You get a messy dataset. What are your first checks before any analysis?",
+      tip: "Missing values, duplicates, types, outliers, definitions — and what question the data must answer." },
+    { id: "data-explain", field: "data", kind: "technical", seconds: 120,
+      question: "Explain a chart or result to a non-technical manager.",
+      tip: "Headline first, then evidence, then the decision it supports. Name uncertainty plainly." },
+    { id: "health-scenario", field: "health", kind: "technical", seconds: 150,
+      question: "A patient is anxious and not following the care plan. What do you do?",
+      tip: "Listen for the real barrier, explain in plain words, involve the care team, document. Stay in scope." },
+    { id: "health-team", field: "health", kind: "behavioral", seconds: 120,
+      question: "Tell me about working under pressure in a care or service setting.",
+      tip: "Prioritize safety, communicate early, ask for help before it is urgent." },
+    { id: "biz-case", field: "business", kind: "technical", seconds: 240,
+      question: "A campus cafe's profit fell 20%. How would you find out why?",
+      tip: "Structure it: revenue vs cost, price vs volume, then data you would ask for. Think aloud." },
+    { id: "biz-numbers", field: "business", kind: "technical", seconds: 120,
+      question: "Walk me through how you would check whether a spreadsheet result is right.",
+      tip: "Sanity ranges, totals that must tie out, one hand-checked row, assumptions listed." },
+    { id: "eng-design", field: "engineering", kind: "technical", seconds: 180,
+      question: "Design a simple system (e.g. a bike-share dock) and name its failure modes.",
+      tip: "Requirements first, then components, loads, safety factors, and what fails first." },
+    { id: "eng-safety", field: "engineering", kind: "behavioral", seconds: 120,
+      question: "You spot a safety or quality issue others want to ship past. What do you do?",
+      tip: "Facts, impact, escalation path, documentation. Safety is never traded for speed." },
+    { id: "edu-lesson", field: "education", kind: "technical", seconds: 150,
+      question: "How would you teach a hard idea to a student who is stuck?",
+      tip: "Diagnose the exact gap, one small example, check understanding, adjust — patience with structure." },
+    { id: "edu-classroom", field: "education", kind: "behavioral", seconds: 120,
+      question: "A lesson is not landing and energy is low. What do you change?",
+      tip: "Shorten input, add doing, check quietly with individuals, reflect after." },
+    { id: "pub-mission", field: "public_service", kind: "behavioral", seconds: 120,
+      question: "Why public service / this mission, and how do you handle slow systems?",
+      tip: "A true reason plus patience with process and respect for the people served." },
+    { id: "pub-stakeholder", field: "public_service", kind: "technical", seconds: 150,
+      question: "Two community groups want opposite things from your program. Next steps?",
+      tip: "Listen to both, separate facts from positions, small pilot, transparent criteria." }
+  ];
+  function mockQuestions(field, kind) {
+    return MOCK_QUESTIONS.filter(function (q) {
+      if (kind && q.kind !== kind) return false;
+      if (!field || field === "general") return q.field === "general";
+      return q.field === field || q.field === "general";
+    });
+  }
+  function validateMockPractice(input) {
+    input = input || {};
+    var errors = {};
+    if (!MOCK_FIELDS.some(function (f) {
+          return f.id === norm(input.field || "general"); }))
+      errors.field = "Pick a field.";
+    if (!MOCK_KINDS.some(function (k) {
+          return k.id === norm(input.kind || "behavioral"); }))
+      errors.kind = "Pick behavioral or technical.";
+    if (cleanText(input.question, 400).length < 5)
+      errors.question = "Pick a question to practice.";
+    if (cleanText(input.answer, 6000).length < 20)
+      errors.answer = "Write your practice answer first (a few sentences at least).";
+    var conf = Number(input.confidence);
+    if (input.confidence != null && input.confidence !== "" &&
+        !(conf >= 1 && conf <= 5))
+      errors.confidence = "Confidence is 1 to 5.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Reuses the admissions self-review structure signals, reframed
+     for job interviews (STAR + result). Never a score of worth. */
+  function mockSelfReview(answer, secondsUsed, targetSeconds) {
+    var base = interviewSelfReview(answer, secondsUsed);
+    var lower = " " + String(answer || "").toLowerCase() + " ";
+    var hasResult = [" result", " outcome", " improved", " reduced",
+      " increased", " shipped", " delivered", " %", " percent",
+      " users", " students", " saved"].some(function (w) {
+        return lower.indexOf(w) !== -1; });
+    base.checks.push({ id: "result",
+      label: "A result or outcome (a number if you honestly have one)",
+      ok: hasResult,
+      hint: "End STAR with the Result: what changed because of your work?" });
+    if (targetSeconds && Number(secondsUsed) > 0) {
+      base.checks = base.checks.filter(function (c) {
+        return c.id !== "timing"; });
+      base.checks.push({ id: "timing",
+        label: "Finished inside the target time (" +
+          Math.round(targetSeconds / 60 * 10) / 10 + " min)",
+        ok: Number(secondsUsed) <= Number(targetSeconds) * 1.15,
+        hint: "Practice again, cutting setup and keeping the result." });
+    }
+    base.ready = base.checks.filter(function (c) {
+      return c.ok; }).length;
+    base.total = base.checks.length;
+    return base;
+  }
+
+  /* ---- 4. LinkedIn guidance ---- */
+  var LINKEDIN_CHECKLIST = [
+    { id: "photo", label: "Clear, friendly profile photo",
+      hint: "Face visible, plain background. Skip if you prefer — a strong profile beats a forced photo." },
+    { id: "headline", label: "Headline that says what you study/do + direction",
+      hint: "Use the helper below, then edit it into your own true words." },
+    { id: "about", label: "About section in first person (3–5 honest sentences)",
+      hint: "What you study, what you have built/done, what you are looking for next." },
+    { id: "education", label: "Education with college, degree, expected graduation",
+      hint: "Add relevant coursework only if you actually took it." },
+    { id: "experience", label: "Experience entries with outcomes, not just duties",
+      hint: "Jobs, internships, research, volunteering, leadership — mirror your portfolio." },
+    { id: "projects", label: "Projects section linked to your portfolio",
+      hint: "Add your ClassCircle portfolio share link or project links (https)." },
+    { id: "skills", label: "Skills you can honestly demonstrate (aim for 10+)",
+      hint: "Only skills you could use in an interview task or explain with an example." },
+    { id: "custom_url", label: "Custom profile URL (your name, no random numbers)",
+      hint: "Settings → Edit public profile & URL. Easier to share on a resume." },
+    { id: "open_to_work", label: "Open-to-work / internship preferences set (if job hunting)",
+      hint: "Choose visibility carefully; recruiters-only is the safer default." },
+    { id: "connections", label: "First connections: classmates, teachers, mentors you know",
+      hint: "Connect with people you have actually met; add a short personal note." },
+    { id: "privacy", label: "Privacy check: email, phone, and activity visibility",
+      hint: "Keep contact details private until you trust the person. Never post IDs or documents." }
+  ];
+  function linkedinProgress(checklist) {
+    checklist = checklist || {};
+    var done = LINKEDIN_CHECKLIST.filter(function (item) {
+      return !!checklist[item.id]; }).length;
+    return { done: done, total: LINKEDIN_CHECKLIST.length,
+      percent: Math.round(done / LINKEDIN_CHECKLIST.length * 100),
+      next: LINKEDIN_CHECKLIST.filter(function (item) {
+        return !checklist[item.id]; })[0] || null };
+  }
+  /* Templates the student edits — placeholders are bracketed so
+     nothing ships unedited by accident. */
+  function linkedinHeadlineTemplates(profile) {
+    profile = profile || {};
+    var major = cleanText(profile.major, 60) || "[your major]";
+    var school = cleanText(profile.school, 80) || "[your college]";
+    return [
+      major + " student at " + school + " | Interested in [field] | Building [one real project or skill]",
+      "[Year] " + major + " student | [Skill 1] · [Skill 2] · [Skill 3] | Seeking [internship/research] for [term]",
+      "Aspiring [role] | " + major + " @ " + school + " | [One honest proof point, e.g. club, job, or project]"
+    ];
+  }
+  function linkedinSummaryTemplate(profile) {
+    profile = profile || {};
+    var major = cleanText(profile.major, 60) || "[your major]";
+    var school = cleanText(profile.school, 80) || "[your college]";
+    return "I am a " + major + " student at " + school +
+      " (expected [graduation year]). So far I have [one or two true " +
+      "proof points: a project, job, research, or leadership role, " +
+      "with what came of it]. My strengths are [two or three skills " +
+      "you can demonstrate]. I am looking for [internship / research / " +
+      "entry role] in [field] for [term], and I am glad to connect " +
+      "with people working in [field].";
+  }
+  var NETWORKING_TEMPLATES = [
+    { id: "alumni-intro", label: "Alumni introduction",
+      body: "Hello [Name], I am a [year] [major] student at [college] — I found you through our alumni directory. I am exploring [field] and would value 15 minutes to hear how you got started and what you wish you had done in college. No worries at all if timing does not work. Thank you, [Your name]" },
+    { id: "after-event", label: "After a talk or career fair",
+      body: "Hello [Name], thank you for speaking at [event] today. Your point about [specific thing] stuck with me because [one honest sentence]. I am a [major] student interested in [field] and would be glad to stay connected. [Your name]" },
+    { id: "referral-guidance", label: "Asking how referrals work (not asking for one)",
+      body: "Hello [Name], I am applying for [role] at [company] through the official posting. Could you explain how referrals work there and what a strong application usually shows? I completely understand if you cannot refer someone you do not know well — guidance alone would help. Thank you, [Your name]" },
+    { id: "thank-you", label: "Thank-you after a conversation",
+      body: "Hello [Name], thank you for your time today. I took away [specific advice] and my next step is [what you will do]. I will let you know how it goes. Grateful for your help, [Your name]" }
+  ];
+  function validateLinkedinProgress(input) {
+    input = input || {};
+    var errors = {};
+    if (input.profile_url &&
+        !/^https:\/\/(www\.)?linkedin\.com\/[^\s]+$/
+          .test(String(input.profile_url).trim()))
+      errors.profile_url = "That should be your linkedin.com profile link (https).";
+    if (String(input.headline_draft || "").length > 220)
+      errors.headline_draft = "LinkedIn headlines cap at 220 characters.";
+    if (String(input.summary_draft || "").length > 2600)
+      errors.summary_draft = "Keep the summary under 2600 characters.";
+    if (containsContactInfo(input.summary_draft))
+      errors.summary_draft = "Remove email addresses — keep contact details private on LinkedIn too.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* ---- 5. alumni mentors ---- */
+  var ALUMNI_TOPICS = ["First job search", "Internships",
+    "Interview practice", "Resume & portfolio", "Grad school",
+    "Switching fields", "Workplace basics", "Referral guidance"];
+  function validateAlumniProfile(input, me) {
+    input = input || {};
+    var errors = {};
+    if (cleanText(input.college, 160).length < 2)
+      errors.college = "Which college did you graduate from?";
+    var year = Number(input.graduation_year);
+    if (input.graduation_year != null && input.graduation_year !== "" &&
+        !(year >= 1950 && year <= 2100))
+      errors.graduation_year = "Use a year like 2024.";
+    if (cleanText(input.job_title, 160).length < 2)
+      errors.job_title = "What do you do now? (Self-reported, shown as such.)";
+    ["headline", "bio", "office_hours", "employer", "job_title"]
+      .forEach(function (k) {
+        if (containsContactInfo(input[k]))
+          errors[k] = "Remove contact details — students reach you inside ClassCircle.";
+      });
+    if (me && me.is_minor)
+      errors.alumni = "Alumni mentors are graduates — adult accounts only.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Directory matching: same college first (the alumni bond), then
+     major, field, and give-back topics. Reasons shown, no hidden
+     person score — same rule as peer mentorship. */
+  function alumniMatch(me, alum, goalTopics) {
+    me = me || {}; alum = alum || {};
+    var reasons = [], score = 0;
+    if (norm(me.school || me.college) &&
+        norm(me.school || me.college) === norm(alum.college)) {
+      score += 40; reasons.push("Same college");
+    }
+    if (norm(me.major) && norm(me.major) === norm(alum.major)) {
+      score += 25; reasons.push("Same major");
+    }
+    var goals = (goalTopics || []).map(norm);
+    var hits = (alum.topics || []).filter(function (t) {
+      return goals.indexOf(norm(t)) !== -1; });
+    if (hits.length) {
+      score += Math.min(24, hits.length * 8);
+      reasons.push("Helps with " + hits.join(", "));
+    }
+    if (alum.mentor_opt_in) {
+      score += 6; reasons.push("Open to mentoring");
+    }
+    if (alum.referral_guidance) {
+      score += 5; reasons.push("Can explain referral process");
+    }
+    return { score: score, reasons: reasons };
+  }
+  function rankAlumni(me, alumni, options) {
+    options = options || {};
+    var blocked = {};
+    (options.blockedIds || []).forEach(function (id) {
+      blocked[id] = true; });
+    return (alumni || []).filter(function (a) {
+      return a.directory_opt_in !== false &&
+        a.profile_id !== (me && me.id) && !blocked[a.profile_id] &&
+        (!options.query || norm([a.display_name, a.college,
+          a.major, a.job_title, a.employer, a.field,
+          (a.topics || []).join(" ")].join(" "))
+          .indexOf(norm(options.query)) !== -1);
+    }).map(function (a) {
+      var m = alumniMatch(me, a, options.goalTopics);
+      return { alum: a, score: m.score, reasons: m.reasons };
+    }).sort(function (x, y) { return y.score - x.score; });
+  }
+
+  /* ---- 6. certifications tracked + career dashboard ---- */
+  var CERT_TRACK_STATUSES = [
+    { id: "planned", label: "Planned" },
+    { id: "studying", label: "Studying" },
+    { id: "earned", label: "Earned" },
+    { id: "expired", label: "Expired / renew" }
+  ];
+  function validateCertTrack(input) {
+    input = input || {};
+    var errors = {};
+    if (cleanText(input.name, 160).length < 2)
+      errors.name = "Which certification is this?";
+    if (!CERT_TRACK_STATUSES.some(function (s) {
+          return s.id === norm(input.status || "planned"); }))
+      errors.status = "Pick a status.";
+    if (input.credential_url && !isHttpsUrl(input.credential_url))
+      errors.credential_url = "Credential links must start with https://";
+    ["target_date", "earned_on"].forEach(function (k) {
+      if (input[k] && !/^\d{4}-\d{2}-\d{2}$/.test(String(input[k])))
+        errors[k] = "Use a date like 2027-01-15.";
+    });
+    if (norm(input.status) === "earned" && !input.earned_on)
+      errors.earned_on = "Add the date you earned it — your record, your proof.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* One honest dashboard from real rows only: roadmap checklist
+     progress (v1.24), portfolio + skills, internship pipeline,
+     mock practice, LinkedIn checklist, certifications. Percent
+     parts are completion of the student's own tracking, never a
+     worth score. */
+  function careerDashboard(data, today) {
+    data = data || {};
+    var portfolio = portfolioStats(data.portfolio || []);
+    var pipeline = internshipPipeline(data.internships || [], today);
+    var linkedin = linkedinProgress(
+      (data.linkedin && data.linkedin.checklist) || {});
+    var certs = data.certifications || [];
+    var roadmaps = (data.roadmapProgress || []).map(function (r) {
+      var done = (r.done_step_ids || []).length;
+      return { career_id: r.career_id, doneSteps: done };
+    });
+    var mock = data.mockPractice || [];
+    var parts = [
+      { id: "portfolio", label: "Portfolio items",
+        value: portfolio.total, done: portfolio.total >= 3,
+        hint: portfolio.total >= 3
+          ? portfolio.publicCount + " public, " +
+            portfolio.skills.length + " skills shown"
+          : "Add projects/experiences until three strong items show your work" },
+      { id: "pipeline", label: "Opportunities tracked",
+        value: pipeline.total,
+        done: pipeline.counts.applied + pipeline.counts.interview +
+          pipeline.counts.offer > 0,
+        hint: pipeline.total
+          ? pipeline.counts.saved + " saved · " +
+            pipeline.counts.applied + " applied · " +
+            pipeline.counts.interview + " interviewing · " +
+            pipeline.counts.offer + " offer(s)"
+          : "Find real postings via the program guide, then track them here" },
+      { id: "mock", label: "Mock interviews practiced",
+        value: mock.length, done: mock.length >= 3,
+        hint: mock.length
+          ? "Last field: " + (mock[0].field || "general")
+          : "Practice one behavioral answer out loud today" },
+      { id: "linkedin", label: "LinkedIn checklist",
+        value: linkedin.percent + "%", done: linkedin.percent >= 80,
+        hint: linkedin.next
+          ? "Next: " + linkedin.next.label : "Checklist complete" },
+      { id: "certs", label: "Certifications tracked",
+        value: certs.length,
+        done: certs.some(function (c) {
+          return norm(c.status) === "earned"; }),
+        hint: certs.length
+          ? certs.filter(function (c) {
+              return norm(c.status) === "earned"; }).length +
+            " earned of " + certs.length + " tracked"
+          : "Track a certification from discovery if it fits your path" },
+      { id: "roadmap", label: "Career roadmap steps",
+        value: roadmaps.reduce(function (a, r) {
+          return a + r.doneSteps; }, 0),
+        done: roadmaps.some(function (r) { return r.doneSteps > 0; }),
+        hint: roadmaps.length
+          ? "Following " + roadmaps.length + " roadmap(s) from discovery"
+          : "Pick a career roadmap in discovery and tick your first step" }
+    ];
+    var doneCount = parts.filter(function (p) { return p.done; }).length;
+    var nextActions = pipeline.next.slice(0, 3).map(function (n) {
+      return { title: n.company + " — " + n.role_title,
+        detail: n.action +
+          (n.deadline ? " (deadline " + n.deadline + ")" : ""),
+        route: "career", params: { tab: "internships" },
+        urgency: n.urgency };
+    });
+    parts.filter(function (p) { return !p.done; }).slice(0, 2)
+      .forEach(function (p) {
+        nextActions.push({ title: p.label, detail: p.hint,
+          route: "career",
+          params: { tab: { portfolio: "portfolio",
+            pipeline: "internships", mock: "interview",
+            linkedin: "linkedin", certs: "dashboard",
+            roadmap: "dashboard" }[p.id] || "dashboard" },
+          urgency: "low" });
+      });
+    return { parts: parts, doneCount: doneCount,
+      totalParts: parts.length,
+      percent: Math.round(doneCount / parts.length * 100),
+      portfolio: portfolio, pipeline: pipeline,
+      linkedin: linkedin, nextActions: nextActions.slice(0, 5) };
+  }
+  /* Career framing per persona: HS = exploration light, college =
+     launch, tutor/mentor = guide + own growth, alumni = give back. */
+  function careerFraming(profile) {
+    var persona = personaOf(profile);
+    if (persona === "high_school")
+      return { mode: "explore",
+        title: "Explore what comes after college",
+        body: "Light exploration for now: collect projects you are proud of, see how internships and careers work, and practice talking about your work. Applications and deadlines belong to your college journey first." };
+    if (persona === "alumni")
+      return { mode: "give_back",
+        title: "Give back to your circle",
+        body: "List yourself in the alumni directory, hold office hours, mentor a student, and explain how hiring really works where you are. Your experience is the map juniors wish they had." };
+    if (persona === "tutor" || persona === "mentor")
+      return { mode: "guide",
+        title: "Your career, and the students you guide",
+        body: "Build your own portfolio and pipeline, and use the same tools to coach your students: mock interviews, LinkedIn checklists, and honest internship guidance." };
+    return { mode: "launch",
+      title: "Build proof, find real opportunities, launch",
+      body: "Portfolio, internship pipeline, mock interviews, LinkedIn, alumni mentors, and certifications — one dashboard for the move from college to first job." };
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -7809,7 +8502,39 @@
     searchSharedNotes: searchSharedNotes,
     noteQualityLabel: noteQualityLabel,
     validateBookReview: validateBookReview,
-    reviewSummary: reviewSummary
+    reviewSummary: reviewSummary,
+    CAREER_HONESTY_NOTE: CAREER_HONESTY_NOTE,
+    REFERRAL_HONESTY_NOTE: REFERRAL_HONESTY_NOTE,
+    LINKEDIN_HONESTY_NOTE: LINKEDIN_HONESTY_NOTE,
+    isHttpsUrl: isHttpsUrl, cleanTags: cleanTags,
+    PORTFOLIO_KINDS: PORTFOLIO_KINDS,
+    PORTFOLIO_VISIBILITIES: PORTFOLIO_VISIBILITIES,
+    portfolioKindLabel: portfolioKindLabel,
+    validatePortfolioItem: validatePortfolioItem,
+    portfolioStats: portfolioStats,
+    portfolioPlainText: portfolioPlainText,
+    filterInternshipPrograms: filterInternshipPrograms,
+    INTERNSHIP_STATUSES: INTERNSHIP_STATUSES,
+    internshipStatusLabel: internshipStatusLabel,
+    validateInternship: validateInternship,
+    internshipPipeline: internshipPipeline,
+    MOCK_FIELDS: MOCK_FIELDS, MOCK_KINDS: MOCK_KINDS,
+    MOCK_QUESTIONS: MOCK_QUESTIONS, mockQuestions: mockQuestions,
+    validateMockPractice: validateMockPractice,
+    mockSelfReview: mockSelfReview,
+    LINKEDIN_CHECKLIST: LINKEDIN_CHECKLIST,
+    linkedinProgress: linkedinProgress,
+    linkedinHeadlineTemplates: linkedinHeadlineTemplates,
+    linkedinSummaryTemplate: linkedinSummaryTemplate,
+    NETWORKING_TEMPLATES: NETWORKING_TEMPLATES,
+    validateLinkedinProgress: validateLinkedinProgress,
+    ALUMNI_TOPICS: ALUMNI_TOPICS,
+    validateAlumniProfile: validateAlumniProfile,
+    alumniMatch: alumniMatch, rankAlumni: rankAlumni,
+    CERT_TRACK_STATUSES: CERT_TRACK_STATUSES,
+    validateCertTrack: validateCertTrack,
+    careerDashboard: careerDashboard,
+    careerFraming: careerFraming
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

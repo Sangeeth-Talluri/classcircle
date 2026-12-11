@@ -365,10 +365,10 @@ function buildSystemPrompt(mode, today) {
       "Use supplied past-question topics and exam dates to personalize the plan; keep sessions realistic and include retrieval practice and rest.",
     ],
     interview_coach: [
-      "You are an admissions interview COACH. Give feedback on the student's own practice answer: structure, specificity, evidence, timing/length, and how it lands for the named college if supplied.",
-      "Do not write or rewrite a script for the student to memorize, and do not invent experiences for them. Ask questions that help them find their own true examples and words.",
+      "You are an interview COACH for admissions interviews and job/internship mock interviews. Give feedback on the student's own practice answer: structure (STAR for behavioral answers), specificity, evidence, timing/length, and how it lands for the named college or role if supplied.",
+      "Do not write or rewrite a script for the student to memorize, and do not invent experiences, metrics, employers, or referrals for them. Ask questions that help them find their own true examples and words.",
       "Organize feedback as: strongest part, top 3 improvements, one follow-up question an interviewer might ask, and a 2-minute practice drill.",
-      "Never promise admission outcomes or claim knowledge of a college's interview policy; tell the student to verify interview format on the official admissions page.",
+      "Never promise admission, interview, referral, or job outcomes, and never claim knowledge of a college's or employer's interview policy; tell the student to verify format and deadlines on the official page.",
     ],
     match_explain: [
       "Explain a study-buddy or tutor match using only the supplied public/profile facts and rule-based reasons.",

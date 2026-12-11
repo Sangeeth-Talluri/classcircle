@@ -1,4 +1,4 @@
-# Personas — relevance by who you are (v1.14.0)
+# Personas — relevance by who you are (v1.14.0, alumni v1.26.0)
 
 Owner point, Dec 11 2026: *applications are for high schoolers.
 People already in college — does an applications section in their
@@ -19,6 +19,7 @@ Onboarding asks clearly, with four persona cards:
 | College student | `role=student, level=college` | Subjects/tutors, buddies, circles, semester, sell & earn, career |
 | Tutor | `role=tutor, level=college` | Requests, listings, earnings front and center |
 | Mentor | `role=mentor, level=college` | Requests and guidance front and center |
+| Alumni | `role=alumni, level=college` | Give back: alumni directory, office hours, mentoring, career guidance |
 
 Guests see the full discovery product behind the signup wall;
 signed-in members see only what applies to them. Persona can be
@@ -55,6 +56,7 @@ switched in profile settings ("I am a…") — nothing is deleted.
 | Courses / lecturers | — | ✓ | ✓ | — |
 | Past questions | ✓ | ✓ | ✓ | ✓ |
 | Books & resources (ISBN search, reading lists, open resources, shelf, shared notes, reviews) | ✓ | ✓ | ✓ | ✓ |
+| Career & Future (portfolio, internship tracker, mock interviews, LinkedIn, alumni mentors, dashboard) | ✓ exploration light | ✓ launch | ✓ guide + own growth | ✓ guide + own growth; alumni persona: give back (directory listing, office hours, mentoring) |
 | Exams | SAT/ACT/AP windows | midterm/final windows | midterm/final | midterm/final |
 | Majors / professions / discovery (quiz, mapping, roadmaps, certifications, courses preview) | ✓ | ✓ | ✓ | ✓ |
 | Study Buddy | quizzes/flashcards/practice, weak topics | same, course-framed | same | same |

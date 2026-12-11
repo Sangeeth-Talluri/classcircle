@@ -14,7 +14,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATASETS = ["colleges", "buddies", "tutors", "lecturers", "majors",
             "past-questions", "professions", "courses", "scholarships",
-            "discovery", "books"]
+            "discovery", "books", "career"]
 
 
 def render() -> str:

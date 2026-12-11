@@ -2001,3 +2001,28 @@ button.door { font: inherit; color: inherit; background: var(--surface); cursor:
   .book-card-main { flex-direction: row; }
   .book-cover { width: 56px; height: 82px; }
 }
+
+/* Career & future (v1.26) */
+.career-page .card { margin-bottom: 1rem; }
+.career-tabs { flex-wrap: wrap; margin-bottom: 1rem; }
+.career-actions { margin-top: .8rem; flex-wrap: wrap; align-items: center; }
+.career-check { align-items: flex-start; gap: .7rem; cursor: pointer; }
+.career-check input { margin-top: .25rem; flex: none; }
+.career-status { width: auto; }
+.career-req-form { display: flex; gap: .6rem; flex-wrap: wrap; flex: 1 1 320px; }
+.career-req-form .input { flex: 1 1 240px; }
+.career-topics { flex-wrap: wrap; }
+.career-topic { cursor: pointer; }
+@media print {
+  body.printing-portfolio .topbar, body.printing-portfolio .sidebar,
+  body.printing-portfolio .bottom-nav, body.printing-portfolio #toasts,
+  body.printing-portfolio .page-head, body.printing-portfolio .career-tabs,
+  body.printing-portfolio .banner,
+  body.printing-portfolio .career-page .card,
+  body.printing-portfolio .career-actions,
+  body.printing-portfolio #feedback-btn { display: none !important; }
+  body.printing-portfolio .view { margin: 0 !important; padding: 0 !important; }
+  body.printing-portfolio .portfolio-print-card .card {
+    display: block !important; border: none !important;
+    box-shadow: none !important; }
+}

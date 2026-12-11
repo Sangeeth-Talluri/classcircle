@@ -965,6 +965,186 @@
       }));
     },
 
+
+    /* ---- v1.26 career & future (migration 26): portfolio,
+       internship tracker, mock interview practice, LinkedIn
+       progress, alumni directory, certification tracking.
+       report_count columns are never requested (no client grant).
+       No anon access anywhere; public portfolio/alumni rows are
+       signed-in only. ---- */
+    myPortfolio: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("portfolio_items")
+        .select("id,owner_id,display_name,title,kind,role_title,org,summary,outcomes,skills,link_url,dates_label,visibility,sort_order,is_sample,created_at,updated_at")
+        .eq("owner_id", uid)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    publicPortfolio: function (ownerId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("portfolio_items")
+        .select("id,owner_id,display_name,title,kind,role_title,org,summary,outcomes,skills,link_url,dates_label,visibility,sort_order,is_sample,created_at,updated_at")
+        .eq("owner_id", ownerId).eq("visibility", "public")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    samplePortfolio: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("portfolio_items")
+        .select("id,owner_id,display_name,title,kind,role_title,org,summary,outcomes,skills,link_url,dates_label,visibility,sort_order,is_sample,created_at,updated_at")
+        .eq("is_sample", true)
+        .order("created_at", { ascending: false }).limit(20));
+    },
+    savePortfolioItem: function (row) {
+      if (!client) return Promise.resolve(off());
+      var cols = "id,owner_id,display_name,title,kind,role_title,org,summary,outcomes,skills,link_url,dates_label,visibility,sort_order,is_sample,created_at,updated_at";
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.owner_id;
+        delete patch.is_sample; delete patch.created_at;
+        patch.updated_at = new Date().toISOString();
+        return wrap(client.from("portfolio_items").update(patch)
+          .eq("id", row.id).select(cols).single());
+      }
+      return wrap(client.from("portfolio_items").insert(row)
+        .select(cols).single());
+    },
+    deletePortfolioItem: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("portfolio_items").delete()
+        .eq("id", id));
+    },
+    reportPortfolioItem: function (itemId, uid, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("career_reports").insert({
+        target_type: "portfolio", target_id: itemId,
+        reporter_id: uid, reason: reason || "other"
+      }));
+    },
+    myInternships: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("internship_applications")
+        .select("*").eq("profile_id", uid)
+        .order("deadline", { ascending: true, nullsFirst: false })
+        .order("created_at", { ascending: false }).limit(200));
+    },
+    saveInternship: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.created_at;
+        patch.updated_at = new Date().toISOString();
+        return wrap(client.from("internship_applications")
+          .update(patch).eq("id", row.id).select().single());
+      }
+      return wrap(client.from("internship_applications")
+        .insert(row).select().single());
+    },
+    deleteInternship: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("internship_applications").delete()
+        .eq("id", id));
+    },
+    myMockPractice: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mock_interview_practice")
+        .select("*").eq("profile_id", uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    saveMockPractice: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mock_interview_practice")
+        .insert(row).select().single());
+    },
+    deleteMockPractice: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("mock_interview_practice").delete()
+        .eq("id", id));
+    },
+    myLinkedinProgress: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("linkedin_progress").select("*")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveLinkedinProgress: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      return wrap(client.from("linkedin_progress")
+        .upsert(row, { onConflict: "profile_id" })
+        .select().single());
+    },
+    listAlumni: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("alumni_profiles")
+        .select("id,profile_id,display_name,college,graduation_year,major,job_title,employer,field,headline,bio,topics,office_hours,referral_guidance,directory_opt_in,mentor_opt_in,capacity,is_sample,created_at,updated_at")
+        .order("created_at", { ascending: false });
+      if (opts.query) {
+        var safe = String(opts.query).replace(/[%_,()]/g, " ").trim();
+        if (safe) q = q.or("display_name.ilike.%" + safe +
+          "%,college.ilike.%" + safe + "%,major.ilike.%" + safe +
+          "%,job_title.ilike.%" + safe + "%,field.ilike.%" +
+          safe + "%");
+      }
+      var lim = Math.min(opts.limit || 60, 100);
+      return wrap(q.range(0, lim - 1));
+    },
+    myAlumniProfile: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("alumni_profiles")
+        .select("id,profile_id,display_name,college,graduation_year,major,job_title,employer,field,headline,bio,topics,office_hours,referral_guidance,directory_opt_in,mentor_opt_in,capacity,is_sample,created_at,updated_at")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveAlumniProfile: function (row) {
+      if (!client) return Promise.resolve(off());
+      var cols = "id,profile_id,display_name,college,graduation_year,major,job_title,employer,field,headline,bio,topics,office_hours,referral_guidance,directory_opt_in,mentor_opt_in,capacity,is_sample,created_at,updated_at";
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      delete row.is_sample;
+      return wrap(client.from("alumni_profiles")
+        .upsert(row, { onConflict: "profile_id" })
+        .select(cols).single());
+    },
+    deleteAlumniProfile: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("alumni_profiles").delete()
+        .eq("profile_id", uid));
+    },
+    reportAlumniProfile: function (alumId, uid, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("career_reports").insert({
+        target_type: "alumni", target_id: alumId,
+        reporter_id: uid, reason: reason || "other"
+      }));
+    },
+    myCertifications: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("certification_progress")
+        .select("*").eq("profile_id", uid)
+        .order("target_date", { ascending: true, nullsFirst: false })
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    saveCertification: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row);
+        delete patch.id; delete patch.profile_id;
+        delete patch.created_at;
+        patch.updated_at = new Date().toISOString();
+        return wrap(client.from("certification_progress")
+          .update(patch).eq("id", row.id).select().single());
+      }
+      return wrap(client.from("certification_progress")
+        .insert(row).select().single());
+    },
+    deleteCertification: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("certification_progress").delete()
+        .eq("id", id));
+    },
+
     /* ---- applications & exams ---- */
     myApplications: function (uid) {
       if (!client) return Promise.resolve(off());

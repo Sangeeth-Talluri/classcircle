@@ -107,3 +107,13 @@ shelves (wishlist/reading/done), reading lists, shared original
 notes with helpful/save signals and shelf-checked reviews, plus
 labeled sample rows and cached Open Library metadata, so
 `#/books` can be seen working end to end.
+
+## Career demo rows (v1.26)
+
+`tools/seed-career-demo.sql` gives Liam (college senior) a
+public/private portfolio, internship pipeline, mock practice,
+LinkedIn progress and certification tracking; Grace (mentor) an
+opt-in alumni listing + mentorship offer; Maya (HS senior) one
+private exploration portfolio item; plus labeled sample
+portfolio/alumni rows, so `#/career` can be seen working end to
+end. No demo row is a real job listing or referral.

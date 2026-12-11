@@ -1,4 +1,4 @@
-/* ClassCircle v1.25.0 — real product app.
+/* ClassCircle v1.26.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -1247,7 +1247,9 @@
       { id: "tutor", icon: "lightbulb", title: "Tutor (earn)",
         body: "Teach what you know and keep 90%." },
       { id: "mentor", icon: "compass", title: "Mentor",
-        body: "Guide students through the journey you finished." }
+        body: "Guide students through the journey you finished." },
+      { id: "alumni", icon: "graduation-cap", title: "Alumni",
+        body: "Graduated — give back: mentor, office hours, career guidance." }
     ];
     view.innerHTML = '<div class="page auth-wrap"><div class="auth-card auth-card--wide">' +
       '<div class="eyebrow">Almost there</div><h1 class="page-title">Set up your circle</h1>' +
@@ -1325,8 +1327,8 @@
     syncPersona();
     $("#ob-form").addEventListener("submit", function (e) {
       e.preventDefault();
-      var role = persona === "tutor" || persona === "mentor"
-        ? persona : "student";
+      var role = persona === "tutor" || persona === "mentor" ||
+        persona === "alumni" ? persona : "student";
       var input = {
         displayName: $("#ob-name").value.trim(), role: role,
         level: persona === "high_school" ? "high_school" : "college",
@@ -1368,7 +1370,7 @@
             toast("Welcome! Your profile is private until guardian consent is recorded.", "success");
           } else toast("Welcome to your circle!", "success");
           localSet("cc-next", "dashboard");
-          go(next && next !== "dashboard" ? next : (role === "tutor" ? "earn" : "dashboard"));
+          go(next && next !== "dashboard" ? next : (role === "tutor" ? "earn" : role === "alumni" ? "career?tab=alumni" : "dashboard"));
           });
         });
       });
@@ -6675,6 +6677,1466 @@
     }
   }
 
+  /* ---------- career & future (v1.26, pillar 10 complete) -----
+     Portfolio builder, internship program discovery + tracker,
+     mock interview practice by field, LinkedIn guidance, alumni
+     mentors, career progress dashboard. No fake listings: the
+     program guide links to official pages with typical windows
+     labeled; tracked opportunities are added by the student.
+     Resume (v1.23) and roadmaps/certifications discovery (v1.24)
+     are linked, not duplicated. Persona framing: HS explores
+     lightly, college launches, tutor/mentor guides, alumni
+     gives back. */
+  var CAREER_TABS = [
+    { id: "dashboard", label: "Dashboard", icon: "target" },
+    { id: "portfolio", label: "Portfolio", icon: "layers" },
+    { id: "internships", label: "Internships", icon: "briefcase" },
+    { id: "interview", label: "Mock interviews", icon: "mic" },
+    { id: "linkedin", label: "LinkedIn", icon: "users" },
+    { id: "alumni", label: "Alumni mentors", icon: "graduation-cap" }
+  ];
+  function vCareer(params) {
+    params = params || {};
+    if (!state.profile) {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Career & future", "Finish your profile first",
+          "Your portfolio, internship tracker and career dashboard " +
+          "save to your profile.") +
+        '<a class="btn btn--primary" href="#/onboarding">' +
+        "Finish profile</a></div>";
+      return;
+    }
+    var tab = CAREER_TABS.some(function (t) {
+      return t.id === params.tab; }) ? params.tab : "dashboard";
+    var uid = state.profile.id;
+    var persona = L.personaOf(state.profile);
+    var framing = L.careerFraming(state.profile);
+    var careerDs = DATA.career || {};
+    var programs = careerDs.programs || [];
+    var certCatalog = (DATA.discovery &&
+      DATA.discovery.certifications) || [];
+    var sharedOwner = params.u && params.u !== uid ? params.u : null;
+    view.innerHTML = skeleton(3);
+    Promise.all([
+      API.myPortfolio(uid), API.samplePortfolio(),
+      API.myInternships(uid), API.myMockPractice(uid),
+      API.myLinkedinProgress(uid), API.listAlumni({ limit: 60 }),
+      API.myAlumniProfile(uid), API.myCertifications(uid),
+      API.myRoadmapProgress(uid), API.myMentorshipRequests(uid),
+      API.listMentorOffers({}), API.myBlocks(uid),
+      sharedOwner ? API.publicPortfolio(sharedOwner)
+        : Promise.resolve({ data: [], error: null })
+    ]).then(function (res) {
+      render({
+        portfolio: res[0].data || [], samplePortfolio: res[1].data || [],
+        internships: res[2].data || [], mock: res[3].data || [],
+        linkedin: res[4].data || null, alumni: res[5].data || [],
+        myAlumni: res[6].data || null, certs: res[7].data || [],
+        roadmaps: res[8].data || [], mentorReqs: res[9].data || [],
+        mentorOffers: res[10].data || [],
+        blockedIds: (res[11].data || []).map(function (b) {
+          return b.blocked_id; }),
+        sharedPortfolio: res[12].data || [],
+        failed: res.slice(0, 9).some(function (r) { return r.error; })
+      });
+    }).catch(function () {
+      view.innerHTML = '<div class="page">' +
+        pageHead("Career & future", "Could not load just now",
+          "Your career records are safe — try again in a moment.") +
+        '<a class="btn btn--primary" href="#/career">Try again</a></div>';
+    });
+
+    function fail(r) {
+      toast((r && r.error && r.error.message) ||
+        "That did not save. Try again.", "error");
+    }
+    function reload(nextTab, extra) {
+      vCareer(Object.assign({ tab: nextTab || tab }, extra || {}));
+    }
+    function displayName() {
+      return state.profile.display_name || "Student";
+    }
+    function sampleBadge(row) {
+      return row && row.is_sample
+        ? ' <span class="badge badge--demo" title="Sample content from the pilot demo community — not a real student">Sample</span>'
+        : "";
+    }
+    function field(id, label, inner, hint) {
+      return '<div class="field"><label class="label" for="' + id +
+        '">' + esc(label) + "</label>" + inner +
+        (hint ? '<div class="field-hint">' + esc(hint) + "</div>"
+              : "") + "</div>";
+    }
+    function input(id, value, attrs) {
+      return '<input class="input" id="' + id + '" value="' +
+        esc(value || "") + '"' + (attrs || "") + ">";
+    }
+    function select(id, options, value) {
+      return '<select class="select" id="' + id + '">' +
+        options.map(function (o) {
+          var v = typeof o === "string" ? o : o.id;
+          var label = typeof o === "string" ? o : o.label;
+          return '<option value="' + esc(v) + '"' +
+            (v === value ? " selected" : "") + ">" + esc(label) +
+            "</option>";
+        }).join("") + "</select>";
+    }
+    function val(id) {
+      var el = document.getElementById(id);
+      return el ? el.value.trim() : "";
+    }
+
+    function render(D) {
+      view.innerHTML = '<div class="page career-page">' +
+        pageHead("Career & future", framing.title, framing.body) +
+        (D.failed ? '<div class="banner banner--warn">' +
+          icon("alert-circle", 16) +
+          "<span>Some of your records could not load. What you see " +
+          "may be incomplete — refresh in a moment.</span></div>"
+          : "") +
+        '<div class="banner banner--info">' + icon("shield", 16) +
+        "<span>" + esc(L.CAREER_HONESTY_NOTE) + "</span></div>" +
+        '<nav class="segmented career-tabs" role="tablist" ' +
+        'aria-label="Career and future">' +
+        CAREER_TABS.map(function (t) {
+          return '<button type="button" role="tab" data-career-tab="' +
+            t.id + '"' + (t.id === tab
+              ? ' class="active" aria-selected="true"'
+              : ' aria-selected="false"') + ">" +
+            iconLabel(t.icon, t.label, 15) + "</button>";
+        }).join("") + "</nav>" +
+        '<div id="career-body"></div></div>';
+      $all("[data-career-tab]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          go("career?tab=" + b.dataset.careerTab);
+        });
+      });
+      ({ dashboard: renderDashboard, portfolio: renderPortfolio,
+         internships: renderInternships, interview: renderMock,
+         linkedin: renderLinkedin, alumni: renderAlumni
+       })[tab](D);
+    }
+
+    /* ---------- 6. career progress dashboard ---------- */
+    function renderDashboard(D) {
+      var body = $("#career-body");
+      var dash = L.careerDashboard({
+        portfolio: D.portfolio, internships: D.internships,
+        mockPractice: D.mock, linkedin: D.linkedin,
+        certifications: D.certs, roadmapProgress: D.roadmaps
+      }, todayStr());
+      var professions = (DATA.professions &&
+        DATA.professions.professions) || [];
+      var profName = {};
+      professions.forEach(function (p) { profName[p.id] = p.title; });
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("target", 18) + " Your career progress</h2>" +
+        '<p class="muted">' + dash.doneCount + " of " +
+        dash.totalParts + " foundations in place (" + dash.percent +
+        "%). This counts your own tracking — portfolio, pipeline, " +
+        "practice, profile, certifications, roadmap steps. It is " +
+        "a checklist, never a score of your worth.</p>" +
+        '<div class="grid grid--3">' + dash.parts.map(function (p) {
+          return '<article class="card career-part"><div class="row ' +
+            'row--between"><h3 class="card-title">' + esc(p.label) +
+            '</h3><span class="badge">' + esc(String(p.value)) +
+            "</span></div><p class=\"small\">" +
+            icon(p.done ? "check-circle" : "info", 14) + " " +
+            esc(p.hint) + "</p></article>";
+        }).join("") + "</div>" +
+        (dash.nextActions.length
+          ? "<h3>Next honest steps</h3>" +
+            '<div class="stack stack--sm">' +
+            dash.nextActions.map(function (a) {
+              var qs = a.params ? "?" + Object.keys(a.params)
+                .map(function (k) {
+                  return k + "=" + encodeURIComponent(a.params[k]);
+                }).join("&") : "";
+              return '<div class="list-item"><span><strong>' +
+                esc(a.title) + '</strong><br><span class="small ' +
+                'muted">' + esc(a.detail) + "</span></span>" +
+                '<span class="row"><span class="badge">' +
+                esc(a.urgency) + '</span><a class="btn btn--soft ' +
+                'btn--sm" href="#/' + a.route + qs + '">Open</a>' +
+                "</span></div>";
+            }).join("") + "</div>" : "") +
+        "</section>" +
+        '<section class="card"><h2 class="card-title">' +
+        icon("compass", 18) + " Roadmaps you are following</h2>" +
+        (D.roadmaps.length
+          ? '<div class="stack stack--sm">' + D.roadmaps.map(
+              function (r) {
+                var prof = professions.filter(function (p) {
+                  return p.id === r.career_id; })[0];
+                var prog = prof
+                  ? L.roadmapProgress(prof, r.done_step_ids || [])
+                  : null;
+                return '<div class="list-item"><span><strong>' +
+                  esc(profName[r.career_id] || r.career_id) +
+                  "</strong><br><span class=\"small muted\">" +
+                  (prog ? prog.done + " of " + prog.total +
+                    " steps · next: " +
+                    esc(prog.nextStep ? prog.nextStep.title
+                                      : "all steps ticked")
+                        : (r.done_step_ids || []).length +
+                          " steps ticked") +
+                  '</span></span><a class="btn btn--soft btn--sm" ' +
+                  'href="#/discover?tab=roadmaps">Open roadmap</a>' +
+                  "</div>";
+              }).join("") + "</div>"
+          : '<p class="muted">No roadmap yet. Pick a career in ' +
+            '<a href="#/discover?tab=roadmaps">discovery</a> and ' +
+            "tick steps as you do them — they show up here.</p>") +
+        '<p class="small muted">Resume builder lives in ' +
+        (persona === "high_school"
+          ? '<a href="#/admissions?tab=resume">admissions extras</a>'
+          : "admissions extras (opt-in path) and your portfolio " +
+            "below feeds it") +
+        "; professions and salary bands (approximate, BLS-sourced) " +
+        'in <a href="#/professions">professions</a>.</p></section>' +
+        '<section class="card" id="cert-card"></section>';
+      renderCerts(D);
+    }
+
+    function renderCerts(D) {
+      var card = $("#cert-card");
+      if (!card) return;
+      card.innerHTML = '<h2 class="card-title">' +
+        icon("trophy", 18) + " Certifications you are tracking</h2>" +
+        '<p class="muted">From ' +
+        '<a href="#/discover?tab=certifications">certification ' +
+        "discovery</a> or your own. Verify fees and eligibility on " +
+        "the official provider page; a certificate supports a " +
+        "path, it never guarantees a job. Target dates join your " +
+        "reminder center.</p>" +
+        (D.certs.length
+          ? '<div class="stack stack--sm">' + D.certs.map(
+              function (c, i) {
+                var label = L.CERT_TRACK_STATUSES.filter(
+                  function (s) { return s.id === c.status; })[0];
+                return '<div class="list-item"><span><strong>' +
+                  esc(c.name) + "</strong>" +
+                  (c.provider ? " · " + esc(c.provider) : "") +
+                  '<br><span class="small muted">' +
+                  esc(label ? label.label : c.status) +
+                  (c.target_date ? " · target " + c.target_date : "") +
+                  (c.earned_on ? " · earned " + c.earned_on : "") +
+                  (c.credential_url
+                    ? ' · <a href="' + esc(c.credential_url) +
+                      '" target="_blank" rel="noopener noreferrer">' +
+                      "credential</a>" : "") +
+                  '</span></span><span class="row">' +
+                  '<button type="button" class="btn btn--ghost ' +
+                  'btn--sm" data-cert-edit="' + i + '">Edit</button>' +
+                  '<button type="button" class="btn btn--ghost ' +
+                  'btn--sm" data-cert-del="' + i + '">Delete</button>' +
+                  "</span></div>";
+              }).join("") + "</div>"
+          : '<p class="muted">None tracked yet.</p>') +
+        '<form id="cert-form"><div class="grid grid--3">' +
+        field("cert-pick", "From discovery (or type below)",
+          '<select class="select" id="cert-pick">' +
+          '<option value="">Custom certification</option>' +
+          certCatalog.map(function (c) {
+            return '<option value="' + esc(c.id) + '">' +
+              esc(c.name) + " (" + esc(c.provider) + ")</option>";
+          }).join("") + "</select>") +
+        field("cert-name", "Certification name",
+          input("cert-name", "", ' maxlength="160"')) +
+        field("cert-provider", "Provider",
+          input("cert-provider", "", ' maxlength="160"')) +
+        field("cert-status", "Status",
+          select("cert-status", L.CERT_TRACK_STATUSES, "planned")) +
+        field("cert-target", "Target date",
+          input("cert-target", "", ' type="date"')) +
+        field("cert-earned", "Earned on",
+          input("cert-earned", "", ' type="date"')) +
+        field("cert-url", "Credential link (https, optional)",
+          input("cert-url", "", ' placeholder="https://…"')) +
+        "</div>" +
+        '<button class="btn btn--primary btn--sm" type="submit" ' +
+        'id="cert-save">Track certification</button></form>';
+      var editing = null;
+      $("#cert-pick").addEventListener("change", function () {
+        var c = certCatalog.filter(function (x) {
+          return x.id === this.value; })[0];
+        if (c) {
+          $("#cert-name").value = c.name;
+          $("#cert-provider").value = c.provider;
+        }
+      });
+      $all("[data-cert-edit]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editing = D.certs[Number(b.dataset.certEdit)];
+          $("#cert-pick").value = editing.cert_id || "";
+          $("#cert-name").value = editing.name;
+          $("#cert-provider").value = editing.provider || "";
+          $("#cert-status").value = editing.status;
+          $("#cert-target").value = editing.target_date || "";
+          $("#cert-earned").value = editing.earned_on || "";
+          $("#cert-url").value = editing.credential_url || "";
+          $("#cert-save").textContent = "Save changes";
+          $("#cert-name").focus();
+        });
+      });
+      $all("[data-cert-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteCertification(
+            D.certs[Number(b.dataset.certDel)].id)
+            .then(function (r) {
+              if (r.error) fail(r); else reload("dashboard");
+            });
+        });
+      });
+      $("#cert-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          profile_id: uid, cert_id: val("cert-pick"),
+          name: val("cert-name"), provider: val("cert-provider"),
+          status: val("cert-status"),
+          target_date: val("cert-target") || null,
+          earned_on: val("cert-earned") || null,
+          credential_url: val("cert-url"), notes: ""
+        };
+        if (editing) row.id = editing.id;
+        var v = L.validateCertTrack(row);
+        if (!v.ok) {
+          toast(Object.values(v.errors)[0], "error"); return;
+        }
+        API.saveCertification(row).then(function (r) {
+          if (r.error) fail(r);
+          else {
+            toast("Certification tracked.", "success");
+            reload("dashboard");
+          }
+        });
+      });
+    }
+
+    /* ---------- 1. portfolio builder ---------- */
+    function portfolioCard(r, mine) {
+      return '<article class="card career-portfolio-item">' +
+        '<div class="row row--between"><h3 class="card-title">' +
+        esc(r.title) + sampleBadge(r) + '</h3><span class="badge">' +
+        esc(L.portfolioKindLabel(r.kind)) + "</span></div>" +
+        '<p class="small muted">' +
+        esc([r.display_name, r.role_title, r.org, r.dates_label]
+          .filter(Boolean).join(" · ")) + "</p>" +
+        (r.summary ? "<p>" + esc(r.summary) + "</p>" : "") +
+        (r.outcomes ? '<p><strong>Outcome:</strong> ' +
+          esc(r.outcomes) + "</p>" : "") +
+        ((r.skills || []).length ? chips(r.skills) : "") +
+        '<div class="row career-actions">' +
+        (r.link_url
+          ? '<a class="btn btn--soft btn--sm" href="' +
+            esc(r.link_url) + '" target="_blank" ' +
+            'rel="noopener noreferrer">' +
+            iconLabel("link", "View work", 14) + "</a>" : "") +
+        (mine
+          ? '<span class="badge">' +
+            (r.visibility === "public"
+              ? "Public to signed-in members" : "Private") +
+            '</span><button type="button" class="btn btn--ghost ' +
+            'btn--sm" data-pf-edit="' + esc(r.id) + '">Edit</button>' +
+            '<button type="button" class="btn btn--ghost btn--sm" ' +
+            'data-pf-toggle="' + esc(r.id) + '">' +
+            (r.visibility === "public" ? "Make private"
+                                       : "Make public") +
+            '</button><button type="button" class="btn btn--ghost ' +
+            'btn--sm" data-pf-del="' + esc(r.id) +
+            '">Delete</button>'
+          : (r.is_sample ? "" :
+            '<button type="button" class="btn btn--ghost btn--sm" ' +
+            'data-pf-report="' + esc(r.id) + '">' +
+            iconLabel("flag", "Report", 14) + "</button>")) +
+        "</div></article>";
+    }
+    function renderPortfolio(D) {
+      var body = $("#career-body");
+      var stats = L.portfolioStats(D.portfolio);
+      var shareUrl = location.origin + location.pathname +
+        "#/career?tab=portfolio&u=" + uid;
+      var editing = null;
+      body.innerHTML =
+        (sharedOwner
+          ? '<section class="card"><h2 class="card-title">' +
+            icon("layers", 18) + " Shared portfolio</h2>" +
+            (D.sharedPortfolio.length
+              ? '<p class="muted">Public items shared by ' +
+                esc(D.sharedPortfolio[0].display_name ||
+                    "a ClassCircle member") +
+                ". Self-reported work — links go to the work " +
+                "itself.</p>" +
+                D.sharedPortfolio.map(function (r) {
+                  return portfolioCard(r, false);
+                }).join("")
+              : '<p class="muted">No public portfolio items at ' +
+                "this link. The owner may have made them " +
+                "private.</p>") +
+            '<a class="btn btn--soft btn--sm" href="#/career?' +
+            'tab=portfolio">Back to my portfolio</a></section>'
+          : "") +
+        '<section class="card"><h2 class="card-title">' +
+        icon("layers", 18) + " Your portfolio</h2>" +
+        '<p class="muted">Projects and experiences that prove ' +
+        "your skills — for internships, research, and first jobs. " +
+        stats.total + " item(s), " + stats.publicCount +
+        " public, " + stats.skills.length + " skill(s) shown. " +
+        "Private by default; public items are visible to " +
+        "signed-in ClassCircle members through your share link " +
+        "(never anonymous, never sold).</p>" +
+        '<div class="row"><button type="button" class="btn ' +
+        'btn--soft btn--sm" id="pf-share">' +
+        iconLabel("link", "Copy share link", 14) + "</button>" +
+        '<button type="button" class="btn btn--soft btn--sm" ' +
+        'id="pf-print">' + iconLabel("file-text",
+          "Print / save PDF", 14) + "</button>" +
+        '<button type="button" class="btn btn--ghost btn--sm" ' +
+        'id="pf-copy">Copy as text</button></div>' +
+        '<form id="pf-form"><div class="grid grid--3">' +
+        field("pf-title", "Title",
+          input("pf-title", "", ' maxlength="160" ' +
+            'placeholder="Campus food-bank inventory app"')) +
+        field("pf-kind", "Kind",
+          select("pf-kind", L.PORTFOLIO_KINDS, "project")) +
+        field("pf-role", "Your role",
+          input("pf-role", "", ' maxlength="160" ' +
+            'placeholder="Builder, team lead, researcher…"')) +
+        field("pf-org", "Organization / course",
+          input("pf-org", "", ' maxlength="160"')) +
+        field("pf-dates", "Dates",
+          input("pf-dates", "", ' maxlength="80" ' +
+            'placeholder="Fall 2026"')) +
+        field("pf-visibility", "Visibility",
+          select("pf-visibility", [
+            { id: "private", label: "Private (only me)" },
+            { id: "public",
+              label: "Public (signed-in members, share link)" }
+          ], "private")) +
+        field("pf-skills", "Skills (comma separated)",
+          input("pf-skills", "", ' placeholder="Python, teamwork, ' +
+            'data cleaning"')) +
+        field("pf-link", "Link to the work (https, optional)",
+          input("pf-link", "", ' placeholder="https://…"')) +
+        "</div>" +
+        field("pf-summary", "What you did",
+          '<textarea class="textarea" id="pf-summary" rows="3" ' +
+          'maxlength="2000"></textarea>') +
+        field("pf-outcomes", "Outcome (honest numbers if you have them)",
+          '<textarea class="textarea" id="pf-outcomes" rows="2" ' +
+          'maxlength="1000" placeholder="Used by 40 volunteers; ' +
+          'cut counting time in half"></textarea>') +
+        '<button class="btn btn--primary btn--sm" type="submit" ' +
+        'id="pf-save">Add to portfolio</button></form></section>' +
+        '<section class="portfolio-print-card"><div ' +
+        'id="pf-list" class="stack">' +
+        (D.portfolio.length
+          ? D.portfolio.map(function (r) {
+              return portfolioCard(r, true); }).join("")
+          : emptyState("No portfolio items yet",
+              "Add one project, job, research role, or volunteer " +
+              "experience you are proud of. Three strong items " +
+              "beat ten vague ones.")) +
+        "</div></section>" +
+        (D.samplePortfolio.length
+          ? '<section class="section"><div class="section-head">' +
+            "<div><h2>Sample portfolio</h2>" +
+            '<p class="muted">Labeled demo content from the ' +
+            "pilot community — an example of shape, not a real " +
+            "student.</p></div></div>" +
+            D.samplePortfolio.map(function (r) {
+              return portfolioCard(r, false); }).join("") +
+            "</section>" : "");
+      $("#pf-share").addEventListener("click", function () {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(shareUrl).then(function () {
+            toast(stats.publicCount
+              ? "Share link copied — public items are visible to signed-in members."
+              : "Share link copied. Make at least one item public so visitors see your work.",
+              "success");
+          });
+        } else toast(shareUrl);
+      });
+      $("#pf-print").addEventListener("click", function () {
+        document.body.classList.add("printing-portfolio");
+        window.print();
+        setTimeout(function () {
+          document.body.classList.remove("printing-portfolio");
+        }, 500);
+      });
+      $("#pf-copy").addEventListener("click", function () {
+        var text = L.portfolioPlainText(displayName(),
+          state.profile.headline || "", D.portfolio);
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(function () {
+            toast("Portfolio copied as plain text.", "success");
+          });
+        } else toast(text);
+      });
+      $all("[data-pf-edit]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editing = D.portfolio.filter(function (r) {
+            return r.id === b.dataset.pfEdit; })[0];
+          if (!editing) return;
+          $("#pf-title").value = editing.title;
+          $("#pf-kind").value = editing.kind;
+          $("#pf-role").value = editing.role_title || "";
+          $("#pf-org").value = editing.org || "";
+          $("#pf-dates").value = editing.dates_label || "";
+          $("#pf-visibility").value = editing.visibility;
+          $("#pf-skills").value = (editing.skills || []).join(", ");
+          $("#pf-link").value = editing.link_url || "";
+          $("#pf-summary").value = editing.summary || "";
+          $("#pf-outcomes").value = editing.outcomes || "";
+          $("#pf-save").textContent = "Save changes";
+          $("#pf-title").focus();
+        });
+      });
+      $all("[data-pf-toggle]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var r = D.portfolio.filter(function (x) {
+            return x.id === b.dataset.pfToggle; })[0];
+          if (!r) return;
+          var next = r.visibility === "public" ? "private"
+                                               : "public";
+          var v = L.validatePortfolioItem(
+            Object.assign({}, r, { visibility: next }),
+            state.profile);
+          if (!v.ok) {
+            toast(Object.values(v.errors)[0], "error"); return;
+          }
+          API.savePortfolioItem(Object.assign({}, r,
+            { visibility: next })).then(function (res) {
+            if (res.error) fail(res);
+            else {
+              toast(next === "public"
+                ? "Public to signed-in members via your share link."
+                : "Private again.", "success");
+              reload("portfolio");
+            }
+          });
+        });
+      });
+      $all("[data-pf-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deletePortfolioItem(b.dataset.pfDel)
+            .then(function (r) {
+              if (r.error) fail(r); else reload("portfolio");
+            });
+        });
+      });
+      $all("[data-pf-report]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.reportPortfolioItem(b.dataset.pfReport, uid, "other")
+            .then(function (r) {
+              if (r.error) fail(r);
+              else toast("Reported — thank you. Three reports " +
+                "hide it pending human review.", "success");
+            });
+        });
+      });
+      $("#pf-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          owner_id: uid, display_name: displayName(),
+          title: val("pf-title"), kind: val("pf-kind"),
+          role_title: val("pf-role"), org: val("pf-org"),
+          summary: val("pf-summary"), outcomes: val("pf-outcomes"),
+          skills: L.cleanTags(val("pf-skills"), 12, 40),
+          link_url: val("pf-link"), dates_label: val("pf-dates"),
+          visibility: val("pf-visibility"),
+          sort_order: editing ? editing.sort_order || 0 : 0
+        };
+        if (editing) row.id = editing.id;
+        var v = L.validatePortfolioItem(row, state.profile);
+        if (!v.ok) {
+          toast(Object.values(v.errors)[0], "error"); return;
+        }
+        API.savePortfolioItem(row).then(function (r) {
+          if (r.error) fail(r);
+          else {
+            toast("Portfolio saved.", "success");
+            reload("portfolio");
+          }
+        });
+      });
+    }
+
+    /* ---------- 2. internships: guide + tracker ---------- */
+    function renderInternships(D) {
+      var body = $("#career-body");
+      var pipeline = L.internshipPipeline(D.internships,
+        todayStr());
+      var editing = null;
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("briefcase", 18) + " Your opportunity tracker</h2>" +
+        '<p class="muted">Only opportunities you found and ' +
+        "added — ClassCircle never invents listings. Deadlines " +
+        "join your reminder center. Pipeline: " +
+        L.INTERNSHIP_STATUSES.map(function (s) {
+          return pipeline.counts[s.id] + " " +
+            s.label.toLowerCase();
+        }).join(" · ") + ".</p>" +
+        (persona === "high_school"
+          ? '<p class="small muted">High school mode: explore ' +
+            "program types below and track summer programs or " +
+            "shadowing you find. College applications stay first.</p>"
+          : "") +
+        (D.internships.length
+          ? '<div class="stack stack--sm">' +
+            D.internships.map(function (r, i) {
+              var d = r.deadline
+                ? L.daysUntil(r.deadline) : null;
+              return '<div class="list-item"><span><strong>' +
+                esc(r.company) + " — " + esc(r.role_title) +
+                '</strong><br><span class="small muted">' +
+                esc(L.internshipStatusLabel(r.status)) +
+                (r.program_type ? " · " + esc(r.program_type) : "") +
+                (r.deadline ? " · deadline " + r.deadline +
+                  (d != null ? " (" + (d < 0
+                    ? Math.abs(d) + "d ago" : d + "d left") + ")"
+                    : "") : "") +
+                (r.next_step ? " · next: " + esc(r.next_step) : "") +
+                (r.url ? ' · <a href="' + esc(r.url) +
+                  '" target="_blank" rel="noopener noreferrer">' +
+                  "official posting</a>" : "") +
+                '</span></span><span class="row">' +
+                '<select class="select career-status" ' +
+                'data-int-status="' + i + '" aria-label="Stage">' +
+                L.INTERNSHIP_STATUSES.map(function (s) {
+                  return '<option value="' + s.id + '"' +
+                    (s.id === r.status ? " selected" : "") + ">" +
+                    esc(s.label) + "</option>";
+                }).join("") + "</select>" +
+                '<button type="button" class="btn btn--ghost ' +
+                'btn--sm" data-int-edit="' + i + '">Edit</button>' +
+                '<button type="button" class="btn btn--ghost ' +
+                'btn--sm" data-int-del="' + i +
+                '">Delete</button></span></div>';
+            }).join("") + "</div>"
+          : emptyState("Nothing tracked yet",
+              "Find a real posting through the program guide " +
+              "below, then add it here with its official link " +
+              "and deadline.")) +
+        '<form id="int-form"><div class="grid grid--3">' +
+        field("int-company", "Company / program",
+          input("int-company", "", ' maxlength="160"')) +
+        field("int-role", "Role",
+          input("int-role", "", ' maxlength="160"')) +
+        field("int-type", "Program type",
+          input("int-type", "", ' maxlength="80" ' +
+            'placeholder="Summer internship, REU, co-op…"')) +
+        field("int-status", "Stage",
+          select("int-status", L.INTERNSHIP_STATUSES, "saved")) +
+        field("int-deadline", "Deadline (from official posting)",
+          input("int-deadline", "", ' type="date"')) +
+        field("int-applied", "Applied on",
+          input("int-applied", "", ' type="date"')) +
+        field("int-url", "Official posting link (https)",
+          input("int-url", "", ' placeholder="https://…"')) +
+        field("int-next", "Next step",
+          input("int-next", "", ' maxlength="500"')) +
+        "</div>" +
+        field("int-notes", "Notes (private)",
+          '<textarea class="textarea" id="int-notes" rows="2" ' +
+          'maxlength="2000"></textarea>') +
+        '<button class="btn btn--primary btn--sm" type="submit" ' +
+        'id="int-save">Track opportunity</button></form></section>' +
+        '<section class="card"><h2 class="card-title">' +
+        icon("compass", 18) +
+        " Where real internships live</h2>" +
+        '<p class="muted">' + esc(careerDs.note || "") + "</p>" +
+        '<div class="grid grid--3">' +
+        field("prog-q", "Search program types",
+          '<input class="input" id="prog-q" type="search" ' +
+          'placeholder="Research, federal, finance…">') +
+        field("prog-field", "Field",
+          '<select class="select" id="prog-field">' +
+          '<option value="">All fields</option>' +
+          (careerDs.fields || []).map(function (f) {
+            return '<option value="' + esc(f) + '">' + esc(f) +
+              "</option>";
+          }).join("") + "</select>") +
+        "</div><div id=\"prog-list\" class=\"stack\"></div>" +
+        '<p class="small muted">Dataset v' +
+        esc(careerDs.version || "") + ", updated " +
+        esc((careerDs.freshness || {}).updatedAt || "") +
+        ". Typical windows are planning patterns, not current " +
+        "deadlines — the official page decides.</p></section>";
+      function drawPrograms() {
+        var list = L.filterInternshipPrograms(programs, {
+          query: val("prog-q"), field: val("prog-field") });
+        $("#prog-list").innerHTML = list.length
+          ? list.map(function (p) {
+              return '<article class="card career-program">' +
+                '<div class="row row--between"><h3 ' +
+                'class="card-title">' + esc(p.title) +
+                '</h3><span class="badge">' + esc(p.type) +
+                "</span></div>" +
+                '<p class="small muted">' + esc(p.org) + " · " +
+                esc((p.fields || []).join(", ")) + "</p>" +
+                "<p><strong>Typical window:</strong> " +
+                esc(p.typicalWindow) + "</p>" +
+                "<p><strong>Who:</strong> " + esc(p.eligibility) +
+                "</p><p><strong>Where to find it:</strong> " +
+                esc(p.where) + "</p>" +
+                '<div class="row"><a class="btn btn--soft btn--sm" ' +
+                'href="' + esc(p.url) + '" target="_blank" ' +
+                'rel="noopener noreferrer">' +
+                iconLabel("link", p.urlLabel, 14) + "</a>" +
+                '<button type="button" class="btn btn--ghost ' +
+                'btn--sm" data-prog-track="' + esc(p.id) +
+                '">Track one I found</button></div></article>';
+            }).join("")
+          : emptyState("No program types match",
+              "Loosen the search — there is a path in here.");
+        $all("[data-prog-track]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var p = programs.filter(function (x) {
+              return x.id === b.dataset.progTrack; })[0];
+            if (!p) return;
+            $("#int-type").value = p.title;
+            $("#int-company").focus();
+            toast("Add the company and role from the official " +
+              "posting you found — we never prefill a fake " +
+              "listing.", "info");
+            window.scrollTo(0, 0);
+          });
+        });
+      }
+      $("#prog-q").addEventListener("input", drawPrograms);
+      $("#prog-field").addEventListener("change", drawPrograms);
+      drawPrograms();
+      $all("[data-int-status]").forEach(function (sel) {
+        sel.addEventListener("change", function () {
+          var r = D.internships[Number(sel.dataset.intStatus)];
+          API.saveInternship(Object.assign({}, r,
+            { status: sel.value,
+              applied_on: sel.value === "applied" && !r.applied_on
+                ? todayStr() : r.applied_on }))
+            .then(function (res) {
+              if (res.error) fail(res);
+              else {
+                toast("Stage updated: " +
+                  L.internshipStatusLabel(sel.value) + ".",
+                  "success");
+                reload("internships");
+              }
+            });
+        });
+      });
+      $all("[data-int-edit]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editing = D.internships[Number(b.dataset.intEdit)];
+          $("#int-company").value = editing.company;
+          $("#int-role").value = editing.role_title;
+          $("#int-type").value = editing.program_type || "";
+          $("#int-status").value = editing.status;
+          $("#int-deadline").value = editing.deadline || "";
+          $("#int-applied").value = editing.applied_on || "";
+          $("#int-url").value = editing.url || "";
+          $("#int-next").value = editing.next_step || "";
+          $("#int-notes").value = editing.notes || "";
+          $("#int-save").textContent = "Save changes";
+          $("#int-company").focus();
+        });
+      });
+      $all("[data-int-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteInternship(
+            D.internships[Number(b.dataset.intDel)].id)
+            .then(function (r) {
+              if (r.error) fail(r); else reload("internships");
+            });
+        });
+      });
+      $("#int-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = {
+          profile_id: uid, company: val("int-company"),
+          role_title: val("int-role"),
+          program_type: val("int-type"), url: val("int-url"),
+          deadline: val("int-deadline") || null,
+          applied_on: val("int-applied") || null,
+          status: val("int-status"), next_step: val("int-next"),
+          notes: val("int-notes")
+        };
+        if (editing) row.id = editing.id;
+        var v = L.validateInternship(row);
+        if (!v.ok) {
+          toast(Object.values(v.errors)[0], "error"); return;
+        }
+        API.saveInternship(row).then(function (r) {
+          if (r.error) fail(r);
+          else {
+            toast("Opportunity tracked — deadline reminders " +
+              "are on in your reminder center.", "success");
+            reload("internships");
+          }
+        });
+      });
+    }
+
+    /* ---------- 3. mock interview practice ---------- */
+    function renderMock(D) {
+      var body = $("#career-body");
+      var current = L.MOCK_QUESTIONS[0];
+      var startedAt = null, elapsed = 0;
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("mic", 18) + " Practice like it is real</h2>" +
+        '<p class="muted">Original practice questions by field ' +
+        "— behavioral core plus technical/role questions. Start " +
+        "the timer, answer out loud, type what you said. " +
+        "Self-review checks STAR structure honestly. Circle AI " +
+        "feedback coaches your own words through the existing " +
+        "interview coach; it will not script answers or invent " +
+        "experience. Admissions interview prep stays in " +
+        (persona === "high_school"
+          ? '<a href="#/admissions?tab=interview">admissions ' +
+            "extras</a>." : "admissions extras.") + "</p>" +
+        '<div class="grid grid--3">' +
+        field("mock-field", "Field",
+          select("mock-field", L.MOCK_FIELDS, "general")) +
+        field("mock-kind", "Type",
+          '<select class="select" id="mock-kind">' +
+          '<option value="">Behavioral + technical</option>' +
+          L.MOCK_KINDS.map(function (k) {
+            return '<option value="' + k.id + '">' +
+              esc(k.label) + "</option>";
+          }).join("") + "</select>") +
+        "</div>" +
+        '<div class="stack stack--sm" id="mock-questions"></div>' +
+        "</section>" +
+        '<section class="card" id="mock-practice"></section>' +
+        '<section class="section"><div class="section-head">' +
+        "<div><h2>Saved practice</h2>" +
+        '<p class="muted">Your attempts, private to you.</p>' +
+        '</div></div><div class="stack" id="mock-saved"></div>' +
+        "</section>";
+      function drawQuestions() {
+        var list = L.mockQuestions(val("mock-field"),
+          val("mock-kind") || null);
+        if (!list.some(function (q) { return q.id === current.id; }))
+          current = list[0] || L.MOCK_QUESTIONS[0];
+        $("#mock-questions").innerHTML = list.map(function (q) {
+          return '<button type="button" class="list-item ' +
+            "iv-question" + (q.id === current.id
+              ? " iv-question--active" : "") +
+            '" data-mock-q="' + esc(q.id) + '"><span><strong>' +
+            esc(q.question) + '</strong><br><span class="small ' +
+            'muted">' + esc(q.kind) + " · " + esc(q.tip) +
+            " · aim " + Math.round(q.seconds / 60 * 10) / 10 +
+            " min</span></span></button>";
+        }).join("");
+        $all("[data-mock-q]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            current = L.MOCK_QUESTIONS.filter(function (q) {
+              return q.id === b.dataset.mockQ; })[0];
+            stopInterviewTimer(); elapsed = 0; startedAt = null;
+            drawQuestions(); drawPractice();
+          });
+        });
+      }
+      function drawPractice() {
+        $("#mock-practice").innerHTML =
+          '<h2 class="card-title">' + esc(current.question) +
+          "</h2>" + '<p class="muted">' + esc(current.tip) +
+          "</p>" +
+          '<div class="row"><span class="countdown" ' +
+          'id="mock-timer">0:00</span>' +
+          '<button class="btn btn--soft btn--sm" id="mock-start" ' +
+          'type="button">Start timer</button>' +
+          '<button class="btn btn--ghost btn--sm" id="mock-stop" ' +
+          'type="button">Stop</button>' +
+          '<span class="small muted">Aim: about ' +
+          Math.round(current.seconds / 60 * 10) / 10 +
+          " minutes</span></div>" +
+          field("mock-answer", "Your answer, as you said it",
+            '<textarea class="textarea" id="mock-answer" ' +
+            'rows="7" maxlength="6000" placeholder="Type your ' +
+            'practice answer here"></textarea>') +
+          field("mock-confidence", "Confidence (1–5, optional)",
+            '<select class="select" id="mock-confidence">' +
+            '<option value="">Not rated</option>' +
+            [1, 2, 3, 4, 5].map(function (n) {
+              return '<option value="' + n + '">' + n +
+                "</option>";
+            }).join("") + "</select>") +
+          '<div class="row">' +
+          '<button class="btn btn--primary btn--sm" ' +
+          'id="mock-review" type="button">Self-review</button>' +
+          '<button class="btn btn--soft btn--sm" id="mock-ai" ' +
+          'type="button">' + iconLabel("sparkles",
+            "AI feedback", 14) + "</button>" +
+          '<button class="btn btn--ghost btn--sm" id="mock-save" ' +
+          'type="button">Save attempt</button></div>' +
+          '<div id="mock-out" aria-live="polite"></div>';
+        function fmt(sec) {
+          return Math.floor(sec / 60) + ":" +
+            ("0" + (sec % 60)).slice(-2);
+        }
+        $("#mock-start").addEventListener("click", function () {
+          stopInterviewTimer();
+          startedAt = Date.now() - elapsed * 1000;
+          interviewTimer = setInterval(function () {
+            elapsed = Math.floor((Date.now() - startedAt) / 1000);
+            var el = $("#mock-timer");
+            if (!el) { stopInterviewTimer(); return; }
+            el.textContent = fmt(elapsed);
+            el.classList.toggle("countdown--soon",
+              elapsed > current.seconds);
+          }, 500);
+        });
+        $("#mock-stop").addEventListener("click", function () {
+          stopInterviewTimer();
+        });
+        function answer() { return val("mock-answer"); }
+        function reviewHtml() {
+          var r = L.mockSelfReview(answer(), elapsed || null,
+            current.seconds);
+          return '<div class="stack stack--sm"><p><strong>' +
+            r.ready + " of " + r.total + " checks</strong> · " +
+            r.words + ' words</p><ul class="reason-list">' +
+            r.checks.map(function (c) {
+              return "<li>" + icon(c.ok ? "check-circle" : "info",
+                14) + " <strong>" + esc(c.label) + "</strong> — " +
+                esc(c.hint) + "</li>";
+            }).join("") + "</ul></div>";
+        }
+        $("#mock-review").addEventListener("click", function () {
+          if (!answer()) {
+            toast("Type your answer first."); return;
+          }
+          $("#mock-out").innerHTML = reviewHtml();
+        });
+        $("#mock-ai").addEventListener("click", function () {
+          if (!answer()) {
+            toast("Type your answer first."); return;
+          }
+          var btn = this;
+          btn.disabled = true;
+          $("#mock-out").innerHTML = reviewHtml() +
+            '<p class="small muted">Circle AI is reading your ' +
+            "practice answer…</p>";
+          API.aiAsk({ mode: "interview_coach",
+            message: "Job/internship mock interview (" +
+              current.field + ", " + current.kind +
+              "). Question: " + current.question +
+              "\n\nMy practice answer:\n" + answer(),
+            context: { profile: AI.profileContext(state.profile) }
+          }).then(function (r) {
+            btn.disabled = false;
+            $("#mock-out").innerHTML = reviewHtml() + (r.error
+              ? '<div class="banner banner--warn">' +
+                esc(r.error.message) +
+                " Self-review above still works without AI.</div>"
+              : '<div class="ai-answer">' +
+                AI.formatAiText(r.data.text) + "</div>");
+            if (!r.error) {
+              var saveBtn = $("#mock-save");
+              if (saveBtn) saveBtn.dataset.aiFeedback = r.data.text;
+            }
+          });
+        });
+        $("#mock-save").addEventListener("click", function () {
+          var row = {
+            profile_id: uid, field: current.field,
+            kind: current.kind, question: current.question,
+            answer: answer(), seconds_used: elapsed || null,
+            confidence: val("mock-confidence")
+              ? Number(val("mock-confidence")) : null,
+            self_review: L.mockSelfReview(answer(),
+              elapsed || null, current.seconds),
+            ai_feedback: this.dataset.aiFeedback || null
+          };
+          var v = L.validateMockPractice(row);
+          if (!v.ok) {
+            toast(Object.values(v.errors)[0], "error"); return;
+          }
+          API.saveMockPractice(row).then(function (r) {
+            if (r.error) fail(r);
+            else {
+              toast("Practice saved.", "success");
+              reload("interview");
+            }
+          });
+        });
+      }
+      function drawSaved() {
+        $("#mock-saved").innerHTML = D.mock.length
+          ? D.mock.map(function (p, i) {
+              var r = p.self_review || {};
+              return '<article class="card"><div class="row ' +
+                'row--between"><h3 class="card-title">' +
+                esc(p.question) + '</h3><span class="small ' +
+                'muted">' + esc(String(p.created_at || "")
+                  .slice(0, 10)) + " · " + esc(p.field) + " · " +
+                esc(p.kind) +
+                (p.seconds_used ? " · " + p.seconds_used + "s" : "") +
+                (p.confidence ? " · confidence " + p.confidence +
+                  "/5" : "") +
+                (r.total ? " · " + r.ready + "/" + r.total +
+                  " checks" : "") + "</span></div>" +
+                '<p class="muted">' + esc(p.answer) + "</p>" +
+                (p.ai_feedback
+                  ? '<details class="apply-details"><summary>' +
+                    "AI feedback</summary>" +
+                    '<div class="ai-answer">' +
+                    AI.formatAiText(p.ai_feedback) +
+                    "</div></details>" : "") +
+                '<button type="button" class="btn btn--ghost ' +
+                'btn--sm" data-mock-del="' + i +
+                '">Delete</button></article>';
+            }).join("")
+          : emptyState("No saved practice yet",
+              "One timed answer a day beats a panicked night " +
+              "before the interview.");
+        $all("[data-mock-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.deleteMockPractice(
+              D.mock[Number(b.dataset.mockDel)].id)
+              .then(function (r) {
+                if (r.error) fail(r); else reload("interview");
+              });
+          });
+        });
+      }
+      $("#mock-field").addEventListener("change", function () {
+        drawQuestions(); drawPractice();
+      });
+      $("#mock-kind").addEventListener("change", function () {
+        drawQuestions(); drawPractice();
+      });
+      drawQuestions(); drawPractice(); drawSaved();
+    }
+
+    /* ---------- 4. LinkedIn guidance ---------- */
+    function renderLinkedin(D) {
+      var body = $("#career-body");
+      var saved = D.linkedin || { checklist: {},
+        headline_draft: "", summary_draft: "", profile_url: "" };
+      var checklist = Object.assign({}, saved.checklist || {});
+      var progress = L.linkedinProgress(checklist);
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("users", 18) + " LinkedIn, honestly</h2>" +
+        '<p class="muted">' + esc(L.LINKEDIN_HONESTY_NOTE) +
+        "</p>" +
+        '<p><strong>' + progress.done + " of " + progress.total +
+        " checklist items (" + progress.percent + "%)</strong>" +
+        (progress.next ? " · next: " + esc(progress.next.label)
+                       : " · complete") + "</p>" +
+        '<div class="stack stack--sm">' +
+        L.LINKEDIN_CHECKLIST.map(function (item) {
+          return '<label class="list-item career-check">' +
+            '<input type="checkbox" data-li-check="' + item.id +
+            '"' + (checklist[item.id] ? " checked" : "") + ">" +
+            "<span><strong>" + esc(item.label) +
+            '</strong><br><span class="small muted">' +
+            esc(item.hint) + "</span></span></label>";
+        }).join("") + "</div></section>" +
+        '<section class="card"><h2 class="card-title">' +
+        icon("pen-line", 18) + " Headline & summary helpers</h2>" +
+        '<p class="muted">Templates with [brackets] to replace ' +
+        "with your true details. Edit, then paste into LinkedIn " +
+        "yourself — ClassCircle never posts for you.</p>" +
+        L.linkedinHeadlineTemplates(state.profile).map(
+          function (t, i) {
+            return '<div class="list-item"><span>' + esc(t) +
+              '</span><button type="button" class="btn btn--soft ' +
+              'btn--sm" data-li-headline="' + i +
+              '">Use as draft</button></div>';
+          }).join("") +
+        field("li-headline", "Your headline draft (220 max)",
+          '<textarea class="textarea" id="li-headline" rows="2" ' +
+          'maxlength="220">' + esc(saved.headline_draft || "") +
+          "</textarea>") +
+        '<div class="list-item"><span>' +
+        esc(L.linkedinSummaryTemplate(state.profile)) +
+        '</span><button type="button" class="btn btn--soft ' +
+        'btn--sm" id="li-summary-use">Use as draft</button></div>' +
+        field("li-summary", "Your summary draft",
+          '<textarea class="textarea" id="li-summary" rows="6" ' +
+          'maxlength="2600">' + esc(saved.summary_draft || "") +
+          "</textarea>") +
+        field("li-url", "Your LinkedIn profile link (optional)",
+          input("li-url", saved.profile_url || "",
+            ' placeholder="https://www.linkedin.com/in/you"')) +
+        '<div class="row"><button type="button" class="btn ' +
+        'btn--primary btn--sm" id="li-save">Save progress</button>' +
+        '<a class="btn btn--soft btn--sm" ' +
+        'href="https://www.linkedin.com/" target="_blank" ' +
+        'rel="noopener noreferrer">' +
+        iconLabel("link", "Open LinkedIn (official site)", 14) +
+        "</a></div></section>" +
+        '<section class="card"><h2 class="card-title">' +
+        icon("message", 18) + " Networking message templates</h2>" +
+        '<p class="muted">Short, specific, easy to say no to. ' +
+        "Replace every [bracket]. Never mass-send, never ask a " +
+        "stranger for a referral, and stop if someone does not " +
+        "reply.</p>" +
+        L.NETWORKING_TEMPLATES.map(function (t, i) {
+          return '<article class="card career-template"><h3 ' +
+            'class="card-title">' + esc(t.label) + "</h3><p>" +
+            esc(t.body) + '</p><button type="button" class="btn ' +
+            'btn--soft btn--sm" data-li-copy="' + i +
+            '">Copy template</button></article>';
+        }).join("") + "</section>";
+      $all("[data-li-check]").forEach(function (box) {
+        box.addEventListener("change", function () {
+          checklist[box.dataset.liCheck] = box.checked;
+        });
+      });
+      $all("[data-li-headline]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          $("#li-headline").value =
+            L.linkedinHeadlineTemplates(state.profile)[
+              Number(b.dataset.liHeadline)];
+          $("#li-headline").focus();
+        });
+      });
+      $("#li-summary-use").addEventListener("click", function () {
+        $("#li-summary").value =
+          L.linkedinSummaryTemplate(state.profile);
+        $("#li-summary").focus();
+      });
+      $all("[data-li-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var text = L.NETWORKING_TEMPLATES[
+            Number(b.dataset.liCopy)].body;
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(function () {
+              toast("Template copied — replace every [bracket] " +
+                "with true details.", "success");
+            });
+          } else toast(text);
+        });
+      });
+      $("#li-save").addEventListener("click", function () {
+        var row = {
+          profile_id: uid, checklist: checklist,
+          headline_draft: val("li-headline"),
+          summary_draft: val("li-summary"),
+          profile_url: val("li-url")
+        };
+        var v = L.validateLinkedinProgress(row);
+        if (!v.ok) {
+          toast(Object.values(v.errors)[0], "error"); return;
+        }
+        API.saveLinkedinProgress(row).then(function (r) {
+          if (r.error) fail(r);
+          else {
+            toast("LinkedIn progress saved.", "success");
+            reload("linkedin");
+          }
+        });
+      });
+    }
+
+    /* ---------- 5. alumni mentors ---------- */
+    function renderAlumni(D) {
+      var body = $("#career-body");
+      var offerByProfile = {};
+      D.mentorOffers.forEach(function (o) {
+        offerByProfile[o.profile_id] = o;
+      });
+      var myReqByMentor = {};
+      D.mentorReqs.forEach(function (r) {
+        if (r.mentee_id === uid &&
+            ["requested", "accepted"].indexOf(r.status) !== -1)
+          myReqByMentor[r.mentor_id] = r;
+      });
+      var canBeAlumni = ["alumni", "mentor", "tutor"]
+        .indexOf(persona) !== -1;
+      var mine = D.myAlumni || {};
+      body.innerHTML =
+        '<section class="card"><h2 class="card-title">' +
+        icon("graduation-cap", 18) + " Alumni directory</h2>" +
+        '<p class="muted">Graduates who opted in to be found. ' +
+        "Role and employer are self-reported. Mentoring requests " +
+        "use the same safe flow as peer mentorship: the alum " +
+        "accepts or declines, blocks are respected, and minors " +
+        "need guardian consent on record.</p>" +
+        '<div class="banner banner--info">' + icon("shield", 16) +
+        "<span>" + esc(L.REFERRAL_HONESTY_NOTE) + "</span></div>" +
+        '<div class="grid grid--3">' +
+        field("alum-q", "Search college, major, field, role",
+          '<input class="input" id="alum-q" type="search" ' +
+          'placeholder="Georgia State, nursing, data…">') +
+        field("alum-topic", "I want help with",
+          '<select class="select" id="alum-topic">' +
+          '<option value="">Any topic</option>' +
+          L.ALUMNI_TOPICS.map(function (t) {
+            return '<option value="' + esc(t) + '">' + esc(t) +
+              "</option>";
+          }).join("") + "</select>") +
+        '</div><div id="alum-list" class="stack"></div></section>' +
+        '<section class="card" id="alumni-form-card"></section>';
+      function alumCard(entry) {
+        var a = entry.alum;
+        var offer = a.profile_id ? offerByProfile[a.profile_id]
+                                 : null;
+        var existing = a.profile_id ? myReqByMentor[a.profile_id]
+                                    : null;
+        var isMe = a.profile_id === uid;
+        return '<article class="card career-alum">' +
+          '<div class="row row--between"><h3 class="card-title">' +
+          esc(a.display_name || "Alumni mentor") + sampleBadge(a) +
+          '</h3><span class="badge">Alumni · self-reported</span>' +
+          "</div>" +
+          '<p class="small muted">' +
+          esc([a.college + (a.graduation_year
+              ? " '" + String(a.graduation_year).slice(2) : ""),
+            a.major, a.job_title +
+              (a.employer ? " at " + a.employer : ""), a.field]
+            .filter(Boolean).join(" · ")) + "</p>" +
+          (a.headline ? "<p><strong>" + esc(a.headline) +
+            "</strong></p>" : "") +
+          (a.bio ? "<p>" + esc(a.bio) + "</p>" : "") +
+          ((a.topics || []).length ? chips(a.topics) : "") +
+          (a.office_hours
+            ? '<p class="small"><strong>Office hours:</strong> ' +
+              esc(a.office_hours) + "</p>" : "") +
+          (a.referral_guidance
+            ? '<p class="small muted">Can explain how referrals ' +
+              "work at their employer — guidance only, never a " +
+              "promised referral.</p>" : "") +
+          (entry.reasons.length
+            ? '<p class="small muted">Why shown: ' +
+              esc(entry.reasons.join(" · ")) + "</p>" : "") +
+          '<div class="row career-actions">' +
+          (isMe
+            ? '<span class="badge">This is your listing</span>'
+            : a.is_sample
+              ? '<span class="badge badge--demo">Sample — not ' +
+                "requestable</span>"
+              : existing
+                ? '<span class="badge">Mentorship ' +
+                  esc(existing.status) + "</span>"
+                : a.mentor_opt_in && offer
+                  ? '<form data-alum-req="' + esc(a.profile_id) +
+                    '" class="career-req-form">' +
+                    '<input class="input" name="goal" ' +
+                    'maxlength="500" placeholder="What do you ' +
+                    'want help with? One honest sentence.">' +
+                    '<button class="btn btn--primary btn--sm" ' +
+                    'type="submit">Request mentoring</button>' +
+                    "</form>"
+                  : a.mentor_opt_in
+                    ? '<span class="small muted">Open to ' +
+                      "mentoring — offer not active yet.</span>"
+                    : '<span class="small muted">Directory only ' +
+                      "— not taking mentees right now.</span>") +
+          (!isMe && !a.is_sample
+            ? '<button type="button" class="btn btn--ghost ' +
+              'btn--sm" data-alum-report="' + esc(a.id) + '">' +
+              iconLabel("flag", "Report", 14) + "</button>" : "") +
+          "</div></article>";
+      }
+      function drawAlumni() {
+        var topic = val("alum-topic");
+        var ranked = L.rankAlumni(state.profile, D.alumni, {
+          query: val("alum-q"), blockedIds: D.blockedIds,
+          goalTopics: topic ? [topic] : [] });
+        $("#alum-list").innerHTML = ranked.length
+          ? ranked.map(alumCard).join("")
+          : emptyState("No alumni listed yet",
+              "Graduates opt in here to mentor. Ask your career " +
+              "center about alumni networks meanwhile.");
+        $all("[data-alum-req]").forEach(function (form) {
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var goal = form.querySelector("[name=goal]").value
+              .trim();
+            var offer = offerByProfile[form.dataset.alumReq];
+            var v = L.validateMentorshipRequest(
+              { goal: goal }, state.profile, offer);
+            if (!v.ok) {
+              toast(Object.values(v.errors)[0], "error"); return;
+            }
+            API.requestMentorship({
+              mentor_id: form.dataset.alumReq, mentee_id: uid,
+              goal: goal, focus_area: val("alum-topic") || ""
+            }).then(function (r) {
+              if (r.error) fail(r);
+              else {
+                toast("Request sent — the alum accepts or " +
+                  "declines inside ClassCircle.", "success");
+                reload("alumni");
+              }
+            });
+          });
+        });
+        $all("[data-alum-report]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.reportAlumniProfile(b.dataset.alumReport, uid,
+              "other").then(function (r) {
+              if (r.error) fail(r);
+              else toast("Reported — thank you. Three reports " +
+                "hide it pending human review.", "success");
+            });
+          });
+        });
+      }
+      $("#alum-q").addEventListener("input", drawAlumni);
+      $("#alum-topic").addEventListener("change", drawAlumni);
+      drawAlumni();
+
+      var card = $("#alumni-form-card");
+      if (!canBeAlumni) {
+        card.innerHTML = '<h2 class="card-title">' +
+          icon("hand", 18) + " Graduating soon?</h2>" +
+          '<p class="muted">After graduation, switch your role ' +
+          "to Alumni in your profile and list yourself here to " +
+          "mentor the next circle — office hours, interview " +
+          "practice, and honest guidance on how hiring works. " +
+          "Students: the directory above is for you today.</p>";
+        return;
+      }
+      card.innerHTML = '<h2 class="card-title">' +
+        icon("hand", 18) + " Your alumni give-back listing</h2>" +
+        '<p class="muted">Opt-in only. Directory listing shows ' +
+        "your self-reported role to signed-in members. Turning " +
+        "on mentoring also creates your mentorship offer so " +
+        "students can request you through the safe request flow " +
+        "(you accept or decline; capacity applies).</p>" +
+        '<form id="alum-form"><div class="grid grid--3">' +
+        field("alum-college", "College you graduated from",
+          input("alum-college", mine.college ||
+            state.profile.school || "", ' maxlength="160"')) +
+        field("alum-year", "Graduation year",
+          input("alum-year", mine.graduation_year || "",
+            ' type="number" min="1950" max="2100"')) +
+        field("alum-major", "Major",
+          input("alum-major", mine.major ||
+            state.profile.major || "", ' maxlength="120"')) +
+        field("alum-role", "Current role (self-reported)",
+          input("alum-role", mine.job_title || "",
+            ' maxlength="160"')) +
+        field("alum-employer", "Employer (optional)",
+          input("alum-employer", mine.employer || "",
+            ' maxlength="160"')) +
+        field("alum-field", "Field",
+          input("alum-field", mine.field || "",
+            ' maxlength="80" placeholder="Technology, health…"')) +
+        field("alum-headline", "Headline",
+          input("alum-headline", mine.headline || "",
+            ' maxlength="200" placeholder="Happy to talk first ' +
+            'jobs and interview practice"')) +
+        field("alum-office", "Office hours (optional)",
+          input("alum-office", mine.office_hours || "",
+            ' maxlength="300" placeholder="First Tuesday monthly, ' +
+            '30 min, in-app request first"')) +
+        field("alum-capacity", "Mentees at a time (1–10)",
+          input("alum-capacity", mine.capacity || 3,
+            ' type="number" min="1" max="10"')) +
+        "</div>" +
+        field("alum-bio", "Bio (your path, in your words)",
+          '<textarea class="textarea" id="alum-bio" rows="3" ' +
+          'maxlength="2000">' + esc(mine.bio || "") +
+          "</textarea>") +
+        '<div class="field"><label class="label">I can help ' +
+        "with</label><div class=\"row career-topics\">" +
+        L.ALUMNI_TOPICS.map(function (t) {
+          return '<label class="chip career-topic"><input ' +
+            'type="checkbox" data-alum-topic="' + esc(t) + '"' +
+            ((mine.topics || []).indexOf(t) !== -1
+              ? " checked" : "") + "> " + esc(t) + "</label>";
+        }).join("") + "</div></div>" +
+        '<label class="list-item career-check"><input ' +
+        'type="checkbox" id="alum-directory"' +
+        (mine.directory_opt_in ? " checked" : "") +
+        "><span><strong>List me in the alumni directory</strong>" +
+        '<br><span class="small muted">Signed-in members can ' +
+        "find you by college, major, and field.</span></span>" +
+        "</label>" +
+        '<label class="list-item career-check"><input ' +
+        'type="checkbox" id="alum-mentor"' +
+        (mine.mentor_opt_in ? " checked" : "") +
+        "><span><strong>Open to mentoring</strong>" +
+        '<br><span class="small muted">Students request you; ' +
+        "you accept or decline. Adult/minor safety gates " +
+        "apply.</span></span></label>" +
+        '<label class="list-item career-check"><input ' +
+        'type="checkbox" id="alum-referral"' +
+        (mine.referral_guidance ? " checked" : "") +
+        "><span><strong>I can explain referral process</strong>" +
+        '<br><span class="small muted">Guidance on how ' +
+        "referrals work at your employer — never a promised " +
+        "referral.</span></span></label>" +
+        '<div class="row"><button class="btn btn--primary ' +
+        'btn--sm" type="submit">Save listing</button>' +
+        (D.myAlumni
+          ? '<button type="button" class="btn btn--ghost ' +
+            'btn--sm" id="alum-delete">Remove listing</button>'
+          : "") + "</div></form>";
+      var delBtn = $("#alum-delete");
+      if (delBtn) delBtn.addEventListener("click", function () {
+        API.deleteAlumniProfile(uid).then(function (r) {
+          if (r.error) fail(r);
+          else {
+            toast("Listing removed.", "success");
+            reload("alumni");
+          }
+        });
+      });
+      $("#alum-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var topics = $all("[data-alum-topic]")
+          .filter(function (b) { return b.checked; })
+          .map(function (b) { return b.dataset.alumTopic; });
+        var row = {
+          profile_id: uid, display_name: displayName(),
+          college: val("alum-college"),
+          graduation_year: val("alum-year")
+            ? Number(val("alum-year")) : null,
+          major: val("alum-major"),
+          job_title: val("alum-role"),
+          employer: val("alum-employer"), field: val("alum-field"),
+          headline: val("alum-headline"), bio: val("alum-bio"),
+          topics: topics, office_hours: val("alum-office"),
+          referral_guidance: $("#alum-referral").checked,
+          directory_opt_in: $("#alum-directory").checked,
+          mentor_opt_in: $("#alum-mentor").checked,
+          capacity: Number(val("alum-capacity")) || 3
+        };
+        var v = L.validateAlumniProfile(row, state.profile);
+        if (!v.ok) {
+          toast(Object.values(v.errors)[0], "error"); return;
+        }
+        API.saveAlumniProfile(row).then(function (r) {
+          if (r.error) { fail(r); return; }
+          if (!row.mentor_opt_in) {
+            toast("Alumni listing saved.", "success");
+            reload("alumni");
+            return;
+          }
+          /* Mentor matching extension: the alumni listing backs a
+             real mentorship offer, so requests, capacity, blocks
+             and guardian-consent gates are the existing ones. */
+          API.saveMentorOffer({
+            profile_id: uid, display_name: displayName(),
+            college: row.college, major: row.major,
+            subjects: state.profile.subjects || [],
+            topics: topics, headline: row.headline ||
+              "Alumni mentor — " + row.job_title,
+            capacity: row.capacity, active: true
+          }).then(function (r2) {
+            if (r2.error) fail(r2);
+            else {
+              toast("Alumni listing + mentoring offer saved.",
+                "success");
+              reload("alumni");
+            }
+          });
+        });
+      });
+    }
+  }
+
   function vCourses(params) {
     var catalog = (DATA.courses && (DATA.courses.catalog || DATA.courses.courses)) || [];
     var maps = (DATA.courses && DATA.courses.majorMaps) || [];
@@ -9757,7 +11219,7 @@
       '<datalist id="college-list">' + collegeNames().map(function (n) {
         return '<option value="' + esc(n) + '">'; }).join("") + "</datalist></div>" +
       '<div class="field"><label class="label" for="p-role">Role</label>' +
-      '<select class="select" id="p-role">' + ["student","tutor","mentor"].map(function (r) {
+      '<select class="select" id="p-role">' + ["student","tutor","mentor","alumni"].map(function (r) {
         return '<option value="' + r + '"' + (p.role === r ? " selected" : "") + ">" + r + "</option>";
       }).join("") + "</select></div></div>" +
       '<div class="field"><label class="label" for="p-level">I am a…</label>' +
@@ -12773,7 +14235,8 @@
       API.listProfiles({ limit: 60 }), API.myCheckins(uid),
       API.listGroupSessions(), API.myGroupJoins(uid),
       API.mySessionRatings(uid),
-      API.mySavedScholarships(uid), API.myRecommenders(uid)
+      API.mySavedScholarships(uid), API.myRecommenders(uid),
+      API.myInternships(uid), API.myCertifications(uid)
     ]).then(function (res) {
       var memberIds = {};
       (res[22].data || []).forEach(function (m) {
@@ -12814,6 +14277,8 @@
         }),
         savedScholarships: res[29].data || [],
         recommenders: res[30].data || [],
+        internships: res[31].data || [],
+        certifications: res[32].data || [],
         failed: res.slice(0, 15).some(function (r) { return r.error; })
       };
       render();
@@ -12852,6 +14317,8 @@
         ratedSessionIds: D.ratedSessionIds,
         savedScholarships: D.savedScholarships,
         recommenders: D.recommenders,
+        internships: D.internships,
+        certifications: D.certifications,
         planBlocks: D.planBlocks, habits: D.habits,
         habitCheckins: D.habitCheckins,
         challenges: D.challenges.filter(function (c) {
@@ -16251,7 +17718,7 @@
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, courses: vCourses,
+    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,

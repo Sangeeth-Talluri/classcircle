@@ -7,7 +7,7 @@ acceptance: "Graduates keep accounts as alumni mentors, discoverable by professi
 
 # Spec: alumni-mentor-role
 
-Status: queued (roadmap from docs/JOURNEY.md, v1.3)
+Status: shipped v1.26.0 (Career & Future, docs/CAREER.md) — alumni role, opt-in directory, office hours, referral guidance (never promised referrals); mentoring requests reuse the mentorship flow and its gates.
 Scale note: follow docs/SCALE.md 100k rules — bounded queries, indexes on policy columns, per-user realtime only, aggregate-only college reporting.
 Safety: minors gates unchanged; no anonymous person-ratings; sample/approximate data labeled.
 Acceptance: defined at build time through osf gate; feature ships only with tests + live boundary verification.

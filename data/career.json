@@ -1,0 +1,302 @@
+{
+ "dataset": "career",
+ "fields": [
+  "Technology",
+  "Data",
+  "Health",
+  "Business & finance",
+  "Engineering",
+  "Education",
+  "Public service",
+  "Research",
+  "Trades",
+  "Nonprofit"
+ ],
+ "freshness": {
+  "source": "Official program and employer student pages, curated by hand. Windows below are typical patterns, not current deadlines.",
+  "updatedAt": "2026-12-11",
+  "verifiedAt": null
+ },
+ "note": "Curated internship PROGRAM TYPES and where to find real openings. ClassCircle never invents job or internship listings: there are no company postings, deadlines, or pay figures here to go stale or mislead. Every entry links to the official program or employer student page (labeled), and the typical window is a planning pattern only — always verify the current cycle, eligibility, and deadline on the official page before applying. Opportunities you track in ClassCircle are ones you found and added yourself.",
+ "programs": [
+  {
+   "eligibility": "Current students (and recent graduates for some paths); citizenship rules vary by agency — check each posting.",
+   "fields": [
+    "Public service",
+    "Technology",
+    "Data",
+    "Engineering",
+    "Business & finance"
+   ],
+   "id": "federal-pathways",
+   "org": "US federal agencies (via USAJOBS)",
+   "title": "Federal Pathways internships",
+   "type": "Government",
+   "typicalWindow": "Postings appear year-round; summer roles often post in fall–winter (typical pattern — verify)",
+   "url": "https://www.usajobs.gov/",
+   "urlLabel": "Official site: USAJOBS",
+   "where": "Search 'Pathways' or 'internship' on USAJOBS and filter by location and agency."
+  },
+  {
+   "eligibility": "Undergraduates; REU participants must be US citizens, nationals, or permanent residents. You apply to each REU Site, not to NSF.",
+   "fields": [
+    "Research",
+    "Technology",
+    "Data",
+    "Engineering"
+   ],
+   "id": "nsf-reu",
+   "org": "National Science Foundation REU Sites",
+   "title": "NSF Research Experiences for Undergraduates (REU)",
+   "type": "Research",
+   "typicalWindow": "Summer sites typically take applications in late fall through early spring (typical pattern — verify per site)",
+   "url": "https://www.nsf.gov/funding/initiatives/reu/students",
+   "urlLabel": "Official program page: NSF REU for students",
+   "where": "Use the NSF REU student page to find active sites in your field, then apply on each site's own page."
+  },
+  {
+   "eligibility": "College students (recent graduates within limits); US citizenship and a GPA floor apply — verify on the official page.",
+   "fields": [
+    "Research",
+    "Engineering",
+    "Technology",
+    "Data"
+   ],
+   "id": "nasa-ostem",
+   "org": "NASA Office of STEM Engagement",
+   "title": "NASA OSTEM internships",
+   "type": "Government research",
+   "typicalWindow": "Three sessions a year (spring, summer, fall), each with its own deadline months ahead (typical pattern — verify)",
+   "url": "https://www.nasa.gov/learning-resources/internship-programs/",
+   "urlLabel": "Official program page: NASA internships",
+   "where": "Apply through the NASA STEM Gateway linked from the official internship page."
+  },
+  {
+   "eligibility": "High school, college, and graduate students in biomedical and related fields; citizenship rules apply — verify.",
+   "fields": [
+    "Health",
+    "Research",
+    "Data"
+   ],
+   "id": "nih-sip",
+   "org": "National Institutes of Health",
+   "title": "NIH Summer Internship Program (SIP)",
+   "type": "Research",
+   "typicalWindow": "Summer program; applications typically open in fall and close around the new year (typical pattern — verify)",
+   "url": "https://www.training.nih.gov/",
+   "urlLabel": "Official site: NIH Office of Intramural Training",
+   "where": "Apply on the NIH training site; labs review applications directly."
+  },
+  {
+   "eligibility": "Usually enrolled students; some programs target first- and second-year students specifically.",
+   "fields": [
+    "Technology",
+    "Data",
+    "Engineering"
+   ],
+   "id": "big-tech-early-career",
+   "org": "Large technology employers (each runs its own program)",
+   "title": "Big-tech student & early-career programs",
+   "type": "Industry",
+   "typicalWindow": "Summer internships typically open in late summer–fall for the next summer; first/second-year programs often open later (typical pattern — verify per employer)",
+   "url": "https://careers.google.com/",
+   "urlLabel": "Official example: Google Careers (search 'students')",
+   "where": "Apply only on each employer's official student careers page — never through a stranger's link or a paid 'referral' seller."
+  },
+  {
+   "eligibility": "Enrolled students; explore-style programs target earlier years.",
+   "fields": [
+    "Technology",
+    "Data",
+    "Business & finance"
+   ],
+   "id": "microsoft-students",
+   "org": "Microsoft",
+   "title": "Microsoft student programs",
+   "type": "Industry",
+   "typicalWindow": "Internship applications typically open in fall for the following summer (typical pattern — verify)",
+   "url": "https://careers.microsoft.com/",
+   "urlLabel": "Official site: Microsoft Careers",
+   "where": "Microsoft's official careers site, student section."
+  },
+  {
+   "eligibility": "Enrolled students and recent graduates depending on role.",
+   "fields": [
+    "Technology",
+    "Data",
+    "Business & finance",
+    "Engineering"
+   ],
+   "id": "amazon-students",
+   "org": "Amazon",
+   "title": "Amazon student programs",
+   "type": "Industry",
+   "typicalWindow": "Rolling postings through fall–winter for summer roles (typical pattern — verify)",
+   "url": "https://www.amazon.jobs/",
+   "urlLabel": "Official site: Amazon Jobs",
+   "where": "Amazon's official jobs site; filter for student programs."
+  },
+  {
+   "eligibility": "Usually juniors for summer analyst roles; sophomore programs exist at some firms.",
+   "fields": [
+    "Business & finance",
+    "Data"
+   ],
+   "id": "finance-summer-analyst",
+   "org": "Banks and financial firms (each runs its own)",
+   "title": "Finance summer analyst programs",
+   "type": "Industry",
+   "typicalWindow": "Among the earliest cycles: applications often open more than a year before the summer (typical pattern — verify per firm)",
+   "url": "https://joinhandshake.com/students",
+   "urlLabel": "Where to find: Handshake (your college's career platform)",
+   "where": "Each firm's official careers page plus your campus career center's recruiting calendar."
+  },
+  {
+   "eligibility": "Usually juniors; some firms run sophomore discovery programs.",
+   "fields": [
+    "Business & finance",
+    "Data",
+    "Public service"
+   ],
+   "id": "consulting-programs",
+   "org": "Consulting firms (each runs its own)",
+   "title": "Consulting internships",
+   "type": "Industry",
+   "typicalWindow": "Fall recruiting for the next summer is typical; case-interview practice starts months earlier (typical pattern — verify)",
+   "url": "https://joinhandshake.com/students",
+   "urlLabel": "Where to find: Handshake (your college's career platform)",
+   "where": "Firm careers pages and campus recruiting; practice cases with your career center."
+  },
+  {
+   "eligibility": "Enrolled students; employers post here specifically to hire from your college.",
+   "fields": [
+    "Technology",
+    "Data",
+    "Health",
+    "Business & finance",
+    "Engineering",
+    "Education",
+    "Public service",
+    "Research",
+    "Trades",
+    "Nonprofit"
+   ],
+   "id": "campus-career-center",
+   "org": "Your college",
+   "title": "Your campus career center + Handshake",
+   "type": "Campus",
+   "typicalWindow": "Career fairs cluster in fall and spring; postings run year-round (typical pattern — verify)",
+   "url": "https://joinhandshake.com/students",
+   "urlLabel": "Where to find: Handshake for students",
+   "where": "Log in through your college (Handshake or its equivalent) and visit the career center in person — resume reviews and mock interviews are usually free."
+  },
+  {
+   "eligibility": "Varies; mission fit and writing samples often matter more than major.",
+   "fields": [
+    "Nonprofit",
+    "Education",
+    "Public service",
+    "Health"
+   ],
+   "id": "nonprofit-idealist",
+   "org": "Nonprofits and social-impact organizations",
+   "title": "Nonprofit internships",
+   "type": "Nonprofit",
+   "typicalWindow": "Rolling, often posted 2–4 months before start; ask about pay or stipends — some roles are unpaid (typical pattern — verify)",
+   "url": "https://www.idealist.org/",
+   "urlLabel": "Where to find: Idealist",
+   "where": "Idealist lists nonprofit roles; verify each organization on its own official site before sharing documents."
+  },
+  {
+   "eligibility": "Age and citizenship rules vary by program; many roles include a living allowance and education award — verify current terms.",
+   "fields": [
+    "Public service",
+    "Education",
+    "Nonprofit",
+    "Health"
+   ],
+   "id": "americorps",
+   "org": "AmeriCorps (federal service)",
+   "title": "AmeriCorps service programs",
+   "type": "Service",
+   "typicalWindow": "Programs start through the year; apply a few months ahead (typical pattern — verify)",
+   "url": "https://americorps.gov/",
+   "urlLabel": "Official site: AmeriCorps",
+   "where": "Apply on the official AmeriCorps site."
+  },
+  {
+   "eligibility": "Usually 18+ with a high school diploma or equivalent; you earn while you learn.",
+   "fields": [
+    "Trades",
+    "Engineering",
+    "Technology",
+    "Health"
+   ],
+   "id": "apprenticeships",
+   "org": "US Department of Labor registered programs",
+   "title": "Registered apprenticeships (trades & tech)",
+   "type": "Apprenticeship",
+   "typicalWindow": "Intake windows vary by sponsor and trade; some are once a year (typical pattern — verify)",
+   "url": "https://www.apprenticeship.gov/",
+   "urlLabel": "Official site: Apprenticeship.gov",
+   "where": "Search registered programs on Apprenticeship.gov and contact sponsors directly."
+  },
+  {
+   "eligibility": "Often students who live or study in the jurisdiction.",
+   "fields": [
+    "Public service",
+    "Data",
+    "Engineering",
+    "Health",
+    "Education"
+   ],
+   "id": "state-local-gov",
+   "org": "Your state, county, and city agencies",
+   "title": "State & local government internships",
+   "type": "Government",
+   "typicalWindow": "Summer programs often post in winter–spring (typical pattern — verify)",
+   "url": "https://www.usajobs.gov/",
+   "urlLabel": "Official start: USAJOBS (federal) — then your state portal",
+   "where": "Your state/county/city official jobs portal — search 'intern' and check the agency's own page."
+  },
+  {
+   "eligibility": "Shadowing needs a willing clinician and facility approval; never pay a stranger for 'shadowing placement'.",
+   "fields": [
+    "Health",
+    "Research"
+   ],
+   "id": "healthcare-experience",
+   "org": "Hospitals, clinics, and university labs",
+   "title": "Healthcare experience: shadowing, scribing, research",
+   "type": "Health experience",
+   "typicalWindow": "Rolling; summer research programs follow the REU/NIH-style winter deadlines (typical pattern — verify)",
+   "url": "https://www.training.nih.gov/",
+   "urlLabel": "Official example: NIH training programs",
+   "where": "Your college pre-health advising office, hospital volunteer offices (official hospital sites), and faculty labs."
+  },
+  {
+   "eligibility": "Check LinkedIn's minimum-age rules for your country before creating an account.",
+   "fields": [
+    "Technology",
+    "Data",
+    "Health",
+    "Business & finance",
+    "Engineering",
+    "Education",
+    "Public service",
+    "Research",
+    "Trades",
+    "Nonprofit"
+   ],
+   "id": "linkedin-jobs",
+   "org": "LinkedIn",
+   "title": "LinkedIn Jobs (search it yourself, verify the employer)",
+   "type": "Job board",
+   "typicalWindow": "Postings run year-round; set alerts and check weekly (typical pattern)",
+   "url": "https://www.linkedin.com/jobs/",
+   "urlLabel": "Where to find: LinkedIn Jobs",
+   "where": "Search internships, then cross-check the same role on the employer's official careers page before applying — scammers copy real postings."
+  }
+ ],
+ "version": "1.0.0"
+}

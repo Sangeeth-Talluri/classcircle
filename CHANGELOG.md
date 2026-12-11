@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.26.0 — 2026-12-11
+
+Career & Future complete (pillar 10 shipped; now
+10 shipped · 1 partial · 1 missing). Docs in docs/CAREER.md.
+Hand-built release (factory/harness code generation remains
+quota-bound; labelled honestly). 381 tests (352 Node + 29 Python).
+
+Shipped, one page `#/career` with six tabs, persona-framed
+(high school explores lightly, college launches, tutor/mentor
+guides, alumni gives back): **Portfolio builder** —
+projects/experiences/research/volunteering/awards with role,
+skills, https links and honest outcomes; private by default,
+public to signed-in members via share link (minor public needs
+guardian consent, report auto-hide at three), print view and
+copy-as-text. **Internship discovery + tracker** — 16 curated
+program types (federal Pathways, NSF REU, NASA OSTEM, NIH SIP,
+industry student programs, campus/Handshake, nonprofit,
+AmeriCorps, apprenticeships) with official links labeled and
+typical windows labeled as planning patterns; no fake listings
+anywhere — the tracker holds only student-added opportunities
+(company, role, deadline, saved/applied/interview/offer
+pipeline) with deadline reminders in the reminder center.
+**Mock interview practice** by field (behavioral core +
+technical/role sets, original questions), timed, STAR
+self-review, AI feedback through the existing interview-coach
+endpoint (prompt broadened; honest not-configured state,
+self-review always works). **LinkedIn guidance** — 11-item
+completeness checklist, headline/summary templates with visible
+placeholders, networking message templates; drafts private,
+nothing posted for you, minimum-age honesty note. **Alumni
+mentor role** — role `alumni` in onboarding/profile, opt-in
+directory (adult, signed-in, self-reported role labeled),
+matching with reasons, office hours, referral guidance (never
+promised referrals); mentoring requests reuse the mentorship
+flow and its gates (capacity, blocks, guardian consent).
+**Career progress dashboard** — roadmap progress, skills,
+portfolio, pipeline, LinkedIn, mock practice and certifications
+tracked (target-date reminders, earned needs a date) from real
+rows only. Migration 26 (seven tables, RLS, no anon), demo seed
+(senior + alumni + labeled samples), `data/career.json` v1.0.0.
+Remaining honest gaps: no live listing feed or employer
+partnerships (by design), alumni role/employer self-reported.
+
 ## 1.25.0 — 2026-12-11
 
 Books & Resources complete (pillar 9 shipped; now

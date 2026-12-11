@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-365%20passing-brightgreen.svg" alt="Tests: 365 passing">
+  <img src="https://img.shields.io/badge/tests-381%20passing-brightgreen.svg" alt="Tests: 381 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -188,6 +188,22 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   database verifies the reviewer owns or has read the book —
   self-attested, not a purchase receipt). ClassCircle never hosts
   unauthorized textbook copies. Every persona.
+- **Career & Future** (v1.26, `#/career`, docs/CAREER.md) —
+  pillar 10 complete: portfolio builder (projects/experiences,
+  public/private with signed-in share link, print view);
+  internship program discovery (16 curated program types with
+  official links and typical windows labeled — never fake
+  listings) plus a student-added opportunity tracker pipeline
+  (saved/applied/interview/offer) with deadline reminders; mock
+  interview practice by field (behavioral + technical, timed,
+  STAR self-review, AI feedback via the interview coach);
+  LinkedIn guidance checklist with headline/summary and
+  networking templates the student edits; alumni mentor role
+  with opt-in directory, office hours and referral *guidance*
+  (never promised referrals), requests reusing the safe
+  mentorship flow; career progress dashboard (roadmap, skills,
+  portfolio, pipeline, certifications tracked). HS explores
+  lightly, college launches, alumni gives back.
 - **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
 - **Exam planner** — revision plan from days left and your confidence.
@@ -244,7 +260,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (336)
+node --test tests/*.mjs  # logic + backend + product + design (352)
 ```
 
 ## Data products
