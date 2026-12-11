@@ -145,6 +145,16 @@
       ? resolveCollege(filters.college, filters.colleges || []) : null;
     return (listings || []).filter(function (l) {
       if (filters.type && l.listing_type !== filters.type) return false;
+      if (filters.category &&
+          (l.category || marketplaceCategory(l.listing_type)) !==
+            filters.category) return false;
+      if (filters.format && l.format !== filters.format &&
+          l.format !== "both") return false;
+      if (filters.freeOnly && Number(l.price_cents) > 0) return false;
+      if (filters.maxPriceCents != null &&
+          Number(l.price_cents) > filters.maxPriceCents) return false;
+      if (filters.favoriteIds &&
+          filters.favoriteIds.indexOf(l.id) === -1) return false;
       if (filters.college) {
         if (canonical) {
           if (normalizeSearch(l.college) !== normalizeSearch(canonical.name) &&
@@ -153,7 +163,9 @@
         } else if (!textMatchesQuery(filters.college, l.college)) return false;
       }
       if (filters.query && !textMatchesQuery(filters.query,
-          [l.title, l.subject, l.course_code, l.description, l.college]
+          [l.title, l.subject, l.course_code, l.description, l.college,
+           String(l.listing_type || "").replace(/_/g, " "),
+           l.category || marketplaceCategory(l.listing_type)]
             .join(" "))) return false;
       return true;
     });
@@ -1704,8 +1716,43 @@
   /* Help a scholar may honestly sell. There is deliberately no
      'completed_assignment' or 'exam_answers' type — mirrors the
      listing_type check constraint in migration 9. */
-  var MARKETPLACE_TYPES = ["tutoring", "notes", "study_guide", "project_help",
-    "used_book", "materials", "dorm_stuff", "free_giveaway"];
+  var MARKETPLACE_TYPES = ["tutoring", "tutoring_pack", "notes",
+    "study_guide", "practice_pack", "project_help", "essay_feedback",
+    "resume_review", "career_prep", "language_practice", "translation",
+    "music_lessons", "art_lessons", "creative_services",
+    "event_services", "moving_help", "research_help",
+    "used_book", "materials", "dorm_stuff", "furniture",
+    "bike_scooter", "regalia", "free_giveaway"];
+  /* v1.9 category taxonomy (docs/MARKETPLACE.md): Learn / Services /
+     Stuff. Mirrors the DB trigger derivation — category is never
+     client-chosen. Excluded by construction: completed assignments,
+     exam answers, meal-swipe resale, scalping, policy violations. */
+  var MARKETPLACE_CATEGORIES = {
+    learn: ["tutoring", "tutoring_pack", "notes", "study_guide",
+      "practice_pack", "project_help", "essay_feedback"],
+    services: ["resume_review", "career_prep", "language_practice",
+      "translation", "music_lessons", "art_lessons",
+      "creative_services", "event_services", "moving_help",
+      "research_help"],
+    stuff: ["used_book", "materials", "dorm_stuff", "furniture",
+      "bike_scooter", "regalia", "free_giveaway"]
+  };
+  function marketplaceCategory(type) {
+    var t = norm(type);
+    for (var cat in MARKETPLACE_CATEGORIES)
+      if (MARKETPLACE_CATEGORIES[cat].indexOf(t) !== -1) return cat;
+    return "";
+  }
+  function marketplaceCategoryCounts(listings) {
+    var counts = { learn: 0, services: 0, stuff: 0, free: 0, total: 0 };
+    (listings || []).forEach(function (l) {
+      var cat = l.category || marketplaceCategory(l.listing_type);
+      if (counts[cat] != null) counts[cat]++;
+      if (!Number(l.price_cents)) counts.free++;
+      counts.total++;
+    });
+    return counts;
+  }
   var MARKETPLACE_FORMATS = ["online", "on_campus", "both"];
   var MARKETPLACE_MAX_PRICE_CENTS = 50000;
 
@@ -1764,14 +1811,22 @@
       errors.description = "Description is too long (2000 max).";
     if (MARKETPLACE_TYPES.indexOf(norm(listingType)) === -1)
       errors.listingType =
-        "Choose tutoring, notes, a study guide, project help, a used book, " +
-        "materials, dorm stuff, or a free giveaway. " +
+        "Choose a Learn, Services, or Stuff category from the list. " +
         "Completed assignments and exam answers cannot be sold here.";
     var price = Number(priceCents);
     if (typeof priceCents !== "number" ||
         !isFinite(price) || Math.round(price) !== price ||
         price < 0 || price > MARKETPLACE_MAX_PRICE_CENTS)
       errors.priceCents = "Price must be between $0 (free) and $500.";
+    var packSessions = input.packSessions != null ? input.packSessions
+                                                  : input.pack_sessions;
+    if (packSessions != null && packSessions !== "" &&
+        (norm(listingType) !== "tutoring_pack" ||
+         !isFinite(Number(packSessions)) ||
+         Math.round(Number(packSessions)) !== Number(packSessions) ||
+         Number(packSessions) < 2 || Number(packSessions) > 20))
+      errors.packSessions =
+        "Session packs are tutoring bundles of 2–20 sessions.";
     if (norm(listingType) === "free_giveaway" && Number(priceCents) !== 0)
       errors.priceCents = "Free giveaways are always $0 — that is the point of passing it on.";
     if (input.format != null && input.format !== "" &&
@@ -2026,6 +2081,9 @@
     deadlineCalendar: deadlineCalendar,
     filterCourses: filterCourses,
     MARKETPLACE_TYPES: MARKETPLACE_TYPES,
+    MARKETPLACE_CATEGORIES: MARKETPLACE_CATEGORIES,
+    marketplaceCategory: marketplaceCategory,
+    marketplaceCategoryCounts: marketplaceCategoryCounts,
     MARKETPLACE_FORMATS: MARKETPLACE_FORMATS,
     MARKETPLACE_MAX_PRICE_CENTS: MARKETPLACE_MAX_PRICE_CENTS,
     commissionSplit: commissionSplit,

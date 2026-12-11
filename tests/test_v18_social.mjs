@@ -1,4 +1,4 @@
-// v1.8.0: dynamic content, social circle core, free/Pro clarity.
+// v1.9.0: dynamic content, social circle core, free/Pro clarity.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -10,10 +10,10 @@ const index = read("index.html"), app = read("assets/js/app.js"),
       api = read("assets/js/api.js"),
       mig = read("supabase/migrations/20261210000012_dynamic_social.sql");
 
-test("version 1.8.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.8.0">'));
+test("version 1.9.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.9.0">'));
   const refs = [...index.matchAll(/\?v=([\d.]+)/g)].map(m => m[0]);
-  assert.ok(refs.length >= 6 && refs.every(r => r === "?v=1.8.0"), refs.join(","));
+  assert.ok(refs.length >= 6 && refs.every(r => r === "?v=1.9.0"), refs.join(","));
 });
 
 test("freshness label never claims unverified verification", () => {

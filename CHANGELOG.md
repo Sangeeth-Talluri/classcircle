@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.9.0 — 2026-12-10
+
+Marketplace v2 (docs/MARKETPLACE.md category map with explicit
+exclusions: completed assignments, exam answers, meal-swipe resale,
+scalping, policy violations). Taxonomy: Learn (tutoring, tutoring
+packs, notes, study guides, practice packs, project help, essay
+feedback), Services (resume review, mock interviews, language
+practice, translation, music/art lessons, creative services, event
+services, moving help, research help), Stuff (textbooks, materials,
+dorm, furniture, bikes/scooters, regalia, free pass-it-on) — 24
+types, category derived by DB trigger. Landing redesign: clear
+buy/sell/pass-on hero, category tiles with counts, how-it-works,
+seller earnings examples (illustrative), trust/safety strip, featured
+same-college listings. Wanted board with seller responses, seller
+storefronts with completed-request ratings, tutoring bundles
+(pack_sessions 2–20), favorites/watchlist, recently viewed, price/
+format/free filters. Migration 13: taxonomy + category/pack columns,
+marketplace_wanted + responses + favorites, RLS/minors/integrity
+gates preserved, labeled samples across new categories. Commission
+ledger honesty unchanged: 90/95% keep, no money moves yet.
+
 ## 1.8.0 — 2026-12-10
 
 Dynamic content, social circle core, clear Free vs Pro. College

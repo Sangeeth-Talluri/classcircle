@@ -1,4 +1,4 @@
-/* ClassCircle v1.8.0 — real product app.
+/* ClassCircle v1.9.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -814,6 +814,130 @@
           return bs - as || (b.score || 0) - (a.score || 0);
         });
       }
+
+      var catCounts = L.marketplaceCategoryCounts(listings);
+      function wantedCard(w) {
+        var own = me && w.buyer_id === me.id;
+        return '<article class="card card--hover">' +
+          '<div class="row row--between"><span class="badge badge--fee">' +
+          esc((MP_CATEGORIES.filter(function (c) {
+            return c.id === w.category; })[0] || {}).title || w.category) +
+          '</span><span class="price">' +
+          (w.budget_cents == null ? "Budget open"
+            : "up to " + L.formatPrice(w.budget_cents)) + "</span></div>" +
+          '<h3 class="card-title">' + esc(w.title) + "</h3>" +
+          '<p class="small muted">' + esc(w.college) +
+          (w.subject ? " · " + esc(w.subject) : "") +
+          (w.course_code ? " · " + esc(w.course_code) : "") + "</p>" +
+          (w.description ? "<p>" + esc(w.description) + "</p>" : "") +
+          '<div class="row">' + avatar(w.display_name || "Student", "sm") +
+          "<span><strong>" + esc(w.display_name || "ClassCircle student") +
+          "</strong> " +
+          (w.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") +
+          "</span></div>" +
+          (w.is_sample
+            ? '<p class="small muted">Sample wanted post — real demand appears here.</p>'
+            : own
+              ? '<div class="row"><button class="btn btn--soft btn--sm" data-wanted-fulfill="' +
+                esc(w.id) + '">Mark fulfilled</button>' +
+                '<button class="btn btn--ghost btn--sm" data-wanted-del="' +
+                esc(w.id) + '">Delete</button></div>'
+              : '<button class="btn btn--primary" data-wanted-respond="' +
+                esc(w.id) + '">I can help — respond</button>') +
+          "</article>";
+      }
+      function wantedSection() {
+        var form = "";
+        if (me && !(me.is_minor && !me.guardian_consent)) {
+          form = '<form class="card form-card" id="mp-wanted-form">' +
+            '<h3 class="card-title">Post what you need</h3>' +
+            '<div class="grid grid--2">' +
+            '<div class="field"><label class="label" for="w-title">What do you need?</label>' +
+            '<input class="input" id="w-title" maxlength="160" required placeholder="Calculus I help before midterm"></div>' +
+            '<div class="field"><label class="label" for="w-cat">Category</label>' +
+            '<select class="select" id="w-cat">' + MP_CATEGORIES.map(function (c) {
+              return '<option value="' + c.id + '">' + c.icon + " " + c.title + "</option>";
+            }).join("") + "</select></div>" +
+            '<div class="field"><label class="label" for="w-college">College</label>' +
+            '<input class="input" id="w-college" required value="' + esc(myCollege) + '"></div>' +
+            '<div class="field"><label class="label" for="w-subject">Subject</label>' +
+            '<input class="input" id="w-subject" maxlength="80" placeholder="Mathematics"></div>' +
+            '<div class="field"><label class="label" for="w-budget">Budget ($) — optional</label>' +
+            '<input class="input" id="w-budget" type="number" min="0" max="500" step="1"></div>' +
+            '<div class="field"><label class="label" for="w-format">Format</label>' +
+            '<select class="select" id="w-format">' + L.MARKETPLACE_FORMATS.map(function (f) {
+              return '<option value="' + f + '">' + MP_FORMAT_LABELS[f] + "</option>";
+            }).join("") + "</select></div></div>" +
+            '<div class="field"><label class="label" for="w-desc">Details</label>' +
+            '<textarea class="textarea" id="w-desc" rows="2" maxlength="1000" placeholder="What, when, and what good help looks like. No contact details."></textarea></div>' +
+            '<button class="btn btn--primary" type="submit">Post to wanted board</button>' +
+            '<p class="small muted">Sellers respond inside ClassCircle. Never ask for completed assignments or exam answers.</p></form>';
+        }
+        var responses = wantedResponses.length
+          ? '<div class="stack">' + wantedResponses.map(function (r) {
+              return '<div class="list-item"><span><strong>' +
+                (me && r.seller_id === me.id ? "Your response" : "Seller response") +
+                '</strong> <span class="small muted">' +
+                (r.price_cents != null ? L.formatPrice(r.price_cents) : "") +
+                "</span><br><span class=\"small\">" + esc(r.message) +
+                "</span></span></div>";
+            }).join("") + "</div>"
+          : "";
+        return '<div class="section-head"><h2>🙋 Wanted board</h2>' +
+          '<p class="muted">Students asking — sellers, this is your demand. ' +
+          wanted.length + ' open request(s).</p></div>' +
+          (wanted.length
+            ? '<div class="grid grid--3">' + wanted.slice(0, 9).map(wantedCard).join("") + "</div>"
+            : emptyState("No wanted posts yet", "Post what you need and scholars will respond.", "", "")) +
+          form + responses;
+      }
+      function landingSections() {
+        var tiles = MP_CATEGORIES.map(function (c) {
+          return '<button type="button" class="card card--hover mp-tile" data-mp-cat="' +
+            c.id + '"><span class="bento-icon">' + c.icon + "</span>" +
+            '<h3 class="card-title">' + c.title + "</h3><p class=\"small muted\">" +
+            c.sub + '</p><span class="badge badge--fee">' +
+            (catCounts[c.id] || 0) + " listing(s)</span></button>";
+        }).join("") +
+          '<button type="button" class="card card--hover mp-tile" data-mp-cat="free">' +
+          '<span class="bento-icon">🎁</span><h3 class="card-title">Free &amp; pass it on</h3>' +
+          '<p class="small muted">Giveaways and $0 help — no fee, ever</p>' +
+          '<span class="badge badge--fee">' + catCounts.free + " free</span></button>" +
+          '<a class="card card--hover mp-tile" href="#mp-wanted-anchor">' +
+          '<span class="bento-icon">🙋</span><h3 class="card-title">Wanted board</h3>' +
+          '<p class="small muted">Post what you need; sellers respond</p>' +
+          '<span class="badge badge--fee">' + wanted.length + " open</span></a>";
+        var steps = [
+          ["1 · Find or post", "Search your course, browse categories, or post on the wanted board."],
+          ["2 · Request in-app", "Agree scope and price inside ClassCircle — no contact details exchanged."],
+          ["3 · Meet safely", "Online, or public on-campus places in daytime for stuff and sessions."],
+          ["4 · Rate & earn", "Ratings only from completed requests. Sellers keep " + keepPct() + "%."]
+        ].map(function (x) {
+          return '<div class="card"><h3 class="card-title">' + x[0] +
+            '</h3><p class="small muted">' + x[1] + "</p></div>";
+        }).join("");
+        var examples = [
+          ["Tutoring pack", "4 sessions · $70", "seller keeps $" + Math.round(70 * keepPct()) / 100 * 100 / 100],
+          ["Used textbook", "$35", "seller keeps $" + (35 * keepPct() / 100).toFixed(2)],
+          ["Resume review", "$15", "seller keeps $" + (15 * keepPct() / 100).toFixed(2)]
+        ].map(function (x) {
+          return '<div class="list-item"><span><strong>' + x[0] +
+            '</strong> <span class="small muted">' + x[1] + "</span></span>" +
+            '<span class="badge badge--verified">' + x[2] + "</span></div>";
+        }).join("");
+        return '<div class="grid grid--3 mp-tiles">' + tiles + "</div>" +
+          '<div class="section-head"><h2>How it works</h2></div>' +
+          '<div class="grid grid--3">' + steps + "</div>" +
+          '<div class="grid grid--2"><section class="card"><h3 class="card-title">💰 What sellers keep</h3>' +
+          '<p class="small muted">Illustrative examples at your ' + keepPct() +
+          '% keep rate (Free 90% · Pro 95%). Payments launch soon — today the ledger tracks what would be owed, no money moves yet.</p>' +
+          '<div class="stack">' + examples + "</div></section>" +
+          '<section class="card"><h3 class="card-title">🛡️ Trust &amp; safety</h3>' +
+          '<p class="small muted">Same-college first · verified-student path · ratings only from completed requests · report + auto-hide · minors cannot sell and need guardian consent to buy · no completed assignments, exam answers, meal-swipe resale, or scalping — ever.</p>' +
+          '<a class="btn btn--primary" href="#mp-sell-anchor">Start selling — keep ' +
+          keepPct() + "%</a></section></div>";
+      }
+
       view.innerHTML = '<div class="page">' +
         pageHead("Study buddies", "People who make studying stick",
           me ? "Matched to your subjects and goals — your campus first, reasons always shown."
@@ -3118,10 +3242,28 @@
   }
 
   /* ---------- marketplace (v1.6) ---------- */
-  var MP_TYPE_LABELS = { tutoring: "Tutoring", notes: "Notes",
-    study_guide: "Study guide", project_help: "Project help",
-    used_book: "📖 Used book", materials: "🧰 Materials",
-    dorm_stuff: "🛋 Dorm stuff", free_giveaway: "🎁 Free · pass it on" };
+  var MP_TYPE_LABELS = { tutoring: "🎓 Tutoring",
+    tutoring_pack: "🎓 Tutoring pack", notes: "📝 Notes",
+    study_guide: "📚 Study guide", practice_pack: "✏️ Practice pack",
+    project_help: "🧩 Project help", essay_feedback: "🖊 Essay feedback",
+    resume_review: "💼 Resume review", career_prep: "🎤 Mock interview",
+    language_practice: "🗣 Language practice", translation: "🌐 Translation",
+    music_lessons: "🎵 Music lessons", art_lessons: "🎨 Art lessons",
+    creative_services: "📸 Design / photo / video",
+    event_services: "🎉 Event services", moving_help: "🚚 Moving help",
+    research_help: "🔬 Research help",
+    used_book: "📖 Used textbook", materials: "🧰 Materials",
+    dorm_stuff: "🛋 Dorm stuff", furniture: "🪑 Furniture",
+    bike_scooter: "🚲 Bike / scooter", regalia: "🎓 Regalia",
+    free_giveaway: "🎁 Free · pass it on" };
+  var MP_CATEGORIES = [
+    { id: "learn", icon: "🎓", title: "Learn",
+      sub: "Tutoring, notes, guides, practice packs, essay feedback" },
+    { id: "services", icon: "🛠️", title: "Services",
+      sub: "Resume, interviews, language, music, design, moving" },
+    { id: "stuff", icon: "📦", title: "Stuff",
+      sub: "Textbooks, dorm essentials, bikes, free pass-it-on" }
+  ];
   var MP_FORMAT_LABELS = { online: "Online", on_campus: "On campus",
     both: "Online or on campus" };
 
@@ -3132,16 +3274,32 @@
     var loadMine = me
       ? Promise.all([API.myMarketplaceListings(me.id),
                      API.myMarketplaceRequests(me.id),
-                     API.marketplaceEarnings()])
-      : Promise.resolve([{ data: [] }, { data: [] }, { data: null }]);
-    Promise.all([API.listMarketplace({ limit: 100 }), loadMine])
+                     API.marketplaceEarnings(),
+                     API.myFavorites(me.id),
+                     API.myWanted(me.id),
+                     API.myWantedResponses(me.id)])
+      : Promise.resolve([{ data: [] }, { data: [] }, { data: null },
+                         { data: [] }, { data: [] }, { data: [] }]);
+    Promise.all([API.listMarketplace({ limit: 100 }),
+                 API.listWanted({ limit: 60 }), loadMine])
     .then(function (res) {
       var listings = res[0].data || [];
       var loadError = !!res[0].error;
-      var mine = res[1][0].data || [];
-      var requests = res[1][1].data || [];
-      var earnings = res[1][2].data || null;
-      var activeType = "";
+      var wanted = res[1].data || [];
+      var mine = res[2][0].data || [];
+      var requests = res[2][1].data || [];
+      var earnings = res[2][2].data || null;
+      var favoriteIds = (res[2][3].data || []).map(function (f) {
+        return f.listing_id; });
+      var myWanted = res[2][4].data || [];
+      var wantedResponses = res[2][5].data || [];
+      var activeType = "", activeCategory = "", showFavorites = false;
+      var recentIds = localGet("cc-mp-recent", []);
+      function markRecent(id) {
+        recentIds = [id].concat(recentIds.filter(function (x) {
+          return x !== id; })).slice(0, 8);
+        localSet("cc-mp-recent", recentIds);
+      }
 
       function listingCard(l) {
         var name = l.display_name || "ClassCircle scholar";
@@ -3154,9 +3312,17 @@
           '<span class="badge badge--fee">' +
           esc(MP_TYPE_LABELS[l.listing_type] || l.listing_type) + "</span>" +
           (l.course_code ? '<span class="badge">' + esc(l.course_code) + "</span>" : "") +
+          (l.pack_sessions ? '<span class="badge badge--match">' +
+            l.pack_sessions + "-session pack</span>" : "") +
           (sameCollege ? '<span class="badge badge--verified">Your college</span>' : "") +
           "</span>" +
-          '<span class="price">' + L.formatPrice(l.price_cents) + "</span></div>" +
+          '<span class="row"><span class="price">' +
+          L.formatPrice(l.price_cents) + "</span>" +
+          (me ? '<button type="button" class="icon-btn mp-fav" data-mp-fav="' +
+            esc(l.id) + '" aria-label="Save to favorites" aria-pressed="' +
+            (favoriteIds.indexOf(l.id) !== -1) + '">' +
+            (favoriteIds.indexOf(l.id) !== -1 ? "♥" : "♡") + "</button>" : "") +
+          "</span></div>" +
           '<h3 class="card-title">' + esc(l.title) + "</h3>" +
           '<p class="small muted">' + esc(l.college) + " · " + esc(l.subject) +
           " · " + esc(MP_FORMAT_LABELS[l.format] || l.format) + "</p>" +
@@ -3165,6 +3331,10 @@
           esc(name) + "</strong> " +
           (l.is_sample ? '<span class="badge badge--sample">Sample</span>'
                        : '<span class="badge badge--pending">Verification pending</span>') +
+          ' <a class="small" href="#/seller?' +
+          (l.seller_id ? "id=" + encodeURIComponent(l.seller_id)
+                       : "name=" + encodeURIComponent(name)) +
+          '">View storefront</a>' +
           "</span></div>" +
           (l.price_cents > 0
             ? '<p class="small muted">Seller keeps ' + keepPct() + "% · payments launch soon — no money moves yet.</p>"
@@ -3198,9 +3368,11 @@
               : " once guardian consent is on record — ask a parent/guardian to confirm with us.") +
             "</div>";
         return '<form class="card form-card" id="mp-sell-form">' +
-          '<h3 class="card-title">Sell help for a course at your college</h3>' +
+          '<h3 class="card-title">Sell at your college — help, skills, or stuff</h3>' +
           '<div class="banner banner--info"><strong>Integrity rules:</strong> ' +
-          "sell tutoring, your own notes, study guides, and project guidance. " +
+          "sell tutoring, your own notes and guides, student services " +
+          "(resume review, language practice, music, design, moving help), " +
+          "and pass-it-on stuff (textbooks, dorm essentials, bikes). " +
           "Never sell completed assignments, exam answers, or anyone else's " +
           "work. Listings that break this are removed, and 3 reports hide a " +
           "listing pending review.</div>" +
@@ -3217,9 +3389,14 @@
           '<datalist id="mp-subject-list">' + SUBJECTS.map(function (s) {
             return '<option value="' + esc(s) + '">'; }).join("") + "</datalist></div>" +
           '<div class="field"><label class="label" for="mp-type">What are you selling?</label>' +
-          '<select class="select" id="mp-type">' + L.MARKETPLACE_TYPES.map(function (t) {
-            return '<option value="' + t + '">' + MP_TYPE_LABELS[t] + "</option>";
-          }).join("") + "</select></div></div>" +
+          '<select class="select" id="mp-type">' + MP_CATEGORIES.map(function (c) {
+            return '<optgroup label="' + c.icon + " " + c.title + '">' +
+              L.MARKETPLACE_CATEGORIES[c.id].map(function (t) {
+                return '<option value="' + t + '">' + MP_TYPE_LABELS[t] + "</option>";
+              }).join("") + "</optgroup>";
+          }).join("") + "</select></div>" +
+          '<div class="field hidden" id="mp-pack-field"><label class="label" for="mp-pack">Sessions in pack</label>' +
+          '<input class="input" id="mp-pack" type="number" min="2" max="20" step="1" value="4"></div></div>' +
           '<div class="field"><label class="label" for="mp-title">Title</label>' +
           '<input class="input" id="mp-title" maxlength="160" required ' +
           'placeholder="Calculus I tutoring — or: Calc textbook, free to a good home"></div>' +
@@ -3271,14 +3448,17 @@
 
       view.innerHTML = '<div class="page">' +
         '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
-        '<span class="hero-badge">Course marketplace · seller keeps " + keepPct() + "%</span>' +
-        '<h1 class="hero-title">Scholars at <span class="accent">your college</span>, ' +
-        "selling help for your courses.</h1>" +
-         '<p class="hero-sub">Tutoring, honest notes, study guides — and pass-it-on ' +
-        "books, materials and dorm stuff from students moving up a year. " +
-        "Same-college listings " +
-        "come first. Payments launch soon — no money moves yet, and requests " +
-        "stay inside ClassCircle.</p></div></section>" +
+        '<span class="hero-badge">Marketplace · sellers keep ' + keepPct() + "% · " +
+        catCounts.total + " listings · " + wanted.length + ' wanted</span>' +
+        '<h1 class="hero-title">Buy help. Sell what you know. ' +
+        '<span class="accent">Pass it on.</span></h1>' +
+        '<p class="hero-sub">Tutoring and notes for your exact courses, student ' +
+        "services from resume reviews to music lessons, and textbooks, dorm " +
+        "essentials and free giveaways — from students at your college first. " +
+        "Payments launch soon; requests stay inside ClassCircle.</p>" +
+        '<div class="hero-cta"><a class="btn btn--primary btn--lg btn--glow" href="#mp-sell-anchor">Start selling</a>' +
+        '<a class="btn btn--soft btn--lg" href="#mp-wanted-anchor">Post what you need</a></div>' +
+        "</div></section>" + landingSections() +
         (loadError
           ? '<div class="banner banner--info">The marketplace is launching soon — ' +
             "listings are not available right now. Check back shortly.</div>"
@@ -3307,11 +3487,29 @@
           ? '<label class="check-row"><input type="checkbox" id="mp-same" checked> ' +
             "My college only (" + esc(myCollege) + ")</label>"
           : '<span class="small muted">Add your college to your profile to see same-college listings first.</span>') +
+        '</div><div class="row">' +
+        '<label class="small muted">Max price <select class="select" id="mp-maxprice">' +
+        '<option value="">Any price</option><option value="0">Free only</option>' +
+        '<option value="1000">Up to $10</option><option value="2500">Up to $25</option>' +
+        '<option value="5000">Up to $50</option></select></label>' +
+        '<label class="small muted">Format <select class="select" id="mp-format-filter">' +
+        '<option value="">Any format</option><option value="online">Online</option>' +
+        '<option value="on_campus">On campus</option></select></label>' +
+        (me ? '<button type="button" class="chip" id="mp-fav-filter">♥ Favorites</button>' : "") +
         '</div><p class="small muted" id="mp-count"></p>' +
         '<div id="mp-browse"></div></div>' +
         '<div class="grid grid--3" id="mp-grid"></div>' +
         '<div id="mp-closest"></div>' +
-        '<div class="section-head"><h2>Sell your help</h2>' +
+        (recentIds.length
+          ? '<div class="section-head"><h2>Recently viewed</h2></div>' +
+            '<div class="grid grid--3">' + recentIds.map(function (id) {
+              var l = listings.filter(function (x) { return x.id === id; })[0];
+              return l ? listingCard(l) : "";
+            }).join("") + "</div>"
+          : "") +
+        '<div id="mp-wanted-anchor"></div>' + wantedSection() +
+        '<div id="mp-sell-anchor"></div>' +
+        '<div class="section-head"><h2>Sell — help, skills, or stuff</h2>' +
         '<p class="muted">Scholars earn from what they already aced — honestly.</p></div>' +
         sellSection() +
         (me && !me.is_minor
@@ -3379,10 +3577,27 @@
         });
       }
       function wireCards() {
+        $all("[data-mp-fav]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var id = b.dataset.mpFav;
+            var isFav = favoriteIds.indexOf(id) !== -1;
+            markRecent(id);
+            (isFav ? API.removeFavorite(me.id, id)
+                   : API.addFavorite(me.id, id)).then(function (r) {
+              if (r.error) toast(L.authErrorMessage(r.error), "error");
+              else {
+                favoriteIds = isFav
+                  ? favoriteIds.filter(function (x) { return x !== id; })
+                  : favoriteIds.concat([id]);
+                renderGrid();
+              }
+            });
+          });
+        });
         $all("[data-mp-request]").forEach(function (b) {
           b.addEventListener("click", function () {
             var l = listings.filter(function (x) { return x.id === b.dataset.mpRequest; })[0];
-            if (l) openMarketplaceRequest(l);
+            if (l) { markRecent(l.id); openMarketplaceRequest(l); }
           });
         });
         $all("[data-mp-report]").forEach(function (b) {
@@ -3394,7 +3609,15 @@
       function renderGrid() {
         var q = $("#mp-q").value.trim();
         var collegeText = $("#mp-college-filter").value.trim();
+        var maxPrice = $("#mp-maxprice") ? $("#mp-maxprice").value : "";
         var filters = { query: q, college: collegeText, type: activeType,
+                        category: activeCategory === "free" ? "" : activeCategory,
+                        freeOnly: activeCategory === "free" || maxPrice === "0",
+                        maxPriceCents: maxPrice === "" || maxPrice === "0"
+                          ? null : Number(maxPrice),
+                        format: $("#mp-format-filter")
+                          ? $("#mp-format-filter").value : "",
+                        favoriteIds: showFavorites ? favoriteIds : null,
                         colleges: collegesData() };
         var shown = L.marketplaceSort(L.marketplaceSearch(listings, filters),
                                       myCollege);
@@ -3439,7 +3662,7 @@
         var clearBtn = $("#mp-clear");
         if (clearBtn) clearBtn.addEventListener("click", function () {
           $("#mp-q").value = ""; $("#mp-college-filter").value = "";
-          activeType = "";
+          activeType = ""; activeCategory = ""; showFavorites = false;
           $all("[data-mp-type]").forEach(function (x) {
             x.classList.toggle("chip--active", !x.dataset.mpType);
           });
@@ -3504,6 +3727,110 @@
       browseChips();
       renderGrid();
 
+
+      $all("[data-mp-cat]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          activeCategory = activeCategory === b.dataset.mpCat
+            ? "" : b.dataset.mpCat;
+          activeType = "";
+          $all("[data-mp-type]").forEach(function (x) {
+            x.classList.toggle("chip--active", !x.dataset.mpType);
+          });
+          renderGrid();
+          var grid = $("#mp-grid");
+          if (grid) grid.scrollIntoView({ behavior: "smooth" });
+        });
+      });
+      ["mp-maxprice", "mp-format-filter"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener("change", renderGrid);
+      });
+      var favBtn = $("#mp-fav-filter");
+      if (favBtn) favBtn.addEventListener("click", function () {
+        showFavorites = !showFavorites;
+        favBtn.classList.toggle("chip--active", showFavorites);
+        renderGrid();
+      });
+      var wantedForm = $("#mp-wanted-form");
+      if (wantedForm) wantedForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var budget = $("#w-budget").value;
+        API.createWanted({
+          buyer_id: me.id,
+          display_name: me.display_name,
+          college: $("#w-college").value.trim(),
+          category: $("#w-cat").value,
+          subject: $("#w-subject").value.trim() || null,
+          title: $("#w-title").value.trim(),
+          description: $("#w-desc").value.trim() || null,
+          budget_cents: budget === "" ? null
+            : Math.round(Number(budget) * 100),
+          format: $("#w-format").value
+        }).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error");
+          else { toast("Posted to the wanted board!", "success"); vMarketplace(); }
+        });
+      });
+      $all("[data-wanted-respond]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var w = wanted.filter(function (x) {
+            return x.id === b.dataset.wantedRespond; })[0];
+          if (!w) return;
+          if (!me) { requireAuth("marketplace"); return; }
+          if (me.is_minor) {
+            toast("Selling opens at 18 — you can post wanted requests with guardian consent.", "error");
+            return;
+          }
+          modal('<div class="modal-head"><h3>Respond: ' + esc(w.title) + "</h3></div>" +
+            '<p class="muted small">Offer help inside ClassCircle. No contact ' +
+            "details, no completed assignments or exam answers.</p>" +
+            '<div class="field"><label class="label" for="wr-msg">Your offer</label>' +
+            '<textarea class="textarea" id="wr-msg" rows="3" maxlength="500" ' +
+            'placeholder="I aced this course last term — happy to do two sessions this week."></textarea></div>' +
+            '<div class="field"><label class="label" for="wr-price">Your price ($) — optional</label>' +
+            '<input class="input" id="wr-price" type="number" min="0" max="500" step="1"></div>' +
+            '<div class="row"><button class="btn btn--primary" id="wr-send">Send response</button>' +
+            '<button class="btn btn--ghost" id="wr-cancel">Cancel</button></div>');
+          $("#wr-cancel").addEventListener("click", closeModal);
+          $("#wr-send").addEventListener("click", function () {
+            var price = $("#wr-price").value;
+            API.respondWanted({
+              wanted_id: w.id, seller_id: me.id, buyer_id: w.buyer_id,
+              message: $("#wr-msg").value.trim(),
+              price_cents: price === "" ? null
+                : Math.round(Number(price) * 100)
+            }).then(function (r) {
+              closeModal();
+              if (r.error) toast(L.authErrorMessage(r.error), "error");
+              else { toast("Response sent!", "success"); vMarketplace(); }
+            });
+          });
+        });
+      });
+      $all("[data-wanted-fulfill]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateWanted(b.dataset.wantedFulfill, { status: "fulfilled" })
+          .then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else vMarketplace();
+          });
+        });
+      });
+      $all("[data-wanted-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteWanted(b.dataset.wantedDel).then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else vMarketplace();
+          });
+        });
+      });
+      var typeSel = $("#mp-type");
+      if (typeSel) typeSel.addEventListener("change", function () {
+        var pf = $("#mp-pack-field");
+        if (pf) pf.classList.toggle("hidden",
+          typeSel.value !== "tutoring_pack");
+      });
+
       var sellForm = $("#mp-sell-form");
       if (sellForm) sellForm.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -3514,6 +3841,8 @@
           title: $("#mp-title").value.trim(),
           description: $("#mp-desc").value.trim(),
           listingType: $("#mp-type").value,
+          packSessions: $("#mp-type").value === "tutoring_pack"
+            ? Number($("#mp-pack").value) : null,
           priceCents: Math.round(Number($("#mp-price").value || 0) * 100),
           format: $("#mp-format").value,
           ownWorkAttested: $("#mp-own").checked,
@@ -3536,6 +3865,7 @@
           title: input.title,
           description: input.description,
           listing_type: input.listingType,
+          pack_sessions: input.packSessions,
           price_cents: input.priceCents,
           format: input.format,
           active: true,
@@ -3590,6 +3920,63 @@
           if (r) openMarketplaceRating(r);
         });
       });
+    });
+  }
+
+
+  function vSeller(params) {
+    params = params || {};
+    view.innerHTML = skeleton(3);
+    Promise.all([API.listMarketplace({ limit: 100 }),
+      params.id ? API.marketplaceRatings(params.id)
+                : Promise.resolve({ data: [] })])
+    .then(function (res) {
+      var all = res[0].data || [];
+      var mine = all.filter(function (l) {
+        return params.id ? l.seller_id === params.id
+          : (l.display_name || "") === (params.name || "");
+      });
+      var ratings = res[1].data || [];
+      var name = (mine[0] && mine[0].display_name) || params.name ||
+        "ClassCircle scholar";
+      var avg = ratings.length
+        ? (ratings.reduce(function (a, r) { return a + r.stars; }, 0) /
+           ratings.length).toFixed(1) : null;
+      view.innerHTML = '<div class="page">' +
+        '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
+        '<span class="hero-badge">Seller storefront</span>' +
+        '<h1 class="hero-title">' + esc(name) + "</h1>" +
+        '<p class="hero-sub">' + mine.length + " live listing(s)" +
+        (mine[0] ? " · " + esc(mine[0].college) : "") +
+        (avg ? " · ★ " + avg + " from " + ratings.length +
+          " completed request(s)" : " · no ratings yet — ratings only come from completed requests") +
+        "</p>" +
+        '<div class="hero-cta"><a class="btn btn--soft btn--lg" href="#/marketplace">← Marketplace</a></div>' +
+        "</div></section>" +
+        (mine.length
+          ? '<div class="grid grid--3">' + mine.map(function (l) {
+              return '<article class="card card--hover"><div class="row row--between">' +
+                '<span class="badge badge--fee">' +
+                esc(MP_TYPE_LABELS[l.listing_type] || l.listing_type) + "</span>" +
+                '<span class="price">' + L.formatPrice(l.price_cents) + "</span></div>" +
+                '<h3 class="card-title">' + esc(l.title) + "</h3>" +
+                '<p class="small muted">' + esc(l.college) + " · " + esc(l.subject) +
+                (l.pack_sessions ? " · " + l.pack_sessions + "-session pack" : "") +
+                "</p><p>" + esc(l.description) + "</p>" +
+                (l.is_sample
+                  ? '<span class="badge badge--sample">Sample</span>'
+                  : '<a class="btn btn--primary" href="#/marketplace">Request on marketplace</a>') +
+                "</article>";
+            }).join("") + "</div>"
+          : emptyState("No live listings", "This seller has nothing listed right now.", "marketplace", "Browse marketplace")) +
+        (ratings.length
+          ? '<div class="section-head"><h2>Reviews from completed requests</h2></div>' +
+            '<div class="stack">' + ratings.map(function (r) {
+              return '<div class="list-item"><span>★ ' + r.stars +
+                (r.review ? " — " + esc(r.review) : "") + "</span></div>";
+            }).join("") + "</div>"
+          : "") +
+        "</div>";
     });
   }
 
@@ -4588,7 +4975,7 @@
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
     exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
-    dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace,
+    dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,
     circles: vCircles, circle: vCircle, help: vHelp,
     profile: vProfile, ai: vAI,
     signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
