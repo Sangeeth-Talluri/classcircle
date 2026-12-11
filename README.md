@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-202%20passing-brightgreen.svg" alt="Tests: 202 passing">
+  <img src="https://img.shields.io/badge/tests-210%20passing-brightgreen.svg" alt="Tests: 210 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -21,9 +21,10 @@ dashboard, real study-buddy matching and requests, tutor listings with
 session booking and an earnings dashboard (tutors keep 90%; payments
 launch with Stripe Connect), synced application tracker and exam
 planner, campus pilot invites, feedback, and an owner admin view.
-Design system: Plus Jakarta Sans (ExtraBold display), vibrant
-violet→pink→amber gradient identity, bold near-black/cyan dark mode,
-mobile bottom-nav + desktop sidebar.
+Design system (v1.12, docs/DESIGN.md): Plus Jakarta Sans, deep
+indigo/violet primary with sparing warm amber on neutral surfaces,
+one inline-SVG icon set (no emoji as UI), editorial de-boxed layout,
+refined dark mode, mobile bottom-nav + desktop sidebar.
 
 ClassCircle brings the whole student journey into one place: choosing a
 college, applying without panic, finding study buddies and tutors, picking
@@ -32,42 +33,42 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
 
 ## What's inside
 
-- 🎓 **Find colleges** — 154 US colleges to explore by default (6
+- **Find colleges** — 154 US colleges to explore by default (6
   international behind a toggle). Search by name, abbreviation (GSU,
   GT), city, state or major; save to your list, compare side by side,
   start an application when ready. Honest cost/acceptance bands.
-- 🗂 **Application command center** (`#/apply`) — one-shot reach/match/
+- **Application command center** (`#/apply`) — one-shot reach/match/
   safety curation, per-college workspaces, generated component
   checklists, deadline calendar, fee/net-price snapshot and a private
   document vault. Students submit on official portals.
-- 📚 **Course inventory** (`#/courses`) — 101 searchable courses and
+- **Course inventory** (`#/courses`) — 101 searchable courses and
   typical eight-semester maps for 10 majors.
-- 👥 **Study buddies** — grow together: same-college/major/course
+- **Study buddies** — grow together: same-college/major/course
   matching with reasons, opt-in coarse presence (Online now), and
   healthy chat that opens only after both accept — text only,
   study-focused starters, flagged messages held for review,
   report/block, study-session planning, shared goals, kudos and
   streak check-ins. Not dating, not open social chat.
-- 🧑‍🏫 **Tutors & mentors** — directory by subject, level, and rate band.
+- **Tutors & mentors** — directory by subject, level, and rate band.
   Paid booking and student earning arrive in a later layer, with verified
   student status and a transparent small fee.
-- 📚 **Lecturer insights** — how to choose courses beyond biased star
+- **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
-- 📝 **Exam planner** — revision plan from days left and your confidence.
-- 🧭 **Subject & major guide** — interests → subjects → careers, with
+- **Exam planner** — revision plan from days left and your confidence.
+- **Subject & major guide** — interests → subjects → careers, with
   honest notes (about 4 in 10 graduates would pick a different major;
   clear pathways prevent most regret).
-- 📝 **Past questions bank** (v1.3) — labeled sample practice questions,
+- **Past questions bank** (v1.3) — labeled sample practice questions,
   timed practice, and moderated student sharing with rights attestation
   and report/takedown.
-- 🏫 **Lecturer ratings, safely** (v1.3) — verified students only,
+- **Lecturer ratings, safely** (v1.3) — verified students only,
   structured scores, averages publish only at 3+ ratings; raters are
   never shown.
-- 💼 **Professions explorer** (v1.3) — day in the life, skills, and
+- **Professions explorer** (v1.3) — day in the life, skills, and
   approximate salary bands (BLS-sourced, labeled).
-- 🗓 **Semester journey** (v1.3) — courses, credits, GPA goal and
+- **Semester journey** (v1.3) — courses, credits, GPA goal and
   milestones with a progress ring on the dashboard.
-- ✨ **Circle AI** (v1.5, `#/ai`) — advisor, essay coach (feedback,
+- **Circle AI** (v1.5, `#/ai`) — advisor, essay coach (feedback,
   never ghostwriting), study/exam coach, smart match explanations
   and deadline assistant, grounded in the student's journey.
   Authenticated serverless endpoint; Gemini key only in Vercel env;
@@ -107,7 +108,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design + v1.3/v1.4/AI (95)
+node --test tests/*.mjs  # logic + backend + product + design (181)
 ```
 
 ## Data products

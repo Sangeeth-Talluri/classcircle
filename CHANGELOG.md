@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.12.0 — 2026-12-10
+
+Design system overhaul (owner critique: emoji icons, boxy UI, color
+theme). Professional icons: every emoji/glyph used as UI (175 across
+app.js, logic.js, index.html — sparkles, graduation cap, party,
+shield, hearts, stars, checkmarks, arrows, marketplace/circle kind
+labels, toasts) replaced by one inline-SVG icon system: 58
+Lucide-style stroke icons via `icon(name, size)` / `iconLabel()` in
+app.js (24x24 grid, stroke-width 1.75, round caps/joins,
+currentColor, aria-hidden; icon-only buttons keep aria-labels).
+Static chrome uses the same stroke style; data carries icon names,
+never glyphs. No emoji as UI anywhere — enforced by test.
+
+De-boxed editorial layout: whitespace over borders, flat hairline
+cards that lift only on hover, list rows instead of boxed
+mini-cards, ruled stats/steps/FAQ, softer radii, quiet chrome
+(hairline topbar/sidebar, soft-tint active nav, no glow), one
+consistent language for buttons/chips/inputs/segmented/modals/
+toasts/skeletons/focus. Declutter rule kept — nothing re-added.
+
+Mature color: deep indigo/violet primary (#4338ca/#5b21b6), warm
+amber as a sparing accent, neutral surfaces; gradient only as
+accent (hero headline, primary buttons, logo, deep CTA bands),
+never wallpaper; dark mode refined in the same family on
+near-black violet (cyan neon and brand pink retired). Contrast
+measured numerically for 21 text/background pairs per theme plus
+filled surfaces — every pair passes WCAG AA (>=4.5:1; weakest
+4.86:1 light teal-on-soft, 6.53:1 dark faint-on-surface; body text
+16.6:1 light / 17.4:1 dark). Tokens, icon rules, and the full
+contrast table live in docs/DESIGN.md; tests recompute contrast
+from the CSS tokens and fail below AA. 210 tests green
+(181 Node + 29 Python).
+
 ## 1.11.0 — 2026-12-10
 
 Colleges + Buddies rethink. Colleges are USA-first: 154 US colleges

@@ -1,4 +1,4 @@
-/* ClassCircle v1.9.0 — real product app.
+/* ClassCircle v1.12.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -17,10 +17,90 @@
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function go(route) { location.hash = "#/" + route; }
+
+  /* ---------- Icon system (v1.12) ----------
+     One consistent inline-SVG set: Lucide-style stroke paths on a
+     24x24 grid, stroke-width 1.75, round caps/joins, currentColor.
+     No emoji as UI anywhere. icon(name, size, cls) returns an
+     aria-hidden svg; icon-only buttons carry their own aria-label.
+     Add icons here only — never inline ad-hoc paths in views. */
+  var ICON_PATHS = {
+    "sparkles": '<path d="M11 4l1.8 4.7L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.8Z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/>',
+    "graduation-cap": '<path d="M2.5 9.5 12 5l9.5 4.5L12 14Z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M21.5 9.5V15"/>',
+    "check-circle": '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+    "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
+    "shield": '<path d="M12 3l7 2.5V11c0 4.8-3 8.2-7 10-4-1.8-7-5.2-7-10V5.5Z"/><path d="m9 11.5 2 2 4-4.5"/>',
+    "hand": '<path d="M8 12V6.5a1.4 1.4 0 0 1 2.8 0V11m0-6.5v-1a1.4 1.4 0 0 1 2.8 0V11m0-6.5a1.4 1.4 0 0 1 2.8 0V12m0-4.5a1.4 1.4 0 0 1 2.8 0V14a7 7 0 0 1-7 7h-.9c-2.7 0-4.4-1.1-5.9-3.4L4.4 14c-.6-1 .7-2.1 1.7-1.4L8 14"/>',
+    "users": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16.2 15.2c2.5.3 4.4 2 5 4.8"/>',
+    "school": '<path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V21"/><path d="M14 9h4.5A1.5 1.5 0 0 1 20 10.5V21"/><path d="M2.5 21h19"/><path d="M8 21v-4h3v4"/><path d="M7 8h.01M11 8h.01M7 11.5h.01M17 13h.01M17 16.5h.01"/>',
+    "wallet": '<path d="M19 7V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2"/><circle cx="16.5" cy="14" r="1.1" fill="currentColor" stroke="none"/>',
+    "lightbulb": '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3Z"/>',
+    "pen-line": '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    "star": '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9Z"/>',
+    "book-open": '<path d="M12 6C10.2 4.5 7.8 4 4 4v14c3.8 0 6.2.5 8 2 1.8-1.5 4.2-2 8-2V4c-3.8 0-6.2.5-8 2Zm0 0v14"/>',
+    "book": '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+    "flame": '<path d="M12 3s5.5 4.6 5.5 9.5a5.5 5.5 0 0 1-11 0C6.5 9.7 8 7.5 9.5 6c.3 1.2 1 2.2 2 2.8C11.3 6.8 11.5 4.8 12 3Z"/>',
+    "compass": '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
+    "message": '<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5Z"/>',
+    "calendar": '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    "gift": '<rect x="3.5" y="8" width="17" height="4"/><path d="M5.5 12v9h13v-9M12 8v13"/><path d="M12 8a3 3 0 1 1 3-3c0 2-3 3-3 3Zm0 0a3 3 0 1 0-3-3c0 2 3 3 3 3Z"/>',
+    "trophy": '<path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 4.9M17 6h2.5a2.5 2.5 0 0 1-2.6 4.9"/><path d="M12 14v3M8.5 21h7M12 17c-1.8 0-3 1.8-3 4h6c0-2.2-1.2-4-3-4Z"/>',
+    "backpack": '<path d="M6 21v-8.5A6 6 0 0 1 18 12.5V21"/><path d="M4.5 21h15"/><rect x="9" y="13.5" width="6" height="4.5" rx="1.8"/><path d="M9.5 6.8a2.8 2.8 0 0 1 5 0"/>',
+    "shopping-bag": '<path d="M5 8h14l-1.2 12a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8Z"/><path d="M8.5 10.5V6a3.5 3.5 0 0 1 7 0v4.5"/>',
+    "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/>',
+    "file-text": '<path d="M6 2.5h8L19 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4A1.5 1.5 0 0 1 6.5 2.5Z"/><path d="M14 2.5v5h5M9 13h6M9 17h6"/>',
+    "pencil": '<path d="M17 3.5 20.5 7 8.5 19 3.5 20.5 5 15.5Z"/><path d="m14.5 6 3.5 3.5"/>',
+    "puzzle": '<path d="M10 3.5a2 2 0 1 1 4 0H20v6h-2.5a2 2 0 1 0 0 4H20v6.5h-6v-2.5a2 2 0 1 0-4 0V20H4v-6h2.5a2 2 0 1 0 0-4H4V3.5Z"/>',
+    "heart": '<path d="M12 20.5s-7.5-4.7-9.3-9.2C1.3 7.9 3.4 4.5 6.8 4.5c2 0 3.9 1.1 5.2 3 1.3-1.9 3.2-3 5.2-3 3.4 0 5.5 3.4 4.1 6.8-1.8 4.5-9.3 9.2-9.3 9.2Z"/>',
+    "check": '<path d="m4.5 12.5 5 5L19.5 7"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.8-4.8"/>',
+    "home": '<path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+    "arrow-right": '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+    "arrow-left": '<path d="M20 12H5m6-6-6 6 6 6"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "alarm-clock": '<circle cx="12" cy="13" r="8"/><path d="M12 9.5V13l2.5 1.5M5 3 2.5 5.5M19 3l2.5 2.5"/>',
+    "map-pin": '<path d="M12 21s-6.5-5.3-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.7 12 21 12 21Z"/><circle cx="12" cy="10.5" r="2.3"/>',
+    "dollar": '<path d="M12 2.5v19"/><path d="M16.5 6.2c-.8-1-2.4-1.6-4.5-1.6-2.8 0-4.5 1.4-4.5 3.4 0 4.8 9.3 2.6 9.3 7 0 2.1-2 3.5-4.8 3.5-2.3 0-4-.9-4.8-2.2"/>',
+    "banknote": '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5h.01M18 14.5h.01"/>',
+    "x": '<path d="M5 5l14 14M19 5 5 19"/>',
+    "rings": '<circle cx="9" cy="12" r="6"/><circle cx="16" cy="12" r="6"/>',
+    "briefcase": '<rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M9 7.5V6a3 3 0 0 1 3-3 3 3 0 0 1 3 3v1.5M3 13h18"/>',
+    "mic": '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+    "languages": '<path d="m4 6 6.5 13M13 6 6.5 19M5.5 14h7"/><path d="M13.5 5.5c1.8 2.8 4.2 5.2 7 7M20.5 5.5c-1 2.4-2.6 4.6-4.8 6.6M14 21l3-6 3 6M15.2 18.5h3.6"/>',
+    "music": '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    "palette": '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.4 1-2 2.4-2H18a3.5 3.5 0 0 0 3.5-3.5C21.5 7.6 17.2 3 12 3Z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="10.5" r="1" fill="currentColor" stroke="none"/>',
+    "camera": '<path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 0 1 1.5 1.5V19A1.5 1.5 0 0 1 20 20.5H4A1.5 1.5 0 0 1 2.5 19V9.5A1.5 1.5 0 0 1 4 8Z"/><circle cx="12" cy="13.5" r="3.5"/>',
+    "truck": '<path d="M2.5 6h12v11h-12Z"/><path d="M14.5 10h4l3 3.5V17h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/><path d="M8.3 17.5h7.4"/>',
+    "flask": '<path d="M10 3h4M10.5 3v5.5L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5.5-9.5V3"/><path d="M7.5 14.5h9"/>',
+    "wrench": '<path d="M14.5 6.5a4.5 4.5 0 0 1 5.6-4.4l-3 3 1.4 2.9 3.2-.6a4.5 4.5 0 0 1-6 4.6L8 19.7a2.1 2.1 0 0 1-3-3l7.7-7.7a4.5 4.5 0 0 1 1.8-2.5Z"/>',
+    "sofa": '<path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M6 18v2M18 18v2"/>',
+    "armchair": '<path d="M7 11V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v4"/><path d="M5 13a2 2 0 0 1 4 0v1h6v-1a2 2 0 0 1 4 0v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z"/><path d="M7 18v2M17 18v2"/>',
+    "bike": '<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17 10 8h5l3 9M10 8 8.5 5H6M15 8l-1.5-3H11"/>',
+    "package": '<path d="M12 3 4 7v10l8 4 8-4V7Z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+    "link": '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    "help-circle": '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.5V14"/><path d="M12 17.5h.01"/>',
+    "clipboard-list": '<rect x="5.5" y="4.5" width="13" height="17" rx="2"/><path d="M9.5 4.5a2.5 2.5 0 0 1 5 0M9 11h6M9 15h4"/>',
+    "flag": '<path d="M5 21.5v-17"/><path d="M5 4.5c4-2 7 2 11 0v9c-4 2-7-2-11 0"/>',
+    "alert-circle": '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/>'
+  };
+  function icon(name, size, cls) {
+    var s = size || 18;
+    return '<svg class="icon' + (cls ? " " + cls : "") + '" width="' + s +
+      '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" ' +
+      'aria-hidden="true" focusable="false">' + (ICON_PATHS[name] || ICON_PATHS.sparkles) + "</svg>";
+  }
+  /* icon + text label, for badges/chips/headings */
+  function iconLabel(name, label, size) {
+    return icon(name, size || 15) + "<span>" + esc(label) + "</span>";
+  }
   function toast(msg, kind) {
     var t = document.createElement("div");
     t.className = "toast" + (kind ? " toast--" + kind : "");
-    t.textContent = msg;
+    t.innerHTML = icon(kind === "error" ? "alert-circle" :
+      kind === "success" ? "check-circle" : "info", 18) +
+      "<span>" + esc(msg) + "</span>";
     document.getElementById("toasts").appendChild(t);
     setTimeout(function () { t.remove(); }, 4200);
   }
@@ -83,14 +163,15 @@
   function keepPct() { return 100 - feePct(); }
   function proBadge(profile) {
     return profile && L.isProPlan(profile)
-      ? ' <span class="badge badge--pro">✨ ' +
+      ? ' <span class="badge badge--pro">' + icon("sparkles", 13) +
         (profile.plan === "founding" ? "Founding Pro" : "Pro") + "</span>" : "";
   }
   function upgradeBanner(reason) {
     if (isPro()) return "";
-    return '<div class="banner banner--pro"><strong>✨ ' + esc(reason) + '</strong> ' +
+    return '<div class="banner banner--pro">' + icon("sparkles", 18) +
+      '<span><strong>' + esc(reason) + '</strong> ' +
       'Pro is $4.99/month or $39/year when payments launch — founding pilot members ' +
-      'lock the founding offer. <a href="#/pricing">See Free vs Pro</a></div>';
+      'lock the founding offer. <a href="#/pricing">See Free vs Pro</a></span></div>';
   }
 
   function renderChrome() {
@@ -148,9 +229,9 @@
     try { localStorage.setItem("cc-theme", cur); } catch (e) {}
   });
 
-  function bentoCard(icon, title, body, routeName, modifier, visual) {
+  function bentoCard(iconName, title, body, routeName, modifier, visual) {
     return '<a class="bento-card' + (modifier ? " " + modifier : "") + '" href="#/' + routeName + '">' +
-      '<div class="bento-icon" aria-hidden="true">' + icon + '</div>' +
+      '<div class="bento-icon" aria-hidden="true">' + icon(iconName, 24) + '</div>' +
       '<h3 class="card-title">' + title + '</h3><p class="muted">' + body + "</p>" +
       (visual || "") + "</a>";
   }
@@ -206,31 +287,31 @@
             '<div class="small muted">Essays done · recommendations pending</div></div>' +
             '<span class="preview-stat"><strong>6</strong><small>days left</small></span></div>' +
         '</div>' +
-        '<span class="preview-float preview-float--a">✓ Matched</span>' +
+        '<span class="preview-float preview-float--a">' + icon("check", 15) + ' Matched</span>' +
       '</div></section>' +
     /* ---- persona doors: painful problems as clear doors (v1.10) ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
     '<h2>Where are you right now?</h2>' +
     '<p class="muted">Pick your door. Every painful problem has a place here.</p></div></div>' +
-    '<h3 class="door-group">🎒 I\'m in high school</h3><div class="doors">' +
+    '<h3 class="door-group">' + icon("backpack", 20) + ' I\'m in high school</h3><div class="doors">' +
       L.personaDoors("highschool").map(function (d) {
         return '<a class="door" href="#/' + d.route + '"><span class="door-icon" aria-hidden="true">' +
-          d.icon + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
+          icon(d.icon, 22) + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
       }).join("") + '</div>' +
-    '<h3 class="door-group">🏫 I\'m in college</h3><div class="doors">' +
+    '<h3 class="door-group">' + icon("school", 20) + ' I\'m in college</h3><div class="doors">' +
       L.personaDoors("college").map(function (d) {
         return '<a class="door" href="#/' + d.route + '"><span class="door-icon" aria-hidden="true">' +
-          d.icon + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
+          icon(d.icon, 22) + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
       }).join("") + '</div></section>' +
     /* ---- bento features ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
     '<h2>Everything student life throws at you</h2>' +
     '<p class="muted">One trusted circle — not ten apps, not an ad feed.</p></div></div>' +
     '<div class="bento">' +
-      bentoCard("⭕", "Your circle, growing together",
+      bentoCard("rings", "Your circle, growing together",
         "Circles by college, major, course and class year — feed, help board, shout-outs, streaks. Belonging is free.",
         "circles") +
-      bentoCard("👥", "Study buddies that match",
+      bentoCard("users", "Study buddies that match",
         "Matched by subject, goal and study style — with the reasons shown, never a mystery score. " +
         "Requests only, never open stranger messaging.",
         "buddies", "bento-card--wide",
@@ -240,34 +321,34 @@
           '<span class="avatar-ring">' + avatar("Priya Nair") + '</span>' +
           '<span class="avatar-ring">' + avatar("Jordan Kim") + '</span>' +
           '</div>') +
-      bentoCard("✨", "Circle AI advisor &amp; coach",
+      bentoCard("sparkles", "Circle AI advisor &amp; coach",
         "College fit, essay feedback (never ghostwriting), study hints, practice questions and a calm deadline plan — grounded in your journey.",
         "ai", "bento-card--wide",
         '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>AI</strong><small>coach</small></span></div>') +
-      bentoCard("💰", "Teach &amp; earn — keep 90%",
+      bentoCard("wallet", "Teach &amp; earn — keep 90%",
         "Turn the subject you already aced into income. One published 10% fee when payments launch; " +
         "listing is free today.",
         "earn", "bento-card--tall",
         '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>90%</strong><small>kept</small></span></div>') +
-      bentoCard("🛍️", "Course marketplace",
+      bentoCard("shopping-bag", "Course marketplace",
         "Scholars sell tutoring, notes and study guides for your exact courses — and pass on books, materials and dorm stuff when they move up a year. Sellers keep 90%; free giveaways are always $0.",
         "marketplace") +
-      bentoCard("🎓", "Choose your college",
+      bentoCard("graduation-cap", "Choose your college",
         "Search 154 US colleges, save your favorites, compare side by side — then start applications when you are ready.",
         "colleges") +
-      bentoCard("💡", "Tutors &amp; mentors",
+      bentoCard("lightbulb", "Tutors &amp; mentors",
         "Real students and lecturers, honest rates, ratings only from completed sessions.",
         "tutors") +
-      bentoCard("📅", "Exam planner",
+      bentoCard("calendar", "Exam planner",
         "Tell us the date and your confidence — get a revision plan that fits the time you actually have.",
         "exams") +
-      bentoCard("🧭", "Majors, decoded",
+      bentoCard("compass", "Majors, decoded",
         "Interests to subjects to careers, with the honest note nobody puts in the brochure.",
         "majors") +
-      bentoCard("🏫", "Pick lecturers wisely",
+      bentoCard("school", "Pick lecturers wisely",
         "How to read a syllabus, grading split and teaching style before you commit a semester.",
         "lecturers") +
-      bentoCard("📝", "Past questions, honest practice",
+      bentoCard("pen-line", "Past questions, honest practice",
         "Timed practice from labeled samples and moderated student-shared questions — rights-checked, never leaked exams.",
         "questions") +
     "</div></section>" +
@@ -625,7 +706,9 @@
       ["student","tutor","mentor"].map(function (r) {
         return '<button type="button" data-role="' + r + '"' +
           (r === role ? ' class="active"' : "") + ">" +
-          (r === "student" ? "🎓 Student" : r === "tutor" ? "💡 Tutor (earn)" : "🧭 Mentor") + "</button>";
+          (r === "student" ? iconLabel("graduation-cap", "Student") :
+            r === "tutor" ? iconLabel("lightbulb", "Tutor (earn)") :
+            iconLabel("compass", "Mentor")) + "</button>";
       }).join("") + "</div></div>" +
       '<div class="grid grid--2">' +
       '<div class="field"><label class="label" for="ob-name">Display name</label>' +
@@ -653,7 +736,7 @@
       '<select class="select" id="ob-style"><option value="">Choose later</option>' +
       STYLES.map(function (s) { return '<option>' + esc(s) + "</option>"; }).join("") + "</select></div></div>" +
       '<div class="field-error hidden" id="ob-err" role="alert"></div>' +
-      '<button class="btn btn--primary btn--block btn--lg" type="submit">Enter my circle →</button>' +
+      '<button class="btn btn--primary btn--block btn--lg" type="submit">' + iconLabel("arrow-right", "Enter my circle") + '</button>' +
       "</form></div></div>";
     wireSubjectPicker();
     collegeAC($("#ob-school"));
@@ -732,9 +815,9 @@
         "or major. Save colleges to your list, compare them side by " +
         "side, and start an application only when you are ready.") +
       '<div class="row row--between"><div class="segmented" id="f-scope" role="group" aria-label="Where">' +
-      '<button type="button" data-scope="us" class="active">🇺🇸 USA</button>' +
-      '<button type="button" data-scope="international">🌍 International</button></div>' +
-      '<button type="button" class="btn btn--soft btn--sm" id="f-saved">♥ My list (<span id="saved-count">' +
+      '<button type="button" data-scope="us" class="active">' + iconLabel("flag", "USA") + '</button>' +
+      '<button type="button" data-scope="international">' + iconLabel("globe", "International") + '</button></div>' +
+      '<button type="button" class="btn btn--soft btn--sm" id="f-saved">' + icon("heart", 15) + ' My list (<span id="saved-count">' +
       saved.length + '</span>)</button></div>' +
       '<p class="small muted" id="scope-line"></p>' +
       '<div class="card filter-bar">' +
@@ -793,14 +876,14 @@
         '<br><strong>Apply via:</strong> ' +
         esc((c.applicationSystems || ["Direct"]).join(", ")) + "</p>" +
         "<p>" + esc(c.vibe || "") + "</p>" + chips(c.strengths) +
-        '<p class="small muted freshness">🕐 ' + esc(L.freshnessLabel({
+        '<p class="small muted freshness">' + icon("clock", 14) + " " + esc(L.freshnessLabel({
           source: c._source || (datasetFreshness("colleges").source),
           cycleYear: c._cycle || datasetFreshness("colleges").cycleYear,
           verifiedAt: c._verifiedAt })) + "</p>" +
         '<div class="row"><button class="btn btn--soft btn--sm" data-save="' +
-        esc(c.id) + '">' + (isSaved ? "♥ On my list" : "♡ Save to my list") + "</button>" +
+        esc(c.id) + '">' + (isSaved ? iconLabel("heart", "On my list") : iconLabel("heart", "Save to my list")) + "</button>" +
         '<button class="btn btn--ghost btn--sm" data-compare="' + esc(c.id) + '">' +
-        (comparing ? "✓ Comparing" : "Compare") + "</button>" +
+        (comparing ? iconLabel("check", "Comparing") : "Compare") + "</button>" +
         (isSaved
           ? '<button class="btn btn--primary btn--sm" data-start="' + esc(c.id) +
             '">Start application</button>'
@@ -897,7 +980,7 @@
           saved = adding ? saved.concat(id)
             : saved.filter(function (x) { return x !== id; });
           localSet("cc-saved-colleges", saved);
-          if (adding) toast("Saved to your list ♥ Start an application " +
+          if (adding) toast("Saved to your list. Start an application " +
             "from the card whenever you are ready.", "success");
           render();
         });
@@ -1083,7 +1166,7 @@
         var action;
         if (existing && existing.status === "accepted") {
           action = '<button class="btn btn--primary btn--block" data-open-chat="' +
-            esc(existing.id) + '">💬 Open study chat</button>';
+            esc(existing.id) + '">' + iconLabel("message", "Open study chat") + '</button>';
         } else if (existing && existing.status === "pending") {
           action = '<button class="btn btn--soft btn--block" disabled>' +
             (existing.from_profile === me.id
@@ -1104,9 +1187,9 @@
           (x.score != null ? '<span class="match-ring" style="--p:' + x.score + '">' +
             '<span class="match-score">' + x.score + "</span></span>" : "") +
           "</div>" +
-          (p.school ? '<p class="small muted">🎓 ' + esc(p.school) + "</p>" : "") +
+          (p.school ? '<p class="small muted icon-line">' + icon("graduation-cap", 15) + esc(p.school) + "</p>" : "") +
           (p.bio ? "<p>" + esc(p.bio) + "</p>" : "") + chips(p.subjects) +
-          (p.goals ? '<p class="small">🎯 ' + esc(p.goals) + "</p>" : "") +
+          (p.goals ? '<p class="small icon-line">' + icon("target", 15) + esc(p.goals) + "</p>" : "") +
           (x.reasons.length
             ? '<p class="small muted">Why you match: ' +
               esc(x.reasons.join(" · ")) + "</p>" : "") +
@@ -1114,7 +1197,7 @@
             ? '<span class="badge badge--verified">Verified student</span>' : "") +
           action +
           '<button class="btn btn--ghost btn--sm" data-ai-match="' + xi +
-          '">✨ Why this match?</button>' +
+          '">' + iconLabel("sparkles", "Why this match?") + '</button>' +
           '<div class="ai-inline" data-ai-match-out="' + xi + '" aria-live="polite"></div>' +
           '<button class="btn btn--ghost btn--sm" data-block="' + esc(p.id) +
           '" data-name="' + esc(p.display_name) + '">Block</button></article>';
@@ -1149,10 +1232,10 @@
           return '<div class="list-item"><span>' + avatar(name, "sm") +
             " <strong>" + esc(name) + "</strong>" +
             (p ? " " + presenceHtml(p) : "") +
-            (p && p.school ? '<br><span class="small muted">🎓 ' +
+            (p && p.school ? '<br><span class="small muted icon-line">' + icon("graduation-cap", 14) +
               esc(p.school) + "</span>" : "") +
             '</span><button class="btn btn--primary btn--sm" data-open-chat="' +
-            esc(r.id) + '">💬 Study chat</button></div>';
+            esc(r.id) + '">' + iconLabel("message", "Study chat") + '</button></div>';
         }).join("");
         html += outgoing.map(function (r) {
           var p = profileById(r.to_profile);
@@ -1243,7 +1326,7 @@
           b.addEventListener("click", function () {
             API.respondBuddy(b.dataset.accept, "accepted").then(function (r) {
               if (r.error) toast(L.authErrorMessage(r.error), "error");
-              else { toast("Buddy accepted! Chat is open 🎉", "success"); vBuddies(); }
+              else { toast("Buddy accepted. Chat is open.", "success"); vBuddies(); }
             });
           });
         });
@@ -1331,7 +1414,7 @@
           avatar(other.display_name, "sm") + "<strong>" +
           esc(other.display_name) + "</strong> " + presenceHtml(other) +
           '</span><span class="row">' +
-          '<button class="btn btn--soft btn--sm" id="chat-kudos">🌟 Send kudos</button>' +
+          '<button class="btn btn--soft btn--sm" id="chat-kudos">' + iconLabel("star", "Send kudos") + '</button>' +
           '<button class="btn btn--ghost btn--sm" id="chat-block">Block</button>' +
           '<button class="btn btn--ghost btn--sm" id="chat-close">Close</button>' +
           "</span></div>" +
@@ -1381,7 +1464,7 @@
               '<button class="btn btn--soft" type="submit">' +
               "Propose study session</button></form>" +
               '<div class="row"><button class="btn btn--ghost btn--sm" ' +
-              'id="chat-checkin">✓ I studied today — check in</button>' +
+              'id="chat-checkin">' + iconLabel("check", "I studied today — check in") + '</button>' +
               '<span class="small muted" id="streak-line"></span></div>'
             : "") +
           "</div>";
@@ -1395,7 +1478,7 @@
         });
         $("#chat-kudos").addEventListener("click", function () {
           var notes = ["Great study session — thank you!",
-            "You explained that so clearly. 🌟",
+            "You explained that so clearly.",
             "Proud of our streak — keep going!",
             "Thanks for holding me accountable this week."];
           modal('<div class="modal-head"><h3>Send kudos to ' +
@@ -1411,7 +1494,7 @@
                 .then(function (r) {
                   closeModal();
                   toast(r.error ? L.authErrorMessage(r.error)
-                                : "Kudos sent 🌟",
+                                : "Kudos sent.",
                         r.error ? "error" : "success");
                 });
             });
@@ -1468,7 +1551,7 @@
               "<strong>Together so far:</strong> " + prog.completed +
               " session(s) done · " + prog.minutesStudied +
               " minutes studied" +
-              (prog.sharedGoal ? " · 🎯 " + esc(prog.sharedGoal) : "") +
+              (prog.sharedGoal ? ' · <span class="icon-line">' + icon("target", 14) + esc(prog.sharedGoal) + "</span>" : "") +
               (prog.upcoming ? " · next: " + esc(prog.upcoming.topic) +
                 " (" + new Date(prog.upcoming.starts_at).toLocaleString() + ")"
                 : "");
@@ -1482,7 +1565,7 @@
                   esc(s.id) + '">Decline</button>';
               } else if (s.status === "accepted") {
                 actions = '<button class="btn btn--soft btn--sm" data-ss="completed" data-id="' +
-                  esc(s.id) + '">Mark done ✓</button>' +
+                  esc(s.id) + '">' + iconLabel("check", "Mark done") + '</button>' +
                   '<button class="btn btn--ghost btn--sm" data-ss="cancelled" data-id="' +
                   esc(s.id) + '">Cancel</button>';
               } else if (s.status === "proposed" && mine) {
@@ -1493,7 +1576,7 @@
                 '</strong><br><span class="small muted">' +
                 new Date(s.starts_at).toLocaleString() + " · " + s.minutes +
                 " min · " + esc(s.status) +
-                (s.shared_goal ? " · 🎯 " + esc(s.shared_goal) : "") +
+                (s.shared_goal ? ' · <span class="icon-line">' + icon("target", 14) + esc(s.shared_goal) + "</span>" : "") +
                 '</span></span><span class="row">' + actions + "</span></div>";
             }).join("")
               : '<p class="small muted">No study sessions yet — propose ' +
@@ -1578,7 +1661,7 @@
             starts_at: new Date(input.startsAt).toISOString(),
             minutes: input.minutes }).then(function (r) {
               if (r.error) toast(L.authErrorMessage(r.error), "error");
-              else { toast("Session proposed 📚", "success"); loadSessions(); }
+              else { toast("Session proposed.", "success"); loadSessions(); }
             });
         });
         function streakLine() {
@@ -1593,7 +1676,7 @@
           var today = new Date().toISOString().slice(0, 10);
           API.checkIn(me.id, today, 0).then(function (r) {
             if (r.error) toast(L.authErrorMessage(r.error), "error");
-            else { toast("Checked in — streak protected 🔥", "success"); streakLine(); }
+            else { toast("Checked in — streak protected.", "success"); streakLine(); }
           });
         });
       }
@@ -1617,19 +1700,19 @@
         '<article class="card"><h3 class="card-title">3 · Grow together</h3>' +
         '<p class="small muted">Plan sessions, set a shared goal, ' +
         "check in daily, send kudos. Progress belongs to the pair.</p></article></div>" +
-        '<div class="banner banner--info">🛡️ <strong>Healthy chat by design:</strong> ' +
+        '<div class="banner banner--info">' + icon("shield", 18) + '<span><strong>Healthy chat by design:</strong> ' +
         "text only · study-focused starters · unkind or unsafe messages " +
         "are held for review and never delivered · report hides a " +
         "message at once · block ends all contact · no contact details, " +
-        "so nobody can pull you off-platform.</div>" +
+        "so nobody can pull you off-platform.</span></div>" +
         '<div class="card filter-bar">' +
         '<div class="field"><label class="label" for="b-q">' +
         'Search subject, college, major, or name</label>' +
         '<input class="input" id="b-q" placeholder="Math, GSU, biology…"></div>' +
         '<div class="row">' +
-        '<button type="button" class="chip" id="b-online" aria-pressed="false">🟢 Online now</button>' +
-        '<button type="button" class="chip" id="b-college" aria-pressed="false">🎓 Same college</button>' +
-        '<button type="button" class="chip" id="b-verified" aria-pressed="false">✓ Verified students</button>' +
+        '<button type="button" class="chip" id="b-online" aria-pressed="false"><span class="presence-dot" aria-hidden="true"></span> Online now</button>' +
+        '<button type="button" class="chip" id="b-college" aria-pressed="false">' + iconLabel("graduation-cap", "Same college") + '</button>' +
+        '<button type="button" class="chip" id="b-verified" aria-pressed="false">' + iconLabel("check", "Verified students") + '</button>' +
         "</div>" +
         '<div class="field"><label class="label" for="b-presence">' +
         '<input type="checkbox" id="b-presence"' +
@@ -1682,7 +1765,7 @@
             }
             me.is_online_optin = on;
             if (state.profile) state.profile.is_online_optin = on;
-            toast(on ? "You will show as online while studying 🟢"
+            toast(on ? "You will show as online while studying."
                      : "Presence off — you are invisible again.", "success");
             if (on) API.touchPresence();
           });
@@ -1745,7 +1828,7 @@
       chips(sample ? t.subjects : [t.subject].concat(t.languages || [])) +
       '<div class="row">' +
       (sample ? '<span class="badge badge--sample">Sample</span>' +
-        (t.rating ? '<span class="rating">★ ' + t.rating + "</span>" : "")
+        (t.rating ? '<span class="rating">' + icon("star", 14, "icon--filled") + t.rating + "</span>" : "")
        : t.is_sample ? '<span class="badge badge--sample">Sample</span>'
        : '<span class="badge badge--pending">Verification pending</span>') +
       "</div>" +
@@ -1754,7 +1837,7 @@
         : '<button class="btn btn--soft btn--block" data-ai-tutor="1" data-name="' + esc(name) +
           '" data-subject="' + esc(t.subject || "") + '" data-headline="' + esc(t.headline || "") +
           '" data-about="' + esc(t.about || "") + '" data-languages="' + esc((t.languages || []).join(", ")) +
-          '">✨ Why this tutor may fit</button><div class="ai-inline" aria-live="polite"></div>' +
+          '">' + iconLabel("sparkles", "Why this tutor may fit") + '</button><div class="ai-inline" aria-live="polite"></div>' +
           '<button class="btn btn--primary btn--block" data-session="' + t.id +
           '" data-tutor="' + t.profile_id + '" data-name="' + esc(name) +
           '" data-subject="' + esc(t.subject) + '" data-rate="' + (t.rate_cents || 0) +
@@ -1772,7 +1855,7 @@
           "Honest rates up front. Ratings only from completed sessions. Tutors keep 90%.") +
         '<div class="row row--between"><div class="field" style="flex:1"><label class="label" for="t-q">Search subject or name</label>' +
         '<input class="input" id="t-q" placeholder="Calculus, Spanish, nursing…"></div>' +
-        '<a class="btn btn--soft" href="#/earn">Teach &amp; earn →</a></div>' +
+        '<a class="btn btn--soft" href="#/earn">' + iconLabel("arrow-right", "Teach & earn") + '</a></div>' +
         '<div class="section-head"><h2>Real tutors in your circle</h2></div>' +
         '<div class="grid grid--3" id="tutor-grid">' +
         (real.length ? real.map(function (t) { return tutorCard(t, false); }).join("")
@@ -1965,7 +2048,7 @@
           '<button class="btn ' + (already ? "btn--soft" : "btn--primary") +
           ' btn--sm btn--block" data-add-curated="' + esc(c.id) + '"' +
           (already ? " disabled" : "") + ">" +
-          (already ? "On my list ✓" : "Add to my list") + "</button></article>";
+          (already ? iconLabel("check", "On my list") : "Add to my list") + "</button></article>";
       }
 
       var journey = L.applicationJourney(apps, components);
@@ -1980,19 +2063,19 @@
         '<p class="muted">' + esc(nextStep.detail) + '</p>' +
         '<div class="journey-steps">' + journey.stages.map(function (st) {
           return '<span class="journey-step' + (st.done ? " journey-step--done" : "") + '">' +
-            (st.done ? "✓ " : "") + esc(st.label) + '</span>';
-        }).join('<span class="journey-arrow" aria-hidden="true">→</span>') + '</div></div>' +
+            (st.done ? icon("check", 13) + " " : "") + esc(st.label) + '</span>';
+        }).join('<span class="journey-arrow" aria-hidden="true">' + icon("arrow-right", 14) + '</span>') + '</div></div>' +
         '<button class="btn btn--primary btn--lg btn--glow" data-scroll-to="' + esc(nextStep.target) + '">' +
         esc(nextStep.action) + '</button></section>' +
         '<nav class="doors doors--apply" aria-label="Application doors">' +
-        [["🎓", "Find colleges", "colleges"], ["📝", "Build my list", "build-list"],
-         ["✍️", "Essays", "my-colleges"], ["⏰", "Deadlines", "deadlines"],
-         ["💸", "Money & aid", "money"], ["🎉", "Decide", "money"]].map(function (d) {
+        [["graduation-cap", "Find colleges", "colleges"], ["clipboard-list", "Build my list", "build-list"],
+         ["pen-line", "Essays", "my-colleges"], ["alarm-clock", "Deadlines", "deadlines"],
+         ["banknote", "Money & aid", "money"], ["check-circle", "Decide", "money"]].map(function (d) {
           return d[2] === "colleges"
-            ? '<a class="door" href="#/colleges"><span class="door-icon" aria-hidden="true">' + d[0] +
+            ? '<a class="door" href="#/colleges"><span class="door-icon" aria-hidden="true">' + icon(d[0], 22) +
               '</span><strong>' + d[1] + '</strong></a>'
             : '<button class="door" data-scroll-to="' + d[2] + '"><span class="door-icon" aria-hidden="true">' +
-              d[0] + '</span><strong>' + d[1] + '</strong></button>';
+              icon(d[0], 22) + '</span><strong>' + d[1] + '</strong></button>';
         }).join("") + '</nav>' +
 
         '<section class="apply-hero card" id="build-list"><div><h2>Build my list</h2>' +
@@ -2087,7 +2170,7 @@
             '<form class="row apply-add-component" data-add-component="' + i + '">' +
             '<input class="input" name="title" placeholder="Add something — e.g. Interview prep" required>' +
             '<button class="btn btn--ghost btn--sm" type="submit">Add</button></form></details>' +
-            '<details class="apply-details"><summary>✨ Essay coach — feedback, never ghostwriting</summary>' +
+            '<details class="apply-details"><summary>' + icon("sparkles", 16) + ' Essay coach — feedback, never ghostwriting</summary>' +
             '<div class="stack stack--sm"><p class="small muted">Paste your own draft. Circle AI gives structure, clarity, voice and prompt-fit feedback — it will not write or rewrite your essay. Check each college\'s AI policy; your ideas and final words must be yours.</p>' +
             '<div class="field"><label class="label">Essay prompt</label><input class="input" data-essay-prompt="' + i + '" placeholder="Paste the prompt here"></div>' +
             '<div class="field"><label class="label">Your draft</label><textarea class="textarea" data-essay-draft="' + i + '" rows="7" maxlength="12000" placeholder="Paste your draft here — only sent when you tap Get feedback"></textarea></div>' +
@@ -2096,7 +2179,7 @@
             '<details class="apply-details"><summary>Private documents (' + docsFor(a).length + ')</summary>' +
             (state.profile ? '<div class="stack stack--sm">' +
               (docsFor(a).length ? docsFor(a).map(function (d) {
-                return '<div class="row row--between document-row"><span>📄 ' + esc(d.file_name) +
+                return '<div class="row row--between document-row"><span class="icon-line">' + icon("file-text", 16) + esc(d.file_name) +
                   ' <span class="small muted">' + esc(d.document_kind || "document") + '</span></span>' +
                   '<span class="row"><button class="btn btn--ghost btn--sm" data-download-doc="' + esc(d.id) + '">Download</button>' +
                   '<button class="btn btn--ghost btn--sm" data-delete-doc="' + esc(d.id) + '">Delete</button></span></div>';
@@ -2117,7 +2200,7 @@
 
         '<section class="section apply-section" id="deadlines"><div class="section-head"><div><h2>Deadlines</h2>' +
         '<p class="muted">Simple and calm: what needs you this week, this month, and later.</p></div>' +
-        '<a class="btn btn--soft" href="#/ai?mode=deadline_plan&auto=1">✨ Plan my week with AI</a></div>' +
+        '<a class="btn btn--soft" href="#/ai?mode=deadline_plan&auto=1">' + iconLabel("sparkles", "Plan my week with AI") + '</a></div>' +
         (upcoming.length ? [["overdue", "Needs you now"], ["thisWeek", "This week"],
           ["thisMonth", "This month"], ["later", "Later"]].map(function (g) {
           var items = deadlineGroups[g[0]];
@@ -2433,7 +2516,7 @@
       view.innerHTML = '<div class="page">' +
         pageHead("Exam planner", "A plan that fits the time you have",
           "Confidence-aware revision — honest about short timelines, kind about long ones.") +
-        '<div class="card"><h3 class="card-title">🗓 Test-date windows</h3>' +
+        '<div class="card"><h3 class="card-title">' + icon("calendar", 20) + ' Test-date windows</h3>' +
         '<p class="small muted">Typical windows, labeled — always verify official dates: ' +
         'SAT/ACT run most months of the school year; AP exams sit in early May; ' +
         'college finals cluster in Dec/May. Add your exact date below and the plan ' +
@@ -2441,7 +2524,7 @@
           source: "typical windows, editorial" })) + "</p></div>" +
         '<div class="banner banner--info">Pair the plan with timed practice: ' +
         '<a href="#/questions">past questions bank</a> · ' +
-        '<a href="#/ai?mode=study_coach">✨ Ask the study coach</a>.</div>' +
+        '<a href="#/ai?mode=study_coach">' + icon("sparkles", 14) + ' Ask the study coach</a>.</div>' +
         '<form class="card form-card" id="exam-form"><div class="grid grid--4">' +
         '<div class="field"><label class="label" for="e-subject">Subject</label>' +
         '<input class="input" id="e-subject" required placeholder="Organic Chemistry"></div>' +
@@ -2469,7 +2552,7 @@
             }).join("") + "</ul>" +
             '<div class="row"><a class="btn btn--soft btn--sm" href="#/ai?mode=study_coach&prompt=' +
             encodeURIComponent("Build my revision plan for " + ex.subject + " and generate original practice questions") +
-            '">✨ AI revision plan</a>' +
+            '">' + iconLabel("sparkles", "AI revision plan") + '</a>' +
             '<button class="btn btn--ghost btn--sm" data-del-exam="' + i + '">Remove</button></div></article>';
         }).join("")
         : emptyState("No exams planned", "Add one above and get a calm, realistic revision plan.")) +
@@ -2512,7 +2595,7 @@
           '<p class="muted">' + esc(m.honestNote) + "</p>" +
           '<p class="small"><strong>Try first:</strong> ' + esc(m.tryFirst) + "</p>" +
           '<a class="small" href="#/professions?major=' + esc(m.id) +
-          '">See professions from this major →</a></article>';
+          '">' + iconLabel("arrow-right", "See professions from this major") + '</a></article>';
       }).join("") + "</div></div>";
   }
 
@@ -2825,7 +2908,7 @@
         'Think something should not be here? Report it — 3 reports hide it pending review, and copyright ' +
         'owners can use the same path for takedown. ' +
         '<a href="#/ai?mode=study_coach&prompt=' + encodeURIComponent("Generate original practice questions for my subject, labeled AI-generated, with answers after a try-first separator") +
-        '">✨ Generate AI practice</a></div>' +
+        '">' + iconLabel("sparkles", "Generate AI practice") + '</a></div>' +
         (liveUnavailable
           ? '<p class="small muted">Community questions are unavailable right now; showing labeled samples.</p>'
           : "") +
@@ -3473,7 +3556,7 @@
                 return '<span class="chip">' + esc(g.label) + " · " +
                   esc(g.weightPct) + '% <button type="button" class="ap-chip-x" ' +
                   'data-ap-del-grading="' + i + '" aria-label="Remove ' +
-                  esc(g.label) + '">×</button></span>';
+                  esc(g.label) + '">' + icon("x", 13) + '</button></span>';
               }).join("") + "</div>"
             : "") +
           '<div class="row ap-actions">' +
@@ -3696,7 +3779,7 @@
       '<div class="field-hint" id="ai-hint">AI can make mistakes. Verify deadlines, fees and requirements on official pages. ' +
       'Essay coach gives feedback only — never ghostwriting.</div></div>' +
       '<div class="row row--between"><button class="btn btn--ghost btn--sm" type="button" id="ai-clear">Clear chat</button>' +
-      '<button class="btn btn--primary btn--glow" type="submit" id="ai-send">Ask Circle AI ✨</button></div></form>' +
+      '<button class="btn btn--primary btn--glow" type="submit" id="ai-send">' + iconLabel("sparkles", "Ask Circle AI") + '</button></div></form>' +
       '</section><aside class="card ai-side"><h3 class="card-title">How Circle AI helps</h3>' +
       '<ul class="checklist"><li><strong>Advisor:</strong> college fit, majors, careers, next steps.</li>' +
       '<li><strong>Essay coach:</strong> feedback on your draft — never writes it for you.</li>' +
@@ -3730,7 +3813,7 @@
       var item = document.createElement("article");
       item.className = "ai-message ai-message--" + role + (kind ? " ai-message--" + kind : "");
       item.innerHTML = '<div class="ai-message-head">' +
-        (role === "user" ? "You" : "✨ Circle AI") + '</div>' +
+        (role === "user" ? "You" : iconLabel("sparkles", "Circle AI", 13)) + '</div>' +
         '<div class="ai-answer">' + AI.formatAiText(text) + '</div>';
       log.appendChild(item);
       item.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -3880,7 +3963,7 @@
         return a.deadline && L.daysUntil(a.deadline) >= 0; })[0];
       view.innerHTML = '<div class="page">' +
         '<div class="page-head"><div class="eyebrow">Dashboard</div>' +
-        '<h1 class="page-title">Hey, ' + esc(state.profile.display_name.split(" ")[0]) + ' 👋</h1>' +
+        '<h1 class="page-title">Hey, ' + esc(state.profile.display_name.split(" ")[0]) + '</h1>' +
         '<p class="page-sub">' + esc(state.profile.school || "Your circle") +
         " · " + esc(state.profile.role) + "</p></div>" +
         (state.profile.is_minor ? '<div class="banner banner--warn">Private profile (under 18). ' +
@@ -3908,7 +3991,7 @@
             '">Decline</button></span>');
         }).join("")
         : '<p class="muted">No incoming requests. ' +
-          (accepted.length ? "You have " + accepted.length + " buddy connection(s). 🎉"
+          (accepted.length ? "You have " + accepted.length + " buddy connection(s)."
             : "Send your first request — activation starts there.") + "</p>") +
         (accepted.length ? '<p class="small">' + accepted.length +
           ' buddy connection(s) — <a href="#/buddies">open study chat</a></p>' : "") +
@@ -3946,7 +4029,7 @@
         (semProgress.projectedGpa != null
           ? " · projected GPA " + semProgress.projectedGpa.toFixed(2) : "") +
         "</p></div></div></section>" +
-        '<section class="widget ai-widget"><div class="row row--between"><h2 class="widget-title">✨ Circle AI</h2>' +
+        '<section class="widget ai-widget"><div class="row row--between"><h2 class="widget-title">' + icon("sparkles", 20) + ' Circle AI</h2>' +
         '<a class="small" href="#/ai">Open advisor</a></div>' +
         '<p class="muted">A calm plan for this week, essay feedback, or study hints — grounded in your deadlines and subjects.</p>' +
         '<div class="row"><a class="btn btn--primary btn--sm" href="#/ai?mode=deadline_plan&auto=1">Plan my week</a>' +
@@ -3964,13 +4047,13 @@
         "</p>" +
         (exams.length ? '<p class="small">Next exam: <strong>' + esc(exams[0].subject) +
           "</strong> in " + L.daysUntil(exams[0].exam_date) + " days</p>"
-          : '<a class="small" href="#/exams">Plan an exam →</a>') +
+          : '<a class="small" href="#/exams">' + iconLabel("arrow-right", "Plan an exam", 13) + '</a>') +
         "</section></div></div>";
       $("#dash-invite").addEventListener("click", copyInvite);
       $all("[data-accept]").forEach(function (b) { b.addEventListener("click", function () {
         API.respondBuddy(b.dataset.accept, "accepted").then(function (r) {
           if (r.error) toast(L.authErrorMessage(r.error), "error");
-          else { toast("Buddy accepted! 🎉", "success"); vDashboard(); }
+          else { toast("Buddy accepted.", "success"); vDashboard(); }
         });
       }); });
       $all("[data-decline]").forEach(function (b) { b.addEventListener("click", function () {
@@ -3986,26 +4069,43 @@
   }
 
   /* ---------- marketplace (v1.6) ---------- */
-  var MP_TYPE_LABELS = { tutoring: "🎓 Tutoring",
-    tutoring_pack: "🎓 Tutoring pack", notes: "📝 Notes",
-    study_guide: "📚 Study guide", practice_pack: "✏️ Practice pack",
-    project_help: "🧩 Project help", essay_feedback: "🖊 Essay feedback",
-    resume_review: "💼 Resume review", career_prep: "🎤 Mock interview",
-    language_practice: "🗣 Language practice", translation: "🌐 Translation",
-    music_lessons: "🎵 Music lessons", art_lessons: "🎨 Art lessons",
-    creative_services: "📸 Design / photo / video",
-    event_services: "🎉 Event services", moving_help: "🚚 Moving help",
-    research_help: "🔬 Research help",
-    used_book: "📖 Used textbook", materials: "🧰 Materials",
-    dorm_stuff: "🛋 Dorm stuff", furniture: "🪑 Furniture",
-    bike_scooter: "🚲 Bike / scooter", regalia: "🎓 Regalia",
-    free_giveaway: "🎁 Free · pass it on" };
+  var MP_TYPE_LABELS = { tutoring: "Tutoring",
+    tutoring_pack: "Tutoring pack", notes: "Notes",
+    study_guide: "Study guide", practice_pack: "Practice pack",
+    project_help: "Project help", essay_feedback: "Essay feedback",
+    resume_review: "Resume review", career_prep: "Mock interview",
+    language_practice: "Language practice", translation: "Translation",
+    music_lessons: "Music lessons", art_lessons: "Art lessons",
+    creative_services: "Design / photo / video",
+    event_services: "Event services", moving_help: "Moving help",
+    research_help: "Research help",
+    used_book: "Used textbook", materials: "Materials",
+    dorm_stuff: "Dorm stuff", furniture: "Furniture",
+    bike_scooter: "Bike / scooter", regalia: "Regalia",
+    free_giveaway: "Free · pass it on" };
+  var MP_TYPE_ICONS = { tutoring: "graduation-cap",
+    tutoring_pack: "graduation-cap", notes: "pen-line",
+    study_guide: "book-open", practice_pack: "pencil",
+    project_help: "puzzle", essay_feedback: "pen-line",
+    resume_review: "briefcase", career_prep: "mic",
+    language_practice: "languages", translation: "globe",
+    music_lessons: "music", art_lessons: "palette",
+    creative_services: "camera", event_services: "gift",
+    moving_help: "truck", research_help: "flask",
+    used_book: "book", materials: "wrench",
+    dorm_stuff: "sofa", furniture: "armchair",
+    bike_scooter: "bike", regalia: "graduation-cap",
+    free_giveaway: "gift" };
+  function mpTypeBadge(type) {
+    return icon(MP_TYPE_ICONS[type] || "package", 13) +
+      "<span>" + esc(MP_TYPE_LABELS[type] || type) + "</span>";
+  }
   var MP_CATEGORIES = [
-    { id: "learn", icon: "🎓", title: "Learn",
+    { id: "learn", icon: "graduation-cap", title: "Learn",
       sub: "Tutoring, notes, guides, practice packs, essay feedback" },
-    { id: "services", icon: "🛠️", title: "Services",
+    { id: "services", icon: "wrench", title: "Services",
       sub: "Resume, interviews, language, music, design, moving" },
-    { id: "stuff", icon: "📦", title: "Stuff",
+    { id: "stuff", icon: "package", title: "Stuff",
       sub: "Textbooks, dorm essentials, bikes, free pass-it-on" }
   ];
   var MP_FORMAT_LABELS = { online: "Online", on_campus: "On campus",
@@ -4054,7 +4154,7 @@
         return '<article class="card card--hover tutor-card">' +
           '<div class="row row--between"><span class="row">' +
           '<span class="badge badge--fee">' +
-          esc(MP_TYPE_LABELS[l.listing_type] || l.listing_type) + "</span>" +
+          mpTypeBadge(l.listing_type) + "</span>" +
           (l.course_code ? '<span class="badge">' + esc(l.course_code) + "</span>" : "") +
           (l.pack_sessions ? '<span class="badge badge--match">' +
             l.pack_sessions + "-session pack</span>" : "") +
@@ -4065,7 +4165,7 @@
           (me ? '<button type="button" class="icon-btn mp-fav" data-mp-fav="' +
             esc(l.id) + '" aria-label="Save to favorites" aria-pressed="' +
             (favoriteIds.indexOf(l.id) !== -1) + '">' +
-            (favoriteIds.indexOf(l.id) !== -1 ? "♥" : "♡") + "</button>" : "") +
+            icon("heart", 18, favoriteIds.indexOf(l.id) !== -1 ? "icon--filled" : "") + "</button>" : "") +
           "</span></div>" +
           '<h3 class="card-title">' + esc(l.title) + "</h3>" +
           '<p class="small muted">' + esc(l.college) + " · " + esc(l.subject) +
@@ -4258,7 +4358,7 @@
                 "</span></span></div>";
             }).join("") + "</div>"
           : "";
-        return '<div class="section-head"><h2>🙋 Wanted board</h2>' +
+        return '<div class="section-head"><h2>' + icon("hand", 24) + ' Wanted board</h2>' +
           '<p class="muted">Students asking — sellers, this is your demand. ' +
           wanted.length + ' open request(s).</p></div>' +
           (wanted.length
@@ -4269,17 +4369,17 @@
       function landingSections() {
         var tiles = MP_CATEGORIES.map(function (c) {
           return '<button type="button" class="card card--hover mp-tile" data-mp-cat="' +
-            c.id + '"><span class="bento-icon">' + c.icon + "</span>" +
+            c.id + '"><span class="bento-icon" aria-hidden="true">' + icon(c.icon, 24) + "</span>" +
             '<h3 class="card-title">' + c.title + "</h3><p class=\"small muted\">" +
             c.sub + '</p><span class="badge badge--fee">' +
             (catCounts[c.id] || 0) + " listing(s)</span></button>";
         }).join("") +
           '<button type="button" class="card card--hover mp-tile" data-mp-cat="free">' +
-          '<span class="bento-icon">🎁</span><h3 class="card-title">Free &amp; pass it on</h3>' +
+          '<span class="bento-icon" aria-hidden="true">' + icon("gift", 24) + '</span><h3 class="card-title">Free &amp; pass it on</h3>' +
           '<p class="small muted">Giveaways and $0 help — no fee, ever</p>' +
           '<span class="badge badge--fee">' + catCounts.free + " free</span></button>" +
           '<a class="card card--hover mp-tile" href="#mp-wanted-anchor">' +
-          '<span class="bento-icon">🙋</span><h3 class="card-title">Wanted board</h3>' +
+          '<span class="bento-icon" aria-hidden="true">' + icon("hand", 24) + '</span><h3 class="card-title">Wanted board</h3>' +
           '<p class="small muted">Post what you need; sellers respond</p>' +
           '<span class="badge badge--fee">' + wanted.length + " open</span></a>";
         var steps = [
@@ -4303,11 +4403,11 @@
         return '<div class="grid grid--3 mp-tiles">' + tiles + "</div>" +
           '<div class="section-head"><h2>How it works</h2></div>' +
           '<div class="grid grid--3">' + steps + "</div>" +
-          '<div class="grid grid--2"><section class="card"><h3 class="card-title">💰 What sellers keep</h3>' +
+          '<div class="grid grid--2"><section class="card"><h3 class="card-title">' + icon("wallet", 20) + ' What sellers keep</h3>' +
           '<p class="small muted">Illustrative examples at your ' + keepPct() +
           '% keep rate (Free 90% · Pro 95%). Payments launch soon — today the ledger tracks what would be owed, no money moves yet.</p>' +
           '<div class="stack">' + examples + "</div></section>" +
-          '<section class="card"><h3 class="card-title">🛡️ Trust &amp; safety</h3>' +
+          '<section class="card"><h3 class="card-title">' + icon("shield", 20) + ' Trust &amp; safety</h3>' +
           '<p class="small muted">Same-college first · verified-student path · ratings only from completed requests · report + auto-hide · minors cannot sell and need guardian consent to buy · no completed assignments, exam answers, meal-swipe resale, or scalping — ever.</p>' +
           '<a class="btn btn--primary" href="#mp-sell-anchor">Start selling — keep ' +
           keepPct() + "%</a></section></div>";
@@ -4349,7 +4449,7 @@
         '<button type="button" class="chip chip--active" data-mp-type="">All</button>' +
         L.MARKETPLACE_TYPES.map(function (t) {
           return '<button type="button" class="chip" data-mp-type="' + t + '">' +
-            MP_TYPE_LABELS[t] + "</button>";
+            iconLabel(MP_TYPE_ICONS[t] || "package", MP_TYPE_LABELS[t]) + "</button>";
         }).join("") + "</span>" +
         (myCollege
           ? '<label class="check-row"><input type="checkbox" id="mp-same" checked> ' +
@@ -4363,7 +4463,7 @@
         '<label class="small muted">Format <select class="select" id="mp-format-filter">' +
         '<option value="">Any format</option><option value="online">Online</option>' +
         '<option value="on_campus">On campus</option></select></label>' +
-        (me ? '<button type="button" class="chip" id="mp-fav-filter">♥ Favorites</button>' : "") +
+        (me ? '<button type="button" class="chip" id="mp-fav-filter">' + iconLabel("heart", "Favorites") + '</button>' : "") +
         '</div><p class="small muted" id="mp-count"></p>' +
         '<div id="mp-browse"></div></div>' +
         '<div class="grid grid--3" id="mp-grid"></div>' +
@@ -4816,16 +4916,16 @@
         '<h1 class="hero-title">' + esc(name) + "</h1>" +
         '<p class="hero-sub">' + mine.length + " live listing(s)" +
         (mine[0] ? " · " + esc(mine[0].college) : "") +
-        (avg ? " · ★ " + avg + " from " + ratings.length +
+        (avg ? ' · <span class="rating">' + icon("star", 14, "icon--filled") + avg + "</span> from " + ratings.length +
           " completed request(s)" : " · no ratings yet — ratings only come from completed requests") +
         "</p>" +
-        '<div class="hero-cta"><a class="btn btn--soft btn--lg" href="#/marketplace">← Marketplace</a></div>' +
+        '<div class="hero-cta"><a class="btn btn--soft btn--lg" href="#/marketplace">' + iconLabel("arrow-left", "Marketplace") + '</a></div>' +
         "</div></section>" +
         (mine.length
           ? '<div class="grid grid--3">' + mine.map(function (l) {
               return '<article class="card card--hover"><div class="row row--between">' +
                 '<span class="badge badge--fee">' +
-                esc(MP_TYPE_LABELS[l.listing_type] || l.listing_type) + "</span>" +
+                mpTypeBadge(l.listing_type) + "</span>" +
                 '<span class="price">' + L.formatPrice(l.price_cents) + "</span></div>" +
                 '<h3 class="card-title">' + esc(l.title) + "</h3>" +
                 '<p class="small muted">' + esc(l.college) + " · " + esc(l.subject) +
@@ -4840,7 +4940,7 @@
         (ratings.length
           ? '<div class="section-head"><h2>Reviews from completed requests</h2></div>' +
             '<div class="stack">' + ratings.map(function (r) {
-              return '<div class="list-item"><span>★ ' + r.stars +
+              return '<div class="list-item"><span class="rating">' + icon("star", 14, "icon--filled") + r.stars +
                 (r.review ? " — " + esc(r.review) : "") + "</span></div>";
             }).join("") + "</div>"
           : "") +
@@ -4975,9 +5075,9 @@
       '<p class="hero-sub">Marketplaces take 18–33% of tutor earnings. ClassCircle publishes ' +
       'one fee — ' + feePct + "% — charged only when payments launch. Today: list free, " +
       "get booked, build ratings from completed sessions. " +
-      '<a href="#/marketplace">Also sell notes &amp; study guides in the course marketplace →</a></p>' +
+      '<a href="#/marketplace">' + iconLabel("arrow-right", "Also sell notes & study guides in the course marketplace", 14) + '</a></p>' +
       '<div class="hero-art" aria-hidden="true"><div class="hero-card hero-card--b">' +
-      "<strong>Example week</strong><div class=\"small muted\">4 sessions × $25 = $100 gross → " +
+      "<strong>Example week</strong><div class=\"small muted\">4 sessions at $25 = $100 gross: " +
       "you keep $90 when payments launch. No payment moves today.</div></div></div></section>" +
       '<div id="earn-body"></div></div>';
     var body = $("#earn-body");
@@ -5180,7 +5280,7 @@
         }).join("") : '<p class="muted">No signups yet.</p>') +
         "</section>" +
         '<section class="widget"><h2 class="widget-title">' +
-        '🛡️ Chat moderation queue</h2><div id="mod-queue">' +
+        icon("shield", 20) + ' Chat moderation queue</h2><div id="mod-queue">' +
         '<p class="small muted">Loading held + reported messages…</p>' +
         "</div></section></div>";
       API.moderationQueue().then(function (mq) {
@@ -5208,7 +5308,7 @@
                 esc(m.id) + '">Keep hidden</button>' : "") +
             "</span></div>";
         }).join("")
-          : '<p class="muted">Queue is clear — no held or reported messages. 🎉</p>';
+          : '<p class="muted">Queue is clear — no held or reported messages.</p>';
         $all("[data-mod]").forEach(function (b) {
           b.addEventListener("click", function () {
             API.moderateMessage(b.dataset.id, b.dataset.mod).then(function (r2) {
@@ -5261,14 +5361,14 @@
       encodeURIComponent(next) + '">Log in</a></div>' +
       '<p class="small muted">Free forever: buddy matching, tutor &amp; marketplace requests, ' +
       '5 tracked colleges, past-question practice, semester planner, 10 Circle AI requests/day, ' +
-      'sell at a published 10% fee. <a href="#/pricing">See Free vs Pro →</a></p>' +
+      'sell at a published 10% fee. <a href="#/pricing">See Free vs Pro</a></p>' +
       '</div></section>' +
       '<section class="grid grid--3">' +
-      '<article class="card"><h3 class="card-title">🎓 Built for your journey</h3>' +
+      '<article class="card"><h3 class="card-title">' + icon("graduation-cap", 20) + ' Built for your journey</h3>' +
       '<p class="muted">High school to graduation to profession — one trusted circle, not twelve disconnected tools.</p></article>' +
-      '<article class="card"><h3 class="card-title">🛡️ Safety is never paywalled</h3>' +
+      '<article class="card"><h3 class="card-title">' + icon("shield", 20) + ' Safety is never paywalled</h3>' +
       '<p class="muted">Minors protections, belonging and basic access are free for everyone, forever.</p></article>' +
-      '<article class="card"><h3 class="card-title">💰 Earn while you learn</h3>' +
+      '<article class="card"><h3 class="card-title">' + icon("wallet", 20) + ' Earn while you learn</h3>' +
       '<p class="muted">Tutor and sell notes at your college. Keep 90% free, 95% on Pro.</p></article>' +
       '</section></div>';
   }
@@ -5280,7 +5380,7 @@
     function render() {
       view.innerHTML = '<div class="page pricing-page">' +
         '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
-        '<span class="hero-badge">✨ Founding pilot offer</span>' +
+        '<span class="hero-badge">' + icon("sparkles", 15) + ' Founding pilot offer</span>' +
         '<h1 class="hero-title">Free forever. <span class="accent">Pro when you want more.</span></h1>' +
         '<p class="hero-sub">ClassCircle never sells student data, never runs ads, and never ' +
         'paywalls safety or belonging. Pro sells depth: more AI, unlimited applications, ' +
@@ -5307,7 +5407,7 @@
           : '<a class="btn btn--soft btn--block" href="#/signup">Join free</a>') +
         '</article>' +
         '<article class="card pricing-card pricing-card--pro">' +
-        '<span class="badge badge--pro">✨ Founding pilot</span>' +
+        '<span class="badge badge--pro">' + icon("sparkles", 13) + ' Founding pilot</span>' +
         '<h2 class="card-title">Pro</h2>' +
         '<div class="price">' + price() + '<span class="price-note">' + per() + '</span></div>' +
         '<ul class="checklist">' +
@@ -5324,10 +5424,10 @@
         'Join the founding list to lock the founding offer.</p></article></section>' +
         '<section class="card"><h2 class="card-title">Free vs Pro — every feature, plainly</h2>' +
         '<p class="small muted">Free = belong + basics. Pro = depth and power. ' +
-        'If a feature carries a ✨ Pro badge anywhere in the app, it is in this table ' +
+        'If a feature carries a Pro badge anywhere in the app, it is in this table ' +
         'with a real gate behind it.</p>' +
         '<div class="table-wrap"><table class="matrix"><thead><tr><th>Feature</th>' +
-        '<th>Free</th><th>✨ Pro</th></tr></thead><tbody>' +
+        '<th>Free</th><th>' + icon("sparkles", 14) + ' Pro</th></tr></thead><tbody>' +
         L.FEATURE_MATRIX.map(function (row) {
           return "<tr><td><strong>" + esc(row.group) + "</strong><br>" + esc(row.feature) +
             "</td><td>" + esc(row.free) + "</td><td>" + esc(row.pro) + "</td></tr>";
@@ -5387,7 +5487,7 @@
           note.textContent = interest === "free_pro"
             ? "Free Pro requested — we will activate founding members first. No card, ever, for this path."
             : "You are on the founding list. We will email you before payments launch — nothing charged today.";
-          toast("Founding list joined ✨", "success");
+          toast("Founding list joined.", "success");
         });
       }
       $("#wl-join").addEventListener("click", function () {
@@ -5409,13 +5509,13 @@
 
   /* ---------- v1.8: dynamic content + social circle core ---------- */
   function freshnessLine(meta) {
-    return '<p class="small muted freshness">🕐 ' + esc(L.freshnessLabel(meta)) + "</p>";
+    return '<p class="small muted freshness">' + icon("clock", 14) + " " + esc(L.freshnessLabel(meta)) + "</p>";
   }
   function datasetFreshness(name) {
     return (DATA[name] && DATA[name].freshness) || {};
   }
   function proTag(label) {
-    return ' <span class="badge badge--pro" title="Pro feature — see Free vs Pro">✨ ' +
+    return ' <span class="badge badge--pro" title="Pro feature — see Free vs Pro">' + icon("sparkles", 13) +
       esc(label || "Pro") + "</span>";
   }
   function correctionModal(entityType, entityRef, title) {
@@ -5447,10 +5547,14 @@
     });
   }
 
-  var CIRCLE_KIND_LABELS = { college: "🏫 College", major: "🎓 Major",
-    course: "📚 Course", year: "🗓 Class year", interest: "💡 Interest" };
-  var POST_KIND_LABELS = { post: "Post", question: "❓ Question",
-    win: "🏆 Win", resource: "🔗 Resource" };
+  var CIRCLE_KIND_LABELS = { college: "College", major: "Major",
+    course: "Course", year: "Class year", interest: "Interest" };
+  var CIRCLE_KIND_ICONS = { college: "school", major: "graduation-cap",
+    course: "book-open", year: "calendar", interest: "lightbulb" };
+  var POST_KIND_LABELS = { post: "Post", question: "Question",
+    win: "Win", resource: "Resource" };
+  var POST_KIND_ICONS = { post: "pen-line", question: "help-circle",
+    win: "trophy", resource: "link" };
 
   function vCircles() {
     view.innerHTML = skeleton(6);
@@ -5471,7 +5575,8 @@
         var joined = !!mine[c.id];
         return '<article class="card card--hover">' +
           '<div class="row row--between"><span class="badge">' +
-          esc(CIRCLE_KIND_LABELS[c.kind] || c.kind) + "</span>" +
+          icon(CIRCLE_KIND_ICONS[c.kind] || "rings", 13) + "<span>" +
+          esc(CIRCLE_KIND_LABELS[c.kind] || c.kind) + "</span></span>" +
           (c.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") + "</div>" +
           '<h3 class="card-title">' + esc(c.name) + "</h3>" +
           (c.college ? '<p class="small muted">' + esc(c.college) + "</p>" : "") +
@@ -5496,7 +5601,7 @@
             if (!me) { go("onboarding?next=circles"); return; }
             API.joinCircle(b.dataset.join, me.id).then(function (r) {
               if (r.error) toast(L.authErrorMessage(r.error), "error");
-              else { toast("Welcome to the circle 🎉", "success"); vCircles(); }
+              else { toast("Welcome to the circle.", "success"); vCircles(); }
             });
           });
         });
@@ -5512,22 +5617,22 @@
           "Circles by college, major, course and class year — a member-only feed, " +
           "help board, shout-outs and study streaks. Belonging is free, always.") +
         '<section class="grid grid--3">' +
-        '<article class="card"><h3 class="card-title">🔥 Study streak</h3>' +
+        '<article class="card"><h3 class="card-title">' + icon("flame", 20) + ' Study streak</h3>' +
         '<div class="money">' + streak.current + ' day(s)</div>' +
         '<p class="small muted">Longest ' + streak.longest + " · " + streak.totalDays +
         " day(s) checked in · " + streak.totalMinutes + " minutes total</p>" +
         (streak.checkedInToday
-          ? '<p class="small">Checked in today — nice. 🎉</p>'
+          ? '<p class="small">Checked in today — nice work.</p>'
           : '<div class="row"><input class="input" id="ci-minutes" type="number" min="0" max="1440" value="30" aria-label="Study minutes today">' +
             '<button class="btn btn--primary btn--sm" id="ci-btn">Check in today</button></div>') +
         "</article>" +
-        '<article class="card"><h3 class="card-title">🎯 Circle challenge</h3>' +
+        '<article class="card"><h3 class="card-title">' + icon("target", 20) + ' Circle challenge</h3>' +
         "<p>Study 300 minutes this stretch — personal progress, no public ranking.</p>" +
         '<div class="progress" role="progressbar" aria-valuenow="' + challenge.pct +
         '" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="--w:' + challenge.pct + '%"></div></div>' +
         '<p class="small muted">' + challenge.value + " / " + challenge.goal +
-        " minutes · " + challenge.pct + "%" + (challenge.done ? " · done 🏆" : "") + "</p></article>" +
-        '<article class="card"><h3 class="card-title">🤝 Help board</h3>' +
+        " minutes · " + challenge.pct + "%" + (challenge.done ? ' · <span class="icon-line">' + icon("trophy", 14) + " done</span>" : "") + "</p></article>" +
+        '<article class="card"><h3 class="card-title">' + icon("users", 20) + ' Help board</h3>' +
         "<p>Ask for help or offer it — same-college first.</p>" +
         '<a class="btn btn--soft btn--sm" href="#/help">Open help board (' +
         help.length + " open)</a></article></section>" +
@@ -5535,7 +5640,7 @@
         '<button type="button" class="chip chip--active" data-kind="">All circles</button>' +
         L.CIRCLE_KINDS.map(function (k) {
           return '<button type="button" class="chip" data-kind="' + k + '">' +
-            CIRCLE_KIND_LABELS[k] + "</button>";
+            iconLabel(CIRCLE_KIND_ICONS[k], CIRCLE_KIND_LABELS[k]) + "</button>";
         }).join("") + "</div>" +
         '<div class="grid grid--3" id="circle-grid"></div>' +
         '<div class="section-head"><h2>Start a circle</h2>' +
@@ -5576,7 +5681,7 @@
         API.checkIn(me.id, today, Number($("#ci-minutes").value) || 0)
           .then(function (r) {
             if (r.error) toast(L.authErrorMessage(r.error), "error");
-            else { toast("Checked in 🔥", "success"); vCircles(); }
+            else { toast("Checked in.", "success"); vCircles(); }
           });
       });
       $("#circle-create").addEventListener("submit", function (e) {
@@ -5602,7 +5707,7 @@
         }).then(function (r) {
           if (r.error) { toast(L.authErrorMessage(r.error), "error"); return; }
           API.joinCircle(r.data.id, me.id).then(function () {
-            toast("Circle created 🎉", "success");
+            toast("Circle created.", "success");
             go("circle?id=" + r.data.id);
           });
         });
@@ -5639,6 +5744,7 @@
           "<span><strong>" + esc(p.display_name || "Student") + "</strong> " +
           (p.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") +
           '<br><span class="small muted">' +
+          icon(POST_KIND_ICONS[p.kind] || "pen-line", 13) + " " +
           esc(POST_KIND_LABELS[p.kind] || p.kind) + " · " +
           esc(String(p.created_at || "").slice(0, 10)) + "</span></span></span>" +
           (own ? '<button class="btn btn--ghost btn--sm" data-del-post="' +
@@ -5651,7 +5757,7 @@
           "<p>" + esc(p.body) + "</p></article>";
       }
       view.innerHTML = '<div class="page">' +
-        '<p><a href="#/circles">← All circles</a></p>' +
+        '<p><a href="#/circles">' + iconLabel("arrow-left", "All circles", 14) + '</a></p>' +
         pageHead(CIRCLE_KIND_LABELS[circle.kind] || "Circle", circle.name,
           circle.description || "Grow, learn and earn together.") +
         '<p class="small muted">' + (circle.member_count || 0) + " member(s)" +
@@ -5716,7 +5822,7 @@
           title: input.title.trim() || null, body: input.body.trim()
         }).then(function (r) {
           if (r.error) toast(L.authErrorMessage(r.error), "error");
-          else { toast("Posted 🎉", "success"); vCircle(params); }
+          else { toast("Posted.", "success"); vCircle(params); }
         });
       });
       $all("[data-del-post]").forEach(function (b) {
@@ -5761,7 +5867,7 @@
         return '<article class="card card--hover">' +
           '<div class="row row--between"><span class="badge ' +
           (h.kind === "ask" ? "badge--pending" : "badge--verified") + '">' +
-          (h.kind === "ask" ? "🙋 Asking" : "🤝 Offering") + "</span>" +
+          (h.kind === "ask" ? iconLabel("hand", "Asking", 13) : iconLabel("users", "Offering", 13)) + "</span>" +
           (h.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") + "</div>" +
           '<h3 class="card-title">' + esc(h.title) + "</h3>" +
           '<p class="small muted">' + esc(h.subject) +
@@ -5793,7 +5899,7 @@
           "Ask for help, offer help, pass on what you no longer need. " +
           "Free for everyone — belonging is never paywalled.") +
         (kudos.length
-          ? '<section class="card"><h3 class="card-title">💛 Shout-outs for you</h3>' +
+          ? '<section class="card"><h3 class="card-title">' + icon("heart", 20) + ' Shout-outs for you</h3>' +
             kudos.slice(0, 5).map(function (k) {
               return '<p>“' + esc(k.message) + '” <span class="small muted">' +
                 esc(k.context || "") + "</span></p>";
@@ -5801,8 +5907,8 @@
           : "") +
         '<div class="row" id="help-chips">' +
         '<button type="button" class="chip chip--active" data-hkind="">All</button>' +
-        '<button type="button" class="chip" data-hkind="ask">🙋 Asking</button>' +
-        '<button type="button" class="chip" data-hkind="offer">🤝 Offering</button></div>' +
+        '<button type="button" class="chip" data-hkind="ask">' + iconLabel("hand", "Asking") + '</button>' +
+        '<button type="button" class="chip" data-hkind="offer">' + iconLabel("users", "Offering") + '</button></div>' +
         '<div class="grid grid--3" id="help-grid"></div>' +
         '<div class="section-head"><h2>Ask or offer</h2></div>' +
         '<form class="card form-card" id="help-form">' +
@@ -5851,7 +5957,7 @@
           title: input.title.trim(), body: input.body.trim() || null
         }).then(function (r) {
           if (r.error) toast(L.authErrorMessage(r.error), "error");
-          else { toast("Posted 🤝", "success"); vHelp(); }
+          else { toast("Posted.", "success"); vHelp(); }
         });
       });
     });

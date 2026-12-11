@@ -2240,18 +2240,18 @@
   /* Persona doors: painful problems as clear doors, not feature names. */
   function personaDoors(persona) {
     if (persona === "college") return [
-      { icon: "📚", title: "Help with a subject", body: "Tutors and buddies from your own college.", route: "tutors" },
-      { icon: "👥", title: "Study together", body: "Circles, study rooms and past questions.", route: "circles" },
-      { icon: "💰", title: "Sell & earn", body: "Tutor, sell notes, pass on books — keep 90%.", route: "marketplace" },
-      { icon: "🗓️", title: "My semester", body: "Syllabus in, calm weekly plan out.", route: "semester" },
-      { icon: "🧭", title: "Career next", body: "Professions, mentors and what comes after.", route: "professions" }
+      { icon: "book-open", title: "Help with a subject", body: "Tutors and buddies from your own college.", route: "tutors" },
+      { icon: "users", title: "Study together", body: "Circles, study rooms and past questions.", route: "circles" },
+      { icon: "wallet", title: "Sell & earn", body: "Tutor, sell notes, pass on books — keep 90%.", route: "marketplace" },
+      { icon: "calendar", title: "My semester", body: "Syllabus in, calm weekly plan out.", route: "semester" },
+      { icon: "compass", title: "Career next", body: "Professions, mentors and what comes after.", route: "professions" }
     ];
     return [
-      { icon: "🎓", title: "Find colleges", body: "Real cost, fit and vibe — no recruiter spam.", route: "colleges" },
-      { icon: "📝", title: "Build my list", body: "Reach, match and safety in one go.", route: "apply" },
-      { icon: "✍️", title: "Essays", body: "Coach feedback on your words — never ghostwriting.", route: "apply" },
-      { icon: "⏰", title: "Deadlines", body: "One calm list. Nothing sneaks up on you.", route: "apply" },
-      { icon: "💸", title: "Money & aid", body: "Fees, waivers, net price and FAFSA, plainly.", route: "apply" }
+      { icon: "graduation-cap", title: "Find colleges", body: "Real cost, fit and vibe — no recruiter spam.", route: "colleges" },
+      { icon: "clipboard-list", title: "Build my list", body: "Reach, match and safety in one go.", route: "apply" },
+      { icon: "pen-line", title: "Essays", body: "Coach feedback on your words — never ghostwriting.", route: "apply" },
+      { icon: "alarm-clock", title: "Deadlines", body: "One calm list. Nothing sneaks up on you.", route: "apply" },
+      { icon: "banknote", title: "Money & aid", body: "Fees, waivers, net price and FAFSA, plainly.", route: "apply" }
     ];
   }
 
