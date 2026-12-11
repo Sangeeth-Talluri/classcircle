@@ -710,6 +710,382 @@
     return sign + "$" + dollars + "." + (rest < 10 ? "0" : "") + rest;
   }
 
+
+  /* ---- Tutors & Mentors complete (v1.22, pillar 5) ----
+     Availability windows + exceptions -> open slots; booking
+     cancel/reschedule rules mirror the DB guard trigger; group
+     seats, pricing/packages and the honest ledger (amounts are
+     tracked, no money moves until payments launch). */
+
+  var WEEKDAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday",
+                        "Thursday", "Friday", "Saturday"];
+  var BOOKING_RULES = {
+    rescheduleNoticeHours: 12, maxReschedules: 2,
+    lateCancelHours: 2, slotDaysAhead: 14
+  };
+
+  function timeToMinutes(t) {
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(t || ""));
+    if (!m) return null;
+    var mins = Number(m[1]) * 60 + Number(m[2]);
+    return mins >= 0 && mins < 24 * 60 ? mins : null;
+  }
+
+  function validateAvailability(input) {
+    input = input || {};
+    var errors = {};
+    var weekday = Number(input.weekday);
+    if (!(weekday >= 0 && weekday <= 6 && Math.floor(weekday) === weekday))
+      errors.weekday = "Pick a weekday.";
+    var start = timeToMinutes(input.start_time || input.startTime);
+    var end = timeToMinutes(input.end_time || input.endTime);
+    if (start === null) errors.start_time = "Use a start time like 16:00.";
+    if (end === null) errors.end_time = "Use an end time like 18:00.";
+    if (start !== null && end !== null && end <= start)
+      errors.end_time = "End time must be after the start time.";
+    if (start !== null && end !== null && end - start < 30)
+      errors.end_time = "Give students at least a 30-minute window.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  function validateAvailabilityException(input) {
+    input = input || {};
+    var errors = {};
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(input.exception_date || "")))
+      errors.exception_date = "Pick a date.";
+    if (["unavailable", "extra"].indexOf(input.kind) === -1)
+      errors.kind = "Choose unavailable or extra hours.";
+    if (input.kind === "extra") {
+      var v = validateAvailability({ weekday: 1,
+        start_time: input.start_time, end_time: input.end_time });
+      if (v.errors.start_time) errors.start_time = v.errors.start_time;
+      if (v.errors.end_time) errors.end_time = v.errors.end_time;
+    }
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Open bookable slots for one tutor over the next `days` days.
+     Weekly windows minus unavailable exceptions (whole-day when no
+     times), plus extra-hours exceptions, minus overlapping
+     requested/accepted bookings, past slots removed. Slots step by
+     durationMin inside each window. Times are the viewer's local
+     clock (the tutor's timezone label travels with the window).
+     Returns [{start, end, availabilityId, weekday}] ISO strings. */
+  function openSlots(availability, exceptions, bookings, now, opts) {
+    opts = opts || {};
+    var days = Math.min(28, Math.max(1, Number(opts.days) || 14));
+    var duration = Math.min(240, Math.max(15,
+      Number(opts.durationMin) || 60));
+    var at = now ? new Date(now) : new Date();
+    if (isNaN(at.getTime())) at = new Date();
+    var busy = (bookings || []).filter(function (b) {
+      return ["requested", "accepted"].indexOf(norm(b && b.status)) !== -1
+        && b.proposed_time;
+    }).map(function (b) {
+      var start = new Date(b.proposed_time).getTime();
+      return { start: start,
+               end: start + (Number(b.duration_min) || 60) * 60000 };
+    });
+    var out = [], seen = {};
+    for (var d = 0; d < days; d++) {
+      var day = new Date(at.getFullYear(), at.getMonth(),
+                         at.getDate() + d);
+      var iso = day.getFullYear() + "-" +
+        String(day.getMonth() + 1).padStart(2, "0") + "-" +
+        String(day.getDate()).padStart(2, "0");
+      var todays = (exceptions || []).filter(function (e) {
+        return String(e.exception_date).slice(0, 10) === iso;
+      });
+      var blockedAllDay = todays.some(function (e) {
+        return e.kind === "unavailable" && !e.start_time;
+      });
+      var windows = [];
+      if (!blockedAllDay) {
+        (availability || []).forEach(function (a) {
+          if (a.active === false || Number(a.weekday) !== day.getDay())
+            return;
+          windows.push({ start: timeToMinutes(a.start_time),
+                         end: timeToMinutes(a.end_time),
+                         availabilityId: a.id || null });
+        });
+      }
+      todays.forEach(function (e) {
+        if (e.kind === "extra")
+          windows.push({ start: timeToMinutes(e.start_time),
+                         end: timeToMinutes(e.end_time),
+                         availabilityId: null });
+      });
+      var blocked = todays.filter(function (e) {
+        return e.kind === "unavailable" && e.start_time;
+      }).map(function (e) {
+        return { start: timeToMinutes(e.start_time),
+                 end: timeToMinutes(e.end_time) };
+      });
+      windows.forEach(function (w) {
+        if (w.start === null || w.end === null) return;
+        for (var m = w.start; m + duration <= w.end; m += duration) {
+          var slotStart = new Date(day.getFullYear(), day.getMonth(),
+            day.getDate(), Math.floor(m / 60), m % 60);
+          var slotEnd = new Date(slotStart.getTime() + duration * 60000);
+          if (slotStart.getTime() <= at.getTime()) continue;
+          if (blocked.some(function (b) {
+            return b.start !== null && b.end !== null &&
+              m < b.end && b.start < m + duration;
+          })) continue;
+          if (busy.some(function (b) {
+            return slotStart.getTime() < b.end &&
+                   b.start < slotEnd.getTime();
+          })) continue;
+          var key = slotStart.toISOString();
+          if (seen[key]) continue;
+          seen[key] = true;
+          out.push({ start: key, end: slotEnd.toISOString(),
+                     availabilityId: w.availabilityId,
+                     weekday: day.getDay(), durationMin: duration });
+        }
+      });
+    }
+    return out.sort(function (a, b) {
+      return a.start.localeCompare(b.start);
+    }).slice(0, 100);
+  }
+
+  function isHttpsMeetingUrl(url) {
+    return /^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(
+      String(url || "").trim()) && String(url).length <= 300;
+  }
+
+  /* Confirming a slot booking needs a real meeting place: the
+     tutor's own https link (ClassCircle has no built-in video and
+     never fakes one) or a campus public-place label. */
+  function validateMeetingDetails(input) {
+    input = input || {};
+    var errors = {};
+    var url = String(input.meeting_url || "").trim();
+    var label = String(input.location_label || "").trim();
+    if (url && !isHttpsMeetingUrl(url))
+      errors.meeting_url = "Paste a full https meeting link.";
+    if (label.length > 160)
+      errors.location_label = "Keep the place label under 160 characters.";
+    if (!url && !label)
+      errors.meeting_url =
+        "Add your https meeting link or a campus place (e.g. Library, main floor).";
+    if (label && (containsContactInfo(label) ||
+        /(\+?1[\s.-]?)?(\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}/.test(label)))
+      errors.location_label =
+        "Public place only — no phone, email or home address.";
+    return { ok: Object.keys(errors).length === 0, errors: errors,
+             locationKind: url ? "online" : "campus" };
+  }
+
+  function bookingCancelState(session, now) {
+    var at = now ? new Date(now).getTime() : Date.now();
+    var status = norm(session && session.status);
+    if (["requested", "accepted"].indexOf(status) === -1)
+      return { ok: false, late: false,
+               reason: "Only a requested or confirmed session can be cancelled." };
+    var start = session.proposed_time
+      ? new Date(session.proposed_time).getTime() : null;
+    var late = status === "accepted" && start !== null &&
+      start < at + BOOKING_RULES.lateCancelHours * 3600000;
+    return { ok: true, late: late,
+             reason: late
+               ? "Cancelling inside 2 hours is recorded as a late cancel."
+               : "Free to cancel — no charge exists today." };
+  }
+
+  function bookingRescheduleState(session, now) {
+    var at = now ? new Date(now).getTime() : Date.now();
+    var status = norm(session && session.status);
+    if (["requested", "accepted"].indexOf(status) === -1)
+      return { ok: false, reason: "Only a requested or confirmed session can move." };
+    if ((Number(session.reschedule_count) || 0) >=
+        BOOKING_RULES.maxReschedules)
+      return { ok: false, reason: "This booking already moved twice — cancel and rebook instead." };
+    var start = session.proposed_time
+      ? new Date(session.proposed_time).getTime() : null;
+    if (start !== null &&
+        start < at + BOOKING_RULES.rescheduleNoticeHours * 3600000)
+      return { ok: false, reason: "Reschedule at least 12 hours before the session." };
+    return { ok: true,
+             reason: "Moving a confirmed session as the student asks the tutor to reconfirm." };
+  }
+
+  function validateGroupSession(input, now) {
+    input = input || {};
+    var errors = {};
+    if (String(input.subject || "").trim().length < 1)
+      errors.subject = "Pick a subject.";
+    if (String(input.topic || "").trim().length < 3)
+      errors.topic = "Name the topic students will master.";
+    var starts = new Date(input.starts_at || "");
+    var at = now ? new Date(now).getTime() : Date.now();
+    if (isNaN(starts.getTime()) || starts.getTime() <= at)
+      errors.starts_at = "Pick a future start time.";
+    var capacity = Number(input.capacity);
+    if (!(capacity >= 2 && capacity <= 30))
+      errors.capacity = "Group size is 2–30 seats.";
+    var price = Number(input.price_per_seat_cents);
+    if (!(price >= 0 && price <= 50000))
+      errors.price_per_seat_cents = "Seat price is $0–$500.";
+    var meeting = validateMeetingDetails(input);
+    if (!meeting.ok) Object.assign(errors, meeting.errors);
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  function groupSeatState(session, myJoin, now) {
+    var capacity = Number(session && session.capacity) || 0;
+    var taken = Number(session && session.seats_taken) || 0;
+    var at = now ? new Date(now).getTime() : Date.now();
+    var starts = session && session.starts_at
+      ? new Date(session.starts_at).getTime() : 0;
+    var joined = !!(myJoin && norm(myJoin.status) === "joined");
+    var full = taken >= capacity;
+    var open = norm(session && session.status) === "published" &&
+      starts > at;
+    return { capacity: capacity, taken: taken,
+             left: Math.max(0, capacity - taken), full: full,
+             joined: joined, open: open,
+             canJoin: open && !full && !joined,
+             label: joined ? "Seat reserved"
+               : !open ? "Not open"
+               : full ? "Full" : Math.max(0, capacity - taken) +
+                 " of " + capacity + " seats left" };
+  }
+
+  /* Honest tutor pricing: hourly rate, bundle per-session price and
+     saving, and the published commission split for both plans.
+     Ledger only — no money moves until payments launch. */
+  function tutorPricing(rateCents, packages, profile) {
+    var hourly = Math.max(0, Math.round(Number(rateCents) || 0));
+    var feeRate = feeRateForPlan(profile);
+    function split(gross) {
+      var fee = Math.round(gross * feeRate);
+      return { grossCents: gross, feeCents: fee, netCents: gross - fee,
+               feePct: Math.round(feeRate * 100) };
+    }
+    return {
+      hourly: split(hourly),
+      freeFeePct: 10, proFeePct: 5,
+      packages: (packages || []).filter(function (p) {
+        return p.active !== false;
+      }).map(function (p) {
+        var count = Math.max(1, Number(p.sessions_count) || 1);
+        var price = Math.max(0, Math.round(Number(p.price_cents) || 0));
+        var per = Math.round(price / count);
+        return { id: p.id || null, title: p.title || "Session pack",
+                 sessionsCount: count, priceCents: price,
+                 perSessionCents: per,
+                 savingPct: hourly > 0
+                   ? Math.max(0, Math.round((1 - per / hourly) * 100))
+                   : 0,
+                 split: split(price) };
+      }),
+      note: "Ledger only today — amounts are tracked, no payment " +
+            "moves until payments launch. Free tutors keep 90%, " +
+            "Pro tutors keep 95%."
+    };
+  }
+
+  function validateTutorPackage(input) {
+    input = input || {};
+    var errors = {};
+    if (String(input.title || "").trim().length < 3)
+      errors.title = "Name the pack, e.g. 4-session calculus pack.";
+    var count = Number(input.sessions_count);
+    if (!(count >= 2 && count <= 20))
+      errors.sessions_count = "Packs are 2–20 sessions.";
+    var price = Number(input.price_cents);
+    if (!(price >= 0 && price <= 500000))
+      errors.price_cents = "Pack price is $0–$5,000.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  function validateVerification(input) {
+    input = input || {};
+    var errors = {};
+    if (String(input.qualification || "").trim().length < 3)
+      errors.qualification = "Name your qualification (degree, certificate, course grade).";
+    if (String(input.institution || "").trim().length < 2)
+      errors.institution = "Name the institution that issued it.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Badge label honesty: verified only after owner approval of a
+     credential submission. Everyone else is plainly not verified
+     yet — never a vague "pending" for someone who never submitted. */
+  function verificationBadge(row, ownStatus) {
+    if (row && (row.credential_verified || row.tutor_verified))
+      return { verified: true, label: "Verified credentials" };
+    if (ownStatus === "pending")
+      return { verified: false, label: "Credential review pending" };
+    if (ownStatus === "rejected")
+      return { verified: false, label: "Credentials not approved yet" };
+    return { verified: false, label: "Credentials not verified yet" };
+  }
+
+  /* Session history for student + tutor: upcoming first, then past,
+     with the next honest action (confirm, join, notes, rating). */
+  function sessionHistory(sessions, uid, now, ratedIds) {
+    var at = now ? new Date(now).getTime() : Date.now();
+    var rated = {};
+    (ratedIds || []).forEach(function (id) { rated[id] = true; });
+    var upcoming = [], past = [];
+    (sessions || []).forEach(function (s) {
+      var start = s.proposed_time
+        ? new Date(s.proposed_time).getTime() : null;
+      var item = Object.assign({}, s, {
+        asTutor: s.tutor_id === uid,
+        needsRating: norm(s.status) === "completed" &&
+          s.student_id === uid && !rated[s.id],
+        needsNotes: norm(s.status) === "completed" &&
+          !(s.tutor_id === uid ? s.tutor_notes : s.student_notes),
+        meetingLabel: s.meeting_url ? "Online meeting link saved"
+          : s.location_label ? s.location_label : "Place not set yet"
+      });
+      if (["requested", "accepted"].indexOf(norm(s.status)) !== -1 &&
+          (start === null || start >= at - 3600000))
+        upcoming.push(item);
+      else past.push(item);
+    });
+    upcoming.sort(function (a, b) {
+      return String(a.proposed_time || "9999")
+        .localeCompare(String(b.proposed_time || "9999"));
+    });
+    past.sort(function (a, b) {
+      return String(b.proposed_time || b.created_at || "")
+        .localeCompare(String(a.proposed_time || a.created_at || ""));
+    });
+    return { upcoming: upcoming, past: past };
+  }
+
+  /* Combined earnings ledger: completed 1:1 sessions + completed
+     group seats; pending = confirmed 1:1 + published group seats.
+     Commission by the tutor's plan; ledger only, no money moves. */
+  function tutorLedger(sessions, groupSessions, profile) {
+    var base = sessionEarnings(sessions, profile);
+    var groupGross = 0, groupPending = 0, groupCompleted = 0;
+    (groupSessions || []).forEach(function (g) {
+      var seats = Number(g.seats_taken) || 0;
+      var value = seats * (Number(g.price_per_seat_cents) || 0);
+      if (norm(g.status) === "completed") {
+        groupGross += value; groupCompleted += 1;
+      } else if (norm(g.status) === "published") {
+        groupPending += value;
+      }
+    });
+    var gross = base.grossCents + groupGross;
+    var fee = Math.round(gross * feeRateForPlan(profile));
+    return { completedCount: base.completedCount,
+             groupCompletedCount: groupCompleted,
+             grossCents: gross, feeCents: fee,
+             netCents: gross - fee,
+             pendingCents: base.pendingCents + groupPending,
+             requestedCount: base.requestedCount,
+             feePct: Math.round(feeRateForPlan(profile) * 100),
+             note: "Ledger only — no money has moved yet." };
+  }
+
   /* ---- Matching real (DB) profiles ---- */
 
   var GOAL_STOPWORDS = {};
@@ -2265,6 +2641,9 @@
     { group: "AI", feature: "Circle AI advisor + coaches",
       free: "10 requests/day", pro: "100 requests/day + deep essay reviews",
       gate: "record_ai_usage plan cap" },
+    { group: "Learn", feature: "Tutors & mentors (availability, booking, group sessions, verified credentials)",
+      free: "Full access — booking and safety are never paywalled", pro: "Full access",
+      gate: "none" },
     { group: "Earn", feature: "Tutor + marketplace selling (incl. pass-it-on)",
       free: "Sell, keep 90% (10% fee); free giveaways always $0 fee",
       pro: "Sell, keep 95% (5% fee)", gate: "earnings ledger fee by plan" },
@@ -2812,9 +3191,9 @@
       shipped: "Circles + class activity feed, study buddies + healthy chat, study rooms, help board, kudos, campus events with RSVP, peer mentorship matching with goals/check-ins, studying-now presence, subject Q&A with accepted answers (v1.21)",
       missing: "Subject communities at scale, group messaging" },
     { n: 5, id: "tutors-mentors", title: "Tutors & Mentors", icon: "graduation-cap",
-      status: "partial", routes: ["tutors", "earn"],
-      shipped: "Tutor directory, requests, completed-session ratings, earnings ledger, Ask a Senior surface (v1.16)",
-      missing: "Verified credentials flow, booking calendar, video sessions, availability" },
+      status: "shipped", routes: ["tutors", "earn"],
+      shipped: "Tutor directory, weekly availability + exceptions, slot booking with confirm/decline, meeting link or campus place, cancel/reschedule rules, group tutoring with DB capacity, session history + notes + rating prompts, credential verification with owner review, bundle packages, commission ledger, peer mentorship, Ask a Senior (v1.22)",
+      missing: "Payments live (Stripe gate), built-in video (tutor pastes their own https link today), background checks" },
     { n: 6, id: "college-discovery", title: "College Discovery", icon: "school",
       status: "partial", routes: ["colleges"],
       shipped: "154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections",
@@ -4223,7 +4602,30 @@
           title: (s.subject || "Tutoring") + " session",
           detail: (s.status === "requested" ? "Request pending · " : "") +
             (d === 0 ? "Today" : "In " + d + " day(s)"),
-          days: d, route: "dashboard" });
+          days: d, route: "tutors" });
+      });
+      (data.groupSessions || []).forEach(function (g) {
+        if (norm(g.status) !== "published") return;
+        var when = String(g.starts_at || "").slice(0, 10);
+        if (!when) return;
+        var d = daysBetween(day, when);
+        if (d < 0 || d > p.session_lead_days) return;
+        push({ key: "group-session:" + g.id + ":" + when,
+          kind: "sessions", icon: "users",
+          title: "Group session: " + (g.topic || g.subject || "tutoring"),
+          detail: (g.seats_taken || 0) + "/" + (g.capacity || 0) +
+            " seats · " + (d === 0 ? "Today" : "In " + d + " day(s)"),
+          days: d, route: "tutors" });
+      });
+      (data.sessionRequests || []).forEach(function (s) {
+        if (norm(s.status) !== "completed") return;
+        if ((data.ratedSessionIds || []).indexOf(s.id) !== -1) return;
+        if (data.profile && s.student_id !== data.profile.id) return;
+        push({ key: "rate-session:" + s.id, kind: "sessions",
+          icon: "star",
+          title: "Rate your " + (s.subject || "tutoring") + " session",
+          detail: "Ratings only come from completed sessions",
+          days: 0, route: "tutors" });
       });
     }
     if (p.deadlines && showsApply(data.profile)) {
@@ -5353,6 +5755,23 @@
     feeRateForPlan: feeRateForPlan,
     canAddApplication: canAddApplication,
     sessionEarnings: sessionEarnings,
+    WEEKDAY_LABELS: WEEKDAY_LABELS,
+    BOOKING_RULES: BOOKING_RULES,
+    validateAvailability: validateAvailability,
+    validateAvailabilityException: validateAvailabilityException,
+    openSlots: openSlots,
+    isHttpsMeetingUrl: isHttpsMeetingUrl,
+    validateMeetingDetails: validateMeetingDetails,
+    bookingCancelState: bookingCancelState,
+    bookingRescheduleState: bookingRescheduleState,
+    validateGroupSession: validateGroupSession,
+    groupSeatState: groupSeatState,
+    tutorPricing: tutorPricing,
+    validateTutorPackage: validateTutorPackage,
+    validateVerification: validateVerification,
+    verificationBadge: verificationBadge,
+    sessionHistory: sessionHistory,
+    tutorLedger: tutorLedger,
     formatMoney: formatMoney,
     matchScoreReal: matchScoreReal,
     rankProfiles: rankProfiles,

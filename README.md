@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-306%20passing-brightgreen.svg" alt="Tests: 306 passing">
+  <img src="https://img.shields.io/badge/tests-320%20passing-brightgreen.svg" alt="Tests: 320 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -124,9 +124,22 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   days left, duplicate-room detection so the group stays together.
   Built on circles, so the minors gates and report auto-hide apply
   unchanged; no open DMs.
-- **Tutors & mentors** — directory by subject, level, and rate band.
-  Paid booking and student earning arrive in a later layer, with verified
-  student status and a transparent small fee.
+- **Tutors & Mentors** (v1.22, `#/tutors` + `#/earn`,
+  docs/TUTORS.md) — pillar 5 complete: directory with
+  verified-credential badges (owner-reviewed submissions,
+  private document bucket, badge only after approval); weekly
+  availability windows + exception days with real open slots
+  for the next 14 days; slot booking with tutor confirm/decline,
+  the tutor's own https meeting link or a campus public place
+  (no fake built-in video), cancel/reschedule rules and
+  in-app reminders; group tutoring with database-enforced
+  capacity and per-seat ledger prices; session history with
+  notes and rating prompts (ratings only from completed
+  sessions); bundle packages with per-session pricing; honest
+  commission next to every price (10% Free / 5% Pro, tutors
+  keep 90%/95%) and a combined earnings ledger — no money
+  moves until payments launch. Minors cannot tutor; a minor
+  booking needs guardian consent, in the database.
 - **Lecturer insights** — how to choose courses beyond biased star
   ratings: style, workload, grading, support.
 - **Exam planner** — revision plan from days left and your confidence.
@@ -183,7 +196,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (277)
+node --test tests/*.mjs  # logic + backend + product + design (291)
 ```
 
 ## Data products

@@ -299,7 +299,7 @@
       opts = opts || {};
       if (!client) return Promise.resolve(off());
       var q = client.from("tutor_listings")
-        .select("id,profile_id,display_name,subject,level,rate_band,rate_cents,headline,about,languages,is_sample,created_at")
+        .select("id,profile_id,display_name,subject,level,rate_band,rate_cents,headline,about,languages,is_sample,credential_verified,created_at")
         .eq("active", true).order("created_at", { ascending: false });
       if (opts.subject) q = q.eq("subject", opts.subject);
       if (opts.level) q = q.in("level", [opts.level, "both"]);
@@ -347,6 +347,212 @@
       if (!client) return Promise.resolve(off());
       return wrap(client.from("session_ratings").select("stars,review,created_at")
         .eq("tutor_id", tutorId).order("created_at", { ascending: false }).limit(50));
+    },
+
+
+    /* ---- v1.22 tutors complete: availability, booking, group,
+       packages, credential verification (migration 22). All
+       authenticated-only tables; RLS + triggers enforce minors,
+       capacity, transitions and the verified badge. ---- */
+    listAvailability: function (tutorId) {
+      if (!client) return Promise.resolve(off());
+      var q = client.from("tutor_availability").select("*")
+        .eq("active", true).order("weekday").order("start_time")
+        .limit(100);
+      if (tutorId) q = q.eq("tutor_id", tutorId);
+      return wrap(q);
+    },
+    myAvailability: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_availability").select("*")
+        .eq("tutor_id", uid).order("weekday").order("start_time")
+        .limit(100));
+    },
+    saveAvailability: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row); delete patch.id;
+        delete patch.tutor_id; delete patch.created_at;
+        return wrap(client.from("tutor_availability").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("tutor_availability").insert(row)
+        .select().single());
+    },
+    deleteAvailability: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_availability").delete().eq("id", id));
+    },
+    listAvailabilityExceptions: function (tutorId) {
+      if (!client) return Promise.resolve(off());
+      var q = client.from("tutor_availability_exceptions").select("*")
+        .gte("exception_date", new Date().toISOString().slice(0, 10))
+        .order("exception_date").limit(100);
+      if (tutorId) q = q.eq("tutor_id", tutorId);
+      return wrap(q);
+    },
+    saveAvailabilityException: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_availability_exceptions")
+        .insert(row).select().single());
+    },
+    deleteAvailabilityException: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_availability_exceptions")
+        .delete().eq("id", id));
+    },
+    /* Patch a booking (confirm with meeting details, decline,
+       cancel, reschedule, complete, notes). The DB guard trigger
+       decides what each party may actually change. */
+    updateSessionBooking: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("session_requests")
+        .update(Object.assign({}, patch,
+          { updated_at: new Date().toISOString() }))
+        .eq("id", id).select().single());
+    },
+    mySessionRatings: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("session_ratings")
+        .select("session_id,stars,review,created_at")
+        .eq("student_id", uid).limit(100));
+    },
+    listGroupSessions: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("group_tutoring_sessions").select("*")
+        .in("status", ["published", "completed"])
+        .gte("starts_at", new Date(Date.now() - 86400000).toISOString())
+        .order("starts_at").limit(100));
+    },
+    myGroupSessions: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("group_tutoring_sessions").select("*")
+        .eq("tutor_id", uid).order("starts_at", { ascending: false })
+        .limit(100));
+    },
+    createGroupSession: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("group_tutoring_sessions").insert(row)
+        .select().single());
+    },
+    updateGroupSession: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("group_tutoring_sessions").update(patch)
+        .eq("id", id).select().single());
+    },
+    myGroupJoins: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("group_tutoring_joins").select("*")
+        .eq("student_id", uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    groupRoster: function (groupSessionId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("group_tutoring_joins").select("*")
+        .eq("group_session_id", groupSessionId)
+        .eq("status", "joined").limit(100));
+    },
+    joinGroupSession: function (uid, groupSessionId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("group_tutoring_joins")
+        .upsert({ group_session_id: groupSessionId, student_id: uid,
+                  status: "joined" },
+                { onConflict: "group_session_id,student_id" })
+        .select().single());
+    },
+    leaveGroupSession: function (joinId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("group_tutoring_joins")
+        .update({ status: "cancelled",
+                  updated_at: new Date().toISOString() })
+        .eq("id", joinId).select().single());
+    },
+    listTutorPackages: function (tutorId) {
+      if (!client) return Promise.resolve(off());
+      var q = client.from("tutor_packages").select("*")
+        .eq("active", true).order("price_cents").limit(100);
+      if (tutorId) q = q.eq("tutor_id", tutorId);
+      return wrap(q);
+    },
+    myTutorPackages: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_packages").select("*")
+        .eq("tutor_id", uid).order("created_at", { ascending: false })
+        .limit(50));
+    },
+    saveTutorPackage: function (row) {
+      if (!client) return Promise.resolve(off());
+      if (row.id) {
+        var patch = Object.assign({}, row); delete patch.id;
+        delete patch.tutor_id; delete patch.listing_id;
+        delete patch.created_at;
+        return wrap(client.from("tutor_packages").update(patch)
+          .eq("id", row.id).select().single());
+      }
+      return wrap(client.from("tutor_packages").insert(row)
+        .select().single());
+    },
+    deleteTutorPackage: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_packages").delete().eq("id", id));
+    },
+    myTutorVerification: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_verifications").select("*")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    /* Submit / resubmit credentials. Optional document goes to the
+       private tutor-credentials bucket under <uid>/ first; if the
+       row write fails the uploaded object is removed. Resubmitting
+       sends status back to pending in the DB trigger. */
+    submitTutorVerification: function (uid, row, file) {
+      if (!client) return Promise.resolve(off());
+      function writeRow(extra) {
+        var payload = Object.assign({}, row, extra,
+          { profile_id: uid });
+        return wrap(client.from("tutor_verifications")
+          .upsert(payload, { onConflict: "profile_id" })
+          .select().single());
+      }
+      if (!file) return writeRow({});
+      if (file.size > APP_DOC_MAX_BYTES)
+        return fail("File is too large (max 10 MB)");
+      var mime = appDocMime(file);
+      if (!mime)
+        return fail("Unsupported file type (PDF, PNG, JPEG, WebP, text or Word .docx)");
+      var path = uid + "/" + appDocUuid() + "-" +
+        appDocSafeName(file.name);
+      return wrap(client.storage.from("tutor-credentials")
+        .upload(path, file, { contentType: mime, upsert: false })
+      ).then(function (up) {
+        if (up.error) return { data: null, error: up.error };
+        return writeRow({ document_path: path,
+          document_name: String(file.name || "document").slice(0, 255)
+        }).then(function (ins) {
+          if (!ins.error) return ins;
+          return wrap(client.storage.from("tutor-credentials")
+            .remove([path]))
+            .then(function () { return { data: null, error: ins.error }; });
+        });
+      }).catch(function (e) { return { data: null, error: e }; });
+    },
+    /* Owner review queue (RLS: owner sees all, tutors only own). */
+    listTutorVerifications: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_verifications").select("*")
+        .order("submitted_at", { ascending: false }).limit(100));
+    },
+    reviewTutorVerification: function (id, status, note) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("tutor_verifications")
+        .update({ status: status, reviewer_note: note || null })
+        .eq("id", id).select().single());
+    },
+    credentialSignedUrl: function (path) {
+      if (!client) return Promise.resolve(off());
+      if (!path) return fail("No document uploaded");
+      return wrap(client.storage.from("tutor-credentials")
+        .createSignedUrl(path, 300));
     },
 
     /* ---- applications & exams ---- */

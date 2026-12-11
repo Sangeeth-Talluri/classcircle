@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.22.0 — 2026-12-11
+
+Tutors & Mentors complete (pillar 5 shipped; now 6 shipped ·
+5 partial · 1 missing). Docs in docs/TUTORS.md. Hand-built
+release (factory/harness code generation remains quota-bound;
+labelled honestly). 320 tests (291 Node + 29 Python).
+
+Shipped: **Availability calendar** — tutors set weekly windows
+plus unavailable/extra-hours exception days on Teach & earn;
+students see real open slots for the next 14 days on tutor
+cards and in the booking dialog (windows minus exceptions
+minus overlapping bookings, stepped by session length;
+overlapping windows refused in the database). **Booking flow**
+— pick a slot, request (optional bundle pack), tutor confirms
+with their own https meeting link or a campus public-place
+label (no fake built-in video) or declines; confirming
+declines overlapping pending requests and double-booking is
+refused by trigger. Cancel either party (inside 2 hours =
+recorded late cancel), reschedule with 12 hours notice at
+most twice (student moving a confirmed session asks the tutor
+to reconfirm), completion only by the tutor after start —
+all enforced by a DB guard trigger, not just the UI.
+Reminders for sessions, group sessions and unrated completed
+sessions join the in-app reminder center. **Group tutoring** —
+tutor creates a session (topic, 2–30 seats, price per seat),
+students reserve seats, capacity enforced under a row lock
+with trigger-maintained seat count and per-seat price
+snapshot. **Session history** — upcoming/past for student and
+tutor with place/link, tutor/student notes after completion
+and a rating prompt. **Credential verification** — qualification
++ institution + optional document to the private
+`tutor-credentials` bucket (owner-folder paths, signed links);
+owner review queue in Pilot admin approve/reject; the Verified
+credentials badge is trigger-maintained and appears only
+after approval — the blanket "Verification pending" label is
+replaced by honest "Credentials not verified yet" (pending /
+not-approved states shown to the tutor themselves).
+**Pricing/packages clarity** — hourly rate, bundle packs with
+per-session price and saving, 10% Free / 5% Pro commission
+next to every price, combined 1:1 + group earnings ledger;
+ledger only, no money moves until payments launch.
+
+Backend: migration 22 applied live — 6 tables (availability,
+exceptions, packages, group sessions/joins, verifications)
+plus booking columns on session_requests and the private
+storage bucket; RLS on, no anon grants (anon 401 verified),
+minors cannot tutor and minor booking needs guardian consent
+in RLS, indexes on tutor + time orderings. Demo seed
+(`tools/seed-tutors-demo.sql`): badged demo tutors with weekly
+windows, exceptions, packages, Sofia approved / Marcus pending
+verification, confirmed/requested/completed bookings and group
+sessions with reserved seats. Still missing, named in VISION:
+payments live (Stripe gate), built-in video, background checks.
+
 ## 1.21.0 — 2026-12-11
 
 People & Community extras (pillar 4 deepened; still 5 shipped ·

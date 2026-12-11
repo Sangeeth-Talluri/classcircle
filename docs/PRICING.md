@@ -132,3 +132,14 @@ has no checkout, and gates nothing** until its features are real and
 payments are live. Tier data: `PRICING_TIERS` in logic.js. Safety
 and belonging stay free on every tier; sponsored items are always
 labeled; nobody can buy a better rating or ranking.
+
+## Tutor pricing clarity (v1.22.0)
+
+Tutor cards show the hourly rate, optional bundle packs with
+per-session price and saving, and the published commission next
+to every price: **10% Free / 5% Pro** (tutors keep 90% / 95%),
+including group-session seat prices. All of it is a ledger
+today — no money moves, no card is asked for — until Stripe
+Connect payments launch (gates above). Booking, group seats and
+credential verification are never paywalled. Full model:
+docs/TUTORS.md.

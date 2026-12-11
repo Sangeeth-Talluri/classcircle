@@ -26,7 +26,7 @@ subject, right now), **Ask a Senior**, **Future Tracker**,
 **Circle Challenges**, and a personal progress scorecard that never
 reduces a student's worth to one number.
 
-## The 12 pillars — honest current state (v1.21.0)
+## The 12 pillars — honest current state (v1.22.0)
 
 Status key: **shipped** = real, usable, data-backed · **partial** =
 core shipped, named gaps remain · **missing** = not built yet.
@@ -39,7 +39,7 @@ this table mirrors it. A pillar is never called shipped for a stub.
 | 2 | AI Study Buddy | shipped | Circle AI advisor/essay/study/deadline, quiz generator + manual builder, flashcards with spaced review, timed practice tests, document tutor, lecture summarizer, weak-topic detection, revision planner, explain-like-15 (v1.19; AI generation live when the owner adds the Gemini key, manual/rule-based paths work now) | Voice learning |
 | 3 | Focus & Productivity | shipped | Habit tracker, in-app smart reminder center, daily/weekly planner, distraction journal, 7/14/30-day personal + circle challenges, accountability partners, focus analytics, gentle burnout signals, daily question + today's challenge (v1.20, docs/FOCUS.md); daily goals + Pomodoro timer + streaks in My Day | Email/push reminder delivery (preferences saved, email-ready structure documented, not sending yet), calendar sync |
 | 4 | People & Community | shipped | Circles + class activity feed, study buddies + healthy chat, study rooms, help board, kudos, campus events with RSVP, peer mentorship matching with goals/check-ins, studying-now presence, subject Q&A with accepted answers (v1.21, docs/COMMUNITY.md) | Subject communities at scale, group messaging |
-| 5 | Tutors & Mentors | partial | Tutor directory, requests, completed-session ratings, earnings ledger, Ask a Senior surface (v1.16) | Verified-credentials flow, booking calendar, video sessions, availability |
+| 5 | Tutors & Mentors | shipped | Tutor directory, weekly availability + exceptions, slot booking with confirm/decline, meeting link or campus place, cancel/reschedule rules, group tutoring with DB capacity, session history + notes + rating prompts, credential verification with owner review, bundle packages, commission ledger, peer mentorship, Ask a Senior (v1.22, docs/TUTORS.md) | Payments live (Stripe gate), built-in video (tutor pastes their own https link today), background checks |
 | 6 | College Discovery | partial | 154 US colleges, aliases/autocomplete, compare, save list, freshness labels, corrections | Live College Scorecard data, virtual tours, student/alumni reviews, accommodation data |
 | 7 | Admissions & Scholarships | partial | Guided apply journey, checklists, deadlines, essay coach, money/aid + net price, document vault | Scholarship search/matching, interview prep, resume builder, aid-offer comparison |
 | 8 | Course & Career Discovery | partial | Majors, course maps, professions with salary bands, degree-to-career mapping | Interest/skills assessment, certifications, industry-demand data, career roadmaps |
@@ -55,6 +55,8 @@ At v1.20.0 (Focus & Productivity complete): **5 shipped ·
 6 partial · 1 missing.**
 At v1.21.0 (People & Community extras): **5 shipped ·
 6 partial · 1 missing** (pillar 4 deepened, not newly shipped).
+At v1.22.0 (Tutors & Mentors complete): **6 shipped ·
+5 partial · 1 missing.**
 AI is the intelligence layer across all twelve, not a 13th feature:
 advisor, academic planner, subject tutor, college/career advisor,
 scholarship finder, exam/writing/focus coach, resource finder,
@@ -114,7 +116,8 @@ docs/PRICING.md.
 ## Trust, safety, renunciations (unchanged, hard)
 
 Verified profiles where institution verification exists; verified
-tutor credentials (flow pending); reviews only from genuine
+tutor credentials (owner-reviewed flow shipped v1.22, badge only
+after approval); reviews only from genuine
 completed experiences; lecturer reviews structured, professional,
 anti-harassment; report/block/moderation; anti-bullying controls;
 privacy controls; **no unsolicited adult-to-minor messaging** —

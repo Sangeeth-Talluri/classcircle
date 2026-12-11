@@ -1884,3 +1884,9 @@ button.door { font: inherit; color: inherit; background: var(--surface); cursor:
   border-left: 4px solid var(--success);
   padding-left: .7rem;
 }
+
+/* v1.22 tutors complete */
+.pricing-card { margin: 1rem 0; }
+.pricing-note { margin-top: .5rem; }
+.session-card, .group-card { display: flex; flex-direction: column; gap: .5rem; }
+.session-card .row, .group-card .row { flex-wrap: wrap; gap: .5rem; }

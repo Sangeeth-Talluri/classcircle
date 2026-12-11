@@ -94,7 +94,8 @@ class TestSyncAndSpecs(unittest.TestCase):
         app = (ROOT / "assets/js/app.js").read_text(encoding="utf-8")
         self.assertIn("badge--sample", app)
         self.assertIn("no money has moved yet", app)
-        self.assertIn("Verification pending", app)
+        self.assertIn("Credentials not verified yet", app)
+        self.assertNotIn("Verification pending", app)
 
 
 class TestV13Datasets(unittest.TestCase):

@@ -1,4 +1,4 @@
-/* ClassCircle v1.21.0 — real product app.
+/* ClassCircle v1.22.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -2408,7 +2408,319 @@
   }
 
   /* ---------- tutors ---------- */
-  function tutorCard(t, sample) {
+  /* ---------- tutors complete (v1.22): booking, group, history --- */
+  function fmtWhen(iso) {
+    if (!iso) return "Time to agree";
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? "Time to agree"
+      : d.toLocaleString([], { weekday: "short", month: "short",
+          day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+  function verificationBadgeHtml(row) {
+    var b = L.verificationBadge(row);
+    return '<span class="badge ' +
+      (b.verified ? "badge--verified" : "badge--pending") + '">' +
+      icon(b.verified ? "shield" : "info", 13) + " " + esc(b.label) +
+      "</span>";
+  }
+  function pricingHtml(rateCents, packages, profile) {
+    var p = L.tutorPricing(rateCents, packages, profile);
+    return '<div class="pricing-note"><p class="small"><strong>' +
+      (rateCents ? L.formatMoney(rateCents) + "/hour" : "Free") +
+      "</strong> · tutor keeps " + (100 - p.hourly.feePct) +
+      "% (" + p.hourly.feePct + "% fee; Free 10%, Pro 5%)</p>" +
+      (p.packages.length
+        ? '<ul class="reason-list">' + p.packages.map(function (pk) {
+            return "<li>" + esc(pk.title) + ": " +
+              L.formatMoney(pk.priceCents) + " for " + pk.sessionsCount +
+              " sessions (" + L.formatMoney(pk.perSessionCents) +
+              "/session" +
+              (pk.savingPct ? ", save " + pk.savingPct + "%" : "") +
+              ")</li>";
+          }).join("") + "</ul>"
+        : "") +
+      '<p class="small muted">' + esc(p.note) + "</p></div>";
+  }
+  function sessionCard(s, otherName) {
+    var uid = state.profile && state.profile.id;
+    var asTutor = s.tutor_id === uid;
+    var cancel = L.bookingCancelState(s);
+    var move = L.bookingRescheduleState(s);
+    var actions = "";
+    if (asTutor && s.status === "requested")
+      actions += '<button class="btn btn--primary btn--sm" data-book-confirm="' +
+        s.id + '">Confirm</button>' +
+        '<button class="btn btn--ghost btn--sm" data-book-decline="' +
+        s.id + '">Decline</button>';
+    if (asTutor && s.status === "accepted")
+      actions += '<button class="btn btn--primary btn--sm" data-book-complete="' +
+        s.id + '">Mark completed</button>';
+    if (move.ok)
+      actions += '<button class="btn btn--soft btn--sm" data-book-move="' +
+        s.id + '">Reschedule</button>';
+    if (cancel.ok)
+      actions += '<button class="btn btn--ghost btn--sm" data-book-cancel="' +
+        s.id + '">Cancel</button>';
+    if (s.status === "completed")
+      actions += '<button class="btn btn--soft btn--sm" data-book-notes="' +
+        s.id + '">' + (s.needsNotes ? "Add session notes" : "Session notes") +
+        "</button>";
+    if (s.needsRating)
+      actions += '<button class="btn btn--primary btn--sm" data-book-rate="' +
+        s.id + '">' + iconLabel("star", "Rate this session", 14) + "</button>";
+    var place = s.meeting_url
+      ? '<a href="' + esc(s.meeting_url) +
+        '" target="_blank" rel="noopener noreferrer">Join meeting link</a>'
+      : s.location_label ? esc(s.location_label) : "Place not set yet";
+    return '<article class="card session-card"><div class="row row--between">' +
+      "<div><h3 class=\"card-title\">" + esc(s.subject) + "</h3>" +
+      '<p class="small muted">' + (asTutor ? "Teaching " : "With ") +
+      esc(otherName || "student") + " · " + esc(fmtWhen(s.proposed_time)) +
+      " · " + (s.duration_min || 60) + " min · " +
+      (s.rate_cents ? L.formatMoney(s.rate_cents) + "/hr" : "free") +
+      "</p></div>" +
+      '<span class="badge status-chip">' + esc(s.status) +
+      (s.late_cancel ? " · late cancel" : "") + "</span></div>" +
+      '<p class="small">' + icon("map-pin", 14) + " " + place + "</p>" +
+      (s.message ? '<p class="small muted">' + esc(s.message) + "</p>" : "") +
+      (s.tutor_notes ? '<p class="small"><strong>Tutor notes:</strong> ' +
+        esc(s.tutor_notes) + "</p>" : "") +
+      (s.student_notes ? '<p class="small"><strong>Student notes:</strong> ' +
+        esc(s.student_notes) + "</p>" : "") +
+      (actions ? '<div class="row">' + actions + "</div>" : "") +
+      "</article>";
+  }
+  function sessionHistoryHtml(sessions, names, ratedIds) {
+    if (!state.profile) return "";
+    var h = L.sessionHistory(sessions, state.profile.id, null, ratedIds);
+    function list(items, empty) {
+      return items.length ? '<div class="stack">' + items.map(function (s) {
+        var other = s.asTutor ? names[s.student_id] : names[s.tutor_id];
+        return sessionCard(s, other);
+      }).join("") + "</div>"
+        : '<p class="muted">' + empty + "</p>";
+    }
+    return '<section class="section" id="my-sessions">' +
+      '<div class="section-head"><h2>My sessions</h2>' +
+      '<p class="muted">Upcoming first, then history. Reminders ' +
+      "appear in your in-app reminder center.</p></div>" +
+      "<h3>Upcoming</h3>" +
+      list(h.upcoming, "Nothing booked yet — pick an open slot above.") +
+      "<h3>History</h3>" +
+      list(h.past, "Completed and past sessions will live here.") +
+      "</section>";
+  }
+  function wireSessionActions(sessions, refresh) {
+    var byId = {};
+    (sessions || []).forEach(function (s) { byId[s.id] = s; });
+    function done(r, msg) {
+      closeModal();
+      if (r.error) toast(L.authErrorMessage(r.error), "error");
+      else { toast(msg, "success"); refresh(); }
+    }
+    $all("[data-book-confirm]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var s = byId[b.dataset.bookConfirm];
+        modal('<div class="modal-head"><h3>Confirm session</h3></div>' +
+          '<p class="muted small">' + esc(s.subject) + " · " +
+          esc(fmtWhen(s.proposed_time)) +
+          ". Paste your own https meeting link, or name a campus " +
+          "public place. ClassCircle has no built-in video.</p>" +
+          '<div class="field"><label class="label" for="bk-url">' +
+          "Meeting link (https)</label>" +
+          '<input class="input" id="bk-url" placeholder="https://meet.example.com/your-room" value="' +
+          esc(s.meeting_url || "") + '"></div>' +
+          '<div class="field"><label class="label" for="bk-place">' +
+          "Or campus place</label>" +
+          '<input class="input" id="bk-place" maxlength="160" ' +
+          'placeholder="Library, main floor" value="' +
+          esc(s.location_label || "") + '"></div>' +
+          '<div class="row"><button class="btn btn--primary" id="bk-go">' +
+          "Confirm booking</button>" +
+          '<button class="btn btn--ghost" id="bk-no">Back</button></div>');
+        $("#bk-no").addEventListener("click", closeModal);
+        $("#bk-go").addEventListener("click", function () {
+          var input = { meeting_url: $("#bk-url").value.trim(),
+                        location_label: $("#bk-place").value.trim() };
+          var v = L.validateMeetingDetails(input);
+          if (!v.ok) {
+            toast(Object.values(v.errors)[0], "error"); return;
+          }
+          API.updateSessionBooking(s.id, {
+            status: "accepted",
+            meeting_url: input.meeting_url || null,
+            location_label: input.location_label || null,
+            location_kind: v.locationKind
+          }).then(function (r) { done(r, "Session confirmed."); });
+        });
+      });
+    });
+    $all("[data-book-decline]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        API.updateSessionBooking(b.dataset.bookDecline,
+          { status: "declined" })
+          .then(function (r) { done(r, "Request declined."); });
+      });
+    });
+    $all("[data-book-complete]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        API.updateSessionBooking(b.dataset.bookComplete,
+          { status: "completed" })
+          .then(function (r) {
+            done(r, "Completed — the student can rate it now.");
+          });
+      });
+    });
+    $all("[data-book-cancel]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var s = byId[b.dataset.bookCancel];
+        var state2 = L.bookingCancelState(s);
+        modal('<div class="modal-head"><h3>Cancel this session?</h3></div>' +
+          '<p class="muted small">' + esc(state2.reason) + "</p>" +
+          '<div class="row"><button class="btn btn--primary" id="bk-go">' +
+          "Yes, cancel</button>" +
+          '<button class="btn btn--ghost" id="bk-no">Keep it</button></div>');
+        $("#bk-no").addEventListener("click", closeModal);
+        $("#bk-go").addEventListener("click", function () {
+          API.updateSessionBooking(s.id, { status: "cancelled" })
+            .then(function (r) { done(r, "Session cancelled."); });
+        });
+      });
+    });
+    $all("[data-book-move]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var s = byId[b.dataset.bookMove];
+        modal('<div class="modal-head"><h3>Reschedule</h3></div>' +
+          '<p class="muted small">' +
+          esc(L.bookingRescheduleState(s).reason) +
+          " At least 12 hours notice, at most twice.</p>" +
+          '<div class="field"><label class="label" for="bk-when">' +
+          "New time</label>" +
+          '<input class="input" id="bk-when" type="datetime-local"></div>' +
+          '<div class="row"><button class="btn btn--primary" id="bk-go">' +
+          "Move session</button>" +
+          '<button class="btn btn--ghost" id="bk-no">Back</button></div>');
+        $("#bk-no").addEventListener("click", closeModal);
+        $("#bk-go").addEventListener("click", function () {
+          if (!$("#bk-when").value) {
+            toast("Pick a new time.", "error"); return;
+          }
+          API.updateSessionBooking(s.id, {
+            proposed_time: new Date($("#bk-when").value).toISOString()
+          }).then(function (r) { done(r, "Session moved."); });
+        });
+      });
+    });
+    $all("[data-book-notes]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var s = byId[b.dataset.bookNotes];
+        var asTutor = s.tutor_id === state.profile.id;
+        modal('<div class="modal-head"><h3>Session notes</h3></div>' +
+          '<p class="muted small">What you covered and what to ' +
+          "practice next. Visible to you both.</p>" +
+          '<div class="field"><textarea class="textarea" id="bk-notes" ' +
+          'rows="4" maxlength="2000">' +
+          esc(asTutor ? s.tutor_notes || "" : s.student_notes || "") +
+          "</textarea></div>" +
+          '<div class="row"><button class="btn btn--primary" id="bk-go">' +
+          "Save notes</button>" +
+          '<button class="btn btn--ghost" id="bk-no">Back</button></div>');
+        $("#bk-no").addEventListener("click", closeModal);
+        $("#bk-go").addEventListener("click", function () {
+          var patch = {};
+          patch[asTutor ? "tutor_notes" : "student_notes"] =
+            $("#bk-notes").value.trim() || null;
+          API.updateSessionBooking(s.id, patch)
+            .then(function (r) { done(r, "Notes saved."); });
+        });
+      });
+    });
+    $all("[data-book-rate]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var s = byId[b.dataset.bookRate];
+        modal('<div class="modal-head"><h3>Rate this session</h3></div>' +
+          '<p class="muted small">Ratings only come from completed ' +
+          "sessions, exactly once.</p>" +
+          '<div class="field"><label class="label" for="bk-stars">' +
+          "Stars</label><select class=\"select\" id=\"bk-stars\">" +
+          [5, 4, 3, 2, 1].map(function (n) {
+            return '<option value="' + n + '">' + n + " stars</option>";
+          }).join("") + "</select></div>" +
+          '<div class="field"><label class="label" for="bk-review">' +
+          "Review (optional)</label>" +
+          '<textarea class="textarea" id="bk-review" rows="3" ' +
+          'maxlength="500"></textarea></div>' +
+          '<div class="row"><button class="btn btn--primary" id="bk-go">' +
+          "Save rating</button>" +
+          '<button class="btn btn--ghost" id="bk-no">Later</button></div>');
+        $("#bk-no").addEventListener("click", closeModal);
+        $("#bk-go").addEventListener("click", function () {
+          API.rateSession({ session_id: s.id,
+            student_id: state.profile.id, tutor_id: s.tutor_id,
+            stars: Number($("#bk-stars").value),
+            review: $("#bk-review").value.trim() || null
+          }).then(function (r) { done(r, "Thanks for rating."); });
+        });
+      });
+    });
+  }
+  function groupCard(g, myJoin) {
+    var seat = L.groupSeatState(g, myJoin);
+    var mine = state.profile && g.tutor_id === state.profile.id;
+    var place = g.meeting_url
+      ? (seat.joined || mine
+          ? '<a href="' + esc(g.meeting_url) +
+            '" target="_blank" rel="noopener noreferrer">Join meeting link</a>'
+          : "Online — link shared when you reserve a seat")
+      : esc(g.location_label || "Campus place to confirm");
+    return '<article class="card group-card"><div class="row row--between">' +
+      "<div><h3 class=\"card-title\">" + esc(g.topic) + "</h3>" +
+      '<p class="small muted">' + esc(g.subject) + " with " +
+      esc(g.display_name || "tutor") + demoBadge(g.tutor_id) + " · " +
+      esc(fmtWhen(g.starts_at)) + " · " + g.duration_min + " min</p></div>" +
+      '<span class="price">' +
+      (g.price_per_seat_cents
+        ? L.formatMoney(g.price_per_seat_cents) +
+          '<span class="price-note">/seat</span>' : "Free") +
+      "</span></div>" +
+      (g.description ? "<p>" + esc(g.description) + "</p>" : "") +
+      '<p class="small">' + icon("users", 14) + " " + esc(seat.label) +
+      " · " + icon("map-pin", 14) + " " + place + "</p>" +
+      '<p class="small muted">Seat price is ledger-only today — ' +
+      "no payment moves until payments launch.</p>" +
+      (mine
+        ? '<span class="badge badge--verified">Your group session</span>'
+        : seat.joined
+          ? '<button class="btn btn--ghost btn--block" data-group-leave="' +
+            myJoin.id + '">Leave group session</button>'
+          : '<button class="btn btn--primary btn--block" data-group-join="' +
+            g.id + '"' + (seat.canJoin ? "" : " disabled") + ">" +
+            (seat.full ? "Full" : "Reserve a seat") + "</button>") +
+      "</article>";
+  }
+  function wireGroupActions(refresh) {
+    $all("[data-group-join]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!requireAuth("tutors")) return;
+        if (!state.profile) { go("onboarding"); return; }
+        API.joinGroupSession(state.profile.id, b.dataset.groupJoin)
+          .then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else { toast("Seat reserved.", "success"); refresh(); }
+          });
+      });
+    });
+    $all("[data-group-leave]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        API.leaveGroupSession(b.dataset.groupLeave).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error");
+          else { toast("Seat released.", "success"); refresh(); }
+        });
+      });
+    });
+  }
+
+  function tutorCard(t, sample, extraHtml) {
     var name = t.display_name || t.name || "Tutor";
     var rate = sample ? esc(t.rateBand)
       : (t.rate_cents ? L.formatMoney(t.rate_cents) + '<span class="price-note">/hour</span>' : "Free");
@@ -2423,8 +2735,7 @@
       (sample ? '<span class="badge badge--sample">Sample</span>' +
         (t.rating ? '<span class="rating">' + icon("star", 14, "icon--filled") + t.rating + "</span>" : "")
        : t.is_sample ? '<span class="badge badge--sample">Sample</span>'
-       : isDemoId(t.profile_id) ? demoBadge(t.profile_id)
-       : '<span class="badge badge--pending">Verification pending</span>') +
+       : demoBadge(t.profile_id) + verificationBadgeHtml(t)) +
       "</div>" +
       (sample || t.is_sample
         ? '<p class="small muted">Sample listing — real tutors appear here as they join.</p>'
@@ -2435,103 +2746,252 @@
           '<button class="btn btn--primary btn--block" data-session="' + t.id +
           '" data-tutor="' + t.profile_id + '" data-name="' + esc(name) +
           '" data-subject="' + esc(t.subject) + '" data-rate="' + (t.rate_cents || 0) +
-          '">Request a session</button>') +
+          '">See open slots &amp; book</button>') + (extraHtml || "") +
       "</article>";
   }
   function vTutors() {
     view.innerHTML = skeleton(6);
     var sample = (DATA.tutors && DATA.tutors.tutors) || [];
-    API.listTutorListings().then(function (r) {
-      var real = (r.data || []).filter(function (t) { return !t.is_sample; });
-      var seeded = (r.data || []).filter(function (t) { return t.is_sample; });
+    var uid = state.profile && state.profile.id;
+    Promise.all([
+      API.listTutorListings(),
+      uid ? API.listAvailability() : Promise.resolve({ data: [] }),
+      uid ? API.listAvailabilityExceptions() : Promise.resolve({ data: [] }),
+      uid ? API.listTutorPackages() : Promise.resolve({ data: [] }),
+      uid ? API.listGroupSessions() : Promise.resolve({ data: [] }),
+      uid ? API.mySessions(uid) : Promise.resolve({ data: [] }),
+      uid ? API.mySessionRatings(uid) : Promise.resolve({ data: [] }),
+      uid ? API.myGroupJoins(uid) : Promise.resolve({ data: [] }),
+      uid ? API.listProfiles({ limit: 100 }) : Promise.resolve({ data: [] })
+    ]).then(function (res) {
+      var real = (res[0].data || []).filter(function (t) { return !t.is_sample; });
+      var seeded = (res[0].data || []).filter(function (t) { return t.is_sample; });
+      var availability = res[1].data || [];
+      var exceptions = res[2].data || [];
+      var packages = res[3].data || [];
+      var groups = res[4].data || [];
+      var sessions = res[5].data || [];
+      var ratedIds = (res[6].data || []).map(function (r) {
+        return r.session_id;
+      });
+      var joins = {};
+      (res[7].data || []).forEach(function (j) {
+        joins[j.group_session_id] = j;
+      });
+      var names = {};
+      (res[8].data || []).forEach(function (p) {
+        names[p.id] = p.display_name;
+      });
+      real.forEach(function (t) { names[t.profile_id] = t.display_name; });
+      if (state.profile) names[uid] = state.profile.display_name;
+      function slotsFor(tutorId, duration) {
+        return L.openSlots(
+          availability.filter(function (a) { return a.tutor_id === tutorId; }),
+          exceptions.filter(function (e) { return e.tutor_id === tutorId; }),
+          sessions.filter(function (s) { return s.tutor_id === tutorId; }),
+          null, { days: 14, durationMin: duration || 60 });
+      }
+      function packagesFor(tutorId) {
+        return packages.filter(function (p) { return p.tutor_id === tutorId; });
+      }
       view.innerHTML = '<div class="page">' +
         pageHead("Tutors & mentors", "Help from people who have been there",
-          "Honest rates up front. Ratings only from completed sessions. Tutors keep 90%.") +
-        '<div class="row row--between"><div class="field" style="flex:1"><label class="label" for="t-q">Search subject or name</label>' +
+          "See real open slots, book, and meet by the tutor's own link " +
+          "or on campus. Honest rates, verified-credential badges only " +
+          "after review, ratings only from completed sessions.") +
+        '<div class="row row--between"><div class="field" style="flex:1">' +
+        '<label class="label" for="t-q">Search subject or name</label>' +
         '<input class="input" id="t-q" placeholder="Calculus, Spanish, nursing…"></div>' +
-        '<a class="btn btn--soft" href="#/earn">' + iconLabel("arrow-right", "Teach & earn") + '</a></div>' +
+        '<a class="btn btn--soft" href="#/earn">' +
+        iconLabel("arrow-right", "Teach & earn") + "</a></div>" +
+        '<section class="card pricing-card"><h2 class="card-title">' +
+        "How tutor pricing works</h2>" +
+        '<p class="small">Tutors set an hourly rate and optional ' +
+        "bundle packs. ClassCircle's published commission is " +
+        "<strong>10% on Free, 5% on Pro</strong> — tutors keep 90% " +
+        "or 95%. Today every amount is a <strong>ledger entry " +
+        "only: no money moves</strong> until payments launch, and " +
+        "booking never asks for a card.</p></section>" +
         '<div class="section-head"><h2>Real tutors in your circle</h2></div>' +
         '<div class="grid grid--3" id="tutor-grid">' +
-        (real.length ? real.map(function (t) { return tutorCard(t, false); }).join("")
+        (real.length ? real.map(function (t) {
+            var next = slotsFor(t.profile_id)[0];
+            return tutorCard(t, false,
+              pricingHtml(t.rate_cents, packagesFor(t.profile_id),
+                state.profile) +
+              '<p class="small muted">' + icon("calendar", 14) + " " +
+              (next ? "Next open slot: " + esc(fmtWhen(next.start))
+                    : uid ? "No open slots in the next 14 days — " +
+                        "you can still send a request."
+                      : "Join free to see open slots.") + "</p>");
+          }).join("")
           : emptyState("No real tutors yet — be the first",
               "List a subject you are great at. Free to list, you set the rate.",
               "earn", "Become a tutor")) +
         "</div>" +
+        '<section class="section"><div class="section-head">' +
+        "<h2>Group tutoring</h2>" +
+        '<p class="muted">Small groups, one topic, a seat price ' +
+        "shown up front. Capacity is enforced by the database.</p></div>" +
+        (uid
+          ? groups.length
+            ? '<div class="grid grid--3">' + groups.map(function (g) {
+                return groupCard(g, joins[g.id]);
+              }).join("") + "</div>"
+            : emptyState("No group sessions yet",
+                "Tutors can create one from Teach & earn.",
+                "earn", "Create a group session")
+          : '<p class="muted">Join free to see and reserve group seats.</p>') +
+        "</section>" +
+        (uid ? sessionHistoryHtml(sessions, names, ratedIds) : "") +
         '<div class="section-head"><h2>Sample listings</h2>' +
         '<p class="muted">Labeled examples of how tutor cards look.</p></div>' +
         '<div class="grid grid--3" id="sample-grid">' +
         seeded.map(function (t) { return tutorCard(t, true); }).join("") +
         sample.slice(0, 6).map(function (t) { return tutorCard(t, true); }).join("") +
-        '<div class="empty-state hidden" id="tutor-empty-note"><div class="empty-title">No tutors for that yet</div>' +
+        '<div class="empty-state hidden" id="tutor-empty-note">' +
+        '<div class="empty-title">No tutors for that yet</div>' +
         '<p class="empty-sub">Try a broader subject — math finds calculus and statistics tutors too — or teach it yourself and earn.</p>' +
         '<a class="btn btn--primary" href="#/earn">Teach &amp; earn</a></div></div>';
       subjectAC($("#t-q"));
       $("#t-q").addEventListener("input", function (e) {
         var q = e.target.value;
         var visible = 0;
-        $all("#tutor-grid .tutor-card, #sample-grid .tutor-card").forEach(function (c) {
-          var show = L.textMatchesQuery(q, c.textContent);
-          c.style.display = show ? "" : "none";
-          if (show) visible++;
-        });
+        $all("#tutor-grid .tutor-card, #sample-grid .tutor-card")
+          .forEach(function (c) {
+            var show = L.textMatchesQuery(q, c.textContent);
+            c.style.display = show ? "" : "none";
+            if (show) visible++;
+          });
         var note = $("#tutor-empty-note");
         if (note) note.classList.toggle("hidden", visible > 0);
       });
-      $all("[data-ai-tutor]").forEach(function (b) { b.addEventListener("click", function () {
-        var out = b.nextElementSibling;
-        var reasons = [];
-        if (state.profile && state.profile.subjects &&
-            state.profile.subjects.indexOf(b.dataset.subject) !== -1)
-          reasons.push("teaches " + b.dataset.subject + ", one of your subjects");
-        if (b.dataset.languages) reasons.push("languages: " + b.dataset.languages);
-        if (b.dataset.headline) reasons.push(b.dataset.headline);
-        var fallback = AI.fallbackMatchExplanation(reasons, null);
-        if (!state.session) { out.innerHTML = '<p class="small muted">' + esc(fallback) + '</p>'; return; }
-        b.disabled = true; out.innerHTML = '<p class="small muted">Circle AI is thinking…</p>';
-        API.aiAsk({ mode: "match_explain",
-          message: "Explain why this tutor may fit me and suggest a respectful first question.",
-          context: { me: AI.profileContext(state.profile), tutor: {
-            display_name: b.dataset.name, subject: b.dataset.subject,
-            headline: b.dataset.headline, about: b.dataset.about,
-            languages: b.dataset.languages }, ruleReasons: reasons }
-        }).then(function (r) {
-          b.disabled = false;
-          out.innerHTML = '<div class="ai-answer ai-answer--inline">' +
-            AI.formatAiText(r.error ? fallback : r.data.text) + '</div>';
-        });
-      }); });
-      $all("[data-session]").forEach(function (b) { b.addEventListener("click", function () {
-        if (!requireAuth("tutors")) return;
-        if (!state.profile) { go("onboarding"); return; }
-        modal('<div class="modal-head"><h3>Request a session with ' + esc(b.dataset.name) + "</h3></div>" +
-          '<p class="muted small">' + esc(b.dataset.subject) + " · " +
-          (Number(b.dataset.rate) ? L.formatMoney(Number(b.dataset.rate)) + "/hour" : "Free") +
-          ". No payment is taken today — you agree the details when they accept.</p>" +
-          '<div class="field"><label class="label" for="s-msg">What do you need help with?</label>' +
-          '<textarea class="textarea" id="s-msg" rows="3" maxlength="500" placeholder="Derivatives before Friday\'s quiz…"></textarea></div>' +
-          '<div class="grid grid--2"><div class="field"><label class="label" for="s-when">Preferred time</label>' +
-          '<input class="input" id="s-when" type="datetime-local"></div>' +
-          '<div class="field"><label class="label" for="s-dur">Length</label>' +
-          '<select class="select" id="s-dur"><option value="30">30 min</option>' +
-          '<option value="60" selected>60 min</option><option value="90">90 min</option></select></div></div>' +
-          '<div class="row"><button class="btn btn--primary" id="s-send">Send request</button>' +
-          '<button class="btn btn--ghost" id="s-cancel">Cancel</button></div>');
-        $("#s-cancel").addEventListener("click", closeModal);
-        $("#s-send").addEventListener("click", function () {
-          API.requestSession({
-            student_id: state.profile.id, tutor_id: b.dataset.tutor,
-            listing_id: b.dataset.session, subject: b.dataset.subject,
-            message: $("#s-msg").value || null,
-            proposed_time: $("#s-when").value ? new Date($("#s-when").value).toISOString() : null,
-            duration_min: Number($("#s-dur").value),
-            rate_cents: Number(b.dataset.rate) || 0
-          }).then(function (r2) {
-            closeModal();
-            if (r2.error) toast(L.authErrorMessage(r2.error), "error");
-            else toast("Session requested! Track it on your dashboard.", "success");
+      $all("[data-ai-tutor]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var out = b.nextElementSibling;
+          var reasons = [];
+          if (state.profile && state.profile.subjects &&
+              state.profile.subjects.indexOf(b.dataset.subject) !== -1)
+            reasons.push("teaches " + b.dataset.subject +
+              ", one of your subjects");
+          if (b.dataset.languages)
+            reasons.push("languages: " + b.dataset.languages);
+          if (b.dataset.headline) reasons.push(b.dataset.headline);
+          var fallback = AI.fallbackMatchExplanation(reasons, null);
+          if (!state.session) {
+            out.innerHTML = '<p class="small muted">' + esc(fallback) + "</p>";
+            return;
+          }
+          b.disabled = true;
+          out.innerHTML = '<p class="small muted">Circle AI is thinking…</p>';
+          API.aiAsk({ mode: "match_explain",
+            message: "Explain why this tutor may fit me and suggest a respectful first question.",
+            context: { me: AI.profileContext(state.profile), tutor: {
+              display_name: b.dataset.name, subject: b.dataset.subject,
+              headline: b.dataset.headline, about: b.dataset.about,
+              languages: b.dataset.languages }, ruleReasons: reasons }
+          }).then(function (r) {
+            b.disabled = false;
+            out.innerHTML = '<div class="ai-answer ai-answer--inline">' +
+              AI.formatAiText(r.error ? fallback : r.data.text) + "</div>";
           });
         });
-      }); });
+      });
+      $all("[data-session]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (!requireAuth("tutors")) return;
+          if (!state.profile) { go("onboarding"); return; }
+          if (state.profile.id === b.dataset.tutor) {
+            toast("That is your own listing.", "error"); return;
+          }
+          var packs = packagesFor(b.dataset.tutor);
+          function openBooking(duration) {
+            var slots = slotsFor(b.dataset.tutor, duration);
+            modal('<div class="modal-head"><h3>Book ' +
+              esc(b.dataset.name) + "</h3></div>" +
+              '<p class="muted small">' + esc(b.dataset.subject) + " · " +
+              (Number(b.dataset.rate)
+                ? L.formatMoney(Number(b.dataset.rate)) + "/hour" : "Free") +
+              ". Pick an open slot — the tutor confirms with a " +
+              "meeting link or campus place. No payment is taken today.</p>" +
+              '<div class="field"><label class="label" for="s-dur">' +
+              'Length</label><select class="select" id="s-dur">' +
+              [30, 60, 90].map(function (n) {
+                return '<option value="' + n + '"' +
+                  (n === duration ? " selected" : "") + ">" + n +
+                  " min</option>";
+              }).join("") + "</select></div>" +
+              '<div class="field"><label class="label" for="s-slot">' +
+              "Open slots (next 14 days)</label>" +
+              (slots.length
+                ? '<select class="select" id="s-slot">' + slots.map(
+                    function (slot) {
+                      return '<option value="' + esc(slot.start) +
+                        '" data-availability="' +
+                        esc(slot.availabilityId || "") + '">' +
+                        esc(fmtWhen(slot.start)) + "</option>";
+                    }).join("") + "</select>"
+                : '<p class="small muted">No open slots — send a ' +
+                  "request with a preferred time instead.</p>" +
+                  '<input class="input" id="s-when" type="datetime-local">') +
+              "</div>" +
+              (packs.length
+                ? '<div class="field"><label class="label" for="s-pack">' +
+                  'Bundle pack (optional)</label><select class="select" id="s-pack">' +
+                  '<option value="">Single session at hourly rate</option>' +
+                  packs.map(function (p) {
+                    return '<option value="' + p.id + '">' +
+                      esc(p.title) + " — " + L.formatMoney(p.price_cents) +
+                      " / " + p.sessions_count + " sessions</option>";
+                  }).join("") + "</select></div>"
+                : "") +
+              '<div class="field"><label class="label" for="s-msg">' +
+              "What do you need help with?</label>" +
+              '<textarea class="textarea" id="s-msg" rows="3" ' +
+              'maxlength="500" placeholder="Derivatives before Friday\'s quiz…">' +
+              "</textarea></div>" +
+              '<div class="row"><button class="btn btn--primary" id="s-send">' +
+              (slots.length ? "Request this slot" : "Send request") +
+              '</button><button class="btn btn--ghost" id="s-cancel">' +
+              "Cancel</button></div>");
+            $("#s-dur").addEventListener("change", function (e) {
+              openBooking(Number(e.target.value));
+            });
+            $("#s-cancel").addEventListener("click", closeModal);
+            $("#s-send").addEventListener("click", function () {
+              var slotEl = $("#s-slot");
+              var whenEl = $("#s-when");
+              var packEl = $("#s-pack");
+              API.requestSession({
+                student_id: state.profile.id, tutor_id: b.dataset.tutor,
+                listing_id: b.dataset.session, subject: b.dataset.subject,
+                message: $("#s-msg").value || null,
+                proposed_time: slotEl ? slotEl.value
+                  : whenEl && whenEl.value
+                    ? new Date(whenEl.value).toISOString() : null,
+                availability_id: slotEl
+                  ? slotEl.options[slotEl.selectedIndex]
+                      .dataset.availability || null : null,
+                package_id: packEl && packEl.value ? packEl.value : null,
+                duration_min: Number($("#s-dur").value),
+                rate_cents: Number(b.dataset.rate) || 0
+              }).then(function (r2) {
+                closeModal();
+                if (r2.error) toast(L.authErrorMessage(r2.error), "error");
+                else {
+                  toast("Booking requested — the tutor confirms with " +
+                    "a meeting place.", "success");
+                  vTutors();
+                }
+              });
+            });
+          }
+          openBooking(60);
+        });
+      });
+      wireGroupActions(vTutors);
+      var history = L.sessionHistory(sessions, uid, null, ratedIds);
+      wireSessionActions(history.upcoming.concat(history.past), vTutors);
     });
   }
 
@@ -4633,7 +5093,7 @@
         "</section>" +
         (widgets.indexOf("earnings") === -1 && !mySessionsAsTutor.length ? "" :
         '<section class="widget earnings-hero"><h2 class="widget-title">Tutor earnings</h2>' +
-        '<div class="money">' + L.formatMoney(earn.netCents) + "</div>" +
+        '<div class="money">' + L.formatMoney(ledger.netCents) + "</div>" +
         '<p class="small muted">' + earn.completedCount + " completed session(s) · " +
         L.formatMoney(earn.pendingCents) + " booked · you keep 90% when payments launch</p>" +
         '<a class="btn btn--soft btn--sm" href="#/earn">Manage listings</a></section>') +
@@ -4798,7 +5258,7 @@
           esc(name) + "</strong> " +
           (l.is_sample ? '<span class="badge badge--sample">Sample</span>'
                        : isDemoId(l.seller_id) ? demoBadge(l.seller_id)
-                       : '<span class="badge badge--pending">Verification pending</span>') +
+                       : '<span class="badge badge--pending">Credentials not verified yet</span>') +
           ' <a class="small" href="#/seller?' +
           (l.seller_id ? "id=" + encodeURIComponent(l.seller_id)
                        : "name=" + encodeURIComponent(name)) +
@@ -4892,7 +5352,7 @@
           '<button class="btn btn--primary btn--block" type="submit">Publish listing</button>' +
           '<p class="small muted">You keep 90% of the price; ClassCircle\'s published ' +
           "commission is 10%, charged only when payments launch — no money moves yet. " +
-          "Listings show a “verification pending” badge until student verification launches.</p></form>";
+          "Listings show “Credentials not verified yet” until you submit credentials below and the owner approves them.</p></form>";
       }
 
       function requestRow(r) {
@@ -5724,18 +6184,223 @@
       return;
     }
     body.innerHTML = skeleton(2);
-    Promise.all([API.myListings(state.profile.id), API.mySessions(state.profile.id)])
+    Promise.all([API.myListings(state.profile.id),
+      API.mySessions(state.profile.id),
+      API.myAvailability(state.profile.id),
+      API.listAvailabilityExceptions(state.profile.id),
+      API.myTutorPackages(state.profile.id),
+      API.myGroupSessions(state.profile.id),
+      API.myTutorVerification(state.profile.id),
+      API.mySessionRatings(state.profile.id),
+      API.listProfiles({ limit: 100 })])
     .then(function (res) {
       var listings = res[0].data || [];
       var sessions = (res[1].data || []).filter(function (s) {
         return s.tutor_id === state.profile.id; });
-      var earn = L.sessionEarnings(sessions, state.profile);
+      var availability = res[2].data || [];
+      var exceptions = res[3].data || [];
+      var packages = res[4].data || [];
+      var myGroups = res[5].data || [];
+      var verification = res[6].data || null;
+      var ratedIds = (res[7].data || []).map(function (r) {
+        return r.session_id;
+      });
+      var names = {};
+      (res[8].data || []).forEach(function (p) {
+        names[p.id] = p.display_name;
+      });
+      names[state.profile.id] = state.profile.display_name;
+      var allSessions = res[1].data || [];
+      var ledger = L.tutorLedger(sessions, myGroups, state.profile);
+      var verBadge = L.verificationBadge(
+        { credential_verified: state.profile.tutor_verified },
+        verification && verification.status);
+      var extra =
+        '<section class="section"><div class="section-head">' +
+        "<h2>Weekly availability</h2>" +
+        '<p class="muted">Students book open slots from these ' +
+        "windows. Add exception days for exams, travel or extra hours.</p></div>" +
+        '<div class="stack">' +
+        (availability.length ? availability.map(function (a) {
+          return '<div class="card row row--between"><span><strong>' +
+            esc(L.WEEKDAY_LABELS[a.weekday]) + "</strong> " +
+            esc(String(a.start_time).slice(0, 5)) + "–" +
+            esc(String(a.end_time).slice(0, 5)) +
+            ' <span class="small muted">' + esc(a.timezone) +
+            (a.active ? "" : " · paused") + "</span></span>" +
+            '<span class="row"><button class="btn btn--soft btn--sm" ' +
+            'data-avail-toggle="' + a.id + '" data-active="' + a.active +
+            '">' + (a.active ? "Pause" : "Resume") + "</button>" +
+            '<button class="btn btn--ghost btn--sm" data-avail-del="' +
+            a.id + '">Delete</button></span></div>';
+        }).join("") : '<p class="muted">No windows yet — add your first below.</p>') +
+        "</div>" +
+        '<form class="card form-card" id="avail-form">' +
+        '<h3 class="card-title">Add a weekly window</h3>' +
+        '<div class="grid grid--3"><div class="field">' +
+        '<label class="label" for="av-day">Weekday</label>' +
+        '<select class="select" id="av-day">' +
+        L.WEEKDAY_LABELS.map(function (d, i) {
+          return '<option value="' + i + '">' + d + "</option>";
+        }).join("") + "</select></div>" +
+        '<div class="field"><label class="label" for="av-start">From</label>' +
+        '<input class="input" id="av-start" type="time" value="16:00"></div>' +
+        '<div class="field"><label class="label" for="av-end">To</label>' +
+        '<input class="input" id="av-end" type="time" value="18:00"></div></div>' +
+        '<button class="btn btn--primary" type="submit">Add window</button></form>' +
+        '<div class="stack">' +
+        exceptions.map(function (e) {
+          return '<div class="card row row--between"><span>' +
+            esc(e.exception_date) + " · " +
+            (e.kind === "extra" ? "Extra hours " +
+              esc(String(e.start_time).slice(0, 5)) + "–" +
+              esc(String(e.end_time).slice(0, 5))
+              : "Unavailable" + (e.start_time
+                  ? " " + esc(String(e.start_time).slice(0, 5)) + "–" +
+                    esc(String(e.end_time).slice(0, 5)) : " all day")) +
+            (e.note ? ' <span class="small muted">' + esc(e.note) +
+              "</span>" : "") + "</span>" +
+            '<button class="btn btn--ghost btn--sm" data-exc-del="' +
+            e.id + '">Delete</button></div>';
+        }).join("") + "</div>" +
+        '<form class="card form-card" id="exc-form">' +
+        '<h3 class="card-title">Add an exception day</h3>' +
+        '<div class="grid grid--3"><div class="field">' +
+        '<label class="label" for="ex-date">Date</label>' +
+        '<input class="input" id="ex-date" type="date"></div>' +
+        '<div class="field"><label class="label" for="ex-kind">Kind</label>' +
+        '<select class="select" id="ex-kind">' +
+        '<option value="unavailable">Unavailable</option>' +
+        '<option value="extra">Extra hours</option></select></div>' +
+        '<div class="field"><label class="label" for="ex-note">Note</label>' +
+        '<input class="input" id="ex-note" maxlength="160" ' +
+        'placeholder="Finals week"></div></div>' +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="ex-start">From (extra / part-day)</label>' +
+        '<input class="input" id="ex-start" type="time"></div>' +
+        '<div class="field"><label class="label" for="ex-end">To</label>' +
+        '<input class="input" id="ex-end" type="time"></div></div>' +
+        '<button class="btn btn--soft" type="submit">Add exception</button>' +
+        "</form></section>" +
+        '<section class="section"><div class="section-head">' +
+        "<h2>Bundle packages</h2>" +
+        '<p class="muted">Optional session packs with the per-session ' +
+        "price and saving shown to students. Ledger only today.</p></div>" +
+        '<div class="grid grid--3">' +
+        packages.map(function (p) {
+          var priced = L.tutorPricing(0, [p], state.profile).packages[0];
+          return '<article class="card"><h3 class="card-title">' +
+            esc(p.title) + '</h3><p class="small">' +
+            L.formatMoney(p.price_cents) + " for " + p.sessions_count +
+            " sessions (" + L.formatMoney(priced.perSessionCents) +
+            '/session)</p><span class="badge ' +
+            (p.active ? "badge--verified" : "badge--pending") + '">' +
+            (p.active ? "Live" : "Paused") + "</span>" +
+            '<div class="row"><button class="btn btn--soft btn--sm" ' +
+            'data-pack-toggle="' + p.id + '" data-active="' + p.active +
+            '">' + (p.active ? "Pause" : "Resume") + "</button>" +
+            '<button class="btn btn--ghost btn--sm" data-pack-del="' +
+            p.id + '">Delete</button></div></article>';
+        }).join("") +
+        '<form class="card form-card" id="pack-form">' +
+        '<h3 class="card-title">New package</h3>' +
+        '<div class="field"><label class="label" for="pk-title">Title</label>' +
+        '<input class="input" id="pk-title" maxlength="120" ' +
+        'placeholder="4-session calculus pack"></div>' +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="pk-count">Sessions</label>' +
+        '<input class="input" id="pk-count" type="number" min="2" max="20" value="4"></div>' +
+        '<div class="field"><label class="label" for="pk-price">Price $</label>' +
+        '<input class="input" id="pk-price" type="number" min="0" max="5000" step="1" value="80"></div></div>' +
+        '<button class="btn btn--primary btn--block" type="submit">' +
+        "Publish package</button></form></div></section>" +
+        '<section class="section"><div class="section-head">' +
+        "<h2>Group tutoring</h2>" +
+        '<p class="muted">One topic, a seat cap the database ' +
+        "enforces, price per seat in the ledger.</p></div>" +
+        '<div class="grid grid--3">' +
+        myGroups.map(function (g) { return groupCard(g, null); }).join("") +
+        '<form class="card form-card" id="group-form">' +
+        '<h3 class="card-title">New group session</h3>' +
+        '<div class="field"><label class="label" for="gr-subject">Subject</label>' +
+        '<input class="input" id="gr-subject" list="subject-list" required></div>' +
+        '<div class="field"><label class="label" for="gr-topic">Topic</label>' +
+        '<input class="input" id="gr-topic" maxlength="160" ' +
+        'placeholder="Integration by parts, step by step"></div>' +
+        '<div class="field"><label class="label" for="gr-desc">Description</label>' +
+        '<textarea class="textarea" id="gr-desc" rows="2" maxlength="1000"></textarea></div>' +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="gr-when">Starts</label>' +
+        '<input class="input" id="gr-when" type="datetime-local"></div>' +
+        '<div class="field"><label class="label" for="gr-dur">Minutes</label>' +
+        '<select class="select" id="gr-dur"><option>60</option>' +
+        "<option>90</option><option>120</option></select></div></div>" +
+        '<div class="grid grid--2"><div class="field">' +
+        '<label class="label" for="gr-cap">Seats (2–30)</label>' +
+        '<input class="input" id="gr-cap" type="number" min="2" max="30" value="6"></div>' +
+        '<div class="field"><label class="label" for="gr-price">Price / seat $</label>' +
+        '<input class="input" id="gr-price" type="number" min="0" max="500" step="1" value="10"></div></div>' +
+        '<div class="field"><label class="label" for="gr-url">' +
+        "Meeting link (https)</label>" +
+        '<input class="input" id="gr-url" placeholder="https://meet.example.com/your-room"></div>' +
+        '<div class="field"><label class="label" for="gr-place">' +
+        "Or campus place</label>" +
+        '<input class="input" id="gr-place" maxlength="160" ' +
+        'placeholder="Library, main floor"></div>' +
+        '<button class="btn btn--primary btn--block" type="submit">' +
+        "Publish group session</button></form></div></section>" +
+        '<section class="section"><div class="section-head">' +
+        "<h2>Credential verification</h2>" +
+        '<p class="muted">Submit your qualification for owner ' +
+        "review. The Verified credentials badge appears only after " +
+        "approval — never before.</p></div>" +
+        '<div class="card"><p><span class="badge ' +
+        (verBadge.verified ? "badge--verified" : "badge--pending") +
+        '">' + esc(verBadge.label) + "</span></p>" +
+        (verification
+          ? '<p class="small">' + esc(verification.qualification) +
+            " · " + esc(verification.institution) +
+            (verification.document_name
+              ? " · document: " + esc(verification.document_name) : "") +
+            (verification.reviewer_note
+              ? '<br>Reviewer note: ' + esc(verification.reviewer_note)
+              : "") + "</p>"
+          : '<p class="small muted">Nothing submitted yet.</p>') +
+        '<form id="ver-form"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="ver-qual">' +
+        "Qualification</label>" +
+        '<input class="input" id="ver-qual" maxlength="200" ' +
+        'placeholder="BSc Mathematics, A in Calculus II" value="' +
+        esc(verification ? verification.qualification : "") + '"></div>' +
+        '<div class="field"><label class="label" for="ver-inst">' +
+        "Institution</label>" +
+        '<input class="input" id="ver-inst" maxlength="200" ' +
+        'placeholder="Georgia State University" value="' +
+        esc(verification ? verification.institution : "") + '"></div></div>' +
+        '<div class="field"><label class="label" for="ver-subject">' +
+        "Subject area</label>" +
+        '<input class="input" id="ver-subject" maxlength="120" value="' +
+        esc(verification ? verification.subject_area || "" : "") + '"></div>' +
+        '<div class="field"><label class="label" for="ver-doc">' +
+        "Supporting document (private, optional)</label>" +
+        '<input class="input" id="ver-doc" type="file" ' +
+        'accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx">' +
+        '<p class="small muted">PDF/image/text/Word · max 10 MB · ' +
+        "stored in a private bucket only you and the reviewer can " +
+        "open. Resubmitting sends it back to review.</p></div>" +
+        '<button class="btn btn--primary" type="submit">' +
+        (verification ? "Resubmit for review" : "Submit for review") +
+        "</button></form></div></section>" +
+        sessionHistoryHtml(allSessions, names, ratedIds);
       body.innerHTML =
         '<section class="widget earnings-hero"><h2 class="widget-title">Your earnings</h2>' +
         '<div class="money">' + L.formatMoney(earn.netCents) + "</div>" +
-        '<p class="fee-note">' + earn.completedCount + " completed · gross " +
-        L.formatMoney(earn.grossCents) + " · planned fee " + L.formatMoney(earn.feeCents) +
-        " · booked " + L.formatMoney(earn.pendingCents) +
+        '<p class="fee-note">' + ledger.completedCount +
+        " completed 1:1 · " + ledger.groupCompletedCount +
+        " completed group · gross " +
+        L.formatMoney(ledger.grossCents) + " · planned fee " +
+        ledger.feePct + "% (" + L.formatMoney(ledger.feeCents) +
+        ") · booked " + L.formatMoney(ledger.pendingCents) +
         ". Amounts are tracked now; payout launches with Stripe Connect — no money has moved yet.</p></section>" +
         '<section class="section"><div class="section-head"><h2>Your listings</h2></div>' +
         '<div class="grid grid--3">' +
@@ -5766,8 +6431,8 @@
         '<select class="select" id="l-level"><option value="both">Both</option>' +
         '<option value="college">College</option><option value="high_school">High school</option></select></div></div>' +
         '<button class="btn btn--primary btn--block" type="submit">Publish listing</button>' +
-        '<p class="small muted">Listings show a “verification pending” badge until student verification launches.</p></form>' +
-        "</div></section>";
+        '<p class="small muted">Listings show “Credentials not verified yet” until you submit credentials below and the owner approves them.</p></form>' +
+        "</div></section>" + extra;
       $("#listing-form").addEventListener("submit", function (e) {
         e.preventDefault();
         API.createListing({
@@ -5790,6 +6455,118 @@
       $all("[data-del-listing]").forEach(function (b) { b.addEventListener("click", function () {
         API.deleteListing(b.dataset.delListing).then(vEarn);
       }); });
+      function refreshEarn(r, msg) {
+        if (r && r.error) toast(L.authErrorMessage(r.error), "error");
+        else { if (msg) toast(msg, "success"); vEarn(); }
+      }
+      $("#avail-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { tutor_id: state.profile.id,
+          weekday: Number($("#av-day").value),
+          start_time: $("#av-start").value,
+          end_time: $("#av-end").value,
+          timezone: (Intl.DateTimeFormat().resolvedOptions().timeZone ||
+            "America/New_York"), active: true };
+        var v = L.validateAvailability(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveAvailability(row).then(function (r) {
+          refreshEarn(r, "Availability window added.");
+        });
+      });
+      $all("[data-avail-toggle]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.saveAvailability({ id: b.dataset.availToggle,
+            active: b.dataset.active !== "true" }).then(refreshEarn);
+        });
+      });
+      $all("[data-avail-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteAvailability(b.dataset.availDel).then(refreshEarn);
+        });
+      });
+      $("#exc-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { tutor_id: state.profile.id,
+          exception_date: $("#ex-date").value,
+          kind: $("#ex-kind").value,
+          start_time: $("#ex-start").value || null,
+          end_time: $("#ex-end").value || null,
+          note: $("#ex-note").value.trim() };
+        var v = L.validateAvailabilityException(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveAvailabilityException(row).then(function (r) {
+          refreshEarn(r, "Exception day added.");
+        });
+      });
+      $all("[data-exc-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteAvailabilityException(b.dataset.excDel)
+            .then(refreshEarn);
+        });
+      });
+      $("#pack-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { tutor_id: state.profile.id,
+          listing_id: listings.length ? listings[0].id : null,
+          title: $("#pk-title").value.trim(),
+          sessions_count: Number($("#pk-count").value),
+          price_cents: Math.round(Number($("#pk-price").value || 0) * 100),
+          active: true };
+        var v = L.validateTutorPackage(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.saveTutorPackage(row).then(function (r) {
+          refreshEarn(r, "Package published.");
+        });
+      });
+      $all("[data-pack-toggle]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.saveTutorPackage({ id: b.dataset.packToggle,
+            active: b.dataset.active !== "true" }).then(refreshEarn);
+        });
+      });
+      $all("[data-pack-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteTutorPackage(b.dataset.packDel).then(refreshEarn);
+        });
+      });
+      $("#group-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { tutor_id: state.profile.id,
+          display_name: state.profile.display_name,
+          subject: $("#gr-subject").value.trim(),
+          topic: $("#gr-topic").value.trim(),
+          description: $("#gr-desc").value.trim(),
+          starts_at: $("#gr-when").value
+            ? new Date($("#gr-when").value).toISOString() : "",
+          duration_min: Number($("#gr-dur").value),
+          capacity: Number($("#gr-cap").value),
+          price_per_seat_cents:
+            Math.round(Number($("#gr-price").value || 0) * 100),
+          meeting_url: $("#gr-url").value.trim() || null,
+          location_label: $("#gr-place").value.trim(),
+          location_kind: $("#gr-url").value.trim() ? "online" : "campus" };
+        var v = L.validateGroupSession(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        API.createGroupSession(row).then(function (r) {
+          refreshEarn(r, "Group session published.");
+        });
+      });
+      $("#ver-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var row = { qualification: $("#ver-qual").value.trim(),
+          institution: $("#ver-inst").value.trim(),
+          subject_area: $("#ver-subject").value.trim() };
+        var v = L.validateVerification(row);
+        if (!v.ok) { toast(Object.values(v.errors)[0], "error"); return; }
+        var file = $("#ver-doc").files[0] || null;
+        API.submitTutorVerification(state.profile.id, row, file)
+          .then(function (r) {
+            refreshEarn(r, "Submitted — badge appears only after approval.");
+          });
+      });
+      var history = L.sessionHistory(allSessions, state.profile.id,
+        null, ratedIds);
+      wireSessionActions(history.upcoming.concat(history.past), vEarn);
     });
   }
 
@@ -5959,6 +6736,15 @@
         '<div id="amb-queue"><p class="small muted">Loading…</p></div>' +
         "</section>" +
         '<section class="widget"><h2 class="widget-title">' +
+        icon("graduation-cap", 20) +
+        ' Tutor credential review</h2>' +
+        '<p class="small muted">Approve only after checking the ' +
+        'qualification. Approval flips the public Verified ' +
+        'credentials badge; rejection keeps it off. Documents open ' +
+        'through 5-minute signed links from the private bucket.</p>' +
+        '<div id="ver-queue"><p class="small muted">Loading…</p></div>' +
+        "</section>" +
+        '<section class="widget"><h2 class="widget-title">' +
         icon("shield", 20) + ' Chat moderation queue</h2><div id="mod-queue">' +
         '<p class="small muted">Loading held + reported messages…</p>' +
         "</div></section></div>";
@@ -6010,6 +6796,77 @@
         });
       }
       loadFounderMetrics();
+
+      function loadVerificationQueue() {
+        API.listTutorVerifications().then(function (r) {
+          var box = $("#ver-queue");
+          if (!box) return;
+          if (r.error) {
+            box.innerHTML = '<p class="small muted">Could not load: ' +
+              esc(L.authErrorMessage(r.error)) + "</p>";
+            return;
+          }
+          var rows = r.data || [];
+          box.innerHTML = rows.length ? rows.map(function (v) {
+            return '<div class="list-item"><div><strong>' +
+              esc(v.qualification) + "</strong>" +
+              '<p class="small muted">' + esc(v.institution) +
+              (v.subject_area ? " · " + esc(v.subject_area) : "") +
+              " · " + esc(v.status) + " · submitted " +
+              esc(String(v.submitted_at || "").slice(0, 10)) +
+              (isDemoId(v.profile_id) ? " · demo member" : "") +
+              "</p></div>" +
+              '<span class="row">' +
+              (v.document_path
+                ? '<button class="btn btn--ghost btn--sm" ' +
+                  'data-ver-doc="' + esc(v.document_path) +
+                  '">Open document</button>' : "") +
+              (v.status !== "approved"
+                ? '<button class="btn btn--primary btn--sm" ' +
+                  'data-ver-approve="' + v.id + '">Approve</button>' : "") +
+              (v.status !== "rejected"
+                ? '<button class="btn btn--ghost btn--sm" ' +
+                  'data-ver-reject="' + v.id + '">Reject</button>' : "") +
+              "</span></div>";
+          }).join("")
+            : '<p class="muted">No credential submissions yet.</p>';
+          $all("[data-ver-doc]", box).forEach(function (b) {
+            b.addEventListener("click", function () {
+              API.credentialSignedUrl(b.dataset.verDoc).then(function (r2) {
+                if (r2.error || !r2.data || !r2.data.signedUrl)
+                  toast("Could not open document.", "error");
+                else window.open(r2.data.signedUrl, "_blank",
+                  "noopener");
+              });
+            });
+          });
+          function review(id, status) {
+            var note = status === "rejected"
+              ? "Please add a clearer supporting document and resubmit."
+              : "Credentials checked by the ClassCircle owner.";
+            API.reviewTutorVerification(id, status, note)
+              .then(function (r2) {
+                if (r2.error)
+                  toast(L.authErrorMessage(r2.error), "error");
+                else {
+                  toast("Verification " + status + ".", "success");
+                  loadVerificationQueue();
+                }
+              });
+          }
+          $all("[data-ver-approve]", box).forEach(function (b) {
+            b.addEventListener("click", function () {
+              review(b.dataset.verApprove, "approved");
+            });
+          });
+          $all("[data-ver-reject]", box).forEach(function (b) {
+            b.addEventListener("click", function () {
+              review(b.dataset.verReject, "rejected");
+            });
+          });
+        });
+      }
+      loadVerificationQueue();
       var fmToggle = $("#fm-demo");
       if (fmToggle) fmToggle.addEventListener("change", loadFounderMetrics);
       API.ambassadorQueue().then(function (r) {
@@ -8751,7 +9608,9 @@
       API.mySessions(uid), API.myStudySessionsAll(uid),
       API.myBuddyRequests(uid), API.myBlocks(uid),
       API.myMemberships(uid), API.listCircles({ limit: 100 }),
-      API.listProfiles({ limit: 60 }), API.myCheckins(uid)
+      API.listProfiles({ limit: 60 }), API.myCheckins(uid),
+      API.listGroupSessions(), API.myGroupJoins(uid),
+      API.mySessionRatings(uid)
     ]).then(function (res) {
       var memberIds = {};
       (res[22].data || []).forEach(function (m) {
@@ -8780,6 +9639,16 @@
           return memberIds[c.id]; }),
         profiles: res[24].data || [],
         checkins: res[25].data || [],
+        groupSessions: (res[26].data || []).filter(function (g) {
+          return g.tutor_id === uid || (res[27].data || []).some(
+            function (j) {
+              return j.group_session_id === g.id &&
+                j.status === "joined";
+            });
+        }),
+        ratedSessionIds: (res[28].data || []).map(function (r) {
+          return r.session_id;
+        }),
         failed: res.slice(0, 15).some(function (r) { return r.error; })
       };
       render();
@@ -8814,6 +9683,8 @@
         assignments: D.assignments, exams: D.exams,
         studySessions: D.studySessions,
         sessionRequests: D.sessionRequests, apps: D.apps,
+        groupSessions: D.groupSessions,
+        ratedSessionIds: D.ratedSessionIds,
         planBlocks: D.planBlocks, habits: D.habits,
         habitCheckins: D.habitCheckins,
         challenges: D.challenges.filter(function (c) {
