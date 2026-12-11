@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.6.1 — 2026-12-10
+
+Search/inventory UX fix: no more dead ends. College aliases in the
+160-college dataset (GSU, GT, UGA, OSU, UCLA…), subject synonyms
+(math finds calculus/statistics), fuzzy matching ignoring case and
+punctuation across marketplace, tutors, buddies, colleges, questions,
+and courses. Inventory-backed autocomplete on every college/subject
+search (marketplace, tutors, buddies, colleges, questions, courses,
+onboarding, application workspace, profile) — picking sets the
+canonical name. Marketplace defaults to all listings with
+browse-by-college/subject chips with counts; zero results shows
+closest matches plus "Request this help" (recorded demand) and sell
+CTAs instead of a dead end; human count copy. Migration 10 adds the
+marketplace_wanted feedback category and 12 more labeled sample
+listings across popular colleges/subjects (incl. Georgia State
+statistics/biology).
+
 ## 1.6.0 — 2026-12-10
 
 Same-college Course Marketplace (`#/marketplace`) + Semester

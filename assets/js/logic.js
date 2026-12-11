@@ -6,6 +6,188 @@
 
   function norm(s) { return String(s || "").trim().toLowerCase(); }
 
+
+  /* ---------- search: aliases, synonyms, fuzzy matching (v1.6.1) ----------
+     Students type "GSU", "GT", "math", "cs" — search must understand
+     them. Matching ignores case and punctuation; college aliases and
+     initials match; subject synonyms expand (math -> mathematics,
+     calculus, statistics...). Pure functions, shared by every search
+     box so the whole product speaks student. */
+  function normalizeSearch(s) {
+    return String(s || "").toLowerCase().replace(/\./g, "")
+      .replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function searchTokens(s) {
+    var n = normalizeSearch(s);
+    return n ? n.split(" ") : [];
+  }
+  var SUBJECT_SYNONYMS = {
+    math: ["mathematics", "calculus", "statistics", "algebra", "geometry",
+           "trigonometry", "precalculus", "linear algebra"],
+    maths: ["mathematics", "calculus", "statistics", "algebra"],
+    calc: ["calculus"], stats: ["statistics", "probability"],
+    cs: ["computer science", "programming", "coding", "data structures",
+         "algorithms"], coding: ["computer science", "programming"],
+    programming: ["computer science"],
+    bio: ["biology", "anatomy", "physiology", "genetics"],
+    chem: ["chemistry", "organic chemistry"], ochem: ["organic chemistry"],
+    phys: ["physics"], econ: ["economics"], psych: ["psychology"],
+    eng: ["english", "engineering", "composition", "writing"],
+    english: ["composition", "writing", "literature"],
+    history: ["historical"], gov: ["government", "political science"],
+    polisci: ["political science"], nursing: ["health sciences", "anatomy"],
+    premed: ["biology", "chemistry", "anatomy"],
+    business: ["economics", "accounting", "finance", "marketing", "management"],
+    acct: ["accounting"], fin: ["finance"]
+  };
+  function expandToken(tok) {
+    return [tok].concat(SUBJECT_SYNONYMS[tok] || []);
+  }
+  /* Every query token must hit the text (directly or via synonym). */
+  function textMatchesQuery(query, text) {
+    var hay = " " + normalizeSearch(text) + " ";
+    var toks = searchTokens(query);
+    if (!toks.length) return true;
+    return toks.every(function (tok) {
+      return expandToken(tok).some(function (term) {
+        return hay.indexOf(normalizeSearch(term)) !== -1;
+      });
+    });
+  }
+  function initialsOf(name) {
+    return searchTokens(name).filter(function (w) {
+      return ["of", "the", "at", "and"].indexOf(w) === -1;
+    }).map(function (w) { return w[0]; }).join("");
+  }
+  function collegeHaystack(c) {
+    return [c.name, c.city, c.state, c.region, c.country, c.type, c.id]
+      .concat(c.aliases || []).concat(c.strengths || []).join(" ");
+  }
+  /* Score > 0 means match; exact alias/name ranks highest so "GSU"
+     resolves to Georgia State, not every school containing g-s-u. */
+  function collegeMatchScore(query, c) {
+    var q = normalizeSearch(query);
+    if (!q || !c) return 0;
+    var name = normalizeSearch(c.name);
+    var aliases = (c.aliases || []).map(normalizeSearch);
+    if (q === name || aliases.indexOf(q) !== -1) return 100;
+    if (q === normalizeSearch(c.id)) return 95;
+    if (q.replace(/ /g, "") === initialsOf(c.name)) return 90;
+    if (name.indexOf(q) === 0) return 80;
+    if (aliases.some(function (a) { return a.indexOf(q) === 0; })) return 75;
+    if (name.indexOf(q) !== -1) return 70;
+    if (textMatchesQuery(q, collegeHaystack(c))) return 50;
+    return 0;
+  }
+  function collegeMatches(query, c) { return collegeMatchScore(query, c) > 0; }
+  /* Best canonical college for free text, or null when nothing is a
+     confident match (exact alias/name/initials, or a single prefix hit). */
+  function resolveCollege(query, colleges) {
+    var scored = (colleges || []).map(function (c) {
+      return { college: c, score: collegeMatchScore(query, c) };
+    }).filter(function (x) { return x.score >= 75; })
+      .sort(function (a, b) { return b.score - a.score; });
+    if (!scored.length) return null;
+    if (scored.length > 1 && scored[0].score === scored[1].score &&
+        scored[0].score < 100) return null; /* ambiguous, e.g. "State" */
+    return scored[0].college;
+  }
+  function collegeSuggestions(query, colleges, limit) {
+    var q = normalizeSearch(query);
+    var pool = (colleges || []).map(function (c, i) {
+      return { college: c, score: q ? collegeMatchScore(q, c) : 10, idx: i };
+    }).filter(function (x) { return x.score > 0; })
+      .sort(function (a, b) {
+        /* Dataset order breaks ties: curated inventory puts the
+           best-known school first (GSU = Georgia State). */
+        return b.score - a.score || a.idx - b.idx;
+      }).slice(0, limit || 8);
+    return pool.map(function (x) {
+      var c = x.college;
+      return { value: c.name, label: c.name,
+        detail: [c.city, c.state].filter(Boolean).join(", ") +
+          ((c.aliases || []).length ? " · " + c.aliases[0] : "") };
+    });
+  }
+  /* Subject + course suggestions from the inventory. items:
+     {subjects: [...], courses: [{title, subject}]} */
+  function subjectSuggestions(query, subjects, courses, limit) {
+    var q = normalizeSearch(query);
+    var out = [], seen = {};
+    (subjects || []).forEach(function (s) {
+      if (!q || textMatchesQuery(q, s) ||
+          expandToken(q).some(function (t) {
+            return normalizeSearch(s).indexOf(normalizeSearch(t)) === 0;
+          })) {
+        if (!seen[norm(s)]) { seen[norm(s)] = 1;
+          out.push({ value: s, label: s, detail: "Subject", rank: q && normalizeSearch(s).indexOf(q) === 0 ? 2 : 1 }); }
+      }
+    });
+    (courses || []).forEach(function (c) {
+      if (q && textMatchesQuery(q, c.title + " " + c.subject) &&
+          !seen[norm(c.title)]) {
+        seen[norm(c.title)] = 1;
+        out.push({ value: c.title, label: c.title,
+          detail: c.subject + " course", rank: 1 });
+      }
+    });
+    return out.sort(function (a, b) { return b.rank - a.rank; })
+      .slice(0, limit || 8)
+      .map(function (x) { return { value: x.value, label: x.label, detail: x.detail }; });
+  }
+  /* Marketplace search with alias/synonym understanding. filters:
+     {query, college, type, colleges} — college free text resolves
+     against the inventory ("Gsu" -> Georgia State University) and
+     then matches listing college names canonically. */
+  function marketplaceSearch(listings, filters) {
+    filters = filters || {};
+    var canonical = filters.college
+      ? resolveCollege(filters.college, filters.colleges || []) : null;
+    return (listings || []).filter(function (l) {
+      if (filters.type && l.listing_type !== filters.type) return false;
+      if (filters.college) {
+        if (canonical) {
+          if (normalizeSearch(l.college) !== normalizeSearch(canonical.name) &&
+              !collegeMatches(filters.college,
+                { name: l.college, aliases: [] })) return false;
+        } else if (!textMatchesQuery(filters.college, l.college)) return false;
+      }
+      if (filters.query && !textMatchesQuery(filters.query,
+          [l.title, l.subject, l.course_code, l.description, l.college]
+            .join(" "))) return false;
+      return true;
+    });
+  }
+  /* No dead ends: closest useful listings when a search is empty. */
+  function marketplaceClosest(listings, filters, limit) {
+    filters = filters || {};
+    var all = listings || [];
+    var bySubject = filters.query ? marketplaceSearch(all,
+      { query: filters.query, type: filters.type, colleges: filters.colleges }) : [];
+    var byCollege = filters.college ? marketplaceSearch(all,
+      { college: filters.college, type: filters.type, colleges: filters.colleges }) : [];
+    var seen = {}, out = [];
+    bySubject.concat(byCollege).forEach(function (l) {
+      if (!seen[l.id]) { seen[l.id] = 1; out.push(l); }
+    });
+    return { sameSubject: bySubject.slice(0, limit || 6),
+             sameCollege: byCollege.slice(0, limit || 6),
+             any: out.slice(0, limit || 6) };
+  }
+  function browseCounts(listings) {
+    var colleges = {}, subjects = {};
+    (listings || []).forEach(function (l) {
+      if (l.college) colleges[l.college] = (colleges[l.college] || 0) + 1;
+      if (l.subject) subjects[l.subject] = (subjects[l.subject] || 0) + 1;
+    });
+    function top(map) {
+      return Object.keys(map).map(function (k) {
+        return { name: k, count: map[k] };
+      }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
+    }
+    return { colleges: top(colleges), subjects: top(subjects) };
+  }
+
   function overlap(a, b) {
     var setB = {};
     (b || []).forEach(function (x) { setB[norm(x)] = true; });
@@ -18,11 +200,8 @@
     filters = filters || {};
     var q = norm(filters.query);
     return (colleges || []).filter(function (c) {
-      if (q) {
-        var hay = norm([c.name, c.city, c.region, c.country, c.type]
-          .concat(c.strengths || []).join(" "));
-        if (hay.indexOf(q) === -1) return false;
-      }
+      if (q && !collegeMatches(q, c) &&
+          !textMatchesQuery(q, (c.strengths || []).join(" "))) return false;
       if (filters.major && overlap([filters.major], c.strengths).length === 0) return false;
       if (filters.costBand && c.costBand !== filters.costBand) return false;
       if (filters.region && norm(c.region) !== norm(filters.region)) return false;
@@ -83,12 +262,11 @@
     filters = filters || {};
     var q = norm(filters.query);
     return (tutors || []).filter(function (t) {
-      if (q) {
-        var hay = norm([t.name, t.role, t.about]
-          .concat(t.subjects || []).concat(t.languages || []).join(" "));
-        if (hay.indexOf(q) === -1) return false;
-      }
-      if (filters.subject && overlap([filters.subject], t.subjects).length === 0) return false;
+      if (q && !textMatchesQuery(q, [t.name, t.role, t.about]
+          .concat(t.subjects || []).concat(t.languages || []).join(" ")))
+        return false;
+      if (filters.subject && !textMatchesQuery(filters.subject,
+          (t.subjects || []).join(" "))) return false;
       if (filters.level && overlap([filters.level], t.levels).length === 0) return false;
       if (filters.role && norm(t.role) !== norm(filters.role)) return false;
       if (filters.maxRateBand &&
@@ -604,9 +782,9 @@
     filters = filters || {};
     var q = norm(filters.query);
     return (questions || []).map(normalizeQuestion).filter(function (x) {
-      if (q && norm([x.title, x.body, x.course, x.subject].join(" ")).indexOf(q) === -1)
+      if (q && !textMatchesQuery(q, [x.title, x.body, x.course, x.subject].join(" ")))
         return false;
-      if (filters.subject && norm(x.subject) !== norm(filters.subject)) return false;
+      if (filters.subject && !textMatchesQuery(filters.subject, x.subject)) return false;
       if (filters.course && norm(x.course).indexOf(norm(filters.course)) === -1)
         return false;
       if (filters.examType && x.examType !== filters.examType) return false;
@@ -1486,9 +1664,9 @@
     filters = filters || {};
     var q = norm(filters.query);
     return (courses || []).filter(function (c) {
-      if (q && norm([c.title, c.subject, c.description]
-        .concat(c.prerequisites || []).join(" ")).indexOf(q) === -1) return false;
-      if (filters.subject && norm(c.subject) !== norm(filters.subject)) return false;
+      if (q && !textMatchesQuery(q, [c.title, c.subject, c.description]
+        .concat(c.prerequisites || []).join(" "))) return false;
+      if (filters.subject && !textMatchesQuery(filters.subject, c.subject)) return false;
       if (filters.level && norm(c.level) !== norm(filters.level)) return false;
       if (filters.majorId && (c.majorIds || []).indexOf(filters.majorId) === -1) return false;
       return true;
@@ -1678,6 +1856,17 @@
     commissionSplit: commissionSplit,
     validateMarketplaceListing: validateMarketplaceListing,
     marketplaceSort: marketplaceSort,
+    normalizeSearch: normalizeSearch,
+    SUBJECT_SYNONYMS: SUBJECT_SYNONYMS,
+    textMatchesQuery: textMatchesQuery,
+    collegeMatches: collegeMatches,
+    collegeMatchScore: collegeMatchScore,
+    resolveCollege: resolveCollege,
+    collegeSuggestions: collegeSuggestions,
+    subjectSuggestions: subjectSuggestions,
+    marketplaceSearch: marketplaceSearch,
+    marketplaceClosest: marketplaceClosest,
+    browseCounts: browseCounts,
     formatPrice: formatPrice
   };
   global.CCLogic = api;

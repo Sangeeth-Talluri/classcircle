@@ -1,4 +1,4 @@
-/* ClassCircle v1.6.0 — real product app.
+/* ClassCircle v1.6.1 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -488,6 +488,90 @@
   function collegeNames() {
     return ((DATA.colleges && DATA.colleges.colleges) || []).map(function (c) { return c.name; });
   }
+
+  /* ---------- autocomplete (v1.6.1): inventory-backed suggestions ----------
+     Every college/subject search suggests from the real inventory as
+     you type — "Gsu" offers Georgia State University, "math" offers
+     Mathematics and Calculus courses. Picking sets the canonical
+     value; free text still works and matches fuzzily. */
+  function collegesData() {
+    return (DATA.colleges && DATA.colleges.colleges) || [];
+  }
+  function allSubjects() {
+    var set = {};
+    SUBJECTS.forEach(function (x) { set[x] = 1; });
+    ((DATA.courses && DATA.courses.catalog) || []).forEach(function (c) {
+      if (c.subject) set[c.subject] = 1;
+    });
+    return Object.keys(set).sort();
+  }
+  function attachAutocomplete(input, getSuggestions) {
+    if (!input || input.dataset.acWired) return;
+    input.dataset.acWired = "1";
+    input.setAttribute("autocomplete", "off");
+    input.removeAttribute("list");
+    var wrap = document.createElement("span");
+    wrap.className = "ac-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var menu = document.createElement("div");
+    menu.className = "ac-menu hidden";
+    menu.setAttribute("role", "listbox");
+    wrap.appendChild(menu);
+    var items = [], active = -1;
+    function close() { menu.classList.add("hidden"); active = -1; }
+    function pick(item) {
+      input.value = item.value;
+      close();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+    }
+    function render() {
+      items = getSuggestions(input.value.trim()) || [];
+      if (!items.length) { close(); return; }
+      menu.innerHTML = items.map(function (it, i) {
+        return '<button type="button" class="ac-item' +
+          (i === active ? " ac-item--active" : "") + '" data-ac="' + i +
+          '" role="option"><span class="ac-label">' + esc(it.label) +
+          '</span>' + (it.detail
+            ? '<span class="ac-detail">' + esc(it.detail) + "</span>" : "") +
+          "</button>";
+      }).join("");
+      menu.classList.remove("hidden");
+      $all("[data-ac]", menu).forEach(function (b) {
+        b.addEventListener("mousedown", function (e) {
+          e.preventDefault(); pick(items[Number(b.dataset.ac)]);
+        });
+      });
+    }
+    input.addEventListener("input", render);
+    input.addEventListener("focus", render);
+    input.addEventListener("blur", function () { setTimeout(close, 150); });
+    input.addEventListener("keydown", function (e) {
+      if (menu.classList.contains("hidden")) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        active = e.key === "ArrowDown"
+          ? Math.min(items.length - 1, active + 1)
+          : Math.max(0, active - 1);
+        render();
+      } else if (e.key === "Enter" && active >= 0 && items[active]) {
+        e.preventDefault(); pick(items[active]);
+      } else if (e.key === "Escape") close();
+    });
+  }
+  function collegeAC(input) {
+    attachAutocomplete(input, function (q) {
+      return L.collegeSuggestions(q, collegesData(), 8);
+    });
+  }
+  function subjectAC(input) {
+    attachAutocomplete(input, function (q) {
+      return L.subjectSuggestions(q, allSubjects(),
+        (DATA.courses && DATA.courses.catalog) || [], 8);
+    });
+  }
+
   function vOnboarding() {
     if (!requireAuth("onboarding")) return;
     if (state.profile) { go("dashboard"); return; }
@@ -531,6 +615,7 @@
       '<button class="btn btn--primary btn--block btn--lg" type="submit">Enter my circle →</button>' +
       "</form></div></div>";
     wireSubjectPicker();
+    collegeAC($("#ob-school"));
     $all("#ob-role button").forEach(function (b) {
       b.addEventListener("click", function () {
         role = b.dataset.role;
@@ -619,7 +704,7 @@
           (isSaved ? "♥ Saved" : "♡ Save") + "</button>" +
           '<button class="btn btn--ghost btn--sm" data-compare="' + c.id + '">Compare</button>' +
           '<button class="btn btn--ghost btn--sm" data-track="' + esc(c.id) + '">Track application</button></div></article>';
-      }).join("") : emptyState("No colleges match", "Loosen a filter or two — your fit is in here somewhere.");
+      }).join("") : emptyState("No colleges match that yet", "Try an abbreviation like GSU or GT, a city, or loosen a filter — all " + all.length + " colleges are in here.", "apply", "Get a curated list");
       $all("[data-save]").forEach(function (b) { b.addEventListener("click", function () {
         var id = b.dataset.save;
         saved = saved.indexOf(id) !== -1 ? saved.filter(function (x) { return x !== id; }) : saved.concat(id);
@@ -653,6 +738,7 @@
             "</p>" + chips(c.strengths) + '<p class="small">' + esc(c.vibe || "") + "</p></div>";
         }).join("") + "</div></div>";
     }
+    collegeAC($("#f-q"));
     ["f-q","f-region","f-cost","f-band"].forEach(function (id) {
       document.getElementById(id).addEventListener("input", function () { shownLimit = 60; render(); });
     });
@@ -682,6 +768,8 @@
              : "Join free to get matched and send requests. Browsing is open to everyone.") +
         (me && me.is_minor ? '<div class="banner banner--warn">Your profile is private. ' +
           'Buddy requests need guardian consent on record — ask a parent/guardian to confirm with us.</div>' : "") +
+        '<div class="card filter-bar"><div class="field"><label class="label" for="b-q">Search subject, college, or name</label>' +
+        '<input class="input" id="b-q" placeholder="Math, GSU, biology…"></div></div>' +
         '<div class="section-head"><h2>Your circle</h2></div>' +
         (ranked.length ? '<div class="grid grid--3">' + ranked.map(function (x, xi) {
           var p = x.profile;
@@ -691,6 +779,7 @@
             '<p class="small muted">' + esc(p.headline || (p.role + " · " + (p.level || ""))) + "</p></div>" +
             (x.score != null ? '<span class="match-ring" style="--p:' + x.score + '">' +
               '<span class="match-score">' + x.score + "</span></span>" : "") + "</div>" +
+            (p.school ? '<p class="small muted">🎓 ' + esc(p.school) + "</p>" : "") +
             (p.bio ? "<p>" + esc(p.bio) + "</p>" : "") + chips(p.subjects) +
             (x.reasons.length ? '<p class="small muted">' + esc(x.reasons.join(" · ")) + "</p>" : "") +
             (p.verified_student ? '<span class="badge badge--verified">Verified student</span>' : "") +
@@ -712,6 +801,20 @@
             "<p>" + esc(b.about) + "</p>" + chips(b.subjects) +
             '<p class="small muted">' + esc(b.style) + " · " + esc(b.timezone) + "</p></article>";
         }).join("") + "</div></div>";
+      attachAutocomplete($("#b-q"), function (q) {
+        return L.collegeSuggestions(q, collegesData(), 4)
+          .concat(L.subjectSuggestions(q, allSubjects(),
+            (DATA.courses && DATA.courses.catalog) || [], 4));
+      });
+      $("#b-q").addEventListener("input", function (e) {
+        var q = e.target.value;
+        var canonical = L.resolveCollege(q, collegesData());
+        $all(".person-card").forEach(function (c) {
+          var show = L.textMatchesQuery(q, c.textContent) ||
+            (canonical && c.textContent.indexOf(canonical.name) !== -1);
+          c.style.display = show ? "" : "none";
+        });
+      });
       $all("[data-ai-match]").forEach(function (b) { b.addEventListener("click", function () {
         var x = ranked[Number(b.dataset.aiMatch)];
         var out = $("[data-ai-match-out='" + b.dataset.aiMatch + "']");
@@ -810,12 +913,20 @@
         '<div class="grid grid--3" id="sample-grid">' +
         seeded.map(function (t) { return tutorCard(t, true); }).join("") +
         sample.slice(0, 6).map(function (t) { return tutorCard(t, true); }).join("") +
-        "</div></div>";
+        '<div class="empty-state hidden" id="tutor-empty-note"><div class="empty-title">No tutors for that yet</div>' +
+        '<p class="empty-sub">Try a broader subject — math finds calculus and statistics tutors too — or teach it yourself and earn.</p>' +
+        '<a class="btn btn--primary" href="#/earn">Teach &amp; earn</a></div></div>';
+      subjectAC($("#t-q"));
       $("#t-q").addEventListener("input", function (e) {
-        var q = e.target.value.toLowerCase();
+        var q = e.target.value;
+        var visible = 0;
         $all("#tutor-grid .tutor-card, #sample-grid .tutor-card").forEach(function (c) {
-          c.style.display = c.textContent.toLowerCase().indexOf(q) === -1 ? "none" : "";
+          var show = L.textMatchesQuery(q, c.textContent);
+          c.style.display = show ? "" : "none";
+          if (show) visible++;
         });
+        var note = $("#tutor-empty-note");
+        if (note) note.classList.toggle("hidden", visible > 0);
       });
       $all("[data-ai-tutor]").forEach(function (b) { b.addEventListener("click", function () {
         var out = b.nextElementSibling;
@@ -1205,7 +1316,8 @@
         renderCurated(profile);
         $("#curated-results").scrollIntoView({ behavior: "smooth", block: "start" });
       });
-      $("#app-form").addEventListener("submit", function (e) {
+      collegeAC($("#a-name"));
+    $("#app-form").addEventListener("submit", function (e) {
         e.preventDefault();
         var name = $("#a-name").value.trim();
         var college = collegeByName(name) || { id: null, name: name, applicationSystems: [] };
@@ -1375,8 +1487,9 @@
           '<h3 class="card-title">' + esc(c.title) + '</h3><p class="muted">' + esc(c.description || "") + '</p>' +
           ((c.prerequisites || []).length ? '<p class="small"><strong>Before this:</strong> ' +
             esc(c.prerequisites.join(", ")) + "</p>" : "") + "</article>";
-      }).join("") || emptyState("No courses match", "Loosen a filter — the catalog is broad.");
+      }).join("") || emptyState("No courses match that yet", "Try a subject like math or cs — synonyms work — or clear a filter. The full catalog is here.");
     }
+    subjectAC($("#course-q"));
     ["course-q", "course-subject", "course-level", "course-major"].forEach(function (id) {
       document.getElementById(id).addEventListener("input", render);
     });
@@ -1784,8 +1897,10 @@
       }
       function render() {
         var list = L.filterPastQuestions(all, currentFilters());
-        $("#q-count").textContent = list.length + " question(s) · " +
-          list.filter(function (q) { return q.isSample; }).length + " labeled sample";
+        $("#q-count").textContent = list.length
+          ? list.length + (list.length === 1 ? " question" : " questions") +
+            " to practice with"
+          : "Nothing here yet for those filters";
         $("#q-grid").innerHTML = list.length ? list.map(function (q) {
           return '<article class="card"><div class="row row--between">' +
             '<span class="badge">' + esc(q.subject) + " · " + esc(q.examType) +
@@ -1801,11 +1916,14 @@
               '<button class="btn btn--ghost btn--sm" data-report="' + esc(q.id) +
               '">Report / takedown</button>') +
             "</article>";
-        }).join("") : emptyState("No questions match", "Loosen a filter, or share the first one for this course.");
+        }).join("") : emptyState("No questions for that yet", "Try a broader subject — math finds calculus and statistics — or share the first question for this course below.");
         $all("[data-report]").forEach(function (b) {
           b.addEventListener("click", function () { openReport(b.dataset.report); });
         });
       }
+      subjectAC($("#q-q"));
+      if ($("#sh-subject")) subjectAC($("#sh-subject"));
+      if ($("#sh-course")) subjectAC($("#sh-course"));
       ["q-q", "q-subject", "q-type", "q-year"].forEach(function (id) {
         document.getElementById(id).addEventListener("input", render);
       });
@@ -3071,8 +3189,10 @@
           ? '<label class="check-row"><input type="checkbox" id="mp-same" checked> ' +
             "My college only (" + esc(myCollege) + ")</label>"
           : '<span class="small muted">Add your college to your profile to see same-college listings first.</span>') +
-        '</div><p class="small muted" id="mp-count"></p></div>' +
+        '</div><p class="small muted" id="mp-count"></p>' +
+        '<div id="mp-browse"></div></div>' +
         '<div class="grid grid--3" id="mp-grid"></div>' +
+        '<div id="mp-closest"></div>' +
         '<div class="section-head"><h2>Sell your help</h2>' +
         '<p class="muted">Scholars earn from what they already aced — honestly.</p></div>' +
         sellSection() +
@@ -3113,25 +3233,34 @@
           : "") +
         "</div>";
 
-      function renderGrid() {
-        var q = $("#mp-q").value.trim().toLowerCase();
-        var college = $("#mp-college-filter").value.trim().toLowerCase();
-        var shown = listings.filter(function (l) {
-          if (activeType && l.listing_type !== activeType) return false;
-          if (college && String(l.college || "").toLowerCase().indexOf(college) === -1)
-            return false;
-          if (q && [l.title, l.subject, l.course_code, l.description, l.college]
-              .join(" ").toLowerCase().indexOf(q) === -1) return false;
-          return true;
+      function browseChips() {
+        var counts = L.browseCounts(listings);
+        function chipRow(label, items, attr) {
+          if (!items.length) return "";
+          return '<div class="browse-row"><span class="small muted">' + label +
+            '</span><span class="row">' + items.slice(0, 8).map(function (x) {
+              return '<button type="button" class="chip" ' + attr + '="' +
+                esc(x.name) + '">' + esc(x.name) +
+                ' <span class="chip-count">' + x.count + "</span></button>";
+            }).join("") + "</span></div>";
+        }
+        $("#mp-browse").innerHTML =
+          chipRow("Browse colleges", counts.colleges, "data-mp-browse-college") +
+          chipRow("Browse subjects", counts.subjects, "data-mp-browse-subject");
+        $all("[data-mp-browse-college]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            $("#mp-college-filter").value = b.dataset.mpBrowseCollege;
+            renderGrid();
+          });
         });
-        shown = L.marketplaceSort(shown, myCollege);
-        $("#mp-count").textContent = shown.length + " listing(s) · " +
-          shown.filter(function (l) { return l.is_sample; }).length +
-          " labeled sample · same-college first, then price";
-        $("#mp-grid").innerHTML = shown.length
-          ? shown.map(listingCard).join("")
-          : emptyState("No listings match",
-              "Loosen a filter — or be the first scholar to list help for this course at your college.");
+        $all("[data-mp-browse-subject]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            $("#mp-q").value = b.dataset.mpBrowseSubject;
+            renderGrid();
+          });
+        });
+      }
+      function wireCards() {
         $all("[data-mp-request]").forEach(function (b) {
           b.addEventListener("click", function () {
             var l = listings.filter(function (x) { return x.id === b.dataset.mpRequest; })[0];
@@ -3143,6 +3272,89 @@
             openMarketplaceReport(b.dataset.mpReport);
           });
         });
+      }
+      function renderGrid() {
+        var q = $("#mp-q").value.trim();
+        var collegeText = $("#mp-college-filter").value.trim();
+        var filters = { query: q, college: collegeText, type: activeType,
+                        colleges: collegesData() };
+        var shown = L.marketplaceSort(L.marketplaceSearch(listings, filters),
+                                      myCollege);
+        var canonical = collegeText
+          ? L.resolveCollege(collegeText, collegesData()) : null;
+        var collegeLabel = canonical ? canonical.name : collegeText;
+        $("#mp-count").textContent = shown.length
+          ? shown.length + (shown.length === 1 ? " listing" : " listings") +
+            (collegeLabel ? " at " + collegeLabel : "") +
+            (q ? " for “" + q + "”" : "") +
+            " · same-college first, then price"
+          : "Nothing yet" + (q ? " for “" + q + "”" : "") +
+            (collegeLabel ? " at " + collegeLabel : "");
+        var closestHtml = "";
+        if (!shown.length) {
+          var close = L.marketplaceClosest(listings, filters, 6);
+          var wanted = (q || "help") + (collegeLabel ? " at " + collegeLabel : "");
+          closestHtml = '<div class="empty-state"><div class="empty-title">' +
+            "No listings yet for " + esc(wanted) + "</div>" +
+            '<p class="empty-sub">Be the first scholar to offer it — you keep 90% — ' +
+            "or tell us you want it and we will surface the demand to scholars.</p>" +
+            '<div class="row row--center">' +
+            '<button type="button" class="btn btn--primary" id="mp-wanted">Request this help</button>' +
+            '<button type="button" class="btn btn--soft" id="mp-clear">Show everything</button>' +
+            '<a class="btn btn--ghost" href="#/tutors">Browse tutors</a></div></div>';
+          if (close.sameSubject.length)
+            closestHtml += '<div class="section-head"><h2>Closest matches — ' +
+              esc(q) + ' at other colleges</h2></div><div class="grid grid--3">' +
+              close.sameSubject.map(listingCard).join("") + "</div>";
+          else if (close.sameCollege.length)
+            closestHtml += '<div class="section-head"><h2>More at ' +
+              esc(collegeLabel) + '</h2></div><div class="grid grid--3">' +
+              close.sameCollege.map(listingCard).join("") + "</div>";
+          else if (listings.length)
+            closestHtml += '<div class="section-head"><h2>Popular right now</h2></div>' +
+              '<div class="grid grid--3">' +
+              L.marketplaceSort(listings, myCollege).slice(0, 6)
+                .map(listingCard).join("") + "</div>";
+        }
+        $("#mp-grid").innerHTML = shown.map(listingCard).join("");
+        $("#mp-closest").innerHTML = closestHtml;
+        var clearBtn = $("#mp-clear");
+        if (clearBtn) clearBtn.addEventListener("click", function () {
+          $("#mp-q").value = ""; $("#mp-college-filter").value = "";
+          activeType = "";
+          $all("[data-mp-type]").forEach(function (x) {
+            x.classList.toggle("chip--active", !x.dataset.mpType);
+          });
+          renderGrid();
+        });
+        var wantedBtn = $("#mp-wanted");
+        if (wantedBtn) wantedBtn.addEventListener("click", function () {
+          var wanted = (q || "help") +
+            (collegeLabel ? " at " + collegeLabel : "");
+          modal('<div class="modal-head"><h3>Request this help</h3></div>' +
+            '<p class="muted small">We record demand so scholars know what to ' +
+            "offer. No contact details are shared.</p>" +
+            '<div class="field"><label class="label" for="mp-want-text">What do you need?</label>' +
+            '<textarea class="textarea" id="mp-want-text" rows="3" maxlength="500">' +
+            esc("Looking for " + wanted + " — tutoring, notes, or a study guide.") +
+            "</textarea></div>" +
+            '<div class="row"><button class="btn btn--primary" id="mp-want-send">Send request</button>' +
+            '<button class="btn btn--ghost" id="mp-want-cancel">Cancel</button></div>');
+          $("#mp-want-cancel").addEventListener("click", closeModal);
+          $("#mp-want-send").addEventListener("click", function () {
+            var text = $("#mp-want-text").value.trim();
+            API.sendFeedback({ profile_id: me ? me.id : null,
+              category: "marketplace_wanted",
+              message: text, page: "marketplace" }).then(function (r) {
+              closeModal();
+              toast(r.error
+                ? "Could not record that just now — try the Feedback button."
+                : "Request recorded — scholars will see the demand. Thank you!",
+                r.error ? "error" : "success");
+            });
+          });
+        });
+        wireCards();
       }
       ["mp-q", "mp-college-filter"].forEach(function (id) {
         document.getElementById(id).addEventListener("input", function () {
@@ -3167,6 +3379,11 @@
           renderGrid();
         });
       });
+      subjectAC($("#mp-q"));
+      collegeAC($("#mp-college-filter"));
+      if ($("#mp-college")) collegeAC($("#mp-college"));
+      if ($("#mp-subject")) subjectAC($("#mp-subject"));
+      browseChips();
       renderGrid();
 
       var sellForm = $("#mp-sell-form");
@@ -3516,6 +3733,7 @@
       '<button class="btn btn--soft" id="profile-invite">Copy / share invite</button></div>' +
       "</div></div>";
     wireSubjectPicker();
+    collegeAC($("#p-school"));
     $("#profile-invite").addEventListener("click", copyInvite);
     $("#profile-form").addEventListener("submit", function (e) {
       e.preventDefault();

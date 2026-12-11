@@ -35,6 +35,11 @@
    "feeWaiver": "yes",
    "id": "georgia-tech",
    "name": "Georgia Institute of Technology",
+   "aliases": [
+    "GT",
+    "Georgia Tech",
+    "Tech"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -73,6 +78,10 @@
    "feeWaiver": "yes",
    "id": "uga",
    "name": "University of Georgia",
+   "aliases": [
+    "UGA",
+    "Georgia"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -110,6 +119,11 @@
    "feeWaiver": "yes",
    "id": "gsu",
    "name": "Georgia State University",
+   "aliases": [
+    "GSU",
+    "Georgia State",
+    "State"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -148,6 +162,7 @@
    "feeWaiver": "yes",
    "id": "spelman",
    "name": "Spelman College",
+   "aliases": [],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Biology",
@@ -186,6 +201,9 @@
    "feeWaiver": "yes",
    "id": "howard",
    "name": "Howard University",
+   "aliases": [
+    "HU"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Law",
@@ -224,6 +242,10 @@
    "feeWaiver": "yes",
    "id": "asu",
    "name": "Arizona State University",
+   "aliases": [
+    "ASU",
+    "Arizona State"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -261,6 +283,11 @@
    "feeWaiver": "yes",
    "id": "uc-berkeley",
    "name": "UC Berkeley",
+   "aliases": [
+    "UCB",
+    "Berkeley",
+    "Cal"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -298,6 +325,9 @@
    "feeWaiver": "yes",
    "id": "ucla",
    "name": "UCLA",
+   "aliases": [
+    "UCLA"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Film",
@@ -337,6 +367,10 @@
    "feeWaiver": "yes",
    "id": "uw",
    "name": "University of Washington",
+   "aliases": [
+    "UW",
+    "U Dub"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -376,6 +410,11 @@
    "feeWaiver": "yes",
    "id": "ut-austin",
    "name": "University of Texas at Austin",
+   "aliases": [
+    "UT",
+    "UT Austin",
+    "Texas"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -414,6 +453,11 @@
    "feeWaiver": "yes",
    "id": "umich",
    "name": "University of Michigan",
+   "aliases": [
+    "UMich",
+    "Michigan",
+    "U-M"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -452,6 +496,11 @@
    "feeWaiver": "yes",
    "id": "ohio-state",
    "name": "Ohio State University",
+   "aliases": [
+    "OSU",
+    "Ohio State",
+    "tOSU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -490,6 +539,10 @@
    "feeWaiver": "yes",
    "id": "uiuc",
    "name": "University of Illinois Urbana-Champaign",
+   "aliases": [
+    "UIUC",
+    "Illinois"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -528,6 +581,7 @@
    "feeWaiver": "yes",
    "id": "purdue",
    "name": "Purdue University",
+   "aliases": [],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -566,6 +620,11 @@
    "feeWaiver": "yes",
    "id": "unc",
    "name": "UNC Chapel Hill",
+   "aliases": [
+    "UNC",
+    "Carolina",
+    "UNC Chapel Hill"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Public Health",
@@ -604,6 +663,10 @@
    "feeWaiver": "yes",
    "id": "uva",
    "name": "University of Virginia",
+   "aliases": [
+    "UVA",
+    "Virginia"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -642,6 +705,9 @@
    "feeWaiver": "yes",
    "id": "nyu",
    "name": "New York University",
+   "aliases": [
+    "NYU"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Film",
@@ -681,6 +747,10 @@
    "feeWaiver": "yes",
    "id": "bu",
    "name": "Boston University",
+   "aliases": [
+    "BU",
+    "Boston U"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Communications",
@@ -720,6 +790,9 @@
    "feeWaiver": "yes",
    "id": "northeastern",
    "name": "Northeastern University",
+   "aliases": [
+    "NEU"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -757,6 +830,10 @@
    "feeWaiver": "yes",
    "id": "penn-state",
    "name": "Penn State University",
+   "aliases": [
+    "PSU",
+    "Penn State"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -795,6 +872,9 @@
    "feeWaiver": "yes",
    "id": "mit",
    "name": "MIT",
+   "aliases": [
+    "MIT"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -833,6 +913,7 @@
    "feeWaiver": "yes",
    "id": "stanford",
    "name": "Stanford University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -871,6 +952,7 @@
    "feeWaiver": "yes",
    "id": "harvard",
    "name": "Harvard University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Law",
@@ -909,6 +991,7 @@
    "feeWaiver": "yes",
    "id": "williams",
    "name": "Williams College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -948,6 +1031,7 @@
    "feeWaiver": "yes",
    "id": "oberlin",
    "name": "Oberlin College",
+   "aliases": [],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Music",
@@ -985,6 +1069,10 @@
    "feeWaiver": "yes",
    "id": "santa-monica-cc",
    "name": "Santa Monica College",
+   "aliases": [
+    "SMC",
+    "Santa Monica"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -1022,6 +1110,7 @@
    "feeWaiver": "yes",
    "id": "valencia",
    "name": "Valencia College",
+   "aliases": [],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Health Sciences",
@@ -1059,6 +1148,10 @@
    "feeWaiver": "varies",
    "id": "toronto",
    "name": "University of Toronto",
+   "aliases": [
+    "U of T",
+    "UofT"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -1096,6 +1189,10 @@
    "feeWaiver": "varies",
    "id": "waterloo",
    "name": "University of Waterloo",
+   "aliases": [
+    "UW",
+    "UWaterloo"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -1133,6 +1230,7 @@
    "feeWaiver": "varies",
    "id": "oxford",
    "name": "University of Oxford",
+   "aliases": [],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -1170,6 +1268,9 @@
    "feeWaiver": "varies",
    "id": "tu-munich",
    "name": "Technical University of Munich",
+   "aliases": [
+    "TUM"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -1207,6 +1308,9 @@
    "feeWaiver": "varies",
    "id": "nus",
    "name": "National University of Singapore",
+   "aliases": [
+    "NUS"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -1244,6 +1348,10 @@
    "feeWaiver": "varies",
    "id": "iit-bombay",
    "name": "IIT Bombay",
+   "aliases": [
+    "IITB",
+    "IIT Bombay"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -1282,6 +1390,7 @@
    "feeWaiver": "yes",
    "id": "yale",
    "name": "Yale University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -1320,6 +1429,7 @@
    "feeWaiver": "yes",
    "id": "princeton",
    "name": "Princeton University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -1358,6 +1468,7 @@
    "feeWaiver": "yes",
    "id": "columbia",
    "name": "Columbia University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -1396,6 +1507,7 @@
    "feeWaiver": "yes",
    "id": "brown",
    "name": "Brown University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -1434,6 +1546,7 @@
    "feeWaiver": "yes",
    "id": "dartmouth",
    "name": "Dartmouth College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -1472,6 +1585,7 @@
    "feeWaiver": "yes",
    "id": "cornell",
    "name": "Cornell University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -1510,6 +1624,10 @@
    "feeWaiver": "yes",
    "id": "upenn",
    "name": "University of Pennsylvania",
+   "aliases": [
+    "UPenn",
+    "Penn"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -1548,6 +1666,9 @@
    "feeWaiver": "yes",
    "id": "caltech",
    "name": "California Institute of Technology",
+   "aliases": [
+    "Caltech"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Physics",
@@ -1586,6 +1707,9 @@
    "feeWaiver": "yes",
    "id": "uchicago",
    "name": "University of Chicago",
+   "aliases": [
+    "UChicago"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Economics",
@@ -1624,6 +1748,7 @@
    "feeWaiver": "yes",
    "id": "duke",
    "name": "Duke University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Medicine",
@@ -1663,6 +1788,9 @@
    "feeWaiver": "yes",
    "id": "northwestern",
    "name": "Northwestern University",
+   "aliases": [
+    "NU"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Journalism",
@@ -1701,6 +1829,10 @@
    "feeWaiver": "yes",
    "id": "johns-hopkins",
    "name": "Johns Hopkins University",
+   "aliases": [
+    "JHU",
+    "Hopkins"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Medicine",
@@ -1739,6 +1871,7 @@
    "feeWaiver": "yes",
    "id": "rice",
    "name": "Rice University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -1777,6 +1910,9 @@
    "feeWaiver": "yes",
    "id": "vanderbilt",
    "name": "Vanderbilt University",
+   "aliases": [
+    "Vandy"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Education",
@@ -1815,6 +1951,10 @@
    "feeWaiver": "yes",
    "id": "washu",
    "name": "Washington University in St. Louis",
+   "aliases": [
+    "WashU",
+    "WUSTL"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Medicine",
@@ -1853,6 +1993,9 @@
    "feeWaiver": "yes",
    "id": "notre-dame",
    "name": "University of Notre Dame",
+   "aliases": [
+    "ND"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -1891,6 +2034,10 @@
    "feeWaiver": "yes",
    "id": "usc",
    "name": "University of Southern California",
+   "aliases": [
+    "USC",
+    "Southern Cal"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Film",
@@ -1929,6 +2076,7 @@
    "feeWaiver": "yes",
    "id": "emory",
    "name": "Emory University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Medicine",
@@ -1967,6 +2115,9 @@
    "feeWaiver": "yes",
    "id": "georgetown",
    "name": "Georgetown University",
+   "aliases": [
+    "GU"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "International Relations",
@@ -2005,6 +2156,7 @@
    "feeWaiver": "yes",
    "id": "tufts",
    "name": "Tufts University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "International Relations",
@@ -2043,6 +2195,9 @@
    "feeWaiver": "yes",
    "id": "boston-college",
    "name": "Boston College",
+   "aliases": [
+    "BC"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -2081,6 +2236,9 @@
    "feeWaiver": "yes",
    "id": "wake-forest",
    "name": "Wake Forest University",
+   "aliases": [
+    "Wake"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -2119,6 +2277,7 @@
    "feeWaiver": "yes",
    "id": "tulane",
    "name": "Tulane University",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Public Health",
@@ -2157,6 +2316,10 @@
    "feeWaiver": "yes",
    "id": "case-western",
    "name": "Case Western Reserve University",
+   "aliases": [
+    "CWRU",
+    "Case"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -2195,6 +2358,9 @@
    "feeWaiver": "yes",
    "id": "rochester",
    "name": "University of Rochester",
+   "aliases": [
+    "UR"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Medicine",
@@ -2232,6 +2398,9 @@
    "feeWaiver": "yes",
    "id": "uc-san-diego",
    "name": "UC San Diego",
+   "aliases": [
+    "UCSD"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Biology",
@@ -2269,6 +2438,9 @@
    "feeWaiver": "yes",
    "id": "uc-davis",
    "name": "UC Davis",
+   "aliases": [
+    "UCD"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Agriculture",
@@ -2306,6 +2478,9 @@
    "feeWaiver": "yes",
    "id": "uc-irvine",
    "name": "UC Irvine",
+   "aliases": [
+    "UCI"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -2343,6 +2518,9 @@
    "feeWaiver": "yes",
    "id": "uc-santa-barbara",
    "name": "UC Santa Barbara",
+   "aliases": [
+    "UCSB"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Physics",
@@ -2380,6 +2558,9 @@
    "feeWaiver": "yes",
    "id": "uc-santa-cruz",
    "name": "UC Santa Cruz",
+   "aliases": [
+    "UCSC"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -2417,6 +2598,9 @@
    "feeWaiver": "yes",
    "id": "uc-riverside",
    "name": "UC Riverside",
+   "aliases": [
+    "UCR"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -2454,6 +2638,11 @@
    "feeWaiver": "yes",
    "id": "cal-poly-slo",
    "name": "California Polytechnic State University, San Luis Obispo",
+   "aliases": [
+    "Cal Poly",
+    "Cal Poly SLO",
+    "CPSLO"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -2491,6 +2680,9 @@
    "feeWaiver": "yes",
    "id": "san-diego-state",
    "name": "San Diego State University",
+   "aliases": [
+    "SDSU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -2528,6 +2720,9 @@
    "feeWaiver": "yes",
    "id": "san-jose-state",
    "name": "San Jose State University",
+   "aliases": [
+    "SJSU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -2566,6 +2761,10 @@
    "feeWaiver": "yes",
    "id": "uflorida",
    "name": "University of Florida",
+   "aliases": [
+    "UF",
+    "Florida"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -2604,6 +2803,10 @@
    "feeWaiver": "yes",
    "id": "florida-state",
    "name": "Florida State University",
+   "aliases": [
+    "FSU",
+    "Florida State"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -2641,6 +2844,10 @@
    "feeWaiver": "yes",
    "id": "ucf",
    "name": "University of Central Florida",
+   "aliases": [
+    "UCF",
+    "Central Florida"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -2680,6 +2887,11 @@
    "feeWaiver": "yes",
    "id": "texas-am",
    "name": "Texas A&M University",
+   "aliases": [
+    "TAMU",
+    "Texas A&M",
+    "A&M"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -2718,6 +2930,9 @@
    "feeWaiver": "yes",
    "id": "ut-dallas",
    "name": "University of Texas at Dallas",
+   "aliases": [
+    "UTD"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -2756,6 +2971,10 @@
    "feeWaiver": "yes",
    "id": "u-houston",
    "name": "University of Houston",
+   "aliases": [
+    "UH",
+    "Houston"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -2794,6 +3013,10 @@
    "feeWaiver": "yes",
    "id": "texas-tech",
    "name": "Texas Tech University",
+   "aliases": [
+    "TTU",
+    "Texas Tech"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -2832,6 +3055,10 @@
    "feeWaiver": "yes",
    "id": "maryland",
    "name": "University of Maryland, College Park",
+   "aliases": [
+    "UMD",
+    "Maryland"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -2870,6 +3097,9 @@
    "feeWaiver": "yes",
    "id": "rutgers",
    "name": "Rutgers University–New Brunswick",
+   "aliases": [
+    "RU"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -2908,6 +3138,9 @@
    "feeWaiver": "yes",
    "id": "uconn",
    "name": "University of Connecticut",
+   "aliases": [
+    "UConn"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -2946,6 +3179,9 @@
    "feeWaiver": "yes",
    "id": "umass-amherst",
    "name": "University of Massachusetts Amherst",
+   "aliases": [
+    "UMass"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Computer Science",
@@ -2983,6 +3219,9 @@
    "feeWaiver": "yes",
    "id": "pitt",
    "name": "University of Pittsburgh",
+   "aliases": [
+    "Pitt"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Medicine",
@@ -3021,6 +3260,10 @@
    "feeWaiver": "yes",
    "id": "virginia-tech",
    "name": "Virginia Tech",
+   "aliases": [
+    "VT",
+    "Virginia Tech"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3060,6 +3303,11 @@
    "feeWaiver": "yes",
    "id": "nc-state",
    "name": "North Carolina State University",
+   "aliases": [
+    "NCSU",
+    "NC State",
+    "State"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3099,6 +3347,7 @@
    "feeWaiver": "yes",
    "id": "clemson",
    "name": "Clemson University",
+   "aliases": [],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3137,6 +3386,10 @@
    "feeWaiver": "yes",
    "id": "u-south-carolina",
    "name": "University of South Carolina",
+   "aliases": [
+    "USC",
+    "South Carolina"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3174,6 +3427,10 @@
    "feeWaiver": "yes",
    "id": "alabama",
    "name": "University of Alabama",
+   "aliases": [
+    "UA",
+    "Bama"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3212,6 +3469,9 @@
    "feeWaiver": "yes",
    "id": "auburn",
    "name": "Auburn University",
+   "aliases": [
+    "AU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3250,6 +3510,10 @@
    "feeWaiver": "yes",
    "id": "tennessee",
    "name": "University of Tennessee, Knoxville",
+   "aliases": [
+    "UTK",
+    "Tennessee"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3287,6 +3551,9 @@
    "feeWaiver": "yes",
    "id": "lsu",
    "name": "Louisiana State University",
+   "aliases": [
+    "LSU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3324,6 +3591,9 @@
    "feeWaiver": "yes",
    "id": "kentucky",
    "name": "University of Kentucky",
+   "aliases": [
+    "UK"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Health Sciences",
@@ -3363,6 +3633,10 @@
    "feeWaiver": "yes",
    "id": "michigan-state",
    "name": "Michigan State University",
+   "aliases": [
+    "MSU",
+    "Michigan State"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3401,6 +3675,10 @@
    "feeWaiver": "yes",
    "id": "wisconsin-madison",
    "name": "University of Wisconsin–Madison",
+   "aliases": [
+    "UW-Madison",
+    "Wisconsin"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3439,6 +3717,10 @@
    "feeWaiver": "yes",
    "id": "minnesota-twin-cities",
    "name": "University of Minnesota Twin Cities",
+   "aliases": [
+    "UMN",
+    "Minnesota"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3476,6 +3758,7 @@
    "feeWaiver": "yes",
    "id": "iowa",
    "name": "University of Iowa",
+   "aliases": [],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Writing",
@@ -3514,6 +3797,10 @@
    "feeWaiver": "yes",
    "id": "indiana-bloomington",
    "name": "Indiana University Bloomington",
+   "aliases": [
+    "IU",
+    "Indiana"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3552,6 +3839,11 @@
    "feeWaiver": "yes",
    "id": "colorado-boulder",
    "name": "University of Colorado Boulder",
+   "aliases": [
+    "CU",
+    "CU Boulder",
+    "Colorado"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3589,6 +3881,9 @@
    "feeWaiver": "yes",
    "id": "utah",
    "name": "University of Utah",
+   "aliases": [
+    "U of U"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3626,6 +3921,10 @@
    "feeWaiver": "yes",
    "id": "arizona",
    "name": "University of Arizona",
+   "aliases": [
+    "UA",
+    "Arizona"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Astronomy",
@@ -3664,6 +3963,9 @@
    "feeWaiver": "yes",
    "id": "oregon",
    "name": "University of Oregon",
+   "aliases": [
+    "UO"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3702,6 +4004,10 @@
    "feeWaiver": "yes",
    "id": "appalachian-state",
    "name": "Appalachian State University",
+   "aliases": [
+    "App State",
+    "ASU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3740,6 +4046,10 @@
    "feeWaiver": "yes",
    "id": "unc-charlotte",
    "name": "University of North Carolina at Charlotte",
+   "aliases": [
+    "UNCC",
+    "Charlotte"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3777,6 +4087,10 @@
    "feeWaiver": "yes",
    "id": "kennesaw-state",
    "name": "Kennesaw State University",
+   "aliases": [
+    "KSU",
+    "Kennesaw"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3814,6 +4128,10 @@
    "feeWaiver": "yes",
    "id": "georgia-southern",
    "name": "Georgia Southern University",
+   "aliases": [
+    "GSU",
+    "Georgia Southern"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3851,6 +4169,9 @@
    "feeWaiver": "yes",
    "id": "florida-atlantic",
    "name": "Florida Atlantic University",
+   "aliases": [
+    "FAU"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3888,6 +4209,10 @@
    "feeWaiver": "yes",
    "id": "usf",
    "name": "University of South Florida",
+   "aliases": [
+    "USF",
+    "South Florida"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -3926,6 +4251,9 @@
    "feeWaiver": "yes",
    "id": "texas-state",
    "name": "Texas State University",
+   "aliases": [
+    "TXST"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -3963,6 +4291,9 @@
    "feeWaiver": "yes",
    "id": "wichita-state",
    "name": "Wichita State University",
+   "aliases": [
+    "WSU"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4000,6 +4331,9 @@
    "feeWaiver": "yes",
    "id": "south-dakota-state",
    "name": "South Dakota State University",
+   "aliases": [
+    "SDSU"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Agriculture",
@@ -4037,6 +4371,9 @@
    "feeWaiver": "yes",
    "id": "north-dakota-state",
    "name": "North Dakota State University",
+   "aliases": [
+    "NDSU"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Agriculture",
@@ -4074,6 +4411,9 @@
    "feeWaiver": "yes",
    "id": "boise-state",
    "name": "Boise State University",
+   "aliases": [
+    "BSU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -4111,6 +4451,9 @@
    "feeWaiver": "yes",
    "id": "utah-state",
    "name": "Utah State University",
+   "aliases": [
+    "USU"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Agriculture",
@@ -4148,6 +4491,9 @@
    "feeWaiver": "yes",
    "id": "new-mexico",
    "name": "University of New Mexico",
+   "aliases": [
+    "UNM"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Health Sciences",
@@ -4185,6 +4531,10 @@
    "feeWaiver": "yes",
    "id": "nevada-reno",
    "name": "University of Nevada, Reno",
+   "aliases": [
+    "UNR",
+    "Nevada"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4222,6 +4572,9 @@
    "feeWaiver": "yes",
    "id": "unlv",
    "name": "University of Nevada, Las Vegas",
+   "aliases": [
+    "UNLV"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Hospitality",
@@ -4259,6 +4612,10 @@
    "feeWaiver": "yes",
    "id": "hawaii-manoa",
    "name": "University of Hawaii at Manoa",
+   "aliases": [
+    "UH Manoa",
+    "Hawaii"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Marine Biology",
@@ -4297,6 +4654,9 @@
    "feeWaiver": "yes",
    "id": "vermont",
    "name": "University of Vermont",
+   "aliases": [
+    "UVM"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Environmental Studies",
@@ -4335,6 +4695,9 @@
    "feeWaiver": "yes",
    "id": "delaware",
    "name": "University of Delaware",
+   "aliases": [
+    "UD"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4372,6 +4735,9 @@
    "feeWaiver": "yes",
    "id": "west-virginia",
    "name": "West Virginia University",
+   "aliases": [
+    "WVU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4409,6 +4775,10 @@
    "feeWaiver": "yes",
    "id": "mississippi-state",
    "name": "Mississippi State University",
+   "aliases": [
+    "MSU",
+    "Mississippi State"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4446,6 +4816,9 @@
    "feeWaiver": "yes",
    "id": "famu",
    "name": "Florida A&M University",
+   "aliases": [
+    "FAMU"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Pharmacy",
@@ -4484,6 +4857,10 @@
    "feeWaiver": "yes",
    "id": "nc-at",
    "name": "North Carolina A&T State University",
+   "aliases": [
+    "NC A&T",
+    "A&T"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4522,6 +4899,7 @@
    "feeWaiver": "yes",
    "id": "morehouse",
    "name": "Morehouse College",
+   "aliases": [],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -4559,6 +4937,9 @@
    "feeWaiver": "yes",
    "id": "clark-atlanta",
    "name": "Clark Atlanta University",
+   "aliases": [
+    "CAU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -4597,6 +4978,7 @@
    "feeWaiver": "yes",
    "id": "hampton",
    "name": "Hampton University",
+   "aliases": [],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4634,6 +5016,9 @@
    "feeWaiver": "yes",
    "id": "xavier-louisiana",
    "name": "Xavier University of Louisiana",
+   "aliases": [
+    "Xavier"
+   ],
    "netPriceBand": "$15-30k/yr, varies by income/aid",
    "notablePrograms": [
     "Pharmacy",
@@ -4671,6 +5056,7 @@
    "feeWaiver": "yes",
    "id": "tuskegee",
    "name": "Tuskegee University",
+   "aliases": [],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4708,6 +5094,9 @@
    "feeWaiver": "yes",
    "id": "jackson-state",
    "name": "Jackson State University",
+   "aliases": [
+    "JSU"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -4746,6 +5135,10 @@
    "feeWaiver": "yes",
    "id": "prairie-view-am",
    "name": "Prairie View A&M University",
+   "aliases": [
+    "PVAMU",
+    "Prairie View"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4783,6 +5176,10 @@
    "feeWaiver": "yes",
    "id": "morgan-state",
    "name": "Morgan State University",
+   "aliases": [
+    "MSU",
+    "Morgan"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4820,6 +5217,9 @@
    "feeWaiver": "yes",
    "id": "norfolk-state",
    "name": "Norfolk State University",
+   "aliases": [
+    "NSU"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -4857,6 +5257,9 @@
    "feeWaiver": "yes",
    "id": "tennessee-state",
    "name": "Tennessee State University",
+   "aliases": [
+    "TSU"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -4896,6 +5299,7 @@
    "feeWaiver": "yes",
    "id": "amherst",
    "name": "Amherst College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -4934,6 +5338,7 @@
    "feeWaiver": "yes",
    "id": "swarthmore",
    "name": "Swarthmore College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -4972,6 +5377,7 @@
    "feeWaiver": "yes",
    "id": "pomona",
    "name": "Pomona College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5011,6 +5417,9 @@
    "feeWaiver": "yes",
    "id": "claremont-mckenna",
    "name": "Claremont McKenna College",
+   "aliases": [
+    "CMC"
+   ],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Economics",
@@ -5050,6 +5459,7 @@
    "feeWaiver": "yes",
    "id": "bowdoin",
    "name": "Bowdoin College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5088,6 +5498,7 @@
    "feeWaiver": "yes",
    "id": "middlebury",
    "name": "Middlebury College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5127,6 +5538,7 @@
    "feeWaiver": "yes",
    "id": "davidson",
    "name": "Davidson College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5165,6 +5577,7 @@
    "feeWaiver": "yes",
    "id": "wellesley",
    "name": "Wellesley College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5203,6 +5616,7 @@
    "feeWaiver": "yes",
    "id": "smith",
    "name": "Smith College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5242,6 +5656,7 @@
    "feeWaiver": "yes",
    "id": "barnard",
    "name": "Barnard College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5280,6 +5695,7 @@
    "feeWaiver": "yes",
    "id": "vassar",
    "name": "Vassar College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5318,6 +5734,7 @@
    "feeWaiver": "yes",
    "id": "carleton",
    "name": "Carleton College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5356,6 +5773,7 @@
    "feeWaiver": "yes",
    "id": "grinnell",
    "name": "Grinnell College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5394,6 +5812,7 @@
    "feeWaiver": "yes",
    "id": "macalester",
    "name": "Macalester College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5432,6 +5851,7 @@
    "feeWaiver": "yes",
    "id": "kenyon",
    "name": "Kenyon College",
+   "aliases": [],
    "netPriceBand": "$20-40k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5470,6 +5890,7 @@
    "feeWaiver": "yes",
    "id": "berea",
    "name": "Berea College",
+   "aliases": [],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Liberal Arts",
@@ -5509,6 +5930,9 @@
    "feeWaiver": "yes",
    "id": "binghamton",
    "name": "Binghamton University (SUNY)",
+   "aliases": [
+    "SUNY Binghamton"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -5548,6 +5972,10 @@
    "feeWaiver": "yes",
    "id": "stony-brook",
    "name": "Stony Brook University (SUNY)",
+   "aliases": [
+    "SBU",
+    "SUNY Stony Brook"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Health Sciences",
@@ -5587,6 +6015,10 @@
    "feeWaiver": "yes",
    "id": "buffalo",
    "name": "University at Buffalo (SUNY)",
+   "aliases": [
+    "UB",
+    "SUNY Buffalo"
+   ],
    "netPriceBand": "$10-25k/yr, varies by income/aid",
    "notablePrograms": [
     "Engineering",
@@ -5625,6 +6057,10 @@
    "feeWaiver": "yes",
    "id": "hunter-college",
    "name": "Hunter College (CUNY)",
+   "aliases": [
+    "Hunter",
+    "CUNY Hunter"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Health Sciences",
@@ -5663,6 +6099,10 @@
    "feeWaiver": "yes",
    "id": "baruch",
    "name": "Baruch College (CUNY)",
+   "aliases": [
+    "Baruch",
+    "CUNY Baruch"
+   ],
    "netPriceBand": "$0-15k/yr, varies by income/aid",
    "notablePrograms": [
     "Business",
@@ -5700,6 +6140,9 @@
    "feeWaiver": "yes",
    "id": "miami-dade",
    "name": "Miami Dade College",
+   "aliases": [
+    "MDC"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -5738,6 +6181,9 @@
    "feeWaiver": "yes",
    "id": "houston-cc",
    "name": "Houston Community College",
+   "aliases": [
+    "HCC"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -5776,6 +6222,7 @@
    "feeWaiver": "yes",
    "id": "dallas-college",
    "name": "Dallas College",
+   "aliases": [],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -5814,6 +6261,9 @@
    "feeWaiver": "yes",
    "id": "austin-cc",
    "name": "Austin Community College",
+   "aliases": [
+    "ACC"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -5851,6 +6301,10 @@
    "feeWaiver": "yes",
    "id": "northern-virginia-cc",
    "name": "Northern Virginia Community College",
+   "aliases": [
+    "NOVA",
+    "NVCC"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -5888,6 +6342,9 @@
    "feeWaiver": "yes",
    "id": "montgomery-college",
    "name": "Montgomery College",
+   "aliases": [
+    "MC"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -5925,6 +6382,9 @@
    "feeWaiver": "yes",
    "id": "bmcc",
    "name": "Borough of Manhattan Community College (CUNY)",
+   "aliases": [
+    "BMCC"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -5962,6 +6422,9 @@
    "feeWaiver": "yes",
    "id": "laguardia-cc",
    "name": "LaGuardia Community College (CUNY)",
+   "aliases": [
+    "LaGuardia"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -5999,6 +6462,7 @@
    "feeWaiver": "yes",
    "id": "de-anza",
    "name": "De Anza College",
+   "aliases": [],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Transfer pathways",
@@ -6036,6 +6500,9 @@
    "feeWaiver": "yes",
    "id": "gwinnett-tech",
    "name": "Gwinnett Technical College",
+   "aliases": [
+    "GTC"
+   ],
    "netPriceBand": "$0-10k/yr",
    "notablePrograms": [
     "Trades",

@@ -1371,3 +1371,22 @@ button.chip:hover, .chip:hover { border-color: var(--accent-bright); color: var(
   .ap-preview-row { grid-template-columns:1fr 1fr; }
   .ap-item-when { font-size:var(--text-sm); }
 }
+
+/* ---------- autocomplete + browse chips (v1.6.1) ---------- */
+.ac-wrap { position: relative; display: block; }
+.ac-wrap .input { width: 100%; }
+.ac-menu { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60;
+  background: var(--surface, #fff); border: 1px solid var(--border, #e5e0f5);
+  border-radius: 16px; box-shadow: 0 18px 44px rgba(30, 10, 70, .18);
+  padding: .35rem; max-height: 320px; overflow: auto; }
+.ac-menu.hidden { display: none; }
+.ac-item { display: flex; justify-content: space-between; gap: 1rem; width: 100%;
+  text-align: left; background: none; border: 0; cursor: pointer;
+  padding: .6rem .75rem; border-radius: 11px; font: inherit; color: var(--ink); }
+.ac-item:hover, .ac-item--active { background: var(--accent-soft, #f3efff); }
+.ac-label { font-weight: 700; }
+.ac-detail { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+.browse-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .65rem; }
+.browse-row .row { flex-wrap: wrap; }
+.chip-count { opacity: .65; font-size: .82em; margin-left: .25rem; }
+.row--center { justify-content: center; flex-wrap: wrap; }
