@@ -19,7 +19,7 @@ const fs = require("fs");
 const path = require("path");
 
 const DEFAULT_SUPABASE_URL = "https://hvcshqgivjaggzatzpxe.supabase.co";
-const DAILY_LIMIT = 30;
+const DAILY_LIMIT = 10; // Free plan fallback; record_ai_usage returns plan cap (Free 10 / Pro 100).
 const BURST_LIMIT = 6;
 const BURST_WINDOW_MS = 60 * 1000;
 const MAX_BODY_BYTES = 48 * 1024;

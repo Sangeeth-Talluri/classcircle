@@ -1390,3 +1390,25 @@ button.chip:hover, .chip:hover { border-color: var(--accent-bright); color: var(
 .browse-row .row { flex-wrap: wrap; }
 .chip-count { opacity: .65; font-size: .82em; margin-left: .25rem; }
 .row--center { justify-content: center; flex-wrap: wrap; }
+
+/* ---------- freemium pricing + signup wall (v1.7) ---------- */
+.badge--pro { background: var(--grad-btn, linear-gradient(90deg,#6d28d9,#db2777));
+  color: #fff; border-color: transparent; }
+.banner--pro { background: var(--violet-soft); color: var(--ink);
+  border: 1px solid var(--glass-border, transparent); border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
+.pricing-toggle { max-width: 420px; margin-top: var(--space-4); }
+.pricing-grid { align-items: stretch; }
+.pricing-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.pricing-card .checklist { flex: 1; }
+.pricing-card .checklist li { padding: .35rem .5rem; }
+.pricing-card--pro { border: 2px solid transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, #6d28d9, #db2777, #f59e0b) border-box;
+  box-shadow: var(--shadow-md); }
+.gate-page .gate-cta { flex-wrap: wrap; gap: .75rem; margin: var(--space-4) 0; }
+.plan-card { border: 1px solid var(--glass-border, var(--border)); border-radius: var(--radius-md);
+  padding: var(--space-4); margin: var(--space-4) 0; }
+details.faq { border: 1px solid var(--glass-border, var(--border)); border-radius: var(--radius-md);
+  padding: .9rem 1.1rem; margin-bottom: .6rem; background: var(--surface); }
+details.faq summary { cursor: pointer; font-weight: 700; }

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.0 — 2026-12-10
+
+Freemium model + signup capture (docs/PRICING.md). Feature routes
+now require a free account — guests get a signup wall that preserves
+their destination through signup/onboarding; landing, pilot and
+pricing stay public. Pricing page (`#/pricing`): Free forever vs
+Pro $4.99/month or $39/year (founding pilot offer, monthly/yearly
+toggle, FAQ), honest founding waitlist — no fake checkout, payments
+launch with Stripe + Vercel Pro. Free Pro path for low-income /
+fee-waiver students and high-schoolers through application season;
+Pro never sold directly to minors; safety/belonging never paywalled.
+Migration 11: `profiles.plan`/`plan_expires` (not user-writable),
+`pro_waitlist` (RLS own-rows), free application cap 5 (UI + DB
+trigger, grandfathered), Circle AI cap by plan (Free 10/day, Pro
+100/day), marketplace earnings fee by seller plan (10% free, 5%
+Pro). Upgrade prompts at natural moments (AI cap, 6th application);
+Pro badge on profiles; plan card on profile page.
+
 ## 1.6.1 — 2026-12-10
 
 Search/inventory UX fix: no more dead ends. College aliases in the

@@ -1,4 +1,4 @@
-// v1.6.1 Circle AI: endpoint auth, guardrails, rate limits, UI states.
+// v1.7.0 Circle AI: endpoint auth, guardrails, rate limits, UI states.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -249,7 +249,7 @@ test("UI wiring: route, entry points, honest states, no browser key", () => {
                    "AI revision plan", "Generate AI practice", "Use my ClassCircle context"])
     assert.ok(app.includes(s), s);
   assert.ok(index.includes('data-route="ai"'));
-  assert.ok(index.includes("assets/js/ai.js?v=1.6.1"));
+  assert.ok(index.includes("assets/js/ai.js?v=1.7.0"));
   assert.ok(api.includes('fetch("/api/ai"'));
   assert.ok(api.includes("Authorization"));
   for (const browserFile of [app, api, read("assets/js/ai.js"), index]) {
@@ -262,8 +262,8 @@ test("UI wiring: route, entry points, honest states, no browser key", () => {
   assert.ok(deploy.includes("Google AI Studio"));
 });
 
-test("version 1.6.1 in meta and asset refs", () => {
-  assert.ok(index.includes('<meta name="version" content="1.6.1">'));
+test("version 1.7.0 in meta and asset refs", () => {
+  assert.ok(index.includes('<meta name="version" content="1.7.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every(r => r === "?v=1.6.1"), refs.join(","));
+  assert.ok(refs.length >= 6 && refs.every(r => r === "?v=1.7.0"), refs.join(","));
 });

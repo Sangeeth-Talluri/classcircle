@@ -516,6 +516,32 @@
   /* ---- Tutor earnings ---- */
 
   var PLATFORM_FEE_RATE = 0.10;
+  var PRO_FEE_RATE = 0.05;
+  var PLAN_LIMITS = {
+    free: { aiDaily: 10, applications: 5, feeRate: PLATFORM_FEE_RATE },
+    pro: { aiDaily: 100, applications: Infinity, feeRate: PRO_FEE_RATE },
+    founding: { aiDaily: 100, applications: Infinity, feeRate: PRO_FEE_RATE }
+  };
+  function normalizePlan(plan) {
+    var p = norm(plan);
+    return PLAN_LIMITS[p] ? p : "free";
+  }
+  function isProPlan(profile, now) {
+    if (!profile) return false;
+    var plan = normalizePlan(profile.plan);
+    if (plan === "free") return false;
+    if (!profile.plan_expires) return true;
+    var exp = new Date(profile.plan_expires).getTime();
+    var at = now ? new Date(now).getTime() : Date.now();
+    return isFinite(exp) && exp > at;
+  }
+  function planLimits(profile, now) {
+    return PLAN_LIMITS[isProPlan(profile, now) ? normalizePlan(profile.plan) : "free"];
+  }
+  function feeRateForPlan(profile, now) { return planLimits(profile, now).feeRate; }
+  function canAddApplication(count, profile, now) {
+    return Number(count || 0) < planLimits(profile, now).applications;
+  }
 
   /* Value of one session in cents: rate_cents is the hourly rate,
      prorated by duration_min (missing/invalid duration = 60 min),
@@ -533,7 +559,7 @@
      net = gross - fee. pendingCents is the gross booked value of
      accepted (not yet completed) sessions. Declined/cancelled and
      unknown statuses earn nothing and are not counted. */
-  function sessionEarnings(sessions) {
+  function sessionEarnings(sessions, profile) {
     var result = { completedCount: 0, grossCents: 0, feeCents: 0,
                    netCents: 0, pendingCents: 0, requestedCount: 0 };
     (sessions || []).forEach(function (s) {
@@ -547,7 +573,7 @@
         result.requestedCount += 1;
       }
     });
-    result.feeCents = Math.round(result.grossCents * PLATFORM_FEE_RATE);
+    result.feeCents = Math.round(result.grossCents * feeRateForPlan(profile));
     result.netCents = result.grossCents - result.feeCents;
     return result;
   }
@@ -1687,10 +1713,10 @@
      keeps the rest, so gross = platform + seller always. Invalid or
      negative prices count as free (0). Mirrors the per-request
      rounding in my_marketplace_earnings() (migration 9). */
-  function commissionSplit(priceCents) {
+  function commissionSplit(priceCents, profile) {
     var gross = Math.round(Number(priceCents));
     if (!isFinite(gross) || gross < 0) gross = 0;
-    var platform = Math.round(gross * PLATFORM_FEE_RATE);
+    var platform = Math.round(gross * feeRateForPlan(profile));
     return { gross: gross, platform: platform, seller: gross - platform };
   }
 
@@ -1807,6 +1833,13 @@
     canTransition: canTransition,
     nextActions: nextActions,
     PLATFORM_FEE_RATE: PLATFORM_FEE_RATE,
+    PRO_FEE_RATE: PRO_FEE_RATE,
+    PLAN_LIMITS: PLAN_LIMITS,
+    normalizePlan: normalizePlan,
+    isProPlan: isProPlan,
+    planLimits: planLimits,
+    feeRateForPlan: feeRateForPlan,
+    canAddApplication: canAddApplication,
     sessionEarnings: sessionEarnings,
     formatMoney: formatMoney,
     matchScoreReal: matchScoreReal,

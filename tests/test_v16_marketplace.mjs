@@ -254,7 +254,7 @@ test("api + app wiring: marketplace flows, honesty, nav", () => {
   assert.ok(!/\.select\("[^"]*owner_adult/.test(api),
     "api never selects owner_adult");
   for (const s of ["vMarketplace", "Scholars at", "your college",
-                   "Seller keeps 90% · payments launch soon — no money moves yet",
+                   "Seller keeps", "keepPct()",
                    "Selling opens at 18", "Integrity rules",
                    "completed assignments", "guardian consent",
                    "marketplace: vMarketplace", "Your marketplace requests",

@@ -33,7 +33,7 @@ Browser (Supabase session JWT only)
        1. Validate mode, message, history, and context caps
        2. Verify Supabase JWT signature against project JWKS
        3. Burst limit in memory (6/minute/user)
-       4. Daily counter in Postgres (30/day/user, migration 8)
+       4. Daily counter in Postgres by plan (Free 10/day, Pro 100/day; migrations 8+11)
        5. Call Gemini with GEMINI_API_KEY from Vercel env
   -> JSON answer + remaining daily count
 ```

@@ -123,7 +123,7 @@
       opts = opts || {};
       if (!client) return Promise.resolve(off());
       var q = client.from("profiles")
-        .select("id,display_name,role,level,subjects,languages,headline,bio,verified_student,created_at")
+        .select("id,display_name,role,level,subjects,languages,headline,bio,verified_student,plan,created_at")
         .order("created_at", { ascending: false });
       if (opts.role) q = q.eq("role", opts.role);
       if (opts.level) q = q.eq("level", opts.level);
@@ -617,6 +617,21 @@
       return wrap(client.rpc("my_marketplace_earnings")).then(function (r) {
         return { data: (r.data && r.data[0]) || null, error: r.error };
       });
+    },
+
+    /* ---- Pro founding waitlist (intent only; no checkout yet) ---- */
+    joinProWaitlist: function (profileId, interest, note) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("pro_waitlist").upsert({
+        profile_id: profileId,
+        plan_interest: interest || "founding",
+        note: note || null
+      }, { onConflict: "profile_id,plan_interest" }).select().single());
+    },
+    myProWaitlist: function (profileId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("pro_waitlist").select("*")
+        .eq("profile_id", profileId).order("created_at", { ascending: false }));
     },
 
     /* ---- pilot: feedback + admin ---- */

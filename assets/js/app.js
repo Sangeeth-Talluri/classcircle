@@ -1,4 +1,4 @@
-/* ClassCircle v1.6.1 — real product app.
+/* ClassCircle v1.7.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -73,6 +73,24 @@
     toast("Log in to continue — it takes a minute.");
     go("login?next=" + encodeURIComponent(next || "dashboard"));
     return false;
+  }
+  function isPro() { return L.isProPlan(state.profile); }
+  function planName() {
+    if (!state.profile || !isPro()) return "Free";
+    return state.profile.plan === "founding" ? "Founding Pro" : "Pro";
+  }
+  function feePct() { return Math.round(L.feeRateForPlan(state.profile) * 100); }
+  function keepPct() { return 100 - feePct(); }
+  function proBadge(profile) {
+    return profile && L.isProPlan(profile)
+      ? ' <span class="badge badge--pro">✨ ' +
+        (profile.plan === "founding" ? "Founding Pro" : "Pro") + "</span>" : "";
+  }
+  function upgradeBanner(reason) {
+    if (isPro()) return "";
+    return '<div class="banner banner--pro"><strong>✨ ' + esc(reason) + '</strong> ' +
+      'Pro is $4.99/month or $39/year when payments launch — founding pilot members ' +
+      'lock the founding offer. <a href="#/pricing">See Free vs Pro</a></div>';
   }
 
   function renderChrome() {
@@ -364,7 +382,9 @@
       '<div class="eyebrow">ClassCircle</div><h1 class="page-title">' + esc(title) + "</h1>" +
       '<p class="page-sub">' + esc(sub) + "</p>" + inner + "</div></div>";
   }
-  function vSignup() {
+  function vSignup(params) {
+    var next = (params && params.next) || localGet("cc-next", "dashboard");
+    localSet("cc-next", next);
     if (state.session) { go(state.profile ? "dashboard" : "onboarding"); return; }
     view.innerHTML = authShell("Join your circle",
       "Free forever for students. Two minutes, no card, no ads.",
@@ -398,11 +418,12 @@
         if (r.data && r.data.session) {
           state.session = r.data.session;
           toast("Welcome to ClassCircle!", "success");
-          go("onboarding");
+          go("onboarding?next=" + encodeURIComponent(next));
         } else {
           view.innerHTML = authShell("Check your inbox",
             "We sent a confirmation link to " + email + ". Tap it, then log in — your circle is waiting.",
-            '<a class="btn btn--primary btn--block" href="#/login">Go to log in</a>' +
+            '<a class="btn btn--primary btn--block" href="#/login?next=' +
+            encodeURIComponent(next) + '">Go to log in</a>' +
             '<p class="small muted">No email after a minute? Check spam, or sign up again with the same address to resend.</p>');
         }
       });
@@ -420,7 +441,7 @@
       '<input class="input" id="li-pass" type="password" autocomplete="current-password" required></div>' +
       '<div class="field-error hidden" id="li-err" role="alert"></div>' +
       '<button class="btn btn--primary btn--block btn--lg" type="submit">Log in</button></form>' +
-      '<p class="small muted"><a href="#/forgot">Forgot password?</a> · New here? <a href="#/signup">Join free</a></p>');
+      '<p class="small muted"><a href="#/forgot">Forgot password?</a> · New here? <a href="#/signup?next=' + encodeURIComponent(next) + '">Join free</a></p>');
     wireGoogle();
     $("#login-form").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -572,7 +593,8 @@
     });
   }
 
-  function vOnboarding() {
+  function vOnboarding(params) {
+    var next = (params && params.next) || localGet("cc-next", "dashboard");
     if (!requireAuth("onboarding")) return;
     if (state.profile) { go("dashboard"); return; }
     var meta = state.session.user.user_metadata || {};
@@ -654,7 +676,8 @@
           if (L.isMinor(input.birthDate)) {
             toast("Welcome! Your profile is private until guardian consent is recorded.", "success");
           } else toast("Welcome to your circle!", "success");
-          go(role === "tutor" ? "earn" : "dashboard");
+          localSet("cc-next", "dashboard");
+          go(next && next !== "dashboard" ? next : (role === "tutor" ? "earn" : "dashboard"));
         });
       });
     });
@@ -1271,6 +1294,10 @@
       }
       function addCollege(college, round) {
         if (!college) return;
+        if (!L.canAddApplication(apps.length, state.profile)) {
+          toast("Free tracks up to 5 colleges — Pro removes the limit.", "error");
+          go("pricing"); return;
+        }
         if (apps.some(function (a) { return a.college_id === college.id || a.college_name === college.name; })) {
           toast(college.name + " is already in your tracker."); return;
         }
@@ -1319,6 +1346,10 @@
       collegeAC($("#a-name"));
     $("#app-form").addEventListener("submit", function (e) {
         e.preventDefault();
+        if (!L.canAddApplication(apps.length, state.profile)) {
+          toast("Free tracks up to 5 colleges — Pro removes the limit.", "error");
+          go("pricing"); return;
+        }
         var name = $("#a-name").value.trim();
         var college = collegeByName(name) || { id: null, name: name, applicationSystems: [] };
         var app = { college_id: college.id, college_name: name,
@@ -2726,7 +2757,7 @@
       '<li><strong>Essay coach:</strong> feedback on your draft — never writes it for you.</li>' +
       '<li><strong>Study coach:</strong> Socratic hints and labeled AI-generated practice.</li>' +
       '<li><strong>Deadlines:</strong> one calm plan from your real dates.</li></ul>' +
-      '<p class="small muted">Daily AI limit protects the free pilot. If Circle AI is not configured yet, this page says so honestly — no fake answers.</p>' +
+      '<p class="small muted">Free: 10 Circle AI requests/day. Pro: 100/day plus deep essay reviews. If Circle AI is not configured yet, this page says so honestly — no fake answers.</p>' +
       '<div class="ai-context-note" id="ai-context-note"></div></aside></div></div>';
 
     function renderMode() {
@@ -2793,7 +2824,10 @@
         pending.remove();
         if (r.error) {
           if (r.error.code === "ai_not_configured") setConfigured(false);
-          addMessage("assistant", r.error.message, "warn");
+          addMessage("assistant", r.error.message +
+            (r.error.code === "daily_limit" && !isPro()
+              ? "\n\nFree includes 10 Circle AI requests a day. Pro raises it to 100 — see #/pricing to join the founding list."
+              : ""), "warn");
           return;
         }
         messages.push({ role: "user", text: message });
@@ -3051,7 +3085,7 @@
           (l.is_sample ? '<span class="badge badge--sample">Sample</span>'
                        : '<span class="badge badge--pending">Verification pending</span>') +
           "</span></div>" +
-          '<p class="small muted">Seller keeps 90% · payments launch soon — no money moves yet.</p>' +
+          '<p class="small muted">Seller keeps " + keepPct() + "% · payments launch soon — no money moves yet.</p>' +
           (l.is_sample
             ? '<p class="small muted">Sample listing — real scholars appear here as they join.</p>'
             : own
@@ -3067,7 +3101,7 @@
         if (!state.session)
           return '<section class="cta-band final-cta"><div><h2>Sell help at your college</h2>' +
             "<p>Log in to list tutoring, your own notes, or a study guide. " +
-            "You keep 90% when payments launch.</p></div>" +
+            "You keep " + keepPct() + "% when payments launch.</p></div>" +
             '<a class="btn btn--primary btn--lg btn--glow" href="#/login?next=marketplace">Log in to sell</a></section>';
         if (!me)
           return '<div class="banner banner--info">Finish your profile first, ' +
@@ -3154,7 +3188,7 @@
 
       view.innerHTML = '<div class="page">' +
         '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
-        '<span class="hero-badge">Course marketplace · seller keeps 90%</span>' +
+        '<span class="hero-badge">Course marketplace · seller keeps " + keepPct() + "%</span>' +
         '<h1 class="hero-title">Scholars at <span class="accent">your college</span>, ' +
         "selling help for your courses.</h1>" +
         '<p class="hero-sub">Tutoring, honest notes, and study guides from students ' +
@@ -3202,7 +3236,7 @@
               ? '<div class="money">' + L.formatMoney(earnings.seller_cents) + "</div>" +
                 '<p class="fee-note">' + (earnings.completed_count || 0) +
                 " completed sale(s) · gross " + L.formatMoney(earnings.gross_cents) +
-                " · platform commission (10%) " + L.formatMoney(earnings.platform_cents) +
+                " · platform commission (" + feePct() + "%) " + L.formatMoney(earnings.platform_cents) +
                 " · pending (accepted) " + L.formatMoney(earnings.pending_cents) +
                 ". Tracked now; payout launches with payments — no money has moved yet.</p>"
               : '<p class="fee-note">Earnings will appear here after your first ' +
@@ -3593,7 +3627,7 @@
 
   /* ---------- earn ---------- */
   function vEarn() {
-    var feePct = Math.round(L.PLATFORM_FEE_RATE * 100);
+    var feePct = Math.round(L.feeRateForPlan(state.profile) * 100);
     view.innerHTML = '<div class="page">' +
       '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
       '<span class="hero-badge">Tutor earning · ' + (100 - feePct) + "% kept</span>" +
@@ -3626,7 +3660,7 @@
       var listings = res[0].data || [];
       var sessions = (res[1].data || []).filter(function (s) {
         return s.tutor_id === state.profile.id; });
-      var earn = L.sessionEarnings(sessions);
+      var earn = L.sessionEarnings(sessions, state.profile);
       body.innerHTML =
         '<section class="widget earnings-hero"><h2 class="widget-title">Your earnings</h2>' +
         '<div class="money">' + L.formatMoney(earn.netCents) + "</div>" +
@@ -3700,6 +3734,7 @@
       '<h1 class="page-title">' + esc(p.display_name) + "</h1>" +
       '<p class="page-sub">' + esc(p.role) + " · " + esc(p.school || "no college set") +
       (p.verified_student ? ' · <span class="badge badge--verified">Verified student</span>' : "") +
+      proBadge(p) +
       "</p></div></div>" +
       '<form id="profile-form">' +
       '<div class="grid grid--2">' +
@@ -3728,6 +3763,13 @@
         return "<option" + (p.study_style === s ? " selected" : "") + ">" + esc(s) + "</option>";
       }).join("") + "</select></div></div>" +
       '<button class="btn btn--primary btn--block" type="submit">Save profile</button></form>' +
+      '<div class="section plan-card"><h3 class="card-title">Your plan: ' + planName() + '</h3>' +
+      '<p class="small muted">' + (isPro()
+        ? "Unlimited applications, 100 Circle AI requests/day, 5% seller fee. Thank you for backing ClassCircle."
+        : "Free forever: 5 tracked colleges, 10 Circle AI requests/day, 10% seller fee. " +
+          "Pro ($4.99/mo or $39/yr at launch) removes limits and halves your seller fee.") +
+      '</p><a class="btn btn--soft" href="#/pricing">' +
+      (isPro() ? "See plan details" : "Explore Pro") + '</a></div>' +
       '<div class="section"><h3 class="card-title">Your invite link</h3>' +
       '<p class="small muted">' + esc(inviteLink()) + "</p>" +
       '<button class="btn btn--soft" id="profile-invite">Copy / share invite</button></div>' +
@@ -3790,6 +3832,180 @@
     });
   }
 
+  /* ---------- pricing & signup wall (v1.7 freemium) ---------- */
+  var FEATURE_META = {
+    colleges: ["Colleges", "160-college inventory with fit bands, deadlines and net-price estimates."],
+    courses: ["Courses", "101-course inventory and typical semester maps for every major."],
+    majors: ["Majors", "Interest-to-major-to-career maps that prevent expensive regret."],
+    professions: ["Professions", "Day-in-life, skills and honest salary bands for real careers."],
+    buddies: ["Study buddies", "Same-college, same-course matching with explainable scores."],
+    tutors: ["Tutors", "Honest rates, ratings only from completed sessions."],
+    marketplace: ["Course marketplace", "Scholars at your college selling help for your exact courses."],
+    questions: ["Past questions", "Practice bank with timed self-check, shared honestly."],
+    lecturers: ["Lecturers", "Structured verified-student ratings — never anonymous toxicity."],
+    apply: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
+    applications: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
+    exams: ["Exam planner", "Confidence-aware revision plans that fit your real week."],
+    semester: ["Semester Autopilot", "Syllabus to calendar, weekly plan and grade simulator."],
+    ai: ["Circle AI", "Advisor, essay coach and study coach with integrity guardrails."],
+    earn: ["Earn as a tutor", "Teach what you aced and keep 90% — 95% on Pro."],
+    dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
+  };
+  var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, signup: 1,
+    login: 1, forgot: 1, reset: 1, join: 1 };
+
+  function vGate(name, params) {
+    var meta = FEATURE_META[name] || ["ClassCircle", "Your circle for college life."];
+    var next = name + (params && Object.keys(params).length
+      ? "?" + Object.keys(params).map(function (k) {
+          return k + "=" + encodeURIComponent(params[k]); }).join("&") : "");
+    localSet("cc-next", next);
+    view.innerHTML = '<div class="page gate-page">' +
+      '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
+      '<span class="hero-badge">Free for students · no card</span>' +
+      '<h1 class="hero-title">' + esc(meta[0]) + ' lives inside <span class="accent">your circle</span>.</h1>' +
+      '<p class="hero-sub">' + esc(meta[1]) + ' Join free in two minutes and we will ' +
+      'bring you straight back here.</p>' +
+      '<div class="row gate-cta"><a class="btn btn--primary btn--lg btn--glow" href="#/signup?next=' +
+      encodeURIComponent(next) + '">Join free — 2 minutes</a>' +
+      '<a class="btn btn--soft btn--lg" href="#/login?next=' +
+      encodeURIComponent(next) + '">Log in</a></div>' +
+      '<p class="small muted">Free forever: buddy matching, tutor &amp; marketplace requests, ' +
+      '5 tracked colleges, past-question practice, semester planner, 10 Circle AI requests/day, ' +
+      'sell at a published 10% fee. <a href="#/pricing">See Free vs Pro →</a></p>' +
+      '</div></section>' +
+      '<section class="grid grid--3">' +
+      '<article class="card"><h3 class="card-title">🎓 Built for your journey</h3>' +
+      '<p class="muted">High school to graduation to profession — one trusted circle, not twelve disconnected tools.</p></article>' +
+      '<article class="card"><h3 class="card-title">🛡️ Safety is never paywalled</h3>' +
+      '<p class="muted">Minors protections, belonging and basic access are free for everyone, forever.</p></article>' +
+      '<article class="card"><h3 class="card-title">💰 Earn while you learn</h3>' +
+      '<p class="muted">Tutor and sell notes at your college. Keep 90% free, 95% on Pro.</p></article>' +
+      '</section></div>';
+  }
+
+  function vPricing() {
+    var yearly = false;
+    function price() { return yearly ? "$39" : "$4.99"; }
+    function per() { return yearly ? "/year · $3.25/mo" : "/month"; }
+    function render() {
+      view.innerHTML = '<div class="page pricing-page">' +
+        '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
+        '<span class="hero-badge">✨ Founding pilot offer</span>' +
+        '<h1 class="hero-title">Free forever. <span class="accent">Pro when you want more.</span></h1>' +
+        '<p class="hero-sub">ClassCircle never sells student data, never runs ads, and never ' +
+        'paywalls safety or belonging. Pro sells depth: more AI, unlimited applications, ' +
+        'and a halved seller fee.</p>' +
+        '<div class="segmented pricing-toggle" role="group" aria-label="Billing period">' +
+        '<button type="button" data-bill="monthly"' + (!yearly ? ' class="active"' : "") + '>Monthly</button>' +
+        '<button type="button" data-bill="yearly"' + (yearly ? ' class="active"' : "") + '>Yearly · save 35%</button></div>' +
+        '</div></section>' +
+        '<section class="grid grid--2 pricing-grid">' +
+        '<article class="card pricing-card"><h2 class="card-title">Free</h2>' +
+        '<div class="price">$0<span class="price-note"> forever</span></div>' +
+        '<ul class="checklist">' +
+        '<li>Profile, buddy matching, same-college circle</li>' +
+        '<li>Tutor &amp; marketplace browse + requests</li>' +
+        '<li>Application tracker — up to 5 colleges</li>' +
+        '<li>Past questions browse + basic practice</li>' +
+        '<li>Semester planner + Autopilot parser</li>' +
+        '<li>Circle AI — 10 requests/day</li>' +
+        '<li>Sell tutoring &amp; notes — keep 90% (10% fee)</li>' +
+        '<li>Safety, belonging, minors protections — always</li></ul>' +
+        (state.session
+          ? '<p class="small muted">Your current plan: <strong>' + planName() + '</strong></p>'
+          : '<a class="btn btn--soft btn--block" href="#/signup">Join free</a>') +
+        '</article>' +
+        '<article class="card pricing-card pricing-card--pro">' +
+        '<span class="badge badge--pro">✨ Founding pilot</span>' +
+        '<h2 class="card-title">Pro</h2>' +
+        '<div class="price">' + price() + '<span class="price-note">' + per() + '</span></div>' +
+        '<ul class="checklist">' +
+        '<li><strong>Unlimited</strong> tracked colleges + larger document vault</li>' +
+        '<li>Circle AI — <strong>100 requests/day</strong> + deep essay reviews</li>' +
+        '<li>Deadline reminders (email/push as they ship)</li>' +
+        '<li>Advanced matching: same-course priority, unlimited AI explanations</li>' +
+        '<li>Past-question analytics + AI practice generation</li>' +
+        '<li>Semester Autopilot AI syllabus parsing</li>' +
+        '<li>Seller fee halved: <strong>keep 95%</strong> (5% fee)</li>' +
+        '<li>Pro profile badge + priority support</li></ul>' +
+        '<div id="pro-waitlist"></div>' +
+        '<p class="small muted">Payments launch soon — no checkout today and no card taken. ' +
+        'Join the founding list to lock the founding offer.</p></article></section>' +
+        '<section class="card"><h2 class="card-title">Pro is free where money is the barrier</h2>' +
+        '<p class="muted">Low-income and fee-waiver students get Pro free — join the founding list ' +
+        'and choose “Free Pro” (honor-based during the pilot, light verification later). ' +
+        'High-school students get Pro free through application season via the same path. ' +
+        'Under 18? Pro is never sold to you directly — a guardian or your school activates it, ' +
+        'and every safety protection stays free regardless.</p></section>' +
+        '<section class="section"><div class="section-head"><h2>Pricing questions</h2></div>' +
+        '<details class="faq"><summary>Why not free everything?</summary><p class="muted">' +
+        'AI, storage and moderation cost real money. A fair student price — below Spotify Student ' +
+        'and Quizlet Plus — keeps ClassCircle independent: no ads, no lead-selling, no data sale.</p></details>' +
+        '<details class="faq"><summary>When do payments start?</summary><p class="muted">' +
+        'When Stripe billing, tax handling and our Vercel commercial plan are ready. Founding-list ' +
+        'members get the founding offer first; nobody is charged by joining the list.</p></details>' +
+        '<details class="faq"><summary>Can I earn enough to cover Pro?</summary><p class="muted">' +
+        'One $25 tutoring hour a month covers it — and Pro sellers keep 95% instead of 90%, ' +
+        'so active scholars effectively get Pro paid by the fee saving.</p></details>' +
+        '<details class="faq"><summary>What about colleges?</summary><p class="muted">' +
+        'A future institution tier will offer aggregate-only retention and belonging dashboards. ' +
+        'Never per-student surveillance, never student data for sale.</p></details></section></div>';
+      $all("[data-bill]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          yearly = b.dataset.bill === "yearly"; render();
+        });
+      });
+      renderWaitlist();
+    }
+    function renderWaitlist() {
+      var box = $("#pro-waitlist");
+      if (!box) return;
+      if (isPro()) {
+        box.innerHTML = '<p class="banner banner--info"><strong>You are ' + planName() +
+          '.</strong> Unlimited applications, 100 AI/day, 5% seller fee.</p>';
+        return;
+      }
+      if (!state.session) {
+        box.innerHTML = '<a class="btn btn--primary btn--block btn--glow" href="#/signup?next=pricing">' +
+          'Join free, then claim founding Pro</a>';
+        return;
+      }
+      if (!state.profile) {
+        box.innerHTML = '<a class="btn btn--primary btn--block" href="#/onboarding?next=pricing">' +
+          'Finish your profile to join the founding list</a>';
+        return;
+      }
+      box.innerHTML = '<div class="row"><button class="btn btn--primary btn--glow" id="wl-join">' +
+        'Join founding list</button>' +
+        '<button class="btn btn--soft" id="wl-free">Request Free Pro</button></div>' +
+        '<p class="small muted" id="wl-note"></p>';
+      function join(interest) {
+        API.joinProWaitlist(state.profile.id, interest).then(function (r) {
+          var note = $("#wl-note");
+          if (r.error) { toast(L.authErrorMessage(r.error), "error"); return; }
+          note.textContent = interest === "free_pro"
+            ? "Free Pro requested — we will activate founding members first. No card, ever, for this path."
+            : "You are on the founding list. We will email you before payments launch — nothing charged today.";
+          toast("Founding list joined ✨", "success");
+        });
+      }
+      $("#wl-join").addEventListener("click", function () {
+        join(yearly ? "yearly" : "founding");
+      });
+      $("#wl-free").addEventListener("click", function () { join("free_pro"); });
+      API.myProWaitlist(state.profile.id).then(function (r) {
+        if (r.data && r.data.length) {
+          var note = $("#wl-note");
+          if (note) note.textContent = "Already on the list (" +
+            r.data.map(function (x) { return x.plan_interest; }).join(", ") +
+            ") — founding offer locked for you.";
+        }
+      });
+    }
+    render();
+  }
+
   /* ---------- feedback ---------- */
   function openFeedback() {
     modal('<div class="modal-head"><h3>Tell us what to fix</h3></div>' +
@@ -3827,7 +4043,7 @@
     exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace,
     profile: vProfile, ai: vAI,
-    signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset,
+    signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
     onboarding: vOnboarding, admin: vAdmin
   };
   function route() {
@@ -3859,6 +4075,7 @@
     });
     var fn = ROUTES[name] || vHome;
     window.scrollTo(0, 0);
+    if (!state.session && !PUBLIC_ROUTES[name]) { vGate(name, params); return; }
     fn(params);
   }
   function loadProfile() {

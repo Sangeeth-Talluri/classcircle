@@ -122,3 +122,5 @@ the testbed, is explained in [`TESTBED.md`](TESTBED.md).
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+Pricing model: docs/PRICING.md
