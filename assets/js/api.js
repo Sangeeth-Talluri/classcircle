@@ -176,6 +176,10 @@
             filter: "tutor_id=eq." + uid }, cb)
         .on("postgres_changes", { event: "*", schema: "public", table: "session_requests",
             filter: "student_id=eq." + uid }, cb)
+        .on("postgres_changes", { event: "*", schema: "public", table: "marketplace_requests",
+            filter: "seller_id=eq." + uid }, cb)
+        .on("postgres_changes", { event: "*", schema: "public", table: "marketplace_requests",
+            filter: "buyer_id=eq." + uid }, cb)
         .subscribe();
     },
 
@@ -511,6 +515,108 @@
           };
         });
       }).catch(function (e) { return { data: null, error: e }; });
+    },
+
+    /* ---- v1.6: same-college course marketplace ----
+       Public read returns visible rows only (RLS: active, <3 reports,
+       sample or adult seller); report_count / attestations /
+       owner_adult are not in the client column grant and are never
+       requested. Bounded pages per docs/SCALE.md. Selling is
+       adult-gated in the database; requests carry the minors gate
+       and a price snapshot pinned to the listing (migration 9). */
+    listMarketplace: function (opts) {
+      opts = opts || {};
+      if (!client) return Promise.resolve(off());
+      var q = client.from("marketplace_listings")
+        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,price_cents,format,active,is_sample,created_at,updated_at")
+        .eq("active", true)
+        .order("created_at", { ascending: false });
+      if (opts.college) q = q.ilike("college", String(opts.college).replace(/[%_]/g, " ").trim());
+      if (opts.subject) q = q.eq("subject", opts.subject);
+      if (opts.type) q = q.eq("listing_type", opts.type);
+      if (opts.course) {
+        var safeCourse = String(opts.course).replace(/[%_,()]/g, " ").trim();
+        if (safeCourse) q = q.ilike("course_code", "%" + safeCourse + "%");
+      }
+      if (opts.query) {
+        var safe = String(opts.query).replace(/[%_,()]/g, " ").trim();
+        if (safe) q = q.or("title.ilike.%" + safe + "%,subject.ilike.%" + safe +
+                           "%,course_code.ilike.%" + safe + "%");
+      }
+      var lim = Math.min(opts.limit || 60, 100);
+      var off6 = opts.offset || 0;
+      return wrap(q.range(off6, off6 + lim - 1));
+    },
+    myMarketplaceListings: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_listings")
+        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,price_cents,format,active,is_sample,created_at,updated_at")
+        .eq("seller_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    createMarketplaceListing: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_listings").insert(row)
+        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,price_cents,format,active,is_sample,created_at,updated_at")
+        .single());
+    },
+    updateMarketplaceListing: function (id, patch) {
+      if (!client) return Promise.resolve(off());
+      patch = Object.assign({}, patch, { updated_at: new Date().toISOString() });
+      delete patch.seller_id; delete patch.is_sample;
+      delete patch.report_count; delete patch.owner_adult;
+      return wrap(client.from("marketplace_listings").update(patch).eq("id", id));
+    },
+    deleteMarketplaceListing: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_listings").delete().eq("id", id));
+    },
+    requestMarketplace: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_requests").insert(row).select().single());
+    },
+    myMarketplaceRequests: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_requests").select("*")
+        .or("buyer_id.eq." + uid + ",seller_id.eq." + uid)
+        .order("created_at", { ascending: false }).limit(100));
+    },
+    updateMarketplaceRequest: function (id, status) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_requests")
+        .update({ status: status, updated_at: new Date().toISOString() }).eq("id", id));
+    },
+    withdrawMarketplaceRequest: function (id) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_requests").delete().eq("id", id));
+    },
+    rateMarketplace: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_ratings").insert(row));
+    },
+    marketplaceRatings: function (sellerId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_ratings")
+        .select("stars,review,created_at")
+        .eq("seller_id", sellerId)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    /* Write-only table (no select grant): insert with return=minimal,
+       exactly like feedback. One report per user per listing (PK). */
+    reportMarketplace: function (listingId, reporterId, reason) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_reports").insert({
+        listing_id: listingId, reporter_id: reporterId,
+        reason: reason || "other"
+      }));
+    },
+    /* Ledger over completed sales (90/10 split); authenticated-only
+       RPC pinned to the caller. Not a payout — payments launch later. */
+    marketplaceEarnings: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("my_marketplace_earnings")).then(function (r) {
+        return { data: (r.data && r.data[0]) || null, error: r.error };
+      });
     },
 
     /* ---- pilot: feedback + admin ---- */

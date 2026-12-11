@@ -1,4 +1,4 @@
-/* ClassCircle v1.5.0 — real product app.
+/* ClassCircle v1.6.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -214,6 +214,9 @@
         "listing is free today.",
         "earn", "bento-card--tall",
         '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>90%</strong><small>kept</small></span></div>') +
+      bentoCard("🛍️", "Course marketplace",
+        "Scholars at your college sell tutoring, notes, and study guides for your exact courses — sellers keep 90%.",
+        "marketplace") +
       bentoCard("🎓", "Choose your college",
         "Compare colleges by strengths, cost and vibe — then track every application deadline in one calm place.",
         "colleges") +
@@ -1983,8 +1986,11 @@
       id: row.id || null,
       termLabel: row.termLabel || row.term_label || "",
       courses: (row.courses || []).map(function (c) {
-        return { name: c.name || "", credits: Number(c.credits) || 3,
+        var course = { name: c.name || "", credits: Number(c.credits) || 3,
                  expectedGrade: c.expectedGrade || c.expected_grade || "" };
+        var ap = L.cleanAutopilot(c.autopilot);
+        if (ap) course.autopilot = ap;
+        return course;
       }),
       milestones: (row.milestones && row.milestones.length)
         ? row.milestones.map(function (m) {
@@ -2045,17 +2051,47 @@
         '<div class="field-error hidden" id="sem-err" role="alert"></div>' +
         '<button class="btn btn--primary" type="submit">Save my plan</button>' +
         '<p class="small muted">Progress ring: milestones count 70%, planned credits vs target 30%. ' +
-        "Projected GPA uses your expected grades — a planning mirror, not a promise.</p></form></div>";
+        "Projected GPA uses your expected grades — a planning mirror, not a promise.</p></form>" +
+        /* ---- v1.6 Semester Autopilot ---- */
+        '<section class="card autopilot" id="ap-section">' +
+        '<div class="row row--between"><h2 class="card-title">Semester Autopilot</h2>' +
+        '<span class="badge ap-badge ap-badge--exam">Paste a syllabus</span></div>' +
+        '<p class="small muted">Paste a syllabus and Autopilot pulls out due dates, ' +
+        "exams and grading weights — only what the text actually says, never invented dates. " +
+        "Check the preview, fix anything, then save it to your plan.</p>" +
+        '<div class="field"><label class="label" for="ap-course">Course label</label>' +
+        '<input class="input" id="ap-course" maxlength="90" placeholder="CS 101 — Intro to Computer Science"></div>' +
+        '<div class="field"><label class="label" for="ap-text">Syllabus text</label>' +
+        '<textarea class="textarea ap-text" id="ap-text" rows="8" ' +
+        'placeholder="Paste the whole syllabus here — schedule, grading breakdown, exam dates…"></textarea></div>' +
+        '<div class="row ap-actions">' +
+        '<button class="btn btn--primary" type="button" id="ap-parse">Parse syllabus</button>' +
+        '<button class="btn btn--soft" type="button" id="ap-ai">Enhance with Circle AI</button></div>' +
+        '<p class="small muted" id="ap-ai-note">The smart parser runs instantly on your device.</p>' +
+        '<div id="ap-preview"></div></section>' +
+        '<div class="grid grid--2 ap-grid">' +
+        '<section class="card" id="ap-week-card"><h2 class="card-title">This week</h2>' +
+        '<div id="ap-week"></div></section>' +
+        '<section class="card" id="ap-sim-card"><h2 class="card-title">Grade simulator</h2>' +
+        '<div id="ap-sim"></div></section></div>' +
+        '<section class="card" id="ap-calendar-card">' +
+        '<h2 class="card-title">Autopilot calendar</h2>' +
+        '<p class="small muted">Every dated item across your courses, in order.</p>' +
+        '<div id="ap-calendar"></div></section></div>';
       function collect() {
         plan.termLabel = $("#sem-term").value.trim();
         plan.creditsTarget = Number($("#sem-credits").value) || null;
         plan.gpaGoal = $("#sem-gpa").value === "" ? null : Number($("#sem-gpa").value);
         plan.courses = $all("#sem-courses .course-row").map(function (row) {
-          return {
+          var course = {
             name: row.querySelector(".c-name").value.trim(),
             credits: Number(row.querySelector(".c-credits").value) || 0,
             expectedGrade: row.querySelector(".c-grade").value
           };
+          /* The row element carries its Autopilot data (stashed in
+             renderCourses), so renames/blanks never shuffle it. */
+          if (row._autopilot) course.autopilot = row._autopilot;
+          return course;
         }).filter(function (c) { return c.name; });
         plan.milestones = $all("#sem-milestones .check-row").map(function (row) {
           return { label: row.querySelector(".m-label").textContent,
@@ -2098,6 +2134,9 @@
                 i + '">Remove</button></div>';
             }).join("")
           : '<p class="small muted">No courses yet — add your first one.</p>';
+        $all("#sem-courses .course-row").forEach(function (row, i) {
+          row._autopilot = plan.courses[i] && plan.courses[i].autopilot;
+        });
         $all("#sem-courses [data-del-course]").forEach(function (b) {
           b.addEventListener("click", function () {
             collect();
@@ -2119,7 +2158,382 @@
           cb.addEventListener("change", refreshSummary);
         });
       }
+      /* ---- v1.6 Semester Autopilot UI ---- */
+      var apPreview = null;
+      var simState = { course: "", scores: {}, target: 90 };
+
+      function persistPlan(syncMsg, guestMsg) {
+        localSet("cc-semester-plan", plan);
+        if (!state.profile) { toast(guestMsg, "success"); return; }
+        API.saveSemesterPlan({
+          id: plan.id || undefined,
+          profile_id: state.profile.id,
+          term_label: plan.termLabel,
+          courses: plan.courses, milestones: plan.milestones,
+          credits_target: plan.creditsTarget, gpa_goal: plan.gpaGoal
+        }).then(function (r) {
+          if (r.error) {
+            toast("Saved on this device; account sync is unavailable right now.", "error");
+          } else {
+            if (r.data && r.data.id) plan.id = r.data.id;
+            localSet("cc-semester-plan", plan);
+            toast(syncMsg, "success");
+          }
+        });
+      }
+      function todayLocalISO() {
+        var d = new Date();
+        function p(n) { return (n < 10 ? "0" : "") + n; }
+        return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+      }
+      function countdownLabel(iso) {
+        if (!iso) return "No date set";
+        var diff = Math.round((Date.parse(iso + "T00:00:00Z") -
+          Date.parse(todayLocalISO() + "T00:00:00Z")) / 86400000);
+        if (diff < 0) return Math.abs(diff) + "d overdue";
+        if (diff === 0) return "Due today";
+        if (diff === 1) return "Due tomorrow";
+        return "In " + diff + "d";
+      }
+      function typeBadge(type) {
+        var t = L.AUTOPILOT_TYPES.indexOf(type) !== -1 ? type : "other";
+        return '<span class="badge ap-badge ap-badge--' + t + '">' +
+               esc(t) + "</span>";
+      }
+      function apItemHtml(x) {
+        return '<div class="ap-item">' + typeBadge(x.type) +
+          '<div class="ap-item-main"><strong>' + esc(x.title) + "</strong>" +
+          (x.course ? ' <span class="small muted">' + esc(x.course) + "</span>" : "") +
+          (x.weightPct ? ' <span class="small muted">· ' + esc(x.weightPct) + "%</span>" : "") +
+          '</div><div class="ap-item-when"><span>' +
+          esc(x.dueDate || "—") + '</span><span class="small muted">' +
+          esc(countdownLabel(x.dueDate)) + "</span></div></div>";
+      }
+      function renderWeek() {
+        var wp = L.weeklyPlan(L.autopilotItems(plan), todayLocalISO());
+        var html = "";
+        if (wp.overdue.length)
+          html += '<h3 class="ap-sub ap-sub--overdue">Overdue</h3>' +
+            wp.overdue.map(apItemHtml).join("");
+        wp.days.forEach(function (day) {
+          if (!day.items.length) return;
+          var label = new Date(day.date + "T12:00:00").toLocaleDateString(
+            undefined, { weekday: "short", month: "short", day: "numeric" });
+          html += '<h3 class="ap-sub">' + esc(label) + "</h3>" +
+            day.items.map(apItemHtml).join("");
+        });
+        if (!wp.overdue.length && !wp.thisWeek.length)
+          html += '<p class="small muted">Nothing due in the next 7 days. ' +
+            "Paste a syllabus above and your week fills itself.</p>";
+        if (wp.upcomingCount || wp.undatedCount)
+          html += '<p class="small muted">' + wp.upcomingCount +
+            " more after this week" +
+            (wp.undatedCount ? " · " + wp.undatedCount + " without a date" : "") +
+            ".</p>";
+        $("#ap-week").innerHTML = html;
+      }
+      function renderCalendar() {
+        var items = L.autopilotItems(plan);
+        if (!items.length) {
+          $("#ap-calendar").innerHTML =
+            '<p class="small muted">No Autopilot items yet — your exams and ' +
+            "deadlines will line up here once you save a syllabus.</p>";
+          return;
+        }
+        var shown = items.slice(0, 60);
+        $("#ap-calendar").innerHTML = shown.map(apItemHtml).join("") +
+          (items.length > shown.length
+            ? '<p class="small muted">+ ' + (items.length - shown.length) +
+              " more items in your plan.</p>" : "");
+      }
+      function simCourses() {
+        return plan.courses.filter(function (c) {
+          return c.autopilot && c.autopilot.grading.length;
+        });
+      }
+      function renderSimulator() {
+        var courses = simCourses();
+        var box = $("#ap-sim");
+        if (!courses.length) {
+          box.innerHTML = '<p class="small muted">Save a syllabus with grading ' +
+            "weights (like “Midterm 20%”) and you can simulate the grade " +
+            "you need on everything left.</p>";
+          return;
+        }
+        if (!courses.some(function (c) { return c.name === simState.course; }))
+          simState.course = courses[0].name;
+        var course = courses.filter(function (c) {
+          return c.name === simState.course;
+        })[0];
+        box.innerHTML =
+          '<div class="field"><label class="label" for="ap-sim-course">Course</label>' +
+          '<select class="select" id="ap-sim-course">' +
+          courses.map(function (c) {
+            return '<option value="' + esc(c.name) + '"' +
+              (c.name === simState.course ? " selected" : "") + ">" +
+              esc(c.name) + "</option>";
+          }).join("") + "</select></div>" +
+          course.autopilot.grading.map(function (g, gi) {
+            var key = course.name + "|" + g.label;
+            return '<div class="ap-sim-row"><label class="label" for="ap-sim-score-' +
+              gi + '">' + esc(g.label) + " (" + esc(g.weightPct) +
+              '%)</label><input class="input ap-sim-score" id="ap-sim-score-' +
+              gi + '" type="number" ' +
+              'min="0" max="100" step="0.5" placeholder="Score %" ' +
+              'data-sim-label="' + esc(g.label) + '" value="' +
+              esc(simState.scores[key] != null ? simState.scores[key] : "") +
+              '"></div>';
+          }).join("") +
+          '<div class="ap-sim-row"><label class="label" for="ap-sim-target">' +
+          'Target grade %</label><input class="input" id="ap-sim-target" ' +
+          'type="number" min="0" max="100" step="1" value="' +
+          esc(simState.target) + '"></div>' +
+          '<div class="ap-sim-result" id="ap-sim-result" role="status"></div>';
+        $("#ap-sim-course").addEventListener("change", function (e) {
+          simState.course = e.target.value;
+          renderSimulator();
+        });
+        $all("#ap-sim .ap-sim-score").forEach(function (input) {
+          input.addEventListener("input", function () {
+            simState.scores[course.name + "|" + input.dataset.simLabel] =
+              input.value;
+            updateSimulator(course);
+          });
+        });
+        $("#ap-sim-target").addEventListener("input", function (e) {
+          simState.target = e.target.value;
+          updateSimulator(course);
+        });
+        updateSimulator(course);
+      }
+      function updateSimulator(course) {
+        var scores = {};
+        course.autopilot.grading.forEach(function (g) {
+          var v = simState.scores[course.name + "|" + g.label];
+          if (v != null && v !== "") scores[g.label] = Number(v);
+        });
+        var r = L.gradeSimulator(course.autopilot.grading, scores,
+                                 simState.target === "" ? null
+                                                        : Number(simState.target));
+        $("#ap-sim-result").innerHTML =
+          "<strong>" + esc(r.feasibilityLabel) + "</strong>" +
+          '<p class="small muted">' +
+          (r.currentPct != null
+            ? "Current weighted average " + esc(r.currentPct) + "% · " +
+              esc(r.earnedPct) + " points banked · "
+            : "No scores yet · ") +
+          esc(r.remainingWeight) + "% of the grade still to play for. " +
+          esc(r.note) + "</p>";
+      }
+      function renderAutopilotOutputs() {
+        renderWeek(); renderCalendar(); renderSimulator();
+      }
+      function collectPreview() {
+        if (!apPreview) return null;
+        var items = $all("#ap-preview .ap-preview-row").map(function (row) {
+          return {
+            title: row.querySelector(".ap-p-title").value.trim(),
+            type: row.querySelector(".ap-p-type").value,
+            dueDate: row.querySelector(".ap-p-date").value || null,
+            weightPct: row.dataset.weight ? Number(row.dataset.weight) : null
+          };
+        }).filter(function (x) { return x.title; });
+        return {
+          courseName: apPreview.courseName,
+          instructor: apPreview.instructor,
+          items: items,
+          grading: apPreview.grading.slice()
+        };
+      }
+      function renderPreview() {
+        var box = $("#ap-preview");
+        if (!apPreview) { box.innerHTML = ""; return; }
+        box.innerHTML =
+          '<div class="ap-preview"><h3 class="card-title">Preview — check before saving</h3>' +
+          (apPreview.instructor
+            ? '<p class="small muted">Instructor: ' + esc(apPreview.instructor) + "</p>" : "") +
+          (apPreview.warnings && apPreview.warnings.length
+            ? '<ul class="ap-warnings">' + apPreview.warnings.map(function (w) {
+                return "<li>" + esc(w) + "</li>";
+              }).join("") + "</ul>" : "") +
+          (apPreview.items.length
+            ? apPreview.items.map(function (x, i) {
+                return '<div class="ap-preview-row" data-weight="' +
+                  esc(x.weightPct || "") + '">' +
+                  '<input class="input ap-p-title" value="' + esc(x.title) +
+                  '" aria-label="Item title">' +
+                  '<select class="select ap-p-type" aria-label="Item type">' +
+                  L.AUTOPILOT_TYPES.map(function (t) {
+                    return '<option value="' + t + '"' +
+                      (x.type === t ? " selected" : "") + ">" + t + "</option>";
+                  }).join("") + "</select>" +
+                  '<input class="input ap-p-date" type="date" value="' +
+                  esc(x.dueDate || "") + '" aria-label="Due date">' +
+                  '<button class="btn btn--ghost btn--sm" type="button" ' +
+                  'data-ap-del="' + i + '">Delete</button></div>';
+              }).join("")
+            : '<p class="small muted">No items found in that text.</p>') +
+          (apPreview.grading.length
+            ? '<h3 class="ap-sub">Grading</h3><div class="ap-grading">' +
+              apPreview.grading.map(function (g, i) {
+                return '<span class="chip">' + esc(g.label) + " · " +
+                  esc(g.weightPct) + '% <button type="button" class="ap-chip-x" ' +
+                  'data-ap-del-grading="' + i + '" aria-label="Remove ' +
+                  esc(g.label) + '">×</button></span>';
+              }).join("") + "</div>"
+            : "") +
+          '<div class="row ap-actions">' +
+          '<button class="btn btn--primary" type="button" id="ap-save">' +
+          "Save to semester plan</button>" +
+          '<button class="btn btn--ghost" type="button" id="ap-discard">Discard</button>' +
+          "</div></div>";
+        $all("#ap-preview [data-ap-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var edited = collectPreview();
+            edited.items.splice(Number(b.dataset.apDel), 1);
+            apPreview = Object.assign({}, apPreview, edited);
+            renderPreview();
+          });
+        });
+        $all("#ap-preview [data-ap-del-grading]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var edited = collectPreview();
+            edited.grading.splice(Number(b.dataset.apDelGrading), 1);
+            apPreview = Object.assign({}, apPreview, edited);
+            renderPreview();
+          });
+        });
+        $("#ap-discard").addEventListener("click", function () {
+          apPreview = null; renderPreview();
+        });
+        $("#ap-save").addEventListener("click", function () {
+          var edited = collectPreview();
+          var label = $("#ap-course").value.trim() || edited.courseName || "";
+          if (!label) {
+            toast("Add a course label first, so Autopilot knows where this belongs.");
+            $("#ap-course").focus();
+            return;
+          }
+          collect();
+          plan.courses = L.mergeAutopilot(plan, edited,
+                                          { courseLabel: label }).courses;
+          var v = L.validateSemesterPlan(plan);
+          var err = $("#sem-err");
+          if (!v.ok) {
+            err.textContent = Object.keys(v.errors).map(function (k) {
+              return v.errors[k];
+            }).join(" ");
+            err.classList.remove("hidden");
+            toast("Almost there — fix the plan detail above, then save again.");
+            return;
+          }
+          err.classList.add("hidden");
+          apPreview = null; renderPreview();
+          renderCourses(); refreshSummary(); renderAutopilotOutputs();
+          persistPlan("Autopilot saved to your semester plan.",
+                      "Autopilot saved on this device.");
+        });
+      }
+      function runParser() {
+        var text = $("#ap-text").value;
+        if (!text.trim()) {
+          toast("Paste a syllabus first.");
+          $("#ap-text").focus();
+          return null;
+        }
+        var termYear = ($("#sem-term").value.match(/20\d{2}/) || [])[0];
+        apPreview = L.parseSyllabus(text,
+          termYear ? { year: Number(termYear) } : {});
+        if (!$("#ap-course").value.trim() && apPreview.courseName)
+          $("#ap-course").value = apPreview.courseName;
+        renderPreview();
+        return apPreview;
+      }
+      $("#ap-parse").addEventListener("click", function () {
+        if (runParser())
+          $("#ap-ai-note").textContent =
+            "Smart parser result — check every date before saving.";
+      });
+      $("#ap-ai").addEventListener("click", function () {
+        var text = $("#ap-text").value;
+        if (!text.trim()) {
+          toast("Paste a syllabus first.");
+          $("#ap-text").focus();
+          return;
+        }
+        var note = $("#ap-ai-note");
+        var btn = $("#ap-ai");
+        btn.disabled = true;
+        note.textContent = "Checking Circle AI…";
+        API.aiStatus().then(function (status) {
+          var configured = !!(status.data && status.data.configured);
+          if (!configured) {
+            btn.disabled = false;
+            if (!apPreview) runParser();
+            note.textContent = "AI parse unlocks when Circle AI is configured — smart parser used.";
+            return;
+          }
+          if (!state.session) {
+            btn.disabled = false;
+            if (!apPreview) runParser();
+            note.textContent = "Circle AI is configured — log in to use AI parse. Smart parser used for now.";
+            return;
+          }
+          note.textContent = "Circle AI is reading your syllabus…";
+          var instruction =
+            "Extract structured data from this course syllabus. Reply with " +
+            "ONLY a JSON object, no markdown, shaped exactly: " +
+            '{"courseName": string|null, "instructor": string|null, ' +
+            '"items": [{"title": string, "type": "assignment"|"exam"|"quiz"|' +
+            '"project"|"reading"|"other", "dueDate": "YYYY-MM-DD"|null, ' +
+            '"weightPct": number|null}], "grading": [{"label": string, ' +
+            '"weightPct": number}]}. Use only dates and weights stated in ' +
+            "the text; never invent a date — use null when none is stated.\n\n" +
+            text.slice(0, 7000);
+          return API.aiAsk({ mode: "study_coach", message: instruction,
+            context: { courseLabel: $("#ap-course").value.trim() || null }
+          }).then(function (r) {
+            btn.disabled = false;
+            if (r.error) {
+              if (!apPreview) runParser();
+              note.textContent = r.error.code === "ai_not_configured"
+                ? "AI parse unlocks when Circle AI is configured — smart parser used."
+                : "Circle AI could not parse that just now — smart parser result stands.";
+              return;
+            }
+            var rawText = (r.data && r.data.text) || "";
+            var start = rawText.indexOf("{"), end = rawText.lastIndexOf("}");
+            var parsedAi = null;
+            try {
+              parsedAi = start !== -1 && end > start
+                ? JSON.parse(rawText.slice(start, end + 1)) : null;
+            } catch (e) { parsedAi = null; }
+            var clean = parsedAi && L.cleanAutopilot(parsedAi);
+            if (!clean) {
+              if (!apPreview) runParser();
+              note.textContent = "Circle AI returned something unusable — smart parser result stands.";
+              return;
+            }
+            apPreview = {
+              courseName: parsedAi.courseName || null,
+              instructor: clean.instructor || null,
+              items: clean.items, grading: clean.grading,
+              warnings: ["AI-enhanced parse — check every date against your syllabus before saving."]
+            };
+            if (!$("#ap-course").value.trim() && apPreview.courseName)
+              $("#ap-course").value = apPreview.courseName;
+            renderPreview();
+            note.textContent = "AI-enhanced parse ready in the preview.";
+          });
+        }).catch(function () {
+          btn.disabled = false;
+          if (!apPreview) runParser();
+          note.textContent = "AI parse unlocks when Circle AI is configured — smart parser used.";
+        });
+      });
+
       renderCourses(); renderMilestones(); refreshSummary();
+      renderAutopilotOutputs();
       ["sem-term", "sem-credits", "sem-gpa"].forEach(function (id) {
         document.getElementById(id).addEventListener("input", refreshSummary);
       });
@@ -2148,25 +2562,8 @@
           err.classList.remove("hidden"); return;
         }
         err.classList.add("hidden");
-        localSet("cc-semester-plan", plan);
-        if (!state.profile) {
-          toast("Plan saved on this device.", "success"); return;
-        }
-        API.saveSemesterPlan({
-          id: plan.id || undefined,
-          profile_id: state.profile.id,
-          term_label: plan.termLabel,
-          courses: plan.courses, milestones: plan.milestones,
-          credits_target: plan.creditsTarget, gpa_goal: plan.gpaGoal
-        }).then(function (r) {
-          if (r.error) {
-            toast("Saved on this device; account sync is unavailable right now.", "error");
-          } else {
-            if (r.data && r.data.id) plan.id = r.data.id;
-            localSet("cc-semester-plan", plan);
-            toast("Semester plan saved.", "success");
-          }
-        });
+        renderAutopilotOutputs();
+        persistPlan("Semester plan saved.", "Plan saved on this device.");
       });
     });
   }
@@ -2489,6 +2886,494 @@
     });
   }
 
+  /* ---------- marketplace (v1.6) ---------- */
+  var MP_TYPE_LABELS = { tutoring: "Tutoring", notes: "Notes",
+    study_guide: "Study guide", project_help: "Project help" };
+  var MP_FORMAT_LABELS = { online: "Online", on_campus: "On campus",
+    both: "Online or on campus" };
+
+  function vMarketplace() {
+    view.innerHTML = skeleton(6);
+    var me = state.profile;
+    var myCollege = (me && me.school) || "";
+    var loadMine = me
+      ? Promise.all([API.myMarketplaceListings(me.id),
+                     API.myMarketplaceRequests(me.id),
+                     API.marketplaceEarnings()])
+      : Promise.resolve([{ data: [] }, { data: [] }, { data: null }]);
+    Promise.all([API.listMarketplace({ limit: 100 }), loadMine])
+    .then(function (res) {
+      var listings = res[0].data || [];
+      var loadError = !!res[0].error;
+      var mine = res[1][0].data || [];
+      var requests = res[1][1].data || [];
+      var earnings = res[1][2].data || null;
+      var activeType = "";
+
+      function listingCard(l) {
+        var name = l.display_name || "ClassCircle scholar";
+        var sameCollege = myCollege &&
+          String(l.college || "").trim().toLowerCase() ===
+            myCollege.trim().toLowerCase();
+        var own = me && l.seller_id === me.id;
+        return '<article class="card card--hover tutor-card">' +
+          '<div class="row row--between"><span class="row">' +
+          '<span class="badge badge--fee">' +
+          esc(MP_TYPE_LABELS[l.listing_type] || l.listing_type) + "</span>" +
+          (l.course_code ? '<span class="badge">' + esc(l.course_code) + "</span>" : "") +
+          (sameCollege ? '<span class="badge badge--verified">Your college</span>' : "") +
+          "</span>" +
+          '<span class="price">' + L.formatPrice(l.price_cents) + "</span></div>" +
+          '<h3 class="card-title">' + esc(l.title) + "</h3>" +
+          '<p class="small muted">' + esc(l.college) + " · " + esc(l.subject) +
+          " · " + esc(MP_FORMAT_LABELS[l.format] || l.format) + "</p>" +
+          "<p>" + esc(l.description) + "</p>" +
+          '<div class="row">' + avatar(name, "sm") + "<span><strong>" +
+          esc(name) + "</strong> " +
+          (l.is_sample ? '<span class="badge badge--sample">Sample</span>'
+                       : '<span class="badge badge--pending">Verification pending</span>') +
+          "</span></div>" +
+          '<p class="small muted">Seller keeps 90% · payments launch soon — no money moves yet.</p>' +
+          (l.is_sample
+            ? '<p class="small muted">Sample listing — real scholars appear here as they join.</p>'
+            : own
+              ? '<p class="small muted">Your listing — manage it below.</p>'
+              : '<div class="row"><button class="btn btn--primary" data-mp-request="' +
+                esc(l.id) + '">Request</button>' +
+                '<button class="btn btn--ghost btn--sm" data-mp-report="' +
+                esc(l.id) + '">Report</button></div>') +
+          "</article>";
+      }
+
+      function sellSection() {
+        if (!state.session)
+          return '<section class="cta-band final-cta"><div><h2>Sell help at your college</h2>' +
+            "<p>Log in to list tutoring, your own notes, or a study guide. " +
+            "You keep 90% when payments launch.</p></div>" +
+            '<a class="btn btn--primary btn--lg btn--glow" href="#/login?next=marketplace">Log in to sell</a></section>';
+        if (!me)
+          return '<div class="banner banner--info">Finish your profile first, ' +
+            'then you can sell. <a href="#/onboarding">Complete onboarding</a></div>';
+        if (me.is_minor)
+          return '<div class="banner banner--warn"><strong>Selling opens at 18.</strong> ' +
+            "Payments and safeguarding rules mean under-18 students cannot sell " +
+            "in the marketplace yet — this is enforced in the database, not just " +
+            "hidden here. You can still request help" +
+            (me.guardian_consent ? " (your guardian consent is on record)."
+              : " once guardian consent is on record — ask a parent/guardian to confirm with us.") +
+            "</div>";
+        return '<form class="card form-card" id="mp-sell-form">' +
+          '<h3 class="card-title">Sell help for a course at your college</h3>' +
+          '<div class="banner banner--info"><strong>Integrity rules:</strong> ' +
+          "sell tutoring, your own notes, study guides, and project guidance. " +
+          "Never sell completed assignments, exam answers, or anyone else's " +
+          "work. Listings that break this are removed, and 3 reports hide a " +
+          "listing pending review.</div>" +
+          '<div class="grid grid--2">' +
+          '<div class="field"><label class="label" for="mp-college">Your college</label>' +
+          '<input class="input" id="mp-college" list="mp-college-list" required value="' +
+          esc(myCollege) + '" placeholder="Georgia State University">' +
+          '<datalist id="mp-college-list">' + collegeNames().map(function (n) {
+            return '<option value="' + esc(n) + '">'; }).join("") + "</datalist></div>" +
+          '<div class="field"><label class="label" for="mp-course">Course code</label>' +
+          '<input class="input" id="mp-course" maxlength="40" placeholder="MATH 2211"></div>' +
+          '<div class="field"><label class="label" for="mp-subject">Subject</label>' +
+          '<input class="input" id="mp-subject" list="mp-subject-list" required placeholder="Mathematics">' +
+          '<datalist id="mp-subject-list">' + SUBJECTS.map(function (s) {
+            return '<option value="' + esc(s) + '">'; }).join("") + "</datalist></div>" +
+          '<div class="field"><label class="label" for="mp-type">What are you selling?</label>' +
+          '<select class="select" id="mp-type">' + L.MARKETPLACE_TYPES.map(function (t) {
+            return '<option value="' + t + '">' + MP_TYPE_LABELS[t] + "</option>";
+          }).join("") + "</select></div></div>" +
+          '<div class="field"><label class="label" for="mp-title">Title</label>' +
+          '<input class="input" id="mp-title" maxlength="160" required ' +
+          'placeholder="Calculus I weekly tutoring — limits to integrals"></div>' +
+          '<div class="field"><label class="label" for="mp-desc">Description</label>' +
+          '<textarea class="textarea" id="mp-desc" rows="3" maxlength="2000" required ' +
+          'placeholder="What you offer, how sessions work, what buyers should bring. No contact details."></textarea></div>' +
+          '<div class="grid grid--2">' +
+          '<div class="field"><label class="label" for="mp-price">Price ($) — 0 is free</label>' +
+          '<input class="input" id="mp-price" type="number" min="0" max="500" step="1" value="20"></div>' +
+          '<div class="field"><label class="label" for="mp-format">Format</label>' +
+          '<select class="select" id="mp-format">' + L.MARKETPLACE_FORMATS.map(function (f) {
+            return '<option value="' + f + '">' + MP_FORMAT_LABELS[f] + "</option>";
+          }).join("") + "</select></div></div>" +
+          '<label class="check-row"><input type="checkbox" id="mp-own"> ' +
+          "This is my own work, and I have the right to share it.</label>" +
+          '<label class="check-row"><input type="checkbox" id="mp-integrity"> ' +
+          "I will help buyers learn — I will not complete their assignments " +
+          "or share exam answers.</label>" +
+          '<div class="field-error hidden" id="mp-err" role="alert"></div>' +
+          '<button class="btn btn--primary btn--block" type="submit">Publish listing</button>' +
+          '<p class="small muted">You keep 90% of the price; ClassCircle\'s published ' +
+          "commission is 10%, charged only when payments launch — no money moves yet. " +
+          "Listings show a “verification pending” badge until student verification launches.</p></form>";
+      }
+
+      function requestRow(r) {
+        var asSeller = me && r.seller_id === me.id;
+        var actions = "";
+        if (asSeller && r.status === "requested")
+          actions = '<button class="btn btn--primary btn--sm" data-mp-status="accepted" data-mp-req="' + esc(r.id) + '">Accept</button>' +
+            '<button class="btn btn--ghost btn--sm" data-mp-status="declined" data-mp-req="' + esc(r.id) + '">Decline</button>';
+        else if (asSeller && r.status === "accepted")
+          actions = '<button class="btn btn--primary btn--sm" data-mp-status="completed" data-mp-req="' + esc(r.id) + '">Mark completed</button>';
+        else if (!asSeller && r.status === "requested")
+          actions = '<button class="btn btn--ghost btn--sm" data-mp-status="cancelled" data-mp-req="' + esc(r.id) + '">Cancel</button>' +
+            '<button class="btn btn--ghost btn--sm" data-mp-withdraw="' + esc(r.id) + '">Withdraw</button>';
+        else if (!asSeller && r.status === "accepted")
+          actions = '<button class="btn btn--ghost btn--sm" data-mp-status="cancelled" data-mp-req="' + esc(r.id) + '">Cancel</button>';
+        else if (!asSeller && r.status === "completed")
+          actions = '<button class="btn btn--soft btn--sm" data-mp-rate="' + esc(r.id) + '">Rate seller</button>';
+        return '<div class="list-item"><span><strong>' +
+          esc(r.listing_title || "Marketplace request") + "</strong> " +
+          '<span class="small muted">' + (asSeller ? "Incoming request" : "Your request") +
+          " · " + L.formatPrice(r.price_cents) + "</span>" +
+          (r.message ? '<br><span class="small">' + esc(r.message) + "</span>" : "") +
+          '</span><span class="row"><span class="badge">' + esc(r.status) +
+          "</span>" + actions + "</span></div>";
+      }
+
+      view.innerHTML = '<div class="page">' +
+        '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
+        '<span class="hero-badge">Course marketplace · seller keeps 90%</span>' +
+        '<h1 class="hero-title">Scholars at <span class="accent">your college</span>, ' +
+        "selling help for your courses.</h1>" +
+        '<p class="hero-sub">Tutoring, honest notes, and study guides from students ' +
+        "who took the same class with the same professor. Same-college listings " +
+        "come first. Payments launch soon — no money moves yet, and requests " +
+        "stay inside ClassCircle.</p></div></section>" +
+        (loadError
+          ? '<div class="banner banner--info">The marketplace is launching soon — ' +
+            "listings are not available right now. Check back shortly.</div>"
+          : "") +
+        (me && me.is_minor
+          ? '<div class="banner banner--warn">Your profile is private. Marketplace ' +
+            "requests need guardian consent on record" +
+            (me.guardian_consent ? " — yours is recorded, so you can request help."
+              : " — ask a parent/guardian to confirm with us first.") + "</div>"
+          : "") +
+        '<div class="card filter-bar"><div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="mp-q">Search course or subject</label>' +
+        '<input class="input" id="mp-q" placeholder="MATH 2211, biology, notes…"></div>' +
+        '<div class="field"><label class="label" for="mp-college-filter">College</label>' +
+        '<input class="input" id="mp-college-filter" list="mp-filter-colleges" value="' +
+        esc(myCollege) + '" placeholder="All colleges">' +
+        '<datalist id="mp-filter-colleges">' + collegeNames().map(function (n) {
+          return '<option value="' + esc(n) + '">'; }).join("") + "</datalist></div></div>" +
+        '<div class="row row--between"><span class="row" id="mp-type-chips">' +
+        '<button type="button" class="chip chip--active" data-mp-type="">All</button>' +
+        L.MARKETPLACE_TYPES.map(function (t) {
+          return '<button type="button" class="chip" data-mp-type="' + t + '">' +
+            MP_TYPE_LABELS[t] + "</button>";
+        }).join("") + "</span>" +
+        (myCollege
+          ? '<label class="check-row"><input type="checkbox" id="mp-same" checked> ' +
+            "My college only (" + esc(myCollege) + ")</label>"
+          : '<span class="small muted">Add your college to your profile to see same-college listings first.</span>') +
+        '</div><p class="small muted" id="mp-count"></p></div>' +
+        '<div class="grid grid--3" id="mp-grid"></div>' +
+        '<div class="section-head"><h2>Sell your help</h2>' +
+        '<p class="muted">Scholars earn from what they already aced — honestly.</p></div>' +
+        sellSection() +
+        (me && !me.is_minor
+          ? '<section class="widget earnings-hero"><h2 class="widget-title">Marketplace earnings</h2>' +
+            (earnings
+              ? '<div class="money">' + L.formatMoney(earnings.seller_cents) + "</div>" +
+                '<p class="fee-note">' + (earnings.completed_count || 0) +
+                " completed sale(s) · gross " + L.formatMoney(earnings.gross_cents) +
+                " · platform commission (10%) " + L.formatMoney(earnings.platform_cents) +
+                " · pending (accepted) " + L.formatMoney(earnings.pending_cents) +
+                ". Tracked now; payout launches with payments — no money has moved yet.</p>"
+              : '<p class="fee-note">Earnings will appear here after your first ' +
+                "completed sale. No money has moved yet.</p>") +
+            "</section>"
+          : "") +
+        (me && mine.length
+          ? '<div class="section-head"><h2>Your listings</h2></div><div class="stack">' +
+            mine.map(function (l) {
+              return '<div class="list-item"><span><strong>' + esc(l.title) +
+                '</strong> <span class="small muted">' + esc(l.college) + " · " +
+                L.formatPrice(l.price_cents) + '</span></span><span class="row">' +
+                '<span class="badge ' + (l.active ? "badge--verified" : "badge--pending") + '">' +
+                (l.active ? "Live" : "Paused") + "</span>" +
+                '<button class="btn btn--soft btn--sm" data-mp-toggle="' + esc(l.id) +
+                '" data-active="' + l.active + '">' + (l.active ? "Pause" : "Resume") + "</button>" +
+                '<button class="btn btn--ghost btn--sm" data-mp-del="' + esc(l.id) +
+                '">Delete</button></span></div>';
+            }).join("") + "</div>"
+          : "") +
+        (me
+          ? '<div class="section-head"><h2>Your marketplace requests</h2></div>' +
+            (requests.length
+              ? '<div class="stack">' + requests.map(requestRow).join("") + "</div>"
+              : emptyState("No requests yet",
+                  "Request help from a scholar above, or publish a listing and earn.",
+                  "marketplace", "Browse listings"))
+          : "") +
+        "</div>";
+
+      function renderGrid() {
+        var q = $("#mp-q").value.trim().toLowerCase();
+        var college = $("#mp-college-filter").value.trim().toLowerCase();
+        var shown = listings.filter(function (l) {
+          if (activeType && l.listing_type !== activeType) return false;
+          if (college && String(l.college || "").toLowerCase().indexOf(college) === -1)
+            return false;
+          if (q && [l.title, l.subject, l.course_code, l.description, l.college]
+              .join(" ").toLowerCase().indexOf(q) === -1) return false;
+          return true;
+        });
+        shown = L.marketplaceSort(shown, myCollege);
+        $("#mp-count").textContent = shown.length + " listing(s) · " +
+          shown.filter(function (l) { return l.is_sample; }).length +
+          " labeled sample · same-college first, then price";
+        $("#mp-grid").innerHTML = shown.length
+          ? shown.map(listingCard).join("")
+          : emptyState("No listings match",
+              "Loosen a filter — or be the first scholar to list help for this course at your college.");
+        $all("[data-mp-request]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var l = listings.filter(function (x) { return x.id === b.dataset.mpRequest; })[0];
+            if (l) openMarketplaceRequest(l);
+          });
+        });
+        $all("[data-mp-report]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            openMarketplaceReport(b.dataset.mpReport);
+          });
+        });
+      }
+      ["mp-q", "mp-college-filter"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", function () {
+          var same = $("#mp-same");
+          if (same && id === "mp-college-filter")
+            same.checked = $("#mp-college-filter").value.trim().toLowerCase() ===
+              myCollege.trim().toLowerCase();
+          renderGrid();
+        });
+      });
+      var sameBox = $("#mp-same");
+      if (sameBox) sameBox.addEventListener("change", function () {
+        $("#mp-college-filter").value = sameBox.checked ? myCollege : "";
+        renderGrid();
+      });
+      $all("[data-mp-type]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          activeType = b.dataset.mpType;
+          $all("[data-mp-type]").forEach(function (x) {
+            x.classList.toggle("chip--active", x === b);
+          });
+          renderGrid();
+        });
+      });
+      renderGrid();
+
+      var sellForm = $("#mp-sell-form");
+      if (sellForm) sellForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var input = {
+          college: $("#mp-college").value.trim(),
+          courseCode: $("#mp-course").value.trim(),
+          subject: $("#mp-subject").value.trim(),
+          title: $("#mp-title").value.trim(),
+          description: $("#mp-desc").value.trim(),
+          listingType: $("#mp-type").value,
+          priceCents: Math.round(Number($("#mp-price").value || 0) * 100),
+          format: $("#mp-format").value,
+          ownWorkAttested: $("#mp-own").checked,
+          integrityAttested: $("#mp-integrity").checked
+        };
+        var v = L.validateMarketplaceListing(input);
+        var err = $("#mp-err");
+        if (!v.ok) {
+          err.textContent = Object.keys(v.errors).map(function (k) {
+            return v.errors[k]; }).join(" ");
+          err.classList.remove("hidden"); return;
+        }
+        err.classList.add("hidden");
+        API.createMarketplaceListing({
+          seller_id: me.id,
+          display_name: me.display_name,
+          college: input.college,
+          course_code: input.courseCode || null,
+          subject: input.subject,
+          title: input.title,
+          description: input.description,
+          listing_type: input.listingType,
+          price_cents: input.priceCents,
+          format: input.format,
+          active: true,
+          own_work_attested: true,
+          integrity_attested: true
+        }).then(function (r) {
+          if (r.error) toast(L.authErrorMessage(r.error), "error");
+          else {
+            toast("Listing published! Scholars at your college can request it now.", "success");
+            vMarketplace();
+          }
+        });
+      });
+
+      $all("[data-mp-toggle]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateMarketplaceListing(b.dataset.mpToggle,
+            { active: b.dataset.active !== "true" }).then(function (r) {
+              if (r.error) toast(L.authErrorMessage(r.error), "error");
+              else vMarketplace();
+            });
+        });
+      });
+      $all("[data-mp-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.deleteMarketplaceListing(b.dataset.mpDel).then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else { toast("Listing deleted.", "success"); vMarketplace(); }
+          });
+        });
+      });
+      $all("[data-mp-status]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.updateMarketplaceRequest(b.dataset.mpReq, b.dataset.mpStatus)
+          .then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else { toast("Request " + b.dataset.mpStatus + ".", "success"); vMarketplace(); }
+          });
+        });
+      });
+      $all("[data-mp-withdraw]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          API.withdrawMarketplaceRequest(b.dataset.mpWithdraw).then(function (r) {
+            if (r.error) toast(L.authErrorMessage(r.error), "error");
+            else { toast("Request withdrawn.", "success"); vMarketplace(); }
+          });
+        });
+      });
+      $all("[data-mp-rate]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var r = requests.filter(function (x) { return x.id === b.dataset.mpRate; })[0];
+          if (r) openMarketplaceRating(r);
+        });
+      });
+    });
+  }
+
+  function openMarketplaceRequest(l) {
+    if (!requireAuth("marketplace")) return;
+    if (!state.profile) { go("onboarding"); return; }
+    var me = state.profile;
+    var split = L.commissionSplit(l.price_cents);
+    var minorBlocked = me.is_minor && !me.guardian_consent;
+    modal('<div class="modal-head"><h3>Request: ' + esc(l.title) + "</h3></div>" +
+      '<p class="muted small">' + esc(l.display_name || "ClassCircle scholar") +
+      " · " + esc(l.college) + (l.course_code ? " · " + esc(l.course_code) : "") +
+      " · <strong>" + L.formatPrice(l.price_cents) + "</strong>" +
+      (l.price_cents ? " (seller keeps " + L.formatMoney(split.seller) +
+        ", platform commission " + L.formatMoney(split.platform) + ")" : "") +
+      ". No payment is taken today — payments launch soon, and you agree " +
+      "the details when the seller accepts.</p>" +
+      (minorBlocked
+        ? '<div class="banner banner--warn">Under-18 requests need guardian ' +
+          "consent on record first — ask a parent/guardian to confirm with us. " +
+          "This gate is enforced in the database.</div>"
+        : me.is_minor
+          ? '<p class="small muted">Your guardian consent is on record, so you can send this request.</p>'
+          : "") +
+      '<div class="field"><label class="label" for="mp-msg">What do you need help with?</label>' +
+      '<textarea class="textarea" id="mp-msg" rows="3" maxlength="500" ' +
+      'placeholder="I am stuck on limits before Friday\'s quiz — can we work through practice problems together?"></textarea></div>' +
+      '<p class="small muted">Keep it honest: ask for help learning, never for ' +
+      "completed assignments or exam answers. No contact details — requests " +
+      "stay inside ClassCircle.</p>" +
+      '<div class="row"><button class="btn btn--primary" id="mp-send"' +
+      (minorBlocked ? " disabled" : "") + '>Send request</button>' +
+      '<button class="btn btn--ghost" id="mp-cancel">Cancel</button></div>');
+    $("#mp-cancel").addEventListener("click", closeModal);
+    $("#mp-send").addEventListener("click", function () {
+      API.requestMarketplace({
+        listing_id: l.id,
+        buyer_id: me.id,
+        seller_id: l.seller_id,
+        listing_title: l.title,
+        message: $("#mp-msg").value.trim() || null,
+        price_cents: l.price_cents
+      }).then(function (r) {
+        closeModal();
+        if (r.error) toast(L.authErrorMessage(r.error), "error");
+        else {
+          toast("Request sent! Track it in your marketplace requests below.", "success");
+          vMarketplace();
+        }
+      });
+    });
+  }
+
+  function openMarketplaceReport(listingId) {
+    if (!requireAuth("marketplace")) return;
+    if (!state.profile) { go("onboarding"); return; }
+    modal('<div class="modal-head"><h3>Report this listing</h3></div>' +
+      '<p class="muted small">Reports are private, and you cannot report your ' +
+      "own listing. Three reports from different students hide a listing " +
+      "pending review.</p>" +
+      '<div class="field"><label class="label" for="mp-rp-reason">Reason</label>' +
+      '<select class="select" id="mp-rp-reason">' +
+      '<option value="integrity">Academic integrity — completed work / exam answers</option>' +
+      '<option value="copyright">Copyright — not their work to sell</option>' +
+      '<option value="inaccurate">Inaccurate or misleading</option>' +
+      '<option value="unsafe">Unsafe / asks for contact details</option>' +
+      '<option value="other">Other</option></select></div>' +
+      '<div class="row"><button class="btn btn--primary" id="mp-rp-send">Send report</button>' +
+      '<button class="btn btn--ghost" id="mp-rp-cancel">Cancel</button></div>');
+    $("#mp-rp-cancel").addEventListener("click", closeModal);
+    $("#mp-rp-send").addEventListener("click", function () {
+      API.reportMarketplace(listingId, state.profile.id, $("#mp-rp-reason").value)
+      .then(function (r) {
+        closeModal();
+        if (r.error) {
+          var msg = String((r.error && r.error.message) || "");
+          toast(/duplicate|already exists/i.test(msg)
+            ? "You already reported this listing — thank you."
+            : L.authErrorMessage(r.error), "error");
+        } else toast("Report sent. Thank you for keeping the marketplace honest.", "success");
+      });
+    });
+  }
+
+  function openMarketplaceRating(r) {
+    modal('<div class="modal-head"><h3>Rate this seller</h3></div>' +
+      '<p class="muted small">' + esc(r.listing_title || "Marketplace sale") +
+      " · " + L.formatPrice(r.price_cents) +
+      ". Ratings only come from completed requests, and cannot be edited.</p>" +
+      '<div class="field"><label class="label" for="mp-stars">Stars</label>' +
+      '<select class="select" id="mp-stars">' +
+      [5, 4, 3, 2, 1].map(function (n) {
+        return '<option value="' + n + '">' + n + " star" + (n > 1 ? "s" : "") + "</option>";
+      }).join("") + "</select></div>" +
+      '<div class="field"><label class="label" for="mp-review">Review (optional)</label>' +
+      '<textarea class="textarea" id="mp-review" rows="3" maxlength="500" ' +
+      'placeholder="Clear explanations, patient, knew the course inside out."></textarea></div>' +
+      '<div class="row"><button class="btn btn--primary" id="mp-rate-send">Save rating</button>' +
+      '<button class="btn btn--ghost" id="mp-rate-cancel">Cancel</button></div>');
+    $("#mp-rate-cancel").addEventListener("click", closeModal);
+    $("#mp-rate-send").addEventListener("click", function () {
+      API.rateMarketplace({
+        request_id: r.id,
+        buyer_id: state.profile.id,
+        seller_id: r.seller_id,
+        stars: Number($("#mp-stars").value),
+        review: $("#mp-review").value.trim() || null
+      }).then(function (res) {
+        closeModal();
+        if (res.error) {
+          var msg = String((res.error && res.error.message) || "");
+          toast(/duplicate|already exists/i.test(msg)
+            ? "You already rated this sale."
+            : L.authErrorMessage(res.error), "error");
+        } else toast("Rating saved — thank you!", "success");
+      });
+    });
+  }
+
   /* ---------- earn ---------- */
   function vEarn() {
     var feePct = Math.round(L.PLATFORM_FEE_RATE * 100);
@@ -2499,7 +3384,8 @@
       (100 - feePct) + "%</span>.</h1>" +
       '<p class="hero-sub">Marketplaces take 18–33% of tutor earnings. ClassCircle publishes ' +
       'one fee — ' + feePct + "% — charged only when payments launch. Today: list free, " +
-      "get booked, build ratings from completed sessions.</p>" +
+      "get booked, build ratings from completed sessions. " +
+      '<a href="#/marketplace">Also sell notes &amp; study guides in the course marketplace →</a></p>' +
       '<div class="hero-art" aria-hidden="true"><div class="hero-card hero-card--b">' +
       "<strong>Example week</strong><div class=\"small muted\">4 sessions × $25 = $100 gross → " +
       "you keep $90 when payments launch. No payment moves today.</div></div></div></section>" +
@@ -2721,7 +3607,8 @@
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
     exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
-    dashboard: vDashboard, earn: vEarn, profile: vProfile, ai: vAI,
+    dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace,
+    profile: vProfile, ai: vAI,
     signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset,
     onboarding: vOnboarding, admin: vAdmin
   };

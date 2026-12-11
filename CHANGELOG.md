@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.6.0 — 2026-12-10
+
+Same-college Course Marketplace (`#/marketplace`) + Semester
+Autopilot. Scholars sell tutoring, notes, study guides, and project
+help for courses registered at their own college; same-college
+listings first, course search, sell/request/accept/complete/rate
+flow mirroring the session minors gates. Minors cannot sell;
+own-work and integrity attestations enforced in UI and DB checks;
+no completed assignments or exam answers; reports auto-hide a
+listing at 3 distinct reporters. Commission published: seller
+keeps 90%, platform 10% — earnings ledger records completed value
+and platform share as pending; no money moves until Stripe Connect
++ Vercel Pro. Migration 9 adds `marketplace_listings`,
+`marketplace_requests`, `marketplace_ratings`,
+`marketplace_reports`, `my_marketplace_earnings()` RPC, RLS,
+column grants, partial browse indexes, labeled sample seed.
+Semester Autopilot in `#/semester`: paste a syllabus, client parser
+extracts dates/types/grading weights without inventing dates,
+editable preview, unified calendar, weekly plan, grade simulator,
+persisted to the semester plan; Circle AI parse assist only when
+configured, honest parser fallback otherwise.
+
 ## 1.5.0 — 2026-12-10
 
 Circle AI woven through the product. Secure Vercel Function

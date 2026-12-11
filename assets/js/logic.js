@@ -827,6 +827,489 @@
     };
   }
 
+  /* ---- v1.6: Semester Autopilot (syllabus parser, weekly plan,
+     grade simulator). Pure and client-side: the parser only reports
+     dates/weights actually present in the pasted text — it never
+     invents a due date. AI assist (when configured) is layered on
+     top in the UI; these functions are the honest baseline. ---- */
+
+  var AUTOPILOT_TYPES = ["assignment", "exam", "quiz", "project",
+                         "reading", "other"];
+  var MONTHS = { jan: 1, january: 1, feb: 2, february: 2, mar: 3,
+    march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7,
+    july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+    oct: 10, october: 10, nov: 11, november: 11, dec: 12,
+    december: 12 };
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function isoDate(y, m, d) {
+    if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31))
+      return null;
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 ||
+        dt.getUTCDate() !== d) return null; /* e.g. Feb 30 */
+    return y + "-" + pad2(m) + "-" + pad2(d);
+  }
+  function isoToMs(iso) {
+    var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function msToIso(ms) {
+    var d = new Date(ms);
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) +
+           "-" + pad2(d.getUTCDate());
+  }
+  function round1(n) { return Math.round(n * 10) / 10; }
+
+  /* Find every explicit date in a line. Returns [{iso, raw}] in
+     order, de-duplicated. yearCtx: {year, term} — a bare "Sep 15"
+     takes the context year; in a Fall term a Jan–May date belongs
+     to the next calendar year (and vice versa for Spring). */
+  function findDates(line, yearCtx) {
+    var found = [], seen = {};
+    function push(y, mo, d, raw) {
+      var year = y;
+      if (!year) {
+        year = yearCtx.year;
+        if (yearCtx.term === "fall" && mo <= 5) year += 1;
+        if (yearCtx.term === "spring" && mo >= 8) year -= 1;
+      }
+      var iso = isoDate(year, mo, d);
+      if (iso && !seen[iso + "|" + raw]) {
+        seen[iso + "|" + raw] = true;
+        found.push({ iso: iso, raw: raw, index: line.indexOf(raw) });
+      } else if (!iso) {
+        found.push({ iso: null, raw: raw, index: line.indexOf(raw) });
+      }
+    }
+    var m, re;
+    re = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g;               /* 2026-09-15 */
+    while ((m = re.exec(line))) push(+m[1], +m[2], +m[3], m[0]);
+    re = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;      /* 9/15[/2026] */
+    while ((m = re.exec(line))) {
+      var yy = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : null;
+      push(yy, +m[1], +m[2], m[0]);
+    }
+    var mon = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|" +
+      "jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|" +
+      "nov(?:ember)?|dec(?:ember)?)\\.?";
+    re = new RegExp("\\b" + mon + "\\s+(\\d{1,2})(?:st|nd|rd|th)?" +
+                    "(?:\\s*,?\\s*(\\d{4}))?\\b", "gi");   /* Sep 15th, 2026 */
+    while ((m = re.exec(line)))
+      push(m[3] ? +m[3] : null, MONTHS[m[1].toLowerCase()], +m[2], m[0]);
+    re = new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + mon +
+                    "(?:\\s*,?\\s*(\\d{4}))?\\b", "gi");   /* 15 September */
+    while ((m = re.exec(line)))
+      push(m[3] ? +m[3] : null, MONTHS[m[2].toLowerCase()], +m[1], m[0]);
+    return found.sort(function (a, b) { return a.index - b.index; });
+  }
+
+  function classifyItem(line) {
+    var s = " " + norm(line) + " ";
+    if (/\b(midterm|final exam|final|exam|examination|test)\b/.test(s))
+      return "exam";
+    if (/\bquiz(zes)?\b/.test(s)) return "quiz";
+    if (/\b(project|presentation|poster|capstone)\b/.test(s)) return "project";
+    if (/\b(reading|read|chapter|ch\.)\b/.test(s)) return "reading";
+    if (/\b(homework|assignment|problem set|pset|lab|paper|essay|report|worksheet|hw)\b/.test(s))
+      return "assignment";
+    return null;
+  }
+
+  /* Strip the date/weight/scaffolding out of a schedule line to
+     leave a human title. Falls back to the keyword itself. */
+  function cleanItemTitle(line, dates) {
+    var t = " " + line + " ";
+    (dates || []).forEach(function (d) { t = t.split(d.raw).join(" "); });
+    t = t.replace(/\(\s*\d+(?:\.\d+)?\s*%\s*(?:of[^)]*)?\)/gi, " ")
+         .replace(/\bworth\s+\d+(?:\.\d+)?\s*%.*/i, " ")
+         .replace(/\b\d+(?:\.\d+)?\s*%\s*(?:of\s+(?:the\s+)?(?:final\s+)?grade)?\b/gi, " ")
+         .replace(/^\s*(?:[-*•·>]|\d+[.)])\s*/, " ")
+         .replace(/\bweek\s+\d+\b/gi, " ")
+         .replace(/\b(due|deadline|on|by|at|in class)\b\s*[:\-]?\s*$/i, " ")
+         .replace(/\b(due|deadline)\s*[:\-]/gi, " ")
+         .replace(/\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day)?\b\.?/gi, " ")
+         .replace(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, " ")
+         .replace(/\(?\s*(?:date\s*)?tba\s*\)?/gi, " ")
+         .replace(/[|•·]+/g, " ")
+         .replace(/\s+/g, " ")
+         .replace(/^[\s:;,\-–—()]+|[\s:;,\-–—()]+$/g, "")
+         .trim();
+    if (t.length > 120) t = t.slice(0, 120).trim();
+    return t;
+  }
+
+  /* One grading component from a dateless "%" line, or null.
+     Handles "Midterm 20%", "Final Exam: 30%", "Assignments — 25% of
+     grade", "20% — Homework". Grade-scale lines ("A = 90–100%") and
+     penalty lines are not components. */
+  function gradingFromLine(line) {
+    if (/\b(penal|late|deduct|per day|grade scale|letter grade|curve)\b/i.test(line))
+      return null;
+    if (/^\s*[A-F][+-]?\s*[:=]/i.test(line)) return null;
+    var m = line.match(/^(.*?)[\s:—–\-]*\(?\s*(\d+(?:\.\d+)?)\s*%\s*\)?\s*(?:of\s+(?:the\s+)?(?:final\s+)?grade)?\s*\.?\s*$/i) ||
+            line.match(/^\s*(\d+(?:\.\d+)?)\s*%\s*(?:of\s+(?:the\s+)?(?:final\s+)?grade\s*)?[:—–\-]?\s*(.+?)\s*\.?\s*$/i);
+    if (!m) return null;
+    var label, weight;
+    if (/^\d/.test(m[1].trim()) && m[2] && !/^\d+(?:\.\d+)?$/.test(m[2].trim())) {
+      weight = Number(m[1]); label = m[2];
+    } else { label = m[1]; weight = Number(m[2]); }
+    label = String(label || "")
+      .replace(/^\s*(?:[-*•·>]|\d+[.)])\s*/, "")
+      .replace(/\b(grading|breakdown|weight|component)s?\s*[:\-]/gi, " ")
+      .replace(/\s+/g, " ").replace(/^[\s:;,\-–—()]+|[\s:;,\-–—()]+$/g, "")
+      .trim();
+    if (!label || label.length > 48 || !(weight > 0) || weight > 100)
+      return null;
+    if (!/[a-z]/i.test(label)) return null;
+    if (/\b(due|week\s+\d|chapter)\b/i.test(label)) return null;
+    return { label: label, weightPct: weight };
+  }
+
+  /* Parse a pasted syllabus. opts: {year} — year for bare dates
+     (defaults to a "Fall 2026"-style term in the text, else the
+     current year). Returns {courseName, instructor, items,
+     grading, warnings}; courseName/instructor are null when the
+     text does not state them. */
+  function parseSyllabus(text, opts) {
+    opts = opts || {};
+    var raw = String(text || "");
+    var warnings = [];
+    var termMatch = raw.match(/\b(fall|autumn|spring|summer|winter)\s+(20\d{2})\b/i);
+    var yearCtx = {
+      year: Number(opts.year) || (termMatch ? +termMatch[2]
+                                            : new Date().getFullYear()),
+      term: termMatch ? (/fall|autumn/i.test(termMatch[1]) ? "fall"
+                        : /spring/i.test(termMatch[1]) ? "spring" : null)
+                      : null
+    };
+
+    var lines = raw.split(/\r?\n/)
+      .map(function (l) { return l.replace(/\t+/g, " ").trim(); })
+      .filter(Boolean);
+
+    /* Course code/name + instructor from the header area. */
+    var courseName = null, instructor = null;
+    lines.slice(0, 20).forEach(function (line) {
+      if (!instructor) {
+        var im = line.match(/\b(?:instructor|professor|prof\.?|teacher|lecturer)\s*[:\-]\s*(.+)$/i);
+        if (im) {
+          instructor = im[1].split(/\s{2,}|\||;/)[0]
+            .replace(/\S+@\S+/g, "").replace(/\s+/g, " ")
+            .replace(/[\s,;]+$/, "").trim().slice(0, 80) || null;
+        }
+      }
+      if (!courseName) {
+        var cm = line.match(/\bcourse\s*[:\-]\s*(.+)$/i);
+        if (cm && cm[1].trim().length >= 3)
+          courseName = cm[1].trim().slice(0, 90);
+      }
+    });
+    if (!courseName) {
+      for (var i = 0; i < Math.min(lines.length, 20) && !courseName; i++) {
+        var code = lines[i].match(/\b([A-Z]{2,5})\s?-?\s?(\d{3,4}[A-Z]?)\b/);
+        if (code && !/^(fall|spring|summer|winter)$/i.test(code[1])) {
+          var rest = lines[i].replace(code[0], " ")
+            .replace(/\b(fall|autumn|spring|summer|winter)\s+20\d{2}\b/i, " ")
+            .replace(/\s+/g, " ").replace(/^[\s:;,\-–—|]+|[\s:;,\-–—|]+$/g, "")
+            .trim();
+          courseName = (code[1] + " " + code[2] +
+                        (rest && rest.length > 2 ? " — " + rest : ""))
+            .slice(0, 90);
+        }
+      }
+    }
+
+    var items = [], grading = [], gradingSeen = {}, itemSeen = {};
+    var invalidDates = 0;
+    lines.forEach(function (line) {
+      var dates = findDates(line, yearCtx);
+      var valid = dates.filter(function (d) { return d.iso; });
+      invalidDates += dates.length - valid.length;
+      var type = classifyItem(line);
+      var weightM = line.match(/(\d+(?:\.\d+)?)\s*%/);
+      var weight = weightM ? Number(weightM[1]) : null;
+
+      if (!valid.length) {
+        /* One component per line, or several on one line
+           ("Grading: Midterm 20%, Final 30%, Assignments 50%"). */
+        var foundGrading = false;
+        line.split(/[,;|]/).forEach(function (seg) {
+          var g = gradingFromLine(seg.trim());
+          if (g && !gradingSeen[norm(g.label)]) {
+            gradingSeen[norm(g.label)] = true;
+            grading.push(g);
+            foundGrading = true;
+          }
+        });
+        if (foundGrading) return;
+        /* Specific numbered work with no date in the text is kept
+           with dueDate null — never a guessed date. Generic section
+           headers ("Exams:") are not items. */
+        if (type && /\b(homework|assignment|quiz|lab|project|paper|essay|problem set|hw|reading)\s*#?\s*\d+\b/i.test(line) ||
+            type && /\bdue\b/i.test(line) && line.length > 12) {
+          var t0 = cleanItemTitle(line, dates);
+          if (t0 && !itemSeen[norm(t0) + "|"]) {
+            itemSeen[norm(t0) + "|"] = true;
+            items.push({ title: t0, type: type, dueDate: null,
+                         weightPct: weight });
+          }
+        }
+        return;
+      }
+
+      if (!type && !/\b(due|deadline)\b/i.test(line)) return;
+      var title = cleanItemTitle(line, dates) ||
+                  (type === "exam" ? "Exam" : type === "quiz" ? "Quiz"
+                   : type === "project" ? "Project"
+                   : type === "reading" ? "Reading" : "Assignment");
+      valid.forEach(function (d, idx) {
+        var t = valid.length > 1 && !/\d\s*$/.test(title)
+          ? title + " " + (idx + 1) : title;
+        var k = norm(t) + "|" + d.iso;
+        if (itemSeen[k]) return;
+        itemSeen[k] = true;
+        items.push({ title: t, type: type || "other", dueDate: d.iso,
+                     weightPct: weight });
+      });
+    });
+
+    items.sort(function (a, b) {
+      if (!a.dueDate && !b.dueDate) return a.title.localeCompare(b.title);
+      if (!a.dueDate) return 1;
+      if (!b.dueDate) return -1;
+      return a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1
+        : a.title.localeCompare(b.title);
+    });
+
+    if (!items.length)
+      warnings.push("No dated assignments or exams found — check the paste, or add dates in the preview.");
+    var undated = items.filter(function (x) { return !x.dueDate; }).length;
+    if (undated)
+      warnings.push(undated + " item(s) had no date in the syllabus; set one in the preview if you know it.");
+    if (invalidDates)
+      warnings.push(invalidDates + " date(s) in the text were not real calendar dates and were skipped.");
+    if (!grading.length)
+      warnings.push("No grading weights found (lines like “Midterm 20%”).");
+    else {
+      var sum = grading.reduce(function (a, g) { return a + g.weightPct; }, 0);
+      if (Math.abs(sum - 100) > 0.5)
+        warnings.push("Grading weights add to " + round1(sum) +
+                      "%, not 100% — the grade simulator normalizes them.");
+    }
+    return { courseName: courseName, instructor: instructor,
+             items: items, grading: grading, warnings: warnings };
+  }
+
+  /* Validate/cap an autopilot payload before it is persisted in the
+     courses jsonb (20 KB row cap) or rendered. Unknown shapes are
+     dropped, never trusted. */
+  function cleanAutopilot(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var items = (Array.isArray(raw.items) ? raw.items : [])
+      .slice(0, 120).map(function (x) {
+        if (!x || !String(x.title || "").trim()) return null;
+        return {
+          title: String(x.title).trim().slice(0, 120),
+          type: AUTOPILOT_TYPES.indexOf(x.type) !== -1 ? x.type : "other",
+          dueDate: isoToMs(x.dueDate) != null ? x.dueDate : null,
+          weightPct: Number(x.weightPct) > 0 && Number(x.weightPct) <= 100
+            ? Number(x.weightPct) : null
+        };
+      }).filter(Boolean);
+    var grading = (Array.isArray(raw.grading) ? raw.grading : [])
+      .slice(0, 30).map(function (g) {
+        if (!g || !String(g.label || "").trim() ||
+            !(Number(g.weightPct) > 0) || Number(g.weightPct) > 100)
+          return null;
+        return { label: String(g.label).trim().slice(0, 48),
+                 weightPct: Number(g.weightPct) };
+      }).filter(Boolean);
+    if (!items.length && !grading.length) return null;
+    var out = { items: items, grading: grading };
+    if (raw.instructor) out.instructor = String(raw.instructor).slice(0, 80);
+    return out;
+  }
+
+  /* Merge a parsed syllabus into a semester plan (new plan object;
+     input untouched). Matches an existing course by name/code,
+     else appends one (3 credits default). A re-parse replaces that
+     course's autopilot data, keeping credits/expected grade. */
+  function mergeAutopilot(plan, parsed, opts) {
+    opts = opts || {};
+    plan = plan || {};
+    parsed = parsed || {};
+    var name = String(opts.courseLabel || parsed.courseName || "").trim() ||
+               "Course";
+    var clean = cleanAutopilot({
+      items: parsed.items, grading: parsed.grading,
+      instructor: parsed.instructor
+    }) || { items: [], grading: [] };
+    var courses = (plan.courses || []).map(function (c) {
+      var copy = Object.assign({}, c);
+      var ap = cleanAutopilot(c && c.autopilot);
+      if (ap) copy.autopilot = ap; else delete copy.autopilot;
+      return copy;
+    });
+    var nameKey = norm(name);
+    var codeKey = (name.match(/\b([A-Z]{2,5})\s?-?\s?(\d{3,4}[A-Z]?)\b/) || [])
+      .slice(1).join(" ").toLowerCase();
+    var idx = courses.findIndex(function (c) {
+      var cn = norm(c.name);
+      return cn === nameKey ||
+        (codeKey && cn.replace(/[^a-z0-9]/g, "")
+                        .indexOf(codeKey.replace(/[^a-z0-9]/g, "")) !== -1);
+    });
+    if (idx === -1) {
+      courses.push({ name: name, credits: 3, expectedGrade: "",
+                     autopilot: clean });
+    } else {
+      courses[idx] = Object.assign({}, courses[idx], { autopilot: clean });
+    }
+    return Object.assign({}, plan, { courses: courses });
+  }
+
+  /* Every autopilot item across courses, tagged with its course,
+     chronological (undated last). */
+  function autopilotItems(plan) {
+    var out = [];
+    ((plan && plan.courses) || []).forEach(function (c) {
+      var ap = cleanAutopilot(c && c.autopilot);
+      if (!ap) return;
+      ap.items.forEach(function (x) {
+        out.push(Object.assign({}, x, { course: c.name || "" }));
+      });
+    });
+    return out.sort(function (a, b) {
+      if (!a.dueDate && !b.dueDate) return a.title.localeCompare(b.title);
+      if (!a.dueDate) return 1;
+      if (!b.dueDate) return -1;
+      return a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1
+        : a.title.localeCompare(b.title);
+    });
+  }
+
+  /* Next-7-days view: overdue, one bucket per day (today..today+6),
+     and counts for what sits beyond / has no date. */
+  function weeklyPlan(items, todayISO) {
+    var todayMs = isoToMs(todayISO);
+    if (todayMs == null) {
+      var now = new Date();
+      todayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(),
+                         now.getUTCDate());
+    }
+    var days = [];
+    for (var i = 0; i < 7; i++)
+      days.push({ date: msToIso(todayMs + i * 86400000), items: [] });
+    var overdue = [], upcomingCount = 0, undatedCount = 0;
+    (items || []).slice().sort(function (a, b) {
+      return String(a.dueDate || "9999") < String(b.dueDate || "9999") ? -1 : 1;
+    }).forEach(function (x) {
+      var ms = isoToMs(x && x.dueDate);
+      if (ms == null) { undatedCount++; return; }
+      var diff = Math.round((ms - todayMs) / 86400000);
+      if (diff < 0) overdue.push(x);
+      else if (diff < 7) days[diff].items.push(x);
+      else upcomingCount++;
+    });
+    return {
+      today: msToIso(todayMs), weekEnd: days[6].date,
+      overdue: overdue, days: days,
+      thisWeek: days.reduce(function (a, d) { return a.concat(d.items); }, []),
+      upcomingCount: upcomingCount, undatedCount: undatedCount
+    };
+  }
+
+  /* "What do I need on the rest to hit my target?"
+     grading: [{label, weightPct}]; scoresByLabel: {label: pct}
+     for completed components (case-insensitive); targetPct e.g. 90.
+     Weights that do not sum to 100 are normalized, and said so. */
+  function gradeSimulator(grading, scoresByLabel, targetPct) {
+    var comps = (grading || []).filter(function (g) {
+      return g && String(g.label || "").trim() && Number(g.weightPct) > 0;
+    });
+    var totalWeight = comps.reduce(function (a, g) {
+      return a + Number(g.weightPct);
+    }, 0);
+    var scores = {};
+    Object.keys(scoresByLabel || {}).forEach(function (k) {
+      var v = scoresByLabel[k];
+      if (v != null && v !== "" && isFinite(Number(v)))
+        scores[norm(k)] = Math.max(0, Math.min(100, Number(v)));
+    });
+    var target = targetPct == null || targetPct === "" ||
+                 !isFinite(Number(targetPct))
+      ? null : Math.max(0, Math.min(100, Number(targetPct)));
+    if (!comps.length || !totalWeight) {
+      return { currentPct: null, earnedPct: 0, completedWeight: 0,
+               remainingWeight: 100, neededAvgPct: null,
+               feasibility: "no-grading", feasibilityLabel:
+                 "Add grading weights to simulate.",
+               totalWeight: 0, normalized: false,
+               note: "No grading components yet." };
+    }
+    var earnedRaw = 0, completedRaw = 0;
+    comps.forEach(function (g) {
+      var s = scores[norm(g.label)];
+      if (s != null) {
+        earnedRaw += s * Number(g.weightPct);
+        completedRaw += Number(g.weightPct);
+      }
+    });
+    var normalized = Math.abs(totalWeight - 100) > 0.5;
+    var earnedPct = earnedRaw / totalWeight;              /* of 100 */
+    var completedWeight = completedRaw / totalWeight * 100;
+    var remainingWeight = 100 - completedWeight;
+    var currentPct = completedRaw ? earnedRaw / completedRaw : null;
+    var needed = null, feasibility, label;
+    if (target == null) {
+      feasibility = "no-target";
+      label = "Pick a target grade to see what you need.";
+    } else if (remainingWeight <= 0.001) {
+      feasibility = earnedPct >= target ? "complete-met" : "complete-missed";
+      label = earnedPct >= target
+        ? "Done — target reached at " + round1(earnedPct) + "%."
+        : "Done — finished at " + round1(earnedPct) +
+          "%, below the " + target + "% target.";
+    } else {
+      needed = (target - earnedPct) / remainingWeight * 100;
+      if (needed <= 0) {
+        feasibility = "already-secured";
+        label = "Already secured — even 0% on the rest keeps you at " +
+                round1(earnedPct) + "%.";
+      } else if (needed <= 70) {
+        feasibility = "comfortable";
+        label = "Comfortable — average " + round1(needed) +
+                "% on the rest to hit " + target + "%.";
+      } else if (needed <= 85) {
+        feasibility = "achievable";
+        label = "Achievable — average " + round1(needed) +
+                "% on the rest to hit " + target + "%.";
+      } else if (needed <= 100) {
+        feasibility = "challenging";
+        label = "Challenging — you need " + round1(needed) +
+                "% average on everything left.";
+      } else {
+        feasibility = "infeasible";
+        label = "Not reachable — even 100% on the rest tops out at " +
+                round1(earnedPct + remainingWeight) + "%.";
+      }
+    }
+    return {
+      currentPct: currentPct == null ? null : round1(currentPct),
+      earnedPct: round1(earnedPct),
+      completedWeight: round1(completedWeight),
+      remainingWeight: round1(remainingWeight),
+      neededAvgPct: needed == null ? null : round1(needed),
+      feasibility: feasibility, feasibilityLabel: label,
+      totalWeight: round1(totalWeight), normalized: normalized,
+      note: normalized
+        ? "Weights add to " + round1(totalWeight) +
+          "%, so they were normalized to 100%."
+        : "Weights add to 100%."
+    };
+  }
+
   /* ---- v1.4 application command center ---- */
 
   function bandNumbers(value) {
@@ -1012,6 +1495,121 @@
     });
   }
 
+  /* ---- v1.6: same-college course marketplace ---- */
+
+  /* Help a scholar may honestly sell. There is deliberately no
+     'completed_assignment' or 'exam_answers' type — mirrors the
+     listing_type check constraint in migration 9. */
+  var MARKETPLACE_TYPES = ["tutoring", "notes", "study_guide", "project_help"];
+  var MARKETPLACE_FORMATS = ["online", "on_campus", "both"];
+  var MARKETPLACE_MAX_PRICE_CENTS = 50000;
+
+  /* Published commission split for one sale: platform keeps
+     PLATFORM_FEE_RATE (10%), rounded to the nearest cent; the seller
+     keeps the rest, so gross = platform + seller always. Invalid or
+     negative prices count as free (0). Mirrors the per-request
+     rounding in my_marketplace_earnings() (migration 9). */
+  function commissionSplit(priceCents) {
+    var gross = Math.round(Number(priceCents));
+    if (!isFinite(gross) || gross < 0) gross = 0;
+    var platform = Math.round(gross * PLATFORM_FEE_RATE);
+    return { gross: gross, platform: platform, seller: gross - platform };
+  }
+
+  /* Validate a sell-form submission before it reaches the API.
+     Input (camelCase; snake_case aliases accepted): {college,
+     courseCode, subject, title, description, listingType, priceCents,
+     format, ownWorkAttested, integrityAttested}. Both attestations
+     are required here AND by DB check constraint; banned listing
+     types (completed assignments, exam answers, anything outside
+     MARKETPLACE_TYPES) are rejected with the integrity message.
+     Returns {ok, errors} keyed by camelCase field, like the other
+     validators. */
+  function validateMarketplaceListing(input) {
+    input = input || {};
+    var errors = {};
+    var courseCode = input.courseCode != null ? input.courseCode
+                                              : input.course_code;
+    var listingType = input.listingType != null ? input.listingType
+                                                : input.listing_type;
+    var priceCents = input.priceCents != null ? input.priceCents
+                                              : input.price_cents;
+    var ownWork = input.ownWorkAttested != null ? input.ownWorkAttested
+                                                : input.own_work_attested;
+    var integrity = input.integrityAttested != null
+      ? input.integrityAttested : input.integrity_attested;
+
+    if (!String(input.college || "").trim())
+      errors.college = "Name your college — listings are for your own campus.";
+    else if (String(input.college).trim().length > 160)
+      errors.college = "College name is too long (160 max).";
+    if (courseCode != null && String(courseCode).trim().length > 40)
+      errors.courseCode = "Course code is too long (40 max).";
+    if (!String(input.subject || "").trim())
+      errors.subject = "Pick a subject.";
+    else if (String(input.subject).trim().length > 80)
+      errors.subject = "Subject is too long (80 max).";
+    if (!String(input.title || "").trim())
+      errors.title = "Give your listing a short title.";
+    else if (String(input.title).trim().length > 160)
+      errors.title = "Title is too long (160 max).";
+    if (!String(input.description || "").trim())
+      errors.description = "Describe the help you are offering.";
+    else if (String(input.description).trim().length > 2000)
+      errors.description = "Description is too long (2000 max).";
+    if (MARKETPLACE_TYPES.indexOf(norm(listingType)) === -1)
+      errors.listingType =
+        "Choose tutoring, notes, a study guide, or project help. " +
+        "Completed assignments and exam answers cannot be sold here.";
+    var price = Number(priceCents);
+    if (typeof priceCents !== "number" ||
+        !isFinite(price) || Math.round(price) !== price ||
+        price < 0 || price > MARKETPLACE_MAX_PRICE_CENTS)
+      errors.priceCents = "Price must be between $0 (free) and $500.";
+    if (input.format != null && input.format !== "" &&
+        MARKETPLACE_FORMATS.indexOf(norm(input.format)) === -1)
+      errors.format = "Choose online, on campus, or both.";
+    if (!ownWork)
+      errors.ownWorkAttested =
+        "Confirm this is your own work and you have the right to share it.";
+    if (!integrity)
+      errors.integrityAttested =
+        "Confirm you will not complete assignments or share exam answers " +
+        "for buyers — help them learn, never do the work for them.";
+    if (containsContactInfo(input.title) ||
+        containsContactInfo(input.description))
+      errors.description =
+        "Remove contact details (email addresses) — requests stay inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* Same-college listings first (the marketplace promise), then
+     cheapest first, then newest. myCollege may be empty (guest /
+     no college set): then it is plain price order. Input array is
+     not mutated. */
+  function marketplaceSort(listings, myCollege) {
+    var mine = norm(myCollege);
+    return (listings || []).slice().sort(function (a, b) {
+      var aSame = mine && norm(a && a.college) === mine ? 0 : 1;
+      var bSame = mine && norm(b && b.college) === mine ? 0 : 1;
+      if (aSame !== bSame) return aSame - bSame;
+      var pa = Number(a && (a.price_cents != null ? a.price_cents
+                                                  : a.priceCents)) || 0;
+      var pb = Number(b && (b.price_cents != null ? b.price_cents
+                                                  : b.priceCents)) || 0;
+      if (pa !== pb) return pa - pb;
+      return String((b && b.created_at) || "")
+        .localeCompare(String((a && a.created_at) || ""));
+    });
+  }
+
+  /* "$20.00" / "Free" — formatMoney with the marketplace zero case. */
+  function formatPrice(cents) {
+    var value = Math.round(Number(cents));
+    if (!isFinite(value) || value <= 0) return "Free";
+    return formatMoney(value);
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -1056,6 +1654,13 @@
     validateSemesterPlan: validateSemesterPlan,
     projectedGpa: projectedGpa,
     semesterProgress: semesterProgress,
+    AUTOPILOT_TYPES: AUTOPILOT_TYPES,
+    parseSyllabus: parseSyllabus,
+    cleanAutopilot: cleanAutopilot,
+    mergeAutopilot: mergeAutopilot,
+    autopilotItems: autopilotItems,
+    weeklyPlan: weeklyPlan,
+    gradeSimulator: gradeSimulator,
     bandMidpoint: bandMidpoint,
     moneyBandMidpoint: moneyBandMidpoint,
     acceptanceMidpoint: acceptanceMidpoint,
@@ -1066,7 +1671,14 @@
     componentProgress: componentProgress,
     applicationCostSummary: applicationCostSummary,
     deadlineCalendar: deadlineCalendar,
-    filterCourses: filterCourses
+    filterCourses: filterCourses,
+    MARKETPLACE_TYPES: MARKETPLACE_TYPES,
+    MARKETPLACE_FORMATS: MARKETPLACE_FORMATS,
+    MARKETPLACE_MAX_PRICE_CENTS: MARKETPLACE_MAX_PRICE_CENTS,
+    commissionSplit: commissionSplit,
+    validateMarketplaceListing: validateMarketplaceListing,
+    marketplaceSort: marketplaceSort,
+    formatPrice: formatPrice
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
