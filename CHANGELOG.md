@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.5.0 — 2026-12-10
+
+Circle AI woven through the product. Secure Vercel Function
+(`api/ai.js`): Supabase JWT verified against project JWKS, Gemini
+key only from Vercel environment, honest not-configured state
+until the owner adds `GEMINI_API_KEY` (exact steps in DEPLOY.md),
+no fake AI. Models: gemini-4-hydrogen (thinking low) default,
+gemini-3.5-flash-lite for match explanations. Features: Circle AI
+advisor (`#/ai`) grounded in consented profile/journey context and
+ClassCircle datasets; essay coach in application workspaces
+(feedback only, never ghostwriting); study/exam coach with
+Socratic hints and labeled AI-generated practice; smart buddy/
+tutor match explanations with deterministic fallback; deadline
+assistant from real applications/components/exams. Guardrails:
+input/history/context/output caps, PII stripping, prompt-injection
+resistance, minors safety unchanged, self-harm safe completion,
+general-info-only regulated advice, no prompt/response storage.
+Migration 8 adds `ai_usage` + `record_ai_usage` RPC (RLS,
+hard-coded 30/day/user cap; burst limit 6/minute in function).
+124 tests green (95 Node + 29 Python).
+
 ## 1.4.1 — 2026-12-10
 
 Fix generated data wrapper: hyphenated dataset keys now use bracket notation (`window.CC_DATA["past-questions"]`), so `assets/js/data.js` is valid JavaScript and all datasets load. Regression covered by syntax/data tests.

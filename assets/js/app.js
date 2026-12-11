@@ -1,8 +1,8 @@
-/* ClassCircle v1.4.1 — real product app.
+/* ClassCircle v1.5.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
-  var L = window.CCLogic, API = window.CCApi, DATA = window.CC_DATA || {};
+  var L = window.CCLogic, API = window.CCApi, AI = window.CCAI, DATA = window.CC_DATA || {};
   var view = document.getElementById("view");
   var state = { session: null, profile: null, ready: false, invite: null };
   var SUBJECTS = ["Mathematics","Calculus","Statistics","Physics","Chemistry","Biology",
@@ -205,6 +205,10 @@
           '<span class="avatar-ring">' + avatar("Priya Nair") + '</span>' +
           '<span class="avatar-ring">' + avatar("Jordan Kim") + '</span>' +
           '</div>') +
+      bentoCard("✨", "Circle AI advisor &amp; coach",
+        "College fit, essay feedback (never ghostwriting), study hints, practice questions and a calm deadline plan — grounded in your journey.",
+        "ai", "bento-card--wide",
+        '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>AI</strong><small>coach</small></span></div>') +
       bentoCard("💰", "Teach &amp; earn — keep 90%",
         "Turn the subject you already aced into income. One published 10% fee when payments launch; " +
         "listing is free today.",
@@ -676,7 +680,7 @@
         (me && me.is_minor ? '<div class="banner banner--warn">Your profile is private. ' +
           'Buddy requests need guardian consent on record — ask a parent/guardian to confirm with us.</div>' : "") +
         '<div class="section-head"><h2>Your circle</h2></div>' +
-        (ranked.length ? '<div class="grid grid--3">' + ranked.map(function (x) {
+        (ranked.length ? '<div class="grid grid--3">' + ranked.map(function (x, xi) {
           var p = x.profile;
           return '<article class="card card--hover person-card">' +
             '<div class="row">' + avatar(p.display_name, "lg") + "<div>" +
@@ -687,6 +691,8 @@
             (p.bio ? "<p>" + esc(p.bio) + "</p>" : "") + chips(p.subjects) +
             (x.reasons.length ? '<p class="small muted">' + esc(x.reasons.join(" · ")) + "</p>" : "") +
             (p.verified_student ? '<span class="badge badge--verified">Verified student</span>' : "") +
+            '<button class="btn btn--soft btn--block" data-ai-match="' + xi + '">✨ Why this match?</button>' +
+            '<div class="ai-inline" data-ai-match-out="' + xi + '" aria-live="polite"></div>' +
             '<button class="btn btn--primary btn--block" data-buddy="' + p.id +
             '" data-name="' + esc(p.display_name) + '">Send buddy request</button></article>';
         }).join("") + "</div>"
@@ -703,6 +709,26 @@
             "<p>" + esc(b.about) + "</p>" + chips(b.subjects) +
             '<p class="small muted">' + esc(b.style) + " · " + esc(b.timezone) + "</p></article>";
         }).join("") + "</div></div>";
+      $all("[data-ai-match]").forEach(function (b) { b.addEventListener("click", function () {
+        var x = ranked[Number(b.dataset.aiMatch)];
+        var out = $("[data-ai-match-out='" + b.dataset.aiMatch + "']");
+        var fallback = AI.fallbackMatchExplanation(x.reasons, x.score);
+        if (!state.session) { out.innerHTML = '<p class="small muted">' + esc(fallback) + '</p>'; return; }
+        b.disabled = true; out.innerHTML = '<p class="small muted">Circle AI is thinking…</p>';
+        API.aiAsk({ mode: "match_explain",
+          message: "Explain why this study-buddy match may work and suggest a respectful first topic.",
+          context: { me: AI.profileContext(me), candidate: {
+            display_name: x.profile.display_name, role: x.profile.role, level: x.profile.level,
+            school: x.profile.school, subjects: x.profile.subjects, goals: x.profile.goals,
+            study_style: x.profile.study_style, languages: x.profile.languages,
+            verified_student: x.profile.verified_student },
+            ruleScore: x.score, ruleReasons: x.reasons }
+        }).then(function (r) {
+          b.disabled = false;
+          out.innerHTML = '<div class="ai-answer ai-answer--inline">' +
+            AI.formatAiText(r.error ? fallback : r.data.text) + '</div>';
+        });
+      }); });
       $all("[data-buddy]").forEach(function (b) { b.addEventListener("click", function () {
         if (!requireAuth("buddies")) return;
         if (!state.profile) { go("onboarding"); return; }
@@ -747,7 +773,11 @@
       "</div>" +
       (sample || t.is_sample
         ? '<p class="small muted">Sample listing — real tutors appear here as they join.</p>'
-        : '<button class="btn btn--primary btn--block" data-session="' + t.id +
+        : '<button class="btn btn--soft btn--block" data-ai-tutor="1" data-name="' + esc(name) +
+          '" data-subject="' + esc(t.subject || "") + '" data-headline="' + esc(t.headline || "") +
+          '" data-about="' + esc(t.about || "") + '" data-languages="' + esc((t.languages || []).join(", ")) +
+          '">✨ Why this tutor may fit</button><div class="ai-inline" aria-live="polite"></div>' +
+          '<button class="btn btn--primary btn--block" data-session="' + t.id +
           '" data-tutor="' + t.profile_id + '" data-name="' + esc(name) +
           '" data-subject="' + esc(t.subject) + '" data-rate="' + (t.rate_cents || 0) +
           '">Request a session</button>') +
@@ -784,6 +814,29 @@
           c.style.display = c.textContent.toLowerCase().indexOf(q) === -1 ? "none" : "";
         });
       });
+      $all("[data-ai-tutor]").forEach(function (b) { b.addEventListener("click", function () {
+        var out = b.nextElementSibling;
+        var reasons = [];
+        if (state.profile && state.profile.subjects &&
+            state.profile.subjects.indexOf(b.dataset.subject) !== -1)
+          reasons.push("teaches " + b.dataset.subject + ", one of your subjects");
+        if (b.dataset.languages) reasons.push("languages: " + b.dataset.languages);
+        if (b.dataset.headline) reasons.push(b.dataset.headline);
+        var fallback = AI.fallbackMatchExplanation(reasons, null);
+        if (!state.session) { out.innerHTML = '<p class="small muted">' + esc(fallback) + '</p>'; return; }
+        b.disabled = true; out.innerHTML = '<p class="small muted">Circle AI is thinking…</p>';
+        API.aiAsk({ mode: "match_explain",
+          message: "Explain why this tutor may fit me and suggest a respectful first question.",
+          context: { me: AI.profileContext(state.profile), tutor: {
+            display_name: b.dataset.name, subject: b.dataset.subject,
+            headline: b.dataset.headline, about: b.dataset.about,
+            languages: b.dataset.languages }, ruleReasons: reasons }
+        }).then(function (r) {
+          b.disabled = false;
+          out.innerHTML = '<div class="ai-answer ai-answer--inline">' +
+            AI.formatAiText(r.error ? fallback : r.data.text) + '</div>';
+        });
+      }); });
       $all("[data-session]").forEach(function (b) { b.addEventListener("click", function () {
         if (!requireAuth("tutors")) return;
         if (!state.profile) { go("onboarding"); return; }
@@ -1023,6 +1076,12 @@
             '<form class="row apply-add-component" data-add-component="' + i + '">' +
             '<input class="input" name="title" placeholder="Add component — e.g. Interview prep" required>' +
             '<button class="btn btn--ghost btn--sm" type="submit">Add</button></form></details>' +
+            '<details class="apply-details"><summary>✨ Essay coach — feedback, never ghostwriting</summary>' +
+            '<div class="stack stack--sm"><p class="small muted">Paste your own draft. Circle AI gives structure, clarity, voice and prompt-fit feedback — it will not write or rewrite your essay. Check each college\'s AI policy; your ideas and final words must be yours.</p>' +
+            '<div class="field"><label class="label">Essay prompt</label><input class="input" data-essay-prompt="' + i + '" placeholder="Paste the prompt here"></div>' +
+            '<div class="field"><label class="label">Your draft</label><textarea class="textarea" data-essay-draft="' + i + '" rows="7" maxlength="12000" placeholder="Paste your draft here — only sent when you tap Get feedback"></textarea></div>' +
+            '<button class="btn btn--soft btn--sm" data-essay-coach="' + i + '">Get essay feedback</button>' +
+            '<div class="ai-inline" data-essay-out="' + i + '" aria-live="polite"></div></div></details>' +
             '<details class="apply-details"><summary>Private documents (' + docsFor(a).length + ')</summary>' +
             (state.profile ? '<div class="stack stack--sm">' +
               (docsFor(a).length ? docsFor(a).map(function (d) {
@@ -1046,7 +1105,8 @@
         '</div></section>' +
 
         '<section class="section apply-section"><div class="section-head"><div><h2>Deadline calendar</h2>' +
-        '<p class="muted">Every application and component due date in one list. In-app reminders only for now.</p></div></div>' +
+        '<p class="muted">Every application and component due date in one list. In-app reminders only for now.</p></div>' +
+        '<a class="btn btn--soft" href="#/ai?mode=deadline_plan&auto=1">✨ Plan my week with AI</a></div>' +
         (upcoming.length ? '<div class="stack stack--sm">' + upcoming.map(function (e) {
           var d = L.daysUntil(e.date);
           return '<div class="deadline-item"><span class="date-chip">' + esc(e.date.slice(5)) + '</span>' +
@@ -1220,6 +1280,28 @@
           if (r.error) toast(L.authErrorMessage(r.error), "error"); else vApplications();
         });
       }); });
+      $all("[data-essay-coach]").forEach(function (b) { b.addEventListener("click", function () {
+        var i = Number(b.dataset.essayCoach);
+        var app = apps[i];
+        var prompt = $("[data-essay-prompt='" + i + "']").value.trim();
+        var draft = $("[data-essay-draft='" + i + "']").value.trim();
+        var out = $("[data-essay-out='" + i + "']");
+        if (!requireAuth("apply")) return;
+        if (!draft) { toast("Paste your draft first — Circle AI coaches your words, it does not invent them."); return; }
+        b.disabled = true; out.innerHTML = '<p class="small muted">Circle AI is reading for structure, clarity and voice…</p>';
+        API.aiAsk({ mode: "essay_coach",
+          message: "Coach this essay draft. Prompt: " + (prompt || "(not supplied)") +
+            "\n\nMy draft:\n" + draft,
+          context: { college: app.college_name, applicationSystem: app.application_system,
+            round: app.round, deadline: app.deadline,
+            profile: AI.profileContext(state.profile) }
+        }).then(function (r) {
+          b.disabled = false;
+          out.innerHTML = r.error
+            ? '<div class="banner banner--warn">' + esc(r.error.message) + '</div>'
+            : '<div class="ai-answer">' + AI.formatAiText(r.data.text) + '</div>';
+        });
+      }); });
       $all("[data-upload-doc]").forEach(function (form) { form.addEventListener("submit", function (e) {
         e.preventDefault();
         var app = apps[Number(form.dataset.uploadDoc)];
@@ -1310,7 +1392,8 @@
         pageHead("Exam planner", "A plan that fits the time you have",
           "Confidence-aware revision — honest about short timelines, kind about long ones.") +
         '<div class="banner banner--info">Pair the plan with timed practice: ' +
-        '<a href="#/questions">past questions bank</a>.</div>' +
+        '<a href="#/questions">past questions bank</a> · ' +
+        '<a href="#/ai?mode=study_coach">✨ Ask the study coach</a>.</div>' +
         '<form class="card form-card" id="exam-form"><div class="grid grid--4">' +
         '<div class="field"><label class="label" for="e-subject">Subject</label>' +
         '<input class="input" id="e-subject" required placeholder="Organic Chemistry"></div>' +
@@ -1336,7 +1419,10 @@
             '<ul class="checklist">' + plan.milestones.map(function (m) {
               return "<li><strong>" + esc(m.when) + ":</strong> " + esc(m.task) + "</li>";
             }).join("") + "</ul>" +
-            '<button class="btn btn--ghost btn--sm" data-del-exam="' + i + '">Remove</button></article>';
+            '<div class="row"><a class="btn btn--soft btn--sm" href="#/ai?mode=study_coach&prompt=' +
+            encodeURIComponent("Build my revision plan for " + ex.subject + " and generate original practice questions") +
+            '">✨ AI revision plan</a>' +
+            '<button class="btn btn--ghost btn--sm" data-del-exam="' + i + '">Remove</button></div></article>';
         }).join("")
         : emptyState("No exams planned", "Add one above and get a calm, realistic revision plan.")) +
         "</div></div>";
@@ -1645,7 +1731,9 @@
         'original practice material written for ClassCircle and labeled. Student-shared questions need a ' +
         'rights attestation (“I may share this”) and moderator approval before anyone sees them. ' +
         'Think something should not be here? Report it — 3 reports hide it pending review, and copyright ' +
-        'owners can use the same path for takedown.</div>' +
+        'owners can use the same path for takedown. ' +
+        '<a href="#/ai?mode=study_coach&prompt=' + encodeURIComponent("Generate original practice questions for my subject, labeled AI-generated, with answers after a try-first separator") +
+        '">✨ Generate AI practice</a></div>' +
         (liveUnavailable
           ? '<p class="small muted">Community questions are unavailable right now; showing labeled samples.</p>'
           : "") +
@@ -2083,6 +2171,187 @@
     });
   }
 
+
+  /* ---------- Circle AI ---------- */
+  function vAI(params) {
+    if (!requireAuth("ai")) return;
+    params = params || {};
+    var mode = AI.MODES[params.mode] ? params.mode : "advisor";
+    var messages = [];
+    var loaded = { apps: [], components: [], exams: [], semester: null };
+    var configured = null;
+
+    view.innerHTML = '<div class="page ai-page">' +
+      pageHead("Circle AI", "Your advisor & coach, in your circle",
+        "Brighter help for college fit, essays, study, matches and deadlines — with integrity guardrails and your data under your control.") +
+      '<div id="ai-status" class="banner banner--info">Checking Circle AI…</div>' +
+      '<div class="ai-layout"><section class="card ai-panel">' +
+      '<div class="ai-mode-tabs" role="tablist" aria-label="Circle AI modes">' +
+      ["advisor", "essay_coach", "study_coach", "deadline_plan"].map(function (m) {
+        return '<button type="button" role="tab" class="chip ai-mode' +
+          (m === mode ? " chip--active" : "") + '" data-ai-mode="' + m + '">' +
+          esc(AI.MODES[m].label) + '</button>';
+      }).join("") + '</div>' +
+      '<h2 class="card-title" id="ai-mode-title"></h2>' +
+      '<p class="muted" id="ai-mode-sub"></p>' +
+      '<label class="check-row ai-consent"><input type="checkbox" id="ai-consent" checked> ' +
+      'Use my ClassCircle context (profile, applications, exams, semester) to personalize answers. ' +
+      'Turn off to chat without it. Prompts are not stored by ClassCircle.</label>' +
+      '<div class="ai-quick" id="ai-quick"></div>' +
+      '<div class="ai-log" id="ai-log" aria-live="polite"></div>' +
+      '<form id="ai-form" class="ai-form"><div class="field">' +
+      '<label class="label" for="ai-input">Message Circle AI</label>' +
+      '<textarea class="textarea ai-input" id="ai-input" rows="4" maxlength="14000"></textarea>' +
+      '<div class="field-hint" id="ai-hint">AI can make mistakes. Verify deadlines, fees and requirements on official pages. ' +
+      'Essay coach gives feedback only — never ghostwriting.</div></div>' +
+      '<div class="row row--between"><button class="btn btn--ghost btn--sm" type="button" id="ai-clear">Clear chat</button>' +
+      '<button class="btn btn--primary btn--glow" type="submit" id="ai-send">Ask Circle AI ✨</button></div></form>' +
+      '</section><aside class="card ai-side"><h3 class="card-title">How Circle AI helps</h3>' +
+      '<ul class="checklist"><li><strong>Advisor:</strong> college fit, majors, careers, next steps.</li>' +
+      '<li><strong>Essay coach:</strong> feedback on your draft — never writes it for you.</li>' +
+      '<li><strong>Study coach:</strong> Socratic hints and labeled AI-generated practice.</li>' +
+      '<li><strong>Deadlines:</strong> one calm plan from your real dates.</li></ul>' +
+      '<p class="small muted">Daily AI limit protects the free pilot. If Circle AI is not configured yet, this page says so honestly — no fake answers.</p>' +
+      '<div class="ai-context-note" id="ai-context-note"></div></aside></div></div>';
+
+    function renderMode() {
+      var meta = AI.MODES[mode];
+      $("#ai-mode-title").textContent = meta.title;
+      $("#ai-mode-sub").textContent = meta.sub;
+      $("#ai-input").placeholder = meta.placeholder;
+      $all("[data-ai-mode]").forEach(function (b) {
+        b.classList.toggle("chip--active", b.dataset.aiMode === mode);
+        b.setAttribute("aria-selected", b.dataset.aiMode === mode ? "true" : "false");
+      });
+      $("#ai-quick").innerHTML = meta.prompts.map(function (prompt) {
+        return '<button type="button" class="chip" data-ai-prompt="' + esc(prompt) + '">' +
+          esc(prompt) + '</button>';
+      }).join("");
+      $all("[data-ai-prompt]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          $("#ai-input").value = b.dataset.aiPrompt;
+          $("#ai-input").focus();
+        });
+      });
+    }
+    function addMessage(role, text, kind) {
+      var log = $("#ai-log");
+      var item = document.createElement("article");
+      item.className = "ai-message ai-message--" + role + (kind ? " ai-message--" + kind : "");
+      item.innerHTML = '<div class="ai-message-head">' +
+        (role === "user" ? "You" : "✨ Circle AI") + '</div>' +
+        '<div class="ai-answer">' + AI.formatAiText(text) + '</div>';
+      log.appendChild(item);
+      item.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return item;
+    }
+    function contextFor(message) {
+      var grounding = AI.selectGrounding(message, DATA, 5);
+      if (!$("#ai-consent").checked) return { grounding: grounding };
+      var context = { grounding: grounding, profile: AI.profileContext(state.profile) };
+      if (mode === "deadline_plan" || mode === "advisor" || mode === "essay_coach") {
+        Object.assign(context, AI.applicationContext(loaded.apps, loaded.components));
+      }
+      if (mode === "study_coach" || mode === "deadline_plan" || mode === "advisor") {
+        Object.assign(context, AI.examContext(loaded.exams, loaded.semester));
+      }
+      return context;
+    }
+    function ask(message) {
+      message = String(message || "").trim();
+      if (!message) return;
+      if (configured === false) {
+        addMessage("assistant", AI.notConfiguredMessage(), "warn");
+        return;
+      }
+      addMessage("user", message);
+      var pending = addMessage("assistant", "Thinking…", "pending");
+      var send = $("#ai-send");
+      send.disabled = true;
+      API.aiAsk({
+        mode: mode,
+        message: message,
+        history: messages.slice(-8),
+        context: contextFor(message)
+      }).then(function (r) {
+        send.disabled = false;
+        pending.remove();
+        if (r.error) {
+          if (r.error.code === "ai_not_configured") setConfigured(false);
+          addMessage("assistant", r.error.message, "warn");
+          return;
+        }
+        messages.push({ role: "user", text: message });
+        messages.push({ role: "assistant", text: r.data.text });
+        var suffix = r.data.usage && r.data.usage.remaining != null
+          ? "\n\n_" + r.data.usage.remaining + " AI requests left today._" : "";
+        addMessage("assistant", r.data.text + suffix);
+      });
+    }
+    function setConfigured(value) {
+      configured = value;
+      var box = $("#ai-status");
+      if (value) {
+        box.className = "banner banner--info";
+        box.innerHTML = "<strong>Circle AI is live.</strong> Signed-in students only, daily limit on, guardrails on.";
+      } else {
+        box.className = "banner banner--warn";
+        box.textContent = AI.notConfiguredMessage();
+      }
+    }
+
+    renderMode();
+    addMessage("assistant",
+      "Hi" + (state.profile ? ", " + state.profile.display_name.split(" ")[0] : "") +
+      ". Ask me about colleges, applications, study strategy, or your week. " +
+      "For essays, paste your draft and I will coach it — I won't write it for you.");
+    if (params.prompt) $("#ai-input").value = params.prompt;
+
+    $all("[data-ai-mode]").forEach(function (b) {
+      b.addEventListener("click", function () { mode = b.dataset.aiMode; renderMode(); });
+    });
+    $("#ai-clear").addEventListener("click", function () {
+      messages = []; $("#ai-log").innerHTML = "";
+      addMessage("assistant", "Fresh start. What are we working on?");
+    });
+    $("#ai-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var value = $("#ai-input").value;
+      $("#ai-input").value = "";
+      ask(value);
+    });
+
+    API.aiStatus().then(function (r) {
+      setConfigured(!!(r.data && r.data.configured));
+      if (params.auto === "1" && configured) {
+        ask(mode === "deadline_plan"
+          ? "What should I do this week? Plan around my applications, components, exams and semester milestones."
+          : "Help me plan my next step.");
+      } else if (params.auto === "1" && !configured) {
+        addMessage("assistant", AI.notConfiguredMessage(), "warn");
+      }
+    });
+
+    if (state.profile) {
+      Promise.all([
+        API.myApplications(state.profile.id),
+        API.myApplicationComponents(state.profile.id, { limit: 100, offset: 0 }),
+        API.myExams(state.profile.id),
+        API.mySemesterPlans(state.profile.id)
+      ]).then(function (res) {
+        loaded.apps = res[0].data || [];
+        loaded.components = res[1].data || [];
+        loaded.exams = res[2].data || [];
+        loaded.semester = (res[3].data && res[3].data[0]) || null;
+        var note = $("#ai-context-note");
+        if (note) note.innerHTML = '<p class="small muted">Context ready: ' +
+          loaded.apps.length + ' application(s), ' + loaded.exams.length +
+          ' exam(s)' + (loaded.semester ? ', semester plan' : '') +
+          '. You control it with the toggle.</p>';
+      });
+    }
+  }
+
   /* ---------- dashboard ---------- */
   function requestItem(html) { return '<div class="list-item request-item">' + html + "</div>"; }
   function vDashboard() {
@@ -2181,6 +2450,11 @@
         (semProgress.projectedGpa != null
           ? " · projected GPA " + semProgress.projectedGpa.toFixed(2) : "") +
         "</p></div></div></section>" +
+        '<section class="widget ai-widget"><div class="row row--between"><h2 class="widget-title">✨ Circle AI</h2>' +
+        '<a class="small" href="#/ai">Open advisor</a></div>' +
+        '<p class="muted">A calm plan for this week, essay feedback, or study hints — grounded in your deadlines and subjects.</p>' +
+        '<div class="row"><a class="btn btn--primary btn--sm" href="#/ai?mode=deadline_plan&auto=1">Plan my week</a>' +
+        '<a class="btn btn--soft btn--sm" href="#/ai?mode=study_coach">Study coach</a></div></section>' +
         '<section class="widget"><h2 class="widget-title">Invite your circle</h2>' +
         "<p><strong>" + invites + "</strong> friend(s) joined from your link.</p>" +
         '<div class="row"><button class="btn btn--primary btn--sm" id="dash-invite">Copy invite link</button>' +
@@ -2447,7 +2721,7 @@
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
     exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
-    dashboard: vDashboard, earn: vEarn, profile: vProfile,
+    dashboard: vDashboard, earn: vEarn, profile: vProfile, ai: vAI,
     signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset,
     onboarding: vOnboarding, admin: vAdmin
   };

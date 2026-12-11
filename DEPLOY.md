@@ -32,7 +32,7 @@ Free-tier limits that matter (Hobby plan, check current numbers):
 - 100 GB bandwidth/month, generous static hosting.
 - **Non-commercial use only.** The moment Layer 4 earning launches,
   Hobby no longer fits — budget for Pro before charging anyone.
-- Serverless functions are capped; ClassCircle does not use them yet.
+- Serverless functions are capped; Circle AI uses one (`api/ai.js`, see below).
 
 ## 2. Supabase (backend, Layer 3 foundation)
 
@@ -72,6 +72,44 @@ Free-tier limits that matter (check current numbers):
   first bite: a quiet test project will sleep and need a dashboard
   click to wake. Fine for testing; plan around it before real users.
 - Two free projects per organization.
+
+## Circle AI (v1.5.0) — owner step: add the Gemini key
+
+Circle AI runs in a Vercel Function (`api/ai.js`). The browser never
+sees the Gemini key. Until this step is done, `#/ai` honestly shows
+"not configured yet" and no AI answers are faked.
+
+1. Get a key: go to **Google AI Studio**
+   (https://aistudio.google.com/app/apikey), sign in, choose
+   **Create API key**, and copy it. Do not paste it in chat, code,
+   or this repo.
+2. Add it to Vercel: Vercel dashboard -> **classcircle** project ->
+   **Settings -> Environment Variables** -> add
+   `GEMINI_API_KEY` with the copied value, for **Production** (and
+   Preview if you want AI on preview deployments) -> Save.
+3. Recommended for the database daily cap: also add
+   `SUPABASE_ANON_KEY` with the Supabase **publishable/anon** key
+   (Supabase dashboard -> Project Settings -> API). This key is
+   publishable, not secret; it lets the function call the
+   `record_ai_usage` RPC with the student's JWT. Never add the
+   Supabase `service_role` key. `SUPABASE_URL` is optional; the
+   function defaults to the ClassCircle project URL.
+4. Redeploy: Vercel -> Deployments -> latest deployment -> **... ->
+   Redeploy** (or push any commit). Environment variables only apply
+   to new deployments.
+5. Verify: open https://classcircle-ten.vercel.app/api/ai — it
+   should report `"configured": true`. Then sign in, open `#/ai`,
+   and ask a question.
+
+Models/cost: `gemini-4-hydrogen` (thinking low) by default;
+`gemini-3.5-flash-lite` for short match explanations. Recorded
+Dec 2026 list pricing: Hydrogen $1.50 input / $7.50 output per 1M
+tokens, Flash-Lite $0.30 / $2.50; thinking bills at output rate.
+Free-tier quota will bite before architecture does — the endpoint
+caps each signed-in user at 6 requests/minute and 30/day
+(migration 8). If students hit provider 429s, enable billing on
+the Gemini project or lower the cap. Architecture, guardrails,
+privacy note, and scale triggers: `docs/AI.md`.
 
 ## Safety invariants (do not weaken in deploys)
 

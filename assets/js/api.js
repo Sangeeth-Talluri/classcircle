@@ -454,6 +454,65 @@
       return wrap(client.from("semester_plans").delete().eq("id", id));
     },
 
+    /* ---- Circle AI (serverless; Gemini key stays in Vercel env) ----
+       The browser sends only the Supabase session JWT. On GitHub
+       Pages / file:// there is no /api/ai function, so status and
+       ask resolve to the honest not-configured state. */
+    aiStatus: function () {
+      return fetch("/api/ai", { headers: { Accept: "application/json" } })
+        .then(function (r) {
+          return r.json().catch(function () { return null; }).then(function (body) {
+            if (!body || typeof body.configured !== "boolean") {
+              return { data: { configured: false }, error: null };
+            }
+            return { data: body, error: null };
+          });
+        })
+        .catch(function () { return { data: { configured: false }, error: null }; });
+    },
+    aiAsk: function (payload) {
+      if (!client) return Promise.resolve(off());
+      return client.auth.getSession().then(function (r) {
+        var session = r.data && r.data.session;
+        if (!session || !session.access_token) {
+          return { data: null, error: { message: "Log in to use Circle AI.", code: "auth_required" } };
+        }
+        return fetch("/api/ai", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: "Bearer " + session.access_token
+          },
+          body: JSON.stringify(payload || {})
+        }).then(function (resp) {
+          return resp.json().catch(function () { return null; }).then(function (body) {
+            if (resp.ok && body && body.ok) return { data: body, error: null };
+            if (body && body.code === "ai_not_configured") {
+              return { data: { configured: false }, error: { message: body.error, code: body.code } };
+            }
+            return {
+              data: body || null,
+              error: {
+                message: (body && body.error) ||
+                  "Circle AI is not configured yet on this deployment.",
+                code: (body && body.code) || "ai_not_configured",
+                status: resp.status
+              }
+            };
+          });
+        }).catch(function () {
+          return {
+            data: { configured: false },
+            error: {
+              message: "Circle AI is not configured yet on this deployment.",
+              code: "ai_not_configured"
+            }
+          };
+        });
+      }).catch(function (e) { return { data: null, error: e }; });
+    },
+
     /* ---- pilot: feedback + admin ---- */
     sendFeedback: function (row) {
       if (!client) return Promise.resolve(off());
