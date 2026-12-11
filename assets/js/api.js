@@ -123,7 +123,7 @@
       opts = opts || {};
       if (!client) return Promise.resolve(off());
       var q = client.from("profiles")
-        .select("id,display_name,role,level,subjects,languages,headline,bio,verified_student,plan,created_at,school,major,study_style,goals")
+        .select("id,display_name,role,level,subjects,languages,headline,bio,verified_student,plan,is_demo,created_at,school,major,study_style,goals")
         .order("created_at", { ascending: false });
       if (opts.role) q = q.eq("role", opts.role);
       if (opts.level) q = q.eq("level", opts.level);
@@ -131,6 +131,17 @@
       var lim = Math.min(opts.limit || 60, 100);
       var off = opts.offset || 0;
       return wrap(q.range(off, off + lim - 1));
+    },
+    /* ---- v1.13 demo community ---- */
+    demoProfileIds: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("profiles").select("id").eq("is_demo", true).limit(200));
+    },
+    demoStats: function () {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.rpc("demo_community_stats")).then(function (r) {
+        return { data: (r.data && r.data[0]) || null, error: r.error };
+      });
     },
     resolveInvite: function (code) {
       if (!client) return Promise.resolve(off());

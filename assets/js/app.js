@@ -1,10 +1,23 @@
-/* ClassCircle v1.12.0 — real product app.
+/* ClassCircle v1.13.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
   var L = window.CCLogic, API = window.CCApi, AI = window.CCAI, DATA = window.CC_DATA || {};
   var view = document.getElementById("view");
-  var state = { session: null, profile: null, ready: false, invite: null };
+  var state = { session: null, profile: null, ready: false, invite: null, demoIds: {} };
+  /* Demo members (v1.13): real accounts, real activity, always
+     badged — never presented as real students. */
+  function isDemoId(id) { return !!(id && state.demoIds[id]); }
+  function demoBadge(id) {
+    return isDemoId(id)
+      ? '<span class="badge badge--demo" title="Demo member of the pilot community — not a real student">Demo member</span>'
+      : "";
+  }
+  function loadDemoIds() {
+    return API.demoProfileIds().then(function (r) {
+      (r.data || []).forEach(function (row) { state.demoIds[row.id] = true; });
+    }).catch(function () {});
+  }
   var SUBJECTS = ["Mathematics","Calculus","Statistics","Physics","Chemistry","Biology",
     "Computer Science","English","History","Economics","Business","Psychology",
     "Spanish","Hindi","Art","Music","Engineering","Pre-med","Nursing","Law"];
@@ -266,7 +279,7 @@
           ? '<a class="btn btn--primary btn--lg btn--glow" href="#/dashboard">Go to my dashboard</a>' +
             '<a class="btn btn--ghost btn--lg" href="#/buddies">Find a study buddy</a>'
           : '<a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free — 2 minutes</a>' +
-            '<a class="btn btn--ghost btn--lg" href="#/colleges">Explore colleges</a>') +
+            '<a class="btn btn--ghost btn--lg" href="#/tour">See how it works</a>') +
       '</div>' +
       '<div class="preview" aria-hidden="true">' +
         '<div class="preview-bar"><span class="preview-dot"></span><span class="preview-dot"></span>' +
@@ -426,6 +439,69 @@
       ? '<a class="btn btn--primary btn--lg btn--glow" href="#/dashboard">Go to my dashboard</a>'
       : '<a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free — 2 minutes</a>') +
     "</section></div>";
+  }
+
+  /* ---------- guided tour with the living demo community (v1.13) ---------- */
+  function vTour() {
+    view.innerHTML = '<div class="page">' +
+      '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
+      '<span class="hero-badge">See how ClassCircle works</span>' +
+      '<h1 class="hero-title">A living circle, <span class="accent">not dummy pages</span>.</h1>' +
+      '<p class="hero-sub">Every feature below runs on real accounts and real data. ' +
+      'To prove it before the pilot fills up, we seeded a small demo community — ' +
+      '12 demo members across Georgia State, Georgia Tech, UGA and Kennesaw State, ' +
+      'always badged <strong>Demo member</strong>, never presented as real students. ' +
+      'Real students replace them as the pilot grows, and the owner can purge demo ' +
+      'data at any time.</p>' +
+      '<div class="hero-cta"><a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free — 2 minutes</a>' +
+      '<a class="btn btn--ghost btn--lg" href="#/pilot">Campus pilot</a></div>' +
+      '<div id="tour-stats" class="tour-stats" aria-live="polite">' +
+      '<p class="small muted">Loading live demo-community numbers…</p></div>' +
+      '</div></section>' +
+      '<section class="section reveal"><div class="section-head"><div>' +
+      '<h2>Follow one student through everything</h2>' +
+      '<p class="muted">Jordan is a demo freshman at Georgia State. This is his actual ' +
+      'activity in the product right now — open each page and see it.</p></div></div>' +
+      '<div class="steps">' +
+      step(1, "Finds a study buddy", "Jordan matched with Daniel, a GSU finance sophomore. Both accepted, so healthy study chat opened — text only, filtered, report and block always available.") +
+      step(2, "Books a tutor", "He requested Marcus, a demo calculus tutor at his own college. Session accepted, completed, and rated 5 stars — ratings only exist after completed sessions.") +
+      step(3, "Buys from the marketplace", "Priya's organized chemistry notes, requested and completed in-app. Sellers keep 90% (95% on Pro) when payments launch; free pass-it-on items are always $0.") +
+      step(4, "Joins a circle", "The GSU First-Gen Circle: wins, questions and resources from members, with kudos and study streaks keeping momentum.") +
+      step(5, "Plans the semester", "Courses, milestones and an exam plan in one calm place — deadlines that never sneak up.") +
+      "</div></section>" +
+      '<section class="section reveal"><div class="section-head"><div>' +
+      '<h2>And a high schooler applying</h2>' +
+      '<p class="muted">Maya, a demo senior, tracks four applications with essay drafts, ' +
+      'transcript and recommendation checklists, fees and deadlines grouped by urgency — ' +
+      'plus honest essay feedback from a writing coach. Feedback only, never ghostwriting.</p></div></div>' +
+      '<div class="grid grid--3">' +
+      '<div class="card"><h3 class="card-title">Tutors who teach</h3><p class="muted">Demo tutors in math, chemistry, computer science, English and statistics — with completed-session ratings, labeled as demo.</p><a class="btn btn--soft" href="#/tutors">See tutors</a></div>' +
+      '<div class="card"><h3 class="card-title">Marketplace that moves</h3><p class="muted">Notes, study guides, textbooks, dorm stuff and free giveaways — plus a wanted board where buyers post demand.</p><a class="btn btn--soft" href="#/marketplace">See marketplace</a></div>' +
+      '<div class="card"><h3 class="card-title">Circles that grow</h3><p class="muted">College, major, course and class-year circles with a member feed, help board and shout-outs.</p><a class="btn btn--soft" href="#/circles">See circles</a></div>' +
+      "</div></section>" +
+      '<section class="section reveal"><div class="banner banner--info">' +
+      '<strong>Labeled, always:</strong> demo members are labeled everywhere they appear — ' +
+      'buddies, tutors, marketplace, circles, help board and storefronts. Their ratings come ' +
+      'from real completed demo sessions and are never shown as real-student reviews. ' +
+      'No fake users, no fake testimonials, no money moving until payments launch.</div></section>' +
+      '<section class="cta-band final-cta reveal"><div><h2>Your circle is waiting.</h2>' +
+      '<p>Join free, send one buddy request or list one thing you can teach — that is how a real circle starts.</p></div>' +
+      '<a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free — 2 minutes</a></section></div>';
+    API.demoStats().then(function (r) {
+      var el = document.getElementById("tour-stats");
+      if (!el) return;
+      var d = r.data;
+      if (!d) { el.innerHTML = ""; return; }
+      function stat(n, label) {
+        return '<div class="tour-stat"><strong>' + n + '</strong><span>' + label + "</span></div>";
+      }
+      el.innerHTML = stat(d.demo_members, "demo members") +
+        stat(d.tutor_listings, "tutor listings") +
+        stat(d.marketplace_listings, "marketplace listings") +
+        stat(d.circles, "circles") +
+        stat(d.completed_sessions + d.completed_marketplace, "completed sessions & orders") +
+        stat(d.ratings, "ratings from completed work");
+    });
   }
 
   function vPilot() {
@@ -1193,7 +1269,8 @@
           (x.reasons.length
             ? '<p class="small muted">Why you match: ' +
               esc(x.reasons.join(" · ")) + "</p>" : "") +
-          (p.verified_student
+          (p.is_demo ? demoBadge(p.id) : "") +
+          (p.verified_student && !p.is_demo
             ? '<span class="badge badge--verified">Verified student</span>' : "") +
           action +
           '<button class="btn btn--ghost btn--sm" data-ai-match="' + xi +
@@ -1830,6 +1907,7 @@
       (sample ? '<span class="badge badge--sample">Sample</span>' +
         (t.rating ? '<span class="rating">' + icon("star", 14, "icon--filled") + t.rating + "</span>" : "")
        : t.is_sample ? '<span class="badge badge--sample">Sample</span>'
+       : isDemoId(t.profile_id) ? demoBadge(t.profile_id)
        : '<span class="badge badge--pending">Verification pending</span>') +
       "</div>" +
       (sample || t.is_sample
@@ -4174,6 +4252,7 @@
           '<div class="row">' + avatar(name, "sm") + "<span><strong>" +
           esc(name) + "</strong> " +
           (l.is_sample ? '<span class="badge badge--sample">Sample</span>'
+                       : isDemoId(l.seller_id) ? demoBadge(l.seller_id)
                        : '<span class="badge badge--pending">Verification pending</span>') +
           ' <a class="small" href="#/seller?' +
           (l.seller_id ? "id=" + encodeURIComponent(l.seller_id)
@@ -4913,6 +4992,7 @@
       view.innerHTML = '<div class="page">' +
         '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
         '<span class="hero-badge">Seller storefront</span>' +
+        (params.id && isDemoId(params.id) ? demoBadge(params.id) : "") +
         '<h1 class="hero-title">' + esc(name) + "</h1>" +
         '<p class="hero-sub">' + mine.length + " live listing(s)" +
         (mine[0] ? " · " + esc(mine[0].college) : "") +
@@ -5340,7 +5420,7 @@
     earn: ["Earn as a tutor", "Teach what you aced and keep 90% — 95% on Pro."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
-  var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, signup: 1,
+  var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
     login: 1, forgot: 1, reset: 1, join: 1 };
 
   function vGate(name, params) {
@@ -5742,7 +5822,7 @@
           '<div class="row row--between"><span class="row">' +
           avatar(p.display_name || "Student", "sm") +
           "<span><strong>" + esc(p.display_name || "Student") + "</strong> " +
-          (p.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") +
+          (p.is_sample ? '<span class="badge badge--sample">Sample</span>' : demoBadge(p.author_id)) +
           '<br><span class="small muted">' +
           icon(POST_KIND_ICONS[p.kind] || "pen-line", 13) + " " +
           esc(POST_KIND_LABELS[p.kind] || p.kind) + " · " +
@@ -5868,7 +5948,7 @@
           '<div class="row row--between"><span class="badge ' +
           (h.kind === "ask" ? "badge--pending" : "badge--verified") + '">' +
           (h.kind === "ask" ? iconLabel("hand", "Asking", 13) : iconLabel("users", "Offering", 13)) + "</span>" +
-          (h.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") + "</div>" +
+          (h.is_sample ? '<span class="badge badge--sample">Sample</span>' : demoBadge(h.profile_id)) + "</div>" +
           '<h3 class="card-title">' + esc(h.title) + "</h3>" +
           '<p class="small muted">' + esc(h.subject) +
           (h.college ? " · " + esc(h.college) : "") + " · " +
@@ -6002,7 +6082,7 @@
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,
     circles: vCircles, circle: vCircle, help: vHelp,
     profile: vProfile, ai: vAI,
-    signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
+    tour: vTour, signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
     onboarding: vOnboarding, admin: vAdmin
   };
   function route() {
@@ -6049,7 +6129,7 @@
     if (fb) fb.addEventListener("click", openFeedback);
     API.getSession().then(function (r) {
       state.session = r.data || null;
-      return loadProfile();
+      return Promise.all([loadProfile(), loadDemoIds()]);
     }).then(function () {
       state.ready = true;
       renderChrome();

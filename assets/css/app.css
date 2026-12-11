@@ -1716,3 +1716,10 @@ table.matrix th .icon { color: var(--accent); }
   .door { padding: var(--space-4); }
   .section-head { padding-bottom: var(--space-3); }
 }
+
+/* v1.13 demo community */
+.badge--demo { background: var(--violet-soft, var(--amber-soft)); color: var(--violet, var(--amber)); border-color: transparent; }
+.tour-stats { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-top: 1.25rem; }
+.tour-stat { display: flex; flex-direction: column; }
+.tour-stat strong { font-size: 1.5rem; line-height: 1.1; }
+.tour-stat span { font-size: .8rem; opacity: .75; }

@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-210%20passing-brightgreen.svg" alt="Tests: 210 passing">
+  <img src="https://img.shields.io/badge/tests-215%20passing-brightgreen.svg" alt="Tests: 215 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -108,7 +108,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (181)
+node --test tests/*.mjs  # logic + backend + product + design (186)
 ```
 
 ## Data products

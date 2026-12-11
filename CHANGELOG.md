@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.13.0 — 2026-12-10
+
+Living demo community + end-to-end proof (owner critique: dummy
+pages do not make a real product). 12 labeled demo accounts
+(demo+<name>@classcircle.example, adults only, random passwords
+never printed/committed) across Georgia State, Georgia Tech, UGA,
+Kennesaw State and one HS senior, with real activity through real
+tables/RLS: 6 tutor listings, 14 marketplace listings, wanted board
+with responses, 4 circles with posts, help board, 6 accepted buddy
+pairs with healthy chat, study sessions, completed session and
+marketplace requests with ratings, applications with checklists,
+approved past questions, kudos and streaks.
+
+Honesty: profiles.is_demo is owner-set only (no user grant); Demo
+member badge on buddies, tutors, marketplace, circles, help and
+storefronts; demo ratings labeled, never real-student reviews.
+Public guided tour at #/tour with live demo_community_stats counts.
+Seed + E2E proof tooling in tools/ (15/15 checks: auth, GSU math
+search, tutor request-accept-complete-rate, listing post/remove,
+circle join, buddy chat, anon boundaries). Purge path in
+docs/DEMO.md. Bug fixed: wanted-response inserts failed on missing
+poster_ok/report_count SELECT grants (migration 15).
+
 ## 1.12.0 — 2026-12-10
 
 Design system overhaul (owner critique: emoji icons, boxy UI, color
