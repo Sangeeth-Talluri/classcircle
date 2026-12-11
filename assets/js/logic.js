@@ -2046,6 +2046,146 @@
     return { ok: Object.keys(errors).length === 0, errors: errors };
   }
 
+  /* ---------- Study Rooms by course + exam date (v1.15) ----------
+     A study room is a member-only course circle anchored to one
+     exam date. It reuses the circles table (kind "course") with a
+     structured topic, so the existing minors gates, member-only
+     feed and report auto-hide apply unchanged — no new contact
+     surface, no open DMs. Topic format:
+       study-room|<COURSE CODE>|<YYYY-MM-DD>
+     Pure helpers only; the UI in app.js owns rendering. */
+  function normalizeCourseCode(s) {
+    return String(s || "").trim().toUpperCase()
+      .replace(/[^A-Z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()
+      .slice(0, 24);
+  }
+  function isValidDateStr(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ""))) return false;
+    var t = new Date(s + "T00:00:00Z");
+    return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === s;
+  }
+  function studyRoomTopic(course, examDate) {
+    return "study-room|" + normalizeCourseCode(course) + "|" +
+      String(examDate || "").slice(0, 10);
+  }
+  /* Parse a circle row into a study room, or null when it is not
+     one. Returns the circle fields plus {course, examDate}. */
+  function parseStudyRoom(circle) {
+    if (!circle || norm(circle.kind) !== "course") return null;
+    var parts = String(circle.topic || "").split("|");
+    if (parts.length !== 3 || parts[0] !== "study-room") return null;
+    var course = normalizeCourseCode(parts[1]);
+    if (!course || !isValidDateStr(parts[2])) return null;
+    var room = {};
+    Object.keys(circle).forEach(function (k) { room[k] = circle[k]; });
+    room.course = course;
+    room.examDate = parts[2];
+    return room;
+  }
+  function studyRoomName(course, examDate) {
+    return normalizeCourseCode(course) + " study room · exam " +
+      String(examDate || "").slice(0, 10);
+  }
+  function daysUntilExam(examDate, today) {
+    if (!isValidDateStr(examDate)) return null;
+    var t = today && isValidDateStr(String(today).slice(0, 10))
+      ? String(today).slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    return Math.round((new Date(examDate + "T00:00:00Z") -
+      new Date(t + "T00:00:00Z")) / 86400000);
+  }
+  function validateStudyRoom(input, today) {
+    input = input || {}; var errors = {};
+    var course = normalizeCourseCode(input.course);
+    if (!course) errors.course = "Add your course, like MATH 151.";
+    else if (!/[A-Z]/.test(course) || !/[0-9]/.test(course))
+      errors.course = "Use the course code, like MATH 151 or BIOL 1108.";
+    if (!isValidDateStr(String(input.examDate || "").slice(0, 10)))
+      errors.examDate = "Pick the exam date.";
+    else if (daysUntilExam(input.examDate, today) < 0)
+      errors.examDate = "That exam date has passed — pick the next one.";
+    else if (daysUntilExam(input.examDate, today) > 366)
+      errors.examDate = "That date is over a year away — check it.";
+    if (containsContactInfo(input.course) ||
+        containsContactInfo(input.college) ||
+        containsContactInfo(input.description))
+      errors.description = "Remove contact details — rooms stay inside ClassCircle.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+  /* Same course + exam date + college = same room. College compare
+     is case/space-insensitive; a room with no college only
+     duplicates another room with no college. */
+  function findDuplicateStudyRoom(circles, input) {
+    input = input || {};
+    var course = normalizeCourseCode(input.course);
+    var date = String(input.examDate || "").slice(0, 10);
+    var college = norm(input.college);
+    var found = null;
+    (circles || []).forEach(function (c) {
+      if (found) return;
+      var room = parseStudyRoom(c);
+      if (room && room.course === course && room.examDate === date &&
+          norm(room.college) === college) found = room;
+    });
+    return found;
+  }
+  /* Upcoming rooms first (soonest exam), then past rooms (most
+     recent first). Non-room circles are dropped. */
+  function sortStudyRooms(circles, today) {
+    return (circles || []).map(parseStudyRoom).filter(Boolean)
+      .sort(function (a, b) {
+        var da = daysUntilExam(a.examDate, today);
+        var db = daysUntilExam(b.examDate, today);
+        if ((da < 0) !== (db < 0)) return da < 0 ? 1 : -1;
+        if (da !== db) return da < 0 ? db - da : da - db;
+        return (b.member_count || 0) - (a.member_count || 0);
+      });
+  }
+  function filterStudyRooms(rooms, query) {
+    var q = norm(query);
+    if (!q) return (rooms || []).slice();
+    return (rooms || []).filter(function (r) {
+      return norm(r.course + " " + (r.college || "") + " " +
+        (r.name || "")).indexOf(q) !== -1;
+    });
+  }
+  /* A plain plan for the days left — small, honest steps, never a
+     promise about grades. Phases shrink as the exam nears; the
+     last evening is rest, not cramming. */
+  function studyRoomPlan(examDate, today) {
+    var days = daysUntilExam(examDate, today);
+    if (days === null) return null;
+    if (days < 0) return { daysLeft: days, phase: "past",
+      headline: "This exam has passed.",
+      steps: ["Thank your room, share what helped, and start a room " +
+              "for the next exam when you are ready."] };
+    if (days === 0) return { daysLeft: 0, phase: "exam-day",
+      headline: "Exam day. You have done the work.",
+      steps: ["Skim your one-page summary once, calmly.",
+              "Eat, hydrate, and arrive a little early.",
+              "Afterwards, post one win in the room — however small."] };
+    if (days === 1) return { daysLeft: 1, phase: "final",
+      headline: "Tomorrow is the exam. Light and steady today.",
+      steps: ["One timed practice set, then check answers together.",
+              "Teach-back: each person explains one hard topic aloud.",
+              "Stop by early evening. Sleep is part of the plan."] };
+    if (days <= 7) return { daysLeft: days, phase: "final-week",
+      headline: days + " days left — practice beats re-reading now.",
+      steps: ["Daily timed practice from past questions, in the room.",
+              "Keep a shared list of topics that still feel shaky.",
+              "Two teach-back sessions before the final evening."] };
+    if (days <= 21) return { daysLeft: days, phase: "building",
+      headline: days + " days left — build the habit together.",
+      steps: ["Meet twice a week; end each session with 5 practice questions.",
+              "Split the syllabus: each member owns one topic to teach.",
+              "Post questions in the room as they come up, not the night before."] };
+    return { daysLeft: days, phase: "early",
+      headline: days + " days left — plenty of runway, use it gently.",
+      steps: ["One session a week to stay ahead of lectures.",
+              "Collect past questions and resources in the room early.",
+              "Check in weekly: what is clear, what is not."] };
+  }
+
   /* Study streak from check-in days (YYYY-MM-DD strings or {day} rows).
      Returns {current, longest, totalDays, totalMinutes, checkedInToday}.
      `today` injectable for tests. A streak ending yesterday still counts
@@ -2241,7 +2381,7 @@
   function personaDoors(persona) {
     if (persona === "college") return [
       { icon: "book-open", title: "Help with a subject", body: "Tutors and buddies from your own college.", route: "tutors" },
-      { icon: "users", title: "Study together", body: "Circles, study rooms and past questions.", route: "circles" },
+      { icon: "users", title: "Study together", body: "Study rooms for your course and exam date, circles and past questions.", route: "rooms" },
       { icon: "wallet", title: "Sell & earn", body: "Tutor, sell notes, pass on books — keep 90%.", route: "marketplace" },
       { icon: "calendar", title: "My semester", body: "Syllabus in, calm weekly plan out.", route: "semester" },
       { icon: "compass", title: "Career next", body: "Professions, mentors and what comes after.", route: "professions" }
@@ -2511,21 +2651,21 @@
      index.html. Guests keep full discovery (signup wall handles
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
-    guest: ["home", "colleges", "circles", "help", "buddies", "tutors",
+    guest: ["home", "colleges", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "apply", "exams", "majors", "lecturers", "questions",
       "professions", "courses", "ai", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login"],
     high_school: ["home", "colleges", "apply", "circles", "help",
       "buddies", "tutors", "marketplace", "questions", "exams", "majors",
       "professions", "ai", "pricing", "dashboard", "pilot", "tour"],
-    college: ["home", "circles", "help", "buddies", "tutors",
+    college: ["home", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "semester", "questions", "courses", "lecturers",
       "exams", "majors", "professions", "ai", "earn", "pricing",
       "dashboard", "pilot", "tour"],
-    tutor: ["home", "earn", "marketplace", "circles", "help", "buddies",
+    tutor: ["home", "earn", "marketplace", "circles", "rooms", "help", "buddies",
       "tutors", "semester", "questions", "courses", "lecturers", "exams",
       "professions", "ai", "pricing", "dashboard", "pilot", "tour"],
-    mentor: ["home", "earn", "circles", "help", "buddies", "tutors",
+    mentor: ["home", "earn", "circles", "rooms", "help", "buddies", "tutors",
       "marketplace", "professions", "questions", "ai", "pricing",
       "dashboard", "pilot", "tour"]
   };
@@ -2732,6 +2872,16 @@
     circleSlug: circleSlug,
     validateCirclePost: validateCirclePost,
     validateHelpRequest: validateHelpRequest,
+    normalizeCourseCode: normalizeCourseCode,
+    studyRoomTopic: studyRoomTopic,
+    parseStudyRoom: parseStudyRoom,
+    studyRoomName: studyRoomName,
+    daysUntilExam: daysUntilExam,
+    validateStudyRoom: validateStudyRoom,
+    findDuplicateStudyRoom: findDuplicateStudyRoom,
+    sortStudyRooms: sortStudyRooms,
+    filterStudyRooms: filterStudyRooms,
+    studyRoomPlan: studyRoomPlan,
     studyStreak: studyStreak,
     challengeProgress: challengeProgress,
     FEATURE_MATRIX: FEATURE_MATRIX,

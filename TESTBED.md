@@ -91,3 +91,13 @@ user, queries per screen, realtime cost, cost at 100k).
   the report instead of dangling in `running`. (The older
   design-theme-v2-faq-voices run row still shows `running` from
   before the fix — cosmetic state debt in .osf, not product code.)
+
+- **2026-12-11, study-rooms-course-exam:** spec passed the osf gate
+  (`osf validate` + `osf add`; item registered pending in the
+  factory). No live factory model run was attempted this cycle, so
+  v1.15.0 Study Rooms was hand-built and is labeled as such in the
+  CHANGELOG — not claimed as factory output. Note: `osf add`
+  requires the exact section headings `## What the change does`,
+  `## How we will know it works`, `## What it must not break`; the
+  first spec draft used prose labels and was rejected with a clear
+  error (good gate behavior, fixed in the spec).

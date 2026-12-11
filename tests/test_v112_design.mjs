@@ -1,4 +1,4 @@
-// v1.14.0 design system overhaul: professional SVG icons (no emoji
+// v1.15.0 design system overhaul: professional SVG icons (no emoji
 // as UI), de-boxed editorial layout, mature indigo/violet + sparing
 // amber palette with measured AA contrast. See docs/DESIGN.md.
 // Run: node --test tests/test_v112_design.mjs
@@ -73,10 +73,10 @@ test("every referenced icon name exists in ICON_PATHS", () => {
   }
 });
 
-test("version 1.14.0 in meta and every asset ref; indigo theme-color", () => {
-  assert.ok(index.includes('<meta name="version" content="1.14.0">'));
+test("version 1.15.0 in meta and every asset ref; indigo theme-color", () => {
+  assert.ok(index.includes('<meta name="version" content="1.15.0">'));
   const refs = index.match(/\?v=[\d.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.14.0"), refs.join(","));
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.15.0"), refs.join(","));
   assert.ok(index.includes('<meta name="theme-color" content="#4338ca">'));
 });
 

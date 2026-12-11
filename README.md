@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-225%20passing-brightgreen.svg" alt="Tests: 225 passing">
+  <img src="https://img.shields.io/badge/tests-235%20passing-brightgreen.svg" alt="Tests: 235 passing">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT">
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
 </p>
@@ -49,6 +49,11 @@ not advertisers — no lead-selling, no pay-to-rank, no fake precision.
   study-focused starters, flagged messages held for review,
   report/block, study-session planning, shared goals, kudos and
   streak check-ins. Not dating, not open social chat.
+- **Study rooms** (v1.15, `#/rooms`) — small member-only rooms for
+  one course facing one exam date: countdown, a simple plan for the
+  days left, duplicate-room detection so the group stays together.
+  Built on circles, so the minors gates and report auto-hide apply
+  unchanged; no open DMs.
 - **Tutors & mentors** — directory by subject, level, and rate band.
   Paid booking and student earning arrive in a later layer, with verified
   student status and a transparent small fee.
@@ -108,7 +113,7 @@ the two one-time account steps: [`DEPLOY.md`](DEPLOY.md).
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs  # logic + backend + product + design (196)
+node --test tests/*.mjs  # logic + backend + product + design (206)
 ```
 
 ## Data products

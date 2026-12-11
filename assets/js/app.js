@@ -1,4 +1,4 @@
-/* ClassCircle v1.14.0 — real product app.
+/* ClassCircle v1.15.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -5582,6 +5582,7 @@
     applications: ["Application center", "One-shot reach/match/safety curation, checklists, deadlines, document vault."],
     exams: ["Exam planner", "Confidence-aware revision plans that fit your real week."],
     semester: ["Semester Autopilot", "Syllabus to calendar, weekly plan and grade simulator."],
+    rooms: ["Study rooms", "Same course, same exam date — small member-only rooms with a countdown and a simple plan."],
     ai: ["Circle AI", "Advisor, essay coach and study coach with integrity guardrails."],
     earn: ["Earn as a tutor", "Teach what you aced and keep 90% — 95% on Pro."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
@@ -5878,6 +5879,9 @@
         '" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="--w:' + challenge.pct + '%"></div></div>' +
         '<p class="small muted">' + challenge.value + " / " + challenge.goal +
         " minutes · " + challenge.pct + "%" + (challenge.done ? ' · <span class="icon-line">' + icon("trophy", 14) + " done</span>" : "") + "</p></article>" +
+        '<article class="card"><h3 class="card-title">' + icon("book-open", 20) + ' Study rooms</h3>' +
+        "<p>Same course, same exam date — a countdown and a plan.</p>" +
+        '<a class="btn btn--soft btn--sm" href="#/rooms">Open study rooms</a></article>' +
         '<article class="card"><h3 class="card-title">' + icon("users", 20) + ' Help board</h3>' +
         "<p>Ask for help or offer it — same-college first.</p>" +
         '<a class="btn btn--soft btn--sm" href="#/help">Open help board (' +
@@ -6095,6 +6099,160 @@
           window.removeEventListener("hashchange", once);
         });
       }
+    });
+  }
+
+  /* Study Rooms by course + exam date (v1.15): a room is a
+     member-only course circle anchored to one exam date (logic.js
+     owns the structured topic). Joining, posting and the minors
+     guardian-consent gate are the circles rules, unchanged. */
+  function vRooms() {
+    view.innerHTML = skeleton(6);
+    var me = state.profile;
+    Promise.all([
+      API.listCircles({ limit: 100 }),
+      me ? API.myMemberships(me.id) : Promise.resolve({ data: [] })
+    ]).then(function (res) {
+      var circles = res[0].data || [];
+      var rooms = L.sortStudyRooms(circles);
+      var mine = {};
+      (res[1].data || []).forEach(function (m) { mine[m.circle_id] = m; });
+      var query = "";
+      function roomCard(r) {
+        var plan = L.studyRoomPlan(r.examDate);
+        var joined = !!mine[r.id];
+        var days = plan.daysLeft;
+        var when = days < 0 ? "Exam passed " + esc(r.examDate)
+          : days === 0 ? "Exam today"
+          : days === 1 ? "Exam tomorrow · " + esc(r.examDate)
+          : days + " days to the exam · " + esc(r.examDate);
+        return '<article class="card card--hover">' +
+          '<div class="row row--between"><span class="badge">' +
+          icon("book-open", 13) + "<span>" + esc(r.course) + "</span></span>" +
+          (r.is_sample ? '<span class="badge badge--sample">Sample</span>' : "") +
+          "</div>" +
+          '<h3 class="card-title">' + esc(r.name) + "</h3>" +
+          '<p class="small muted">' + (r.college ? esc(r.college) + " · " : "") +
+          when + "</p>" +
+          "<p>" + esc(plan.headline) + "</p>" +
+          '<ul class="small muted">' + plan.steps.map(function (step) {
+            return "<li>" + esc(step) + "</li>"; }).join("") + "</ul>" +
+          '<p class="small muted">' + (r.member_count || 0) +
+          " member(s) · member-only feed · free for everyone</p>" +
+          '<div class="row">' +
+          '<a class="btn btn--primary btn--sm" href="#/circle?id=' +
+          esc(r.id) + '">Open room</a>' +
+          (joined
+            ? '<button class="btn btn--ghost btn--sm" data-leave-room="' +
+              esc(r.id) + '">Leave</button>'
+            : '<button class="btn btn--soft btn--sm" data-join-room="' +
+              esc(r.id) + '">Join room</button>') +
+          "</div></article>";
+      }
+      function render() {
+        var list = L.filterStudyRooms(rooms, query);
+        $("#room-grid").innerHTML = list.length ? list.map(roomCard).join("")
+          : emptyState("No study rooms here yet",
+              "Start the first room for your course and exam date — " +
+              "classmates facing the same exam can join you.",
+              "rooms", "Start a room below");
+        $all("[data-join-room]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            if (!me) { go("onboarding?next=rooms"); return; }
+            API.joinCircle(b.dataset.joinRoom, me.id).then(function (r) {
+              if (r.error) toast(L.authErrorMessage(r.error), "error");
+              else { toast("Welcome to the room.", "success"); vRooms(); }
+            });
+          });
+        });
+        $all("[data-leave-room]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            API.leaveCircle(b.dataset.leaveRoom, me.id)
+              .then(function () { vRooms(); });
+          });
+        });
+      }
+      view.innerHTML = '<div class="page">' +
+        pageHead("Study rooms", "Same course. Same exam. Study together.",
+          "Small member-only rooms for one course facing one exam date — " +
+          "a countdown, a simple plan for the days left, and classmates " +
+          "who get it. No open DMs; belonging is free, always.") +
+        '<div class="field"><label class="label" for="room-search">' +
+        'Find your room</label><input class="input" id="room-search" ' +
+        'type="search" placeholder="Search by course or college, like MATH 151">' +
+        "</div>" +
+        '<div class="grid grid--3" id="room-grid"></div>' +
+        '<div class="section-head"><h2>Start a study room</h2>' +
+        '<p class="muted">Your course, your exam date. If a room already ' +
+        "exists for them, we will point you to it instead of splitting " +
+        "the group.</p></div>" +
+        '<form class="card form-card" id="room-create">' +
+        '<div class="grid grid--2">' +
+        '<div class="field"><label class="label" for="room-course">Course code</label>' +
+        '<input class="input" id="room-course" maxlength="24" required ' +
+        'placeholder="MATH 151"></div>' +
+        '<div class="field"><label class="label" for="room-exam">Exam date</label>' +
+        '<input class="input" id="room-exam" type="date" required></div>' +
+        '<div class="field"><label class="label" for="room-college">' +
+        (L.personaOf(me) === "high_school" ? "School (if any)" : "College (if any)") +
+        '</label><input class="input" id="room-college" maxlength="160" value="' +
+        esc((me && me.school) || "") + '" placeholder="Georgia State University"></div>' +
+        "</div>" +
+        '<div class="field"><label class="label" for="room-desc">' +
+        'What will you work on together? (optional)</label>' +
+        '<textarea class="textarea" id="room-desc" rows="2" maxlength="600" ' +
+        'placeholder="Weekly practice sets and teach-back before the final. No contact details."></textarea></div>' +
+        '<div class="field-error hidden" id="room-err" role="alert"></div>' +
+        '<button class="btn btn--primary btn--block" type="submit">' +
+        "Create study room — free</button>" +
+        '<p class="small muted">Member-only feed. No open DMs. Under-18 ' +
+        "members need guardian consent on record — enforced in the " +
+        "database, same as circles.</p></form></div>";
+      render();
+      $("#room-search").addEventListener("input", function (e) {
+        query = e.target.value; render();
+      });
+      $("#room-create").addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!me) { go("onboarding?next=rooms"); return; }
+        var input = { course: $("#room-course").value,
+                      examDate: $("#room-exam").value,
+                      college: $("#room-college").value.trim(),
+                      description: $("#room-desc").value };
+        var v = L.validateStudyRoom(input);
+        var err = $("#room-err");
+        if (!v.ok) {
+          err.textContent = Object.keys(v.errors).map(function (k) {
+            return v.errors[k]; }).join(" ");
+          err.classList.remove("hidden"); return;
+        }
+        var dup = L.findDuplicateStudyRoom(circles, input);
+        if (dup) {
+          err.innerHTML = "A room for " + esc(dup.course) + " on " +
+            esc(dup.examDate) + " already exists — " +
+            '<a href="#/circle?id=' + esc(dup.id) +
+            '">join that room</a> so the group stays together.';
+          err.classList.remove("hidden"); return;
+        }
+        API.createCircle({
+          slug: L.circleSlug(L.studyRoomName(input.course, input.examDate)) +
+            "-" + Math.random().toString(36).slice(2, 7),
+          name: L.studyRoomName(input.course, input.examDate),
+          kind: "course",
+          college: input.college || null,
+          topic: L.studyRoomTopic(input.course, input.examDate),
+          description: input.description.trim() ||
+            "Study room for " + L.normalizeCourseCode(input.course) +
+            " — exam " + input.examDate + ".",
+          created_by: me.id
+        }).then(function (r) {
+          if (r.error) { toast(L.authErrorMessage(r.error), "error"); return; }
+          API.joinCircle(r.data.id, me.id).then(function () {
+            toast("Study room created.", "success");
+            go("circle?id=" + r.data.id);
+          });
+        });
+      });
     });
   }
 
@@ -6318,7 +6476,7 @@
     questions: vQuestions, semester: vSemester,
     exams: vExams, applications: vApplications, apply: vApplications, courses: vCourses,
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, seller: vSeller,
-    circles: vCircles, circle: vCircle, help: vHelp,
+    circles: vCircles, circle: vCircle, rooms: vRooms, help: vHelp,
     profile: vProfile, ai: vAI,
     tour: vTour, signup: vSignup, login: vLogin, forgot: vForgot, reset: vReset, pricing: vPricing,
     onboarding: vOnboarding, admin: vAdmin

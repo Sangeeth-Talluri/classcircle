@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.15.0 — 2026-12-11
+
+Study Rooms by course + exam date (roadmap #2). New `#/rooms`
+page: small member-only rooms for one course facing one exam
+date, soonest exam first, with a countdown and a plain session
+plan for the days left (practice, teach-back, rest before the
+exam — never a grade promise). Search by course or college;
+creating a room detects an existing room for the same course,
+exam date and college and points the student to join it instead
+of splitting the group.
+
+Built on the existing circles table (kind "course", structured
+topic `study-room|<COURSE>|<YYYY-MM-DD>` in logic.js) — no new
+table, no new contact surface: member-only feed, guardian-consent
+gate for minors, and report auto-hide apply unchanged; no open
+DMs, no fake rooms, sample content stays labeled. Persona-aware:
+Study Rooms in nav for college/tutor/mentor (college "Study
+together" door now opens rooms); high schoolers reach rooms from
+Circles for class exams. Spec in specs/study-rooms-course-exam.md
+with the 100k scale note; spec passed the osf gate (`osf
+validate` + `osf add`, item study-rooms-course-exam registered).
+The build itself was hand-built and is labeled as such — no live
+factory model run was attempted this cycle, so no stack-built
+claim is made. 235 tests green (206 Node + 29 Python).
+
 ## 1.14.0 — 2026-12-11
 
 Persona relevance (owner point: applications are for high
