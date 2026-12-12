@@ -1,4 +1,4 @@
-// v1.31.0 Academic Hub complete (pillar 1): assignments/homework/
+// v1.32.0 Academic Hub complete (pillar 1): assignments/homework/
 // projects, timetable, grades/GPA + forecast, attendance, syllabus
 // topics, progress report, My Day integration. Owner-only tables.
 import { test } from "node:test";
@@ -18,12 +18,12 @@ const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college" };
 const NOW = new Date("2026-12-11T12:00:00");
 
-test("version 1.31.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.31.0">'));
+test("version 1.32.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.32.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.31.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.32.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.31.0"));
+  assert.ok(app.includes("v1.32.0"));
 });
 
 test("persona labels: HS homework/subject/teacher, college assignments", () => {
@@ -243,7 +243,7 @@ test("My Day: overdue/due items, today's classes, next exam kept", () => {
     i.route === "academic"));
   assert.ok(day.items.some((i) => i.kind === "exam"));
   assert.ok(app.includes("API.myAssignments(uid)"));
-  assert.ok(app.includes("Today in class"));
+  assert.ok(app.includes("No classes today"));
 });
 
 test("migration: five owner-only tables, RLS, indexes, no anon", () => {

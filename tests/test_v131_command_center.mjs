@@ -30,12 +30,14 @@ test("logged-in home is personal only; guest landing unchanged", () => {
   assert.ok(!personal.includes("bentoCard"), "no feature catalog");
   assert.ok(!personal.includes("final-cta"), "no pricing/CTA sections");
   assert.ok(home.includes("College is hard"), "guest hero stays");
-  assert.ok(home.includes("Everything student life throws at you"),
-            "guest catalog stays");
-  assert.ok(app.includes("Do this first — one list, ranked for you"));
+  assert.ok(home.includes("pillars"),
+            "guest landing: 3 pillars (v1.32 declutter)");
+  assert.ok(!home.includes("Everything student life throws at you"),
+            "guest catalog wall gone");
+  assert.ok(app.includes("Do this first"));
   assert.ok(app.includes("Help nearby"));
   assert.ok(app.includes("Continue where you left off"));
-  assert.ok(app.includes("Exam countdowns"));
+  assert.ok(app.includes("examCountdowns"));
   assert.ok(app.includes("Your progress"));
 });
 

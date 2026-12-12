@@ -68,8 +68,8 @@ test("persona doors cover HS and college painful problems", () => {
 
 test("UI copy: guided journey, banned jargon gone from Apply surface", () => {
   for (const s of ["Your next step", "Build my list", "My colleges", "Money &amp; aid",
-    "What you will study", "in high school", "in college",
-    "This week", "This month", "applicationStatusLabel", "personaDoors"])
+    "What you will study",
+    "This week", "This month", "applicationStatusLabel"])
     assert.ok(app.includes(s), s);
   for (const banned of ["application workspaces", "Add workspace", "Save workspace",
     "Add to tracker", "Deadline calendar", "Course inventory",
@@ -77,8 +77,8 @@ test("UI copy: guided journey, banned jargon gone from Apply surface", () => {
     assert.ok(!app.includes(banned), banned);
 });
 
-test("version 1.31.0 in meta and asset refs", () => {
-  assert.ok(index.includes('<meta name="version" content="1.31.0">'));
+test("version 1.32.0 in meta and asset refs", () => {
+  assert.ok(index.includes('<meta name="version" content="1.32.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.31.0"), refs.join(","));
+  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.32.0"), refs.join(","));
 });

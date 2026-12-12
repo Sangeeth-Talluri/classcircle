@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.32.0 — 2026-12-11
+
+Radical declutter (owner critique: too busy, every screen too
+much content, not appealing, not mature). Less is the product.
+**Landing** cut from 8 sections / 19 cards to hero + 3 pillars
+(Learn / Connect / Discover) + how it works + pricing teaser;
+persona-door walls, bento catalog, earn visual, voices and FAQ
+walls removed (FAQ via Pricing & questions link).
+**My Day** above the fold is now greeting + ONE priority
+(rest behind "Next in line") + compact today row + one
+progress ring + one help row + Ask; goals, focus timer,
+continue, recommendations, reminders, daily question,
+challenge and weekly progress behind "More of today".
+**Door pages** are short curated row lists (max 6), rest
+behind disclosure; Ask-a-Senior card and banners removed.
+**Marketplace** opens with title, one line, search and
+listings; how-it-works/tiles/trust, type chips and browse
+chips (capped 4), wanted board, sell form and
+your-marketplace behind disclosure.
+**Sidebar** shows only the 5 doors; all tools behind an
+"All tools" disclosure; promo card removed. Footer trimmed.
+**Pricing** checklists shortened; full matrix, free-Pro
+detail and FAQ behind "Compare every feature".
+Ask bar hint wall removed. Calm page width, quiet links,
+disclosure styling in CSS. No feature removed — every route
+reachable via doors, disclosure, search and Ask.
+451 tests (422 Node + 29 Python). See docs/DECLUTTER.md.
+
 ## 1.31.0 — 2026-12-11
 
 Logged-in experience rethink (owner critique: signed-in home

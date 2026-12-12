@@ -1,4 +1,4 @@
-/* ClassCircle v1.31.0 — real product app.
+/* ClassCircle v1.32.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -319,12 +319,9 @@
       '<label class="sr-only" for="ask-input">Ask Class Circle</label>' +
       icon("sparkles", 20) +
       '<input class="input ask-input" id="ask-input" type="search" ' +
-      'placeholder="Ask Class Circle — a college, a tutor, a subject, your week…" ' +
+      'placeholder="Ask anything…" ' +
       'autocomplete="off">' +
       '<button class="btn btn--primary" type="submit">Ask</button></form>' +
-      '<p class="small muted ask-hint">One entry for everything: search colleges, ' +
-      'courses, listings and people — or ask Circle AI. It remembers your journey, ' +
-      'with your consent, and you can turn context off anytime.</p>' +
       '<div class="row ask-suggestions" id="ask-suggestions"></div>';
   }
   function wireAskBar() {
@@ -441,9 +438,9 @@
   function prioritizedHtml(day) {
     var items = day.prioritized || [];
     return '<section class="widget cc-priority"><h3 class="widget-title">' +
-      icon("target", 18) + ' Do this first — one list, ranked for you</h3>' +
+      icon("target", 18) + ' Do this first</h3>' +
       (items.length ? '<ol class="cc-priority-list">' +
-        items.map(function (item, i) {
+        items.slice(0, 1).map(function (item, i) {
           return '<li class="cc-priority-item"><span class="cc-rank">' +
             (i + 1) + '</span><span class="cc-priority-main">' +
             "<strong>" + esc(item.title) + "</strong> " +
@@ -461,8 +458,20 @@
             '<a class="btn btn--ghost btn--sm" href="#/' + item.route +
             '">Open</a></span></li>';
         }).join("") + "</ol>" +
-        '<p class="small muted">Ranked by deadline, impact and where ' +
-        "you're struggling — reasons shown, never a mystery order.</p>"
+        (items.length > 1
+          ? '<details class="see-more"><summary>Next ' +
+            (items.length - 1) + " in line</summary>" +
+            '<ol class="cc-priority-list">' +
+            items.slice(1).map(function (item, i) {
+              return '<li class="cc-priority-item"><span class="cc-rank">' +
+                (i + 2) + '</span><span class="cc-priority-main">' +
+                "<strong>" + esc(item.title) + "</strong> " +
+                '<span class="badge">' + esc(item.dueLabel) + "</span>" +
+                '<br><span class="small muted">' +
+                esc(item.reasons.join(" · ")) + "</span></span>" +
+                '<a class="quiet-link" href="#/' + item.route +
+                '">Open</a></li>';
+            }).join("") + "</ol></details>" : "")
         : '<p class="muted">Nothing pressing. Add assignments, exams ' +
           'or goals and this list ranks itself.</p>' +
           '<a class="btn btn--soft btn--sm" href="#/academic">' +
@@ -482,9 +491,11 @@
     return '<section class="widget cc-progress"><h3 class="widget-title">' +
       icon("trending-up", 18) + " Your progress — " +
       esc(t.stage.label) + "</h3>" +
+      '<div class="cc-rings cc-rings--one">' +
+      progressRing(t.semesterPct, "Semester", t.stage.short) +
+      "</div>" +
+      '<details class="see-more"><summary>Progress detail</summary>' +
       '<div class="cc-rings">' +
-      progressRing(t.semesterPct, "Semester",
-        t.stage.short) +
       progressRing(t.syllabusPct, "Syllabus confidence",
         t.syllabusSubjects.length + " subject(s)") +
       progressRing(t.completionPct, "Assignments done",
@@ -511,8 +522,8 @@
         ? '<p class="small">' + t.milestones.map(function (m) {
             return icon("check-circle", 14) + " " + esc(m.label);
           }).join(" · ") + "</p>" : "") +
-      '<a class="btn btn--soft btn--sm" href="#/academic">' +
-      "Full progress report</a></section>";
+      '<a class="quiet-link" href="#/academic">' +
+      "Full progress report</a></details></section>";
   }
   function helpNearbyHtml(day) {
     var h = day.helpNearby;
@@ -547,21 +558,12 @@
           return esc(a.title) + " (" + esc(a.reason) + ")";
         }).join(", ") +
         ' <a href="#/marketplace?tab=materials">See them</a>');
-    return '<section class="widget"><h3 class="widget-title">' +
+    return '<section class="widget widget--row"><h3 class="widget-title">' +
       icon("users", 18) + " Help nearby</h3>" +
       (parts.length
-        ? parts.map(function (p) {
-            return '<p class="small">' + p + "</p>";
-          }).join("")
-        : '<p class="muted">No buddies or tutors yet — your circle ' +
-          "starts with one request.</p>") +
-      '<div class="row"><a class="btn btn--soft btn--sm" ' +
-      'href="#/buddies">Study buddies</a>' +
-      '<a class="btn btn--soft btn--sm" href="#/tutors">Tutors</a>' +
-      '<a class="btn btn--soft btn--sm" href="#/circles">Circles</a>' +
-      '<a class="btn btn--soft btn--sm" ' +
-      'href="#/marketplace?tab=materials">Books &amp; materials</a>' +
-      "</div></section>";
+        ? '<p class="small">' + parts[0] + "</p>"
+        : '<p class="muted">No buddies or tutors yet.</p>') +
+      '<a class="quiet-link" href="#/mycircle">Find help</a></section>';
   }
   function continueHtml(day) {
     var recent = (day.recentRoutes || []).filter(function (r) {
@@ -584,73 +586,57 @@
       }).join("") + "</div></section>";
   }
   function myDayHtml(day) {
+    /* v1.32 declutter: greeting + ONE priority + compact today +
+       one ring + help row above the fold; everything else behind
+       "More of today". */
     var first = state.profile.display_name.split(" ")[0];
     var stage = day.timeline ? day.timeline.stage
       : L.journeyStage(state.profile, day.progression);
     var exams = (day.examCountdowns || []);
+    var classes = day.todayClasses || [];
     return '<section class="section myday reveal" aria-label="My Day">' +
-      '<div class="section-head"><div><div class="eyebrow">My Day · ' +
+      '<div class="section-head"><div><div class="eyebrow">' +
       esc(stage.label) + "</div>" +
-      '<h2>Hey, ' + esc(first) + ' — here is today.</h2>' +
-      '<p class="muted">' + esc(state.profile.school || "Your circle") +
-      " · " + esc(L.personaLabel(state.profile)) +
-      (day.streak && day.streak.current
-        ? " · " + day.streak.current + "-day study streak" : "") +
-      '</p></div><a class="btn btn--soft" href="#/explore">' +
-      "Explore</a></div>" +
+      '<h2>Hey, ' + esc(first) + ".</h2></div></div>" +
       progressionHtml(day) +
-      askBarHtml() +
       prioritizedHtml(day) +
-      '<div class="dash-grid">' +
-      '<section class="widget"><h3 class="widget-title">' +
-      icon("calendar", 18) + ' Today in class</h3>' +
-      ((day.todayClasses || []).length ? day.todayClasses.map(function (c) {
-        return '<div class="list-item"><span class="icon-line">' +
-          icon("clock", 16) + '<strong>' + esc(c.course) + '</strong></span>' +
-          '<span class="small muted">' + esc(fmtTime(c.start_time)) + '–' +
-          esc(fmtTime(c.end_time)) +
-          (c.location ? ' · ' + esc(c.location) : '') + '</span></div>';
-      }).join("") : '<p class="muted">No classes on your timetable today.</p>') +
+      '<section class="widget widget--row"><h3 class="widget-title">' +
+      icon("calendar", 18) + " Today</h3>" +
       '<p class="small">' +
-      (day.overdueCount ? '<strong class="due--overdue">' + day.overdueCount +
-        ' overdue</strong> · ' : '') +
-      (day.dueTodayCount || 0) + ' due today · ' +
-      '<a href="#/academic">Open Academic Hub</a></p>' +
-      (exams.length
-        ? '<h4 class="widget-title">' + icon("alarm-clock", 16) +
-          " Exam countdowns</h4>" + exams.map(function (e) {
-            return '<div class="list-item"><strong>' + esc(e.subject) +
-              '</strong><span class="small muted">' +
-              (e.days === 0 ? "Today" : "in " + e.days + " day(s)") +
-              (e.confidence ? " · confidence " + e.confidence + "/5" : "") +
-              '</span></div>';
-          }).join("")
-        : "") +
-      (day.studyPlan
-        ? '<p class="small"><strong>Study plan:</strong> ' +
-          esc(day.studyPlan) + "</p>" : "") +
-      "</section>" +
+      (classes.length
+        ? classes.slice(0, 3).map(function (c) {
+            return esc(fmtTime(c.start_time)) + " " + esc(c.course);
+          }).join(" · ") +
+          (classes.length > 3 ? " · +" + (classes.length - 3) + " more" : "")
+        : "No classes today") +
+      " · " + (day.dueTodayCount || 0) + " due" +
+      (day.overdueCount ? ' · <strong class="due--overdue">' +
+        day.overdueCount + " overdue</strong>" : "") +
+      (exams.length ? " · " + esc(exams[0].subject) + " exam " +
+        (exams[0].days === 0 ? "today" : "in " + exams[0].days + "d") : "") +
+      '</p><a class="quiet-link" href="#/academic">Academic Hub</a></section>' +
+      progressTimelineHtml(day) +
+      helpNearbyHtml(day) +
+      askBarHtml() +
+      '<details class="see-more see-more--day"><summary>More of today</summary>' +
+      '<div class="dash-grid">' +
       '<section class="widget"><h3 class="widget-title">' +
       icon("target", 18) + ' Today\'s goals</h3><div id="myday-goals"></div>' +
       '<form id="goal-form" class="row"><label class="sr-only" for="goal-input">Add a goal for today</label>' +
-      '<input class="input" id="goal-input" maxlength="120" placeholder="One small win for today…">' +
-      '<button class="btn btn--soft btn--sm" type="submit">Add</button></form>' +
-      '<p class="small muted">Up to five. Small wins, daily — synced to your account.</p></section>' +
+      '<input class="input" id="goal-input" maxlength="120" placeholder="One small win…">' +
+      '<button class="btn btn--soft btn--sm" type="submit">Add</button></form></section>' +
       '<section class="widget"><h3 class="widget-title">' +
       icon("clock", 18) + ' Focus timer</h3>' +
       '<div class="focus-clock" id="focus-clock" aria-live="polite">25:00</div>' +
       '<p class="small muted" id="focus-subject"></p>' +
       '<div class="row"><button class="btn btn--primary btn--sm" type="button" data-focus="25">25 min</button>' +
-      '<button class="btn btn--soft btn--sm" type="button" data-focus="50">50 min deep</button>' +
+      '<button class="btn btn--soft btn--sm" type="button" data-focus="50">50 min</button>' +
       '<button class="btn btn--ghost btn--sm" type="button" id="focus-stop">Stop</button></div>' +
-      '<p class="small muted" id="focus-note">Pomodoro: focus, then a real break. ' +
-      'Pair it with a study room to stay accountable. Completed sessions log to your focus analytics.</p></section>' +
-      progressTimelineHtml(day) +
-      helpNearbyHtml(day) +
+      '<p class="small muted" id="focus-note"></p></section>' +
       continueHtml(day) +
       myDayRecommendationsHtml(day) +
       myDayFocusHtml(day) +
-      '</div></section>';
+      "</div></details></section>";
   }
   function myDayRecommendationsHtml(day) {
     var recs = day.recommendations;
@@ -1178,35 +1164,29 @@
   }
   /* Door pages: Learn / Circle / Explore — persona-aware contents. */
   function vDoor(doorId) {
+    /* v1.32 declutter: a door is a short curated list (<=6),
+       everything else one quiet disclosure away. */
     var door = L.DOORS.filter(function (d) { return d.id === doorId; })[0];
     var items = L.doorItems(state.profile, doorId);
-    view.innerHTML = '<div class="page">' +
-      pageHead(door.label, door.tagline,
-        "Everything under " + door.label + ", shaped for you as a " +
-        L.personaLabel(state.profile).toLowerCase() + ".") +
+    var main = items.slice(0, 6), rest = items.slice(6);
+    function row(item) {
+      return '<a class="door-row" href="#/' + (item.href || item.route) + '">' +
+        '<span class="door-icon" aria-hidden="true">' + icon(item.icon, 20) +
+        '</span><span><strong>' + esc(item.title) + '</strong>' +
+        '<span class="small muted">' + esc(item.body) + '</span></span></a>';
+    }
+    view.innerHTML = '<div class="page page--calm">' +
+      pageHead(door.label, door.tagline, "") +
       askBarHtml() +
-      (doorId === "circle"
-        ? '<section class="card senior-card"><h2 class="card-title">' +
-          icon("lightbulb", 20) + ' Ask a Senior</h2>' +
-          '<p class="muted">Stuck on a course, a college choice, or what to do next? ' +
-          'Seniors and mentors in your circle already walked this path. ' +
-          'Contact starts with a request — never open stranger messaging, ' +
-          'and minors stay protected by guardian-consent rules.</p>' +
-          '<div class="row"><a class="btn btn--primary" href="#/tutors">Find a mentor</a>' +
-          '<a class="btn btn--soft" href="#/help">Ask on the help board</a></div></section>'
-        : "") +
-      '<div class="doors">' + items.map(function (item) {
-        return '<a class="door" href="#/' + (item.href || item.route) + '">' +
-          '<span class="door-icon" aria-hidden="true">' + icon(item.icon, 22) +
-          '</span><strong>' + esc(item.title) + '</strong>' +
-          '<span class="small muted">' + esc(item.body) + '</span></a>';
-      }).join("") + '</div>' +
-      (doorId === "learn"
-        ? '<section class="section"><div class="banner banner--info">' +
-          '<strong>Study With Me:</strong> see who is studying your subject right now ' +
-          'in a study room for your course and exam date. ' +
-          '<a href="#/rooms">Open study rooms</a></div></section>' : "") +
-      '</div>';
+      '<nav class="door-list" aria-label="' + esc(door.label) + '">' +
+      main.map(row).join("") + "</nav>" +
+      (rest.length
+        ? '<details class="see-more"><summary>More in ' +
+          esc(door.label) + "</summary>" +
+          '<nav class="door-list" aria-label="More in ' +
+          esc(door.label) + '">' + rest.map(row).join("") +
+          "</nav></details>" : "") +
+      "</div>";
     wireAskBar();
   }
 
@@ -1279,159 +1259,29 @@
         '</div>' +
         '<span class="preview-float preview-float--a">' + icon("check", 15) + ' Matched</span>' +
       '</div></section>' +
-    /* ---- persona doors (v1.10; persona-aware v1.14): guests pick
-       a door; signed-in members see only their own journey. ---- */
-    (function () {
-      function doors(persona) {
-        return '<div class="doors">' + L.personaDoors(persona).map(function (d) {
-          return '<a class="door" href="#/' + d.route + '"><span class="door-icon" aria-hidden="true">' +
-            icon(d.icon, 22) + '</span><strong>' + d.title + '</strong><span class="small muted">' + d.body + '</span></a>';
-        }).join("") + '</div>';
-      }
-      if (state.profile) {
-        var persona = L.personaOf(state.profile);
-        var group = persona === "high_school" ? "highschool" : "college";
-        return '<section class="section reveal"><div class="section-head"><div>' +
-          '<h2>Your next doors</h2>' +
-          '<p class="muted">Built for you as a ' +
-          esc(L.personaLabel(state.profile).toLowerCase()) +
-          ' — nothing that does not apply to you.</p></div></div>' +
-          doors(group) + '</section>';
-      }
-      return '<section class="section reveal"><div class="section-head"><div>' +
-        '<h2>Where are you right now?</h2>' +
-        '<p class="muted">Pick your door. Every painful problem has a place here.</p></div></div>' +
-        '<h3 class="door-group">' + icon("backpack", 20) + ' I\'m in high school</h3>' +
-        doors("highschool") +
-        '<h3 class="door-group">' + icon("school", 20) + ' I\'m in college</h3>' +
-        doors("college") + '</section>';
-    })() +
-    /* ---- bento features ---- */
-    '<section class="section reveal"><div class="section-head"><div>' +
-    '<h2>Everything student life throws at you</h2>' +
-    '<p class="muted">One trusted circle — not ten apps, not an ad feed.</p></div></div>' +
-    '<div class="bento">' +
-      bentoCard("rings", "Your circle, growing together",
-        "Circles by college, major, course and class year — feed, help board, shout-outs, streaks. Belonging is free.",
-        "circles") +
-      bentoCard("users", "Study buddies that match",
-        "Matched by subject, goal and study style — with the reasons shown, never a mystery score. " +
-        "Requests only, never open stranger messaging.",
-        "buddies", "bento-card--wide",
-        '<div class="bento-visual" aria-hidden="true">' +
-          '<span class="avatar-ring">' + avatar("Asha Patel") + '</span>' +
-          '<span class="avatar-ring">' + avatar("Marcus Lee") + '</span>' +
-          '<span class="avatar-ring">' + avatar("Priya Nair") + '</span>' +
-          '<span class="avatar-ring">' + avatar("Jordan Kim") + '</span>' +
-          '</div>') +
-      bentoCard("sparkles", "Circle AI advisor &amp; coach",
-        "College fit, essay feedback (never ghostwriting), study hints, practice questions and a calm deadline plan — grounded in your journey.",
-        "ai", "bento-card--wide",
-        '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>AI</strong><small>coach</small></span></div>') +
-      (!L.showsEarn(state.profile) ? "" :
-      bentoCard("wallet", "Teach &amp; earn — keep 90%",
-        "Turn the subject you already aced into income. One published 10% fee when payments launch; " +
-        "listing is free today.",
-        "earn", "bento-card--tall",
-        '<div class="bento-visual" aria-hidden="true"><span class="preview-stat"><strong>90%</strong><small>kept</small></span></div>')) +
-      bentoCard("shopping-bag", "Course marketplace",
-        "Scholars sell tutoring, notes and study guides for your exact courses — and pass on books, materials and dorm stuff when they move up a year. Sellers keep 90%; free giveaways are always $0.",
-        "marketplace") +
-      (state.profile && !L.showsApply(state.profile) ? "" :
-      bentoCard("graduation-cap", "Choose your college",
-        "Search 154 US colleges, save your favorites, compare side by side — then start applications when you are ready.",
-        "colleges")) +
-      bentoCard("lightbulb", "Tutors &amp; mentors",
-        "Real students and lecturers, honest rates, ratings only from completed sessions.",
-        "tutors") +
-      bentoCard("calendar", "Exam planner",
-        "Tell us the date and your confidence — get a revision plan that fits the time you actually have.",
-        "exams") +
-      bentoCard("compass", "Majors, decoded",
-        "Interests to subjects to careers, with the honest note nobody puts in the brochure.",
-        "majors") +
-      (L.personaOf(state.profile) === "high_school" ? "" :
-      bentoCard("school", "Pick lecturers wisely",
-        "How to read a syllabus, grading split and teaching style before you commit a semester.",
-        "lecturers")) +
-      bentoCard("pen-line", "Past questions, honest practice",
-        "Timed practice from labeled samples and moderated student-shared questions — rights-checked, never leaked exams.",
-        "questions") +
+    /* ---- v1.32 declutter: hero + 3 pillars + how + pricing ---- */
+    '<section class="section reveal"><div class="pillars">' +
+      bentoCard("book-open", "Learn",
+        "Subjects, AI study buddy, tutors and a calm plan for exams.",
+        "learn") +
+      bentoCard("rings", "Connect",
+        "Study buddies, circles and seniors at your college — belonging is free.",
+        "mycircle") +
+      bentoCard("compass", "Discover",
+        "Colleges, majors, careers and a marketplace where sellers keep 90%.",
+        "explore") +
     "</div></section>" +
-    /* ---- how it works ---- */
     '<section class="section reveal"><div class="section-head"><div>' +
     '<h2>How it works</h2></div></div>' +
     '<div class="steps">' +
-      step(1, "Join in 2 minutes", "Google or email. Tell us your college, subjects and goals — skip anything, finish later.") +
-      step(2, "Meet your circle", "Buddies and tutors from your college surface first. Send a request with a real intro.") +
-      step(3, "Learn — and earn", "Book sessions, hit deadlines, and when you are ready, teach others and keep 90%.") +
+      step(1, "Join in 2 minutes", "Tell us your school, subjects and goals.") +
+      step(2, "Meet your circle", "Buddies and tutors from your college, first.") +
+      step(3, "Learn — and earn", "Hit deadlines, then teach others and keep 90%.") +
     "</div></section>" +
-    /* ---- earn visual (not shown to high schoolers, v1.14) ---- */
-    (!L.showsEarn(state.profile) ? "" :
-    '<section class="section reveal"><div class="section-head"><div>' +
-    '<h2>Teach what you know. Keep 90%.</h2>' +
-    '<p class="muted">Other platforms take 18–33% and bury it in the small print. ' +
-    'ClassCircle publishes one honest fee — 10%.</p></div>' +
-    '<a class="btn btn--primary btn--lg btn--glow" href="#/earn">Become a tutor</a></div>' +
-    '<div class="earn-visual">' +
-      '<div class="row row--between"><strong>ClassCircle</strong>' +
-        '<span class="small muted">$50 session</span></div>' +
-      '<div class="earn-bar" role="img" aria-label="ClassCircle: on a 50 dollar session the tutor keeps 45 dollars and the published fee is 5 dollars">' +
-        '<span class="earn-split earn-split--tutor" style="--w:90%;width:90%">You keep $45</span>' +
-        '<span class="earn-split earn-split--platform" style="--w:10%;width:10%">$5 fee</span></div>' +
-      '<div class="row row--between"><strong>Typical marketplace</strong>' +
-        '<span class="small muted">$50 session</span></div>' +
-      '<div class="earn-bar" role="img" aria-label="Typical marketplace: platforms take 18 to 33 percent, so on a 50 dollar session the tutor keeps between 33 dollars 50 and 41 dollars">' +
-        '<span class="earn-split earn-split--tutor" style="--w:67%;width:67%">You keep $33.50</span>' +
-        '<span class="earn-split earn-split--platform" style="--w:33%;width:33%">Up to $16.50 taken</span></div>' +
-      '<p class="small muted">Marketplaces take 18–33% — bar shown at 33%; even at 18% you would keep only $41</p>' +
-      '<p class="small muted">Honest note: payments are not live yet. Listing as a tutor is free today, ' +
-      'sessions are tracked, and no money moves until payments launch.</p>' +
-    "</div></section>") +
-    /* ---- student voices (illustrative, labeled) ---- */
-    '<section class="section reveal"><div class="section-head"><div>' +
-    '<h2>What students tell us they need</h2></div></div>' +
-    '<p class="voice-label">Illustrative examples from student research themes — not real testimonials.</p>' +
-    '<div class="voices">' +
-      voiceCard("I don’t need another app. I need two people in my actual class who will show up on Tuesday.",
-        "First-year · Biology") +
-      voiceCard("Every tutoring site takes a third of what I earn and won’t say so up front. Just publish the fee.",
-        "Junior · Calculus tutor") +
-      voiceCard("My deadlines live in five different portals. I want one calm list that warns me early.",
-        "Transfer student · Pre-med") +
-    "</div></section>" +
-    /* ---- FAQ ---- */
-    '<section class="section reveal"><div class="section-head"><div>' +
-    '<h2>Questions, answered</h2></div></div>' +
-    '<div class="faq">' +
-      faqItem("Is ClassCircle really free?",
-        "Yes — free for students, forever: colleges, buddies, tutors, applications and exam planning. " +
-        "No card to join, and no targeted ads. The only planned charge is the published 10% tutor fee, " +
-        "and only when payments launch.") +
-      faqItem("How does tutor earning work?",
-        "List your subject free today and get booked. When payments launch, you keep 90% of every " +
-        "session and ClassCircle takes one published 10% fee — marketplaces take 18–33%. " +
-        "Payments are not live yet, so no money moves today; sessions and earnings are tracked meanwhile.") +
-      faqItem("Is it safe for under-18 students?",
-        "Under-18 profiles are never public, and contact needs guardian consent on record — enforced " +
-        "in the database, not just promised in the interface. Buddy contact starts with a request, " +
-        "never open stranger messaging, and tutor earning opens at 18.") +
-      faqItem("Do you sell my data or show ads?",
-        "No targeted ads, and no selling your data to recruiters or lead buyers — that is how college-search " +
-        "sites elsewhere make money, and it is exactly what we refuse to do. Sample data is labeled " +
-        "wherever it appears.") +
-      faqItem("Which colleges are supported?",
-        "We are starting with one campus pilot so circles form around real classes first, but any " +
-        "student can join today and explore colleges, majors and lecturers. Add your college when you " +
-        "join and your campus circle surfaces first as it grows.") +
-    "</div></section>" +
-    /* ---- final CTA ---- */
-    '<section class="cta-band final-cta reveal"><div><h2>Your circle is waiting.</h2>' +
-    '<p>Join free in two minutes. Find your people, calm your deadlines, ' +
-    'and teach what you know — keeping 90%.</p></div>' +
-    (state.session
-      ? '<a class="btn btn--primary btn--lg btn--glow" href="#/dashboard">Go to my dashboard</a>'
-      : '<a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free — 2 minutes</a>') +
+    '<section class="cta-band final-cta reveal"><div><h2>Free forever. Pro when you want more.</h2>' +
+    '<p>Pro is $4.99/month when payments launch. Safety and belonging never paywalled.</p></div>' +
+    '<div class="row"><a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free</a>' +
+    '<a class="quiet-link" href="#/pricing">Pricing &amp; questions</a></div>' +
     "</section></div>";
     loadMyDay();
   }
@@ -12234,20 +12084,15 @@
         wireMarketplaceCommon();
         return;
       }
-      view.innerHTML = '<div class="page">' +
-        '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
-        '<span class="hero-badge">Marketplace · sellers keep ' + keepPct() + "% · " +
-        catCounts.total + " listings · " + wanted.length + ' wanted</span>' +
-        '<h1 class="hero-title">Buy help. Sell what you know. ' +
-        '<span class="accent">Pass it on.</span></h1>' +
-        '<p class="hero-sub">Tutoring and notes for your exact courses, student ' +
-        "services from resume reviews to music lessons, and textbooks, dorm " +
-        "essentials and free giveaways — from students at your college first. " +
-        "Payments launch soon; requests stay inside ClassCircle.</p>" +
-        '<div class="hero-cta"><a class="btn btn--primary btn--lg btn--glow" href="#mp-sell-anchor">Start selling</a>' +
-        '<a class="btn btn--soft btn--lg" href="#mp-wanted-anchor">Post what you need</a>' +
-        '<a class="btn btn--soft btn--lg" href="#/marketplace-extras">' + iconLabel("key", "Rentals, roommates & deals", 16) + '</a></div>' +
-        "</div></section>" + landingSections() +
+      view.innerHTML = '<div class="page page--calm">' +
+        pageHead("Marketplace", "Buy help. Sell what you know.",
+          "Sellers keep " + keepPct() + "% · " + catCounts.total +
+          " listings · same-college first.") +
+        '<p class="row"><a class="btn btn--primary" href="#mp-sell-anchor">Sell</a>' +
+        '<a class="quiet-link" href="#mp-wanted-anchor">Post what you need</a>' +
+        '<a class="quiet-link" href="#/marketplace-extras">Rentals &amp; deals</a></p>' +
+        '<details class="see-more"><summary>How the marketplace works</summary>' +
+        landingSections() + "</details>" +
         (loadError
           ? '<div class="banner banner--info">The marketplace is launching soon — ' +
             "listings are not available right now. Check back shortly.</div>"
@@ -12266,6 +12111,7 @@
         esc(myCollege) + '" placeholder="All colleges">' +
         '<datalist id="mp-filter-colleges">' + collegeNames().map(function (n) {
           return '<option value="' + esc(n) + '">'; }).join("") + "</datalist></div></div>" +
+        '<details class="see-more"><summary>More filters</summary>' +
         '<div class="row row--between"><span class="row" id="mp-type-chips">' +
         '<button type="button" class="chip chip--active" data-mp-type="">All</button>' +
         L.MARKETPLACE_TYPES.map(function (t) {
@@ -12285,8 +12131,8 @@
         '<option value="">Any format</option><option value="online">Online</option>' +
         '<option value="on_campus">On campus</option></select></label>' +
         (me ? '<button type="button" class="chip" id="mp-fav-filter">' + iconLabel("heart", "Favorites") + '</button>' : "") +
-        '</div><p class="small muted" id="mp-count"></p>' +
-        '<div id="mp-browse"></div></div>' +
+        '</div><div id="mp-browse"></div></details>' +
+        '<p class="small muted" id="mp-count"></p></div>' +
         '<div class="grid grid--3" id="mp-grid"></div>' +
         '<div id="mp-closest"></div>' +
         (recentIds.length
@@ -12296,11 +12142,13 @@
               return l ? listingCard(l) : "";
             }).join("") + "</div>"
           : "") +
-        '<div id="mp-wanted-anchor"></div>' + wantedSection() +
-        '<div id="mp-sell-anchor"></div>' +
-        '<div class="section-head"><h2>Sell — help, skills, or stuff</h2>' +
-        '<p class="muted">Scholars earn from what they already aced — honestly.</p></div>' +
-        sellSection() +
+        '<details class="see-more" id="mp-wanted-anchor">' +
+        '<summary>Wanted board — post what you need</summary>' +
+        wantedSection() + "</details>" +
+        '<details class="see-more" id="mp-sell-anchor">' +
+        "<summary>Sell — help, skills, or stuff</summary>" +
+        sellSection() + "</details>" +
+        '<details class="see-more"><summary>Your marketplace</summary>' +
         (me && !me.is_minor
           ? '<section class="widget earnings-hero"><h2 class="widget-title">Marketplace earnings</h2>' +
             (earnings
@@ -12336,14 +12184,14 @@
                   "Request help from a scholar above, or publish a listing and earn.",
                   "marketplace", "Browse listings"))
           : "") +
-        "</div>";
+        "</details></div>";
 
       function browseChips() {
         var counts = L.browseCounts(listings);
         function chipRow(label, items, attr) {
           if (!items.length) return "";
           return '<div class="browse-row"><span class="small muted">' + label +
-            '</span><span class="row">' + items.slice(0, 8).map(function (x) {
+            '</span><span class="row">' + items.slice(0, 4).map(function (x) {
               return '<button type="button" class="chip" ' + attr + '="' +
                 esc(x.name) + '">' + esc(x.name) +
                 ' <span class="chip-count">' + x.count + "</span></button>";
@@ -20714,12 +20562,8 @@
         '<li>Profile + buddy matching</li>' +
         '<li>Tutor &amp; marketplace browse + requests</li>' +
         '<li>College applications — up to 5 colleges</li>' +
-        '<li>Past questions browse + basic practice</li>' +
-        '<li>Semester planner + Autopilot parser</li>' +
         '<li>Circle AI — 10 requests/day</li>' +
-        '<li>Sell tutoring &amp; notes — keep 90% (10% fee)</li>' +
-        '<li>Wellbeing &amp; support — mood, journal, breathing, sleep, counseling directory, peer circles</li>' +
-        '<li>Safety, belonging, minors protections — always</li></ul>' +
+        '<li>Sell tutoring &amp; notes — keep 90%</li></ul>' +
         (state.session
           ? '<p class="small muted">Your current plan: <strong>' + planName() + '</strong></p>'
           : '<a class="btn btn--soft btn--block" href="#/signup">Join free</a>') +
@@ -20731,12 +20575,8 @@
         '<ul class="checklist">' +
         '<li><strong>Unlimited</strong> tracked colleges + larger document vault</li>' +
         '<li>Circle AI — <strong>100 requests/day</strong> + deep essay reviews</li>' +
-        '<li>Deadline reminders (email/push as they ship)</li>' +
-        '<li>Advanced matching: same-course priority, unlimited AI explanations</li>' +
-        '<li>Past-question analytics + AI practice generation</li>' +
-        '<li>Semester Autopilot AI syllabus parsing</li>' +
-        '<li>Seller fee halved: <strong>keep 95%</strong> (5% fee)</li>' +
-        '<li>Pro profile badge + priority support</li></ul>' +
+        '<li>Advanced matching + analytics</li>' +
+        '<li>Seller fee halved: <strong>keep 95%</strong></li></ul>' +
         '<div id="pro-waitlist"></div>' +
         '<p class="small muted">Payments launch soon — no checkout today and no card taken. ' +
         'Join the founding list to lock the founding offer.</p></article>' +
@@ -20749,13 +20589,11 @@
         '<ul class="checklist">' +
         '<li>Everything in Pro, plus the highest AI allowance</li>' +
         '<li>Personalized AI advisor across subjects and deadlines</li>' +
-        '<li>Advanced admission + scholarship planning</li>' +
-        '<li>AI interview simulations + career roadmaps</li>' +
-        '<li>Advanced document &amp; knowledge library</li>' +
-        '<li>Premium mentor discovery + expert sessions where available</li></ul>' +
+        '<li>Advanced admission, interview &amp; career tools</li></ul>' +
         '<p class="small muted"><strong>Not available yet.</strong> Pro Plus ships only ' +
         'when its features are real and payments are live. Founding Pro members hear first. ' +
         'Safety and belonging stay free on every tier.</p></article></section>' +
+        '<details class="see-more"><summary>Compare every feature</summary>' +
         '<section class="card"><h2 class="card-title">Free vs Pro — every feature, plainly</h2>' +
         '<p class="small muted">Free = belong + basics. Pro = depth and power. ' +
         'If a feature carries a Pro badge anywhere in the app, it is in this table ' +
@@ -20784,7 +20622,7 @@
         'so active scholars effectively get Pro paid by the fee saving.</p></details>' +
         '<details class="faq"><summary>What about colleges?</summary><p class="muted">' +
         'A future institution tier will offer aggregate-only retention and belonging dashboards. ' +
-        'Never per-student surveillance, never student data for sale.</p></details></section></div>';
+        'Never per-student surveillance, never student data for sale.</p></details></section></details></div>';
       $all("[data-bill]").forEach(function (b) {
         b.addEventListener("click", function () {
           yearly = b.dataset.bill === "yearly"; render();

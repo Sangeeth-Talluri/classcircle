@@ -41,10 +41,9 @@ test("landing component classes are implemented in CSS", () => {
   }
 });
 
-test("landing markup: preview, bento, earn visual, final CTA", () => {
+test("landing markup: preview, pillars, final CTA (v1.32 declutter)", () => {
   for (const marker of [
-    "hero--v2", "preview", "bento", "earn-visual", "earn-split",
-    "final-cta",
+    "hero--v2", "preview", "pillars", "final-cta",
   ]) {
     assert.ok(app.includes(marker), `app.js landing uses ${marker}`);
   }
@@ -63,7 +62,7 @@ test("FAQ uses native details with honest answers", () => {
   assert.ok(app.includes("<details"), "details element used");
   assert.ok(app.includes("faq-item"), "faq-item class used");
   assert.ok(/guardian consent/i.test(app), "minors safety answer present");
-  assert.ok(/payments? (are )?not live|not live yet/i.test(app),
+  assert.ok(/when payments launch|Payments launch soon/i.test(app),
     "payments-not-live honesty present");
 });
 

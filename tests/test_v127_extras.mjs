@@ -1,4 +1,4 @@
-// v1.31.0 Marketplace extras (pillar 11 complete): rentals,
+// v1.32.0 Marketplace extras (pillar 11 complete): rentals,
 // adults-only roommate discovery, curated student deals,
 // adults-only accommodation, Pro seller analytics + points-based
 // featured listings. Honesty: no money moves, deposits are
@@ -25,12 +25,12 @@ const COLLEGE = { role: "student", level: "college",
   school: "Georgia State University", verified_student: true };
 const MINOR = { role: "student", level: "college", is_minor: true };
 
-test("version 1.31.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.31.0">'));
+test("version 1.32.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.32.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.31.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.32.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.31.0"));
+  assert.ok(app.includes("v1.32.0"));
   assert.ok(index.includes('data-route="marketplace-extras"'));
 });
 

@@ -1,4 +1,4 @@
-// v1.31.0 Study Rooms by course + exam date (roadmap #2): rooms
+// v1.32.0 Study Rooms by course + exam date (roadmap #2): rooms
 // reuse member-only course circles with a structured topic, so
 // minors gates and report auto-hide apply unchanged.
 // Run: node --test tests/test_v115_rooms.mjs
@@ -21,11 +21,11 @@ const room = (course, examDate, college, extra) => Object.assign({
   member_count: 3, is_sample: false,
 }, extra || {});
 
-test("version 1.31.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.31.0">'));
+test("version 1.32.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.32.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.31.0"), refs.join(","));
-  assert.ok(app.includes("v1.31.0"));
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.32.0"), refs.join(","));
+  assert.ok(app.includes("v1.32.0"));
 });
 
 test("topic round-trip: course normalized, date kept", () => {

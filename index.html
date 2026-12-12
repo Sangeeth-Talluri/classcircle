@@ -19,9 +19,9 @@
 <meta name="twitter:description" content="Learn better. Stay focused. Find your people. Discover your future.">
 <meta name="twitter:image" content="https://classcircle-ten.vercel.app/assets/brand/og-image.png">
 <link rel="canonical" href="https://classcircle-ten.vercel.app/">
-<meta name="version" content="1.31.0">
-<link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg?v=1.31.0">
-<link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png?v=1.31.0">
+<meta name="version" content="1.32.0">
+<link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg?v=1.32.0">
+<link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png?v=1.32.0">
 <script>
   /* Theme init — runs before first paint to avoid a flash of the wrong theme. */
   (function () {
@@ -39,14 +39,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=1.31.0">
+<link rel="stylesheet" href="assets/css/app.css?v=1.32.0">
 </head>
 <body>
 <div id="app">
 
   <header class="topbar">
     <a class="brand" href="#/home" data-route="home" aria-label="ClassCircle home">
-      <img class="logo-img" src="assets/brand/logo.svg?v=1.31.0" alt="" width="34" height="34">
+      <img class="logo-img" src="assets/brand/logo.svg?v=1.32.0" alt="" width="34" height="34">
       <span class="brand-name">ClassCircle</span>
     </a>
 
@@ -69,7 +69,15 @@
   </header>
 
   <aside class="sidebar" aria-label="Sidebar">
-    <nav class="side-nav" aria-label="Sections">
+        <nav class="side-doors" aria-label="Main">
+      <a href="#/home" data-route="home" data-door="home"><span>My Day</span></a>
+      <a href="#/learn" data-route="learn" data-door="learn"><span>Learn</span></a>
+      <a href="#/mycircle" data-route="mycircle" data-door="circle"><span>Circle</span></a>
+      <a href="#/explore" data-route="explore" data-door="explore"><span>Explore</span></a>
+      <a href="#/profile" data-route="profile" data-door="profile"><span>Profile</span></a>
+    </nav>
+    <details class="side-more"><summary>All tools</summary>
+    <nav class="side-nav" aria-label="All tools">
       <div class="side-nav-head">Home</div>
       <a href="#/home" data-route="home">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
@@ -223,9 +231,7 @@
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 4.7L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.8Z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg>
         <span>Membership · Pro</span>
       </a>
-    </nav>
-
-    <div class="side-card" id="side-promo"></div>
+    </nav></details>
   </aside>
 
   <main id="view" class="view" aria-live="polite"></main>
@@ -257,7 +263,7 @@
     <div class="footer-grid">
       <div class="footer-col footer-brand">
         <a class="brand" href="#/home" data-route="home" aria-label="ClassCircle home">
-          <img class="logo-img" src="assets/brand/logo.svg?v=1.31.0" alt="" width="34" height="34">
+          <img class="logo-img" src="assets/brand/logo.svg?v=1.32.0" alt="" width="34" height="34">
           <span class="brand-name">ClassCircle</span>
         </a>
         <p>Your entire student life. One circle.<br>
@@ -267,12 +273,7 @@
       <nav class="footer-col" aria-label="Product">
         <h3>Product</h3>
         <a href="#/tour" data-route="tour">How it works</a>
-        <a href="#/colleges" data-route="colleges">Colleges</a>
-        <a href="#/circles" data-route="circles">Circles</a>
-        <a href="#/buddies" data-route="buddies">Study buddies</a>
-        <a href="#/tutors" data-route="tutors">Tutors &amp; mentors</a>
         <a href="#/marketplace" data-route="marketplace">Marketplace</a>
-        <a href="#/ai" data-route="ai">Circle AI</a>
         <a href="#/pricing" data-route="pricing">Pricing</a>
       </nav>
       <nav class="footer-col" aria-label="Guides">
@@ -280,8 +281,6 @@
         <a href="guides/best-colleges-computer-science-georgia.html">Best CS colleges in Georgia</a>
         <a href="guides/how-to-choose-a-college.html">How to choose a college</a>
         <a href="guides/scholarship-guide.html">Scholarship guide</a>
-        <a href="#/pilot" data-route="pilot">Campus pilot</a>
-        <a href="#/ambassador" data-route="ambassador">Campus Ambassadors</a>
         <a href="#/invite" data-route="invite">Invite your class</a>
       </nav>
       <nav class="footer-col" aria-label="Trust and open source">
@@ -307,12 +306,12 @@
 
 </div>
 
-<script src="assets/js/data.js?v=1.31.0"></script>
-<script src="assets/js/logic.js?v=1.31.0"></script>
-<script src="assets/js/config.js?v=1.31.0"></script>
+<script src="assets/js/data.js?v=1.32.0"></script>
+<script src="assets/js/logic.js?v=1.32.0"></script>
+<script src="assets/js/config.js?v=1.32.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/ai.js?v=1.31.0"></script>
-<script src="assets/js/api.js?v=1.31.0"></script>
-<script src="assets/js/app.js?v=1.31.0"></script>
+<script src="assets/js/ai.js?v=1.32.0"></script>
+<script src="assets/js/api.js?v=1.32.0"></script>
+<script src="assets/js/app.js?v=1.32.0"></script>
 </body>
 </html>
