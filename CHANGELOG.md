@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.30.0 — 2026-12-11
+
+Product-maturity pass (owner critique: looked like a student
+project, not a serious public product). Hand-built release.
+
+Shipped: **Guest marketing chrome** — logged-out visitors on
+home/pricing/tour/pilot no longer see the 30-item app sidebar;
+landing is a centered marketing layout, Profile hidden for
+guests, feedback FAB members-only. **Hero rebuilt** — copy
+left, product preview right (was stacked with overlap and dead
+space), trust row (free forever · no targeted ads · safety
+never paywalled · open source), "Illustration" label retired.
+**Brand system** — real logo mark (assets/brand/logo.svg),
+SVG favicon, Apple touch icon, 1200x630 OG/Twitter image,
+canonical + social meta, docs/BRAND.md. **Pricing polish** —
+checklist word-gap bug fixed, calm check marks, Pro card
+emphasis. **Footer rebuilt** — was malformed HTML with stale
+labels; now Product/Guides/Trust columns with GitHub, security,
+contributing and license links. **Open-source maturity** —
+product-grade README with screenshots, CONTRIBUTING,
+CODE_OF_CONDUCT, SECURITY, issue/PR templates. **Care** —
+focus-visible rings, reduced-motion support, print styles,
+balanced headings. 432 tests (403 Node + 29 Python).
+
 ## 1.29.0 — 2026-12-11
 
 Intelligence layer + College Discovery complete (pillar 6

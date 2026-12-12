@@ -1,4 +1,4 @@
-/* ClassCircle v1.29.0 — real product app.
+/* ClassCircle v1.30.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -223,6 +223,8 @@
     });
   }
   function renderChrome() {
+    document.body.classList.toggle("guest", !state.session);
+    document.body.classList.toggle("member", !!state.session);
     applyPersonaNav();
     var area = document.getElementById("auth-area");
     if (state.session) {
@@ -792,10 +794,13 @@
           : '<a class="btn btn--primary btn--lg btn--glow" href="#/signup">Join free — 2 minutes</a>' +
             '<a class="btn btn--ghost btn--lg" href="#/tour">See how it works</a>') +
       '</div>' +
+      '<ul class="hero-trust" aria-label="Our promises">' +
+      '<li>Free forever</li><li>No targeted ads</li>' +
+      '<li>Safety never paywalled</li><li>Open source (MIT)</li></ul></div>' +
       '<div class="preview" aria-hidden="true">' +
         '<div class="preview-bar"><span class="preview-dot"></span><span class="preview-dot"></span>' +
           '<span class="preview-dot"></span><span class="preview-title">Your circle · Today</span>' +
-          '<span class="preview-chip">Illustration</span></div>' +
+          '<span class="preview-chip">Product preview</span></div>' +
         '<div class="preview-body">' +
           '<div class="preview-row"><span class="avatar-ring">' + avatar("Asha Patel") + '</span>' +
             '<div style="flex:1"><strong>Study buddy match</strong>' +
@@ -19913,7 +19918,7 @@
     function per() { return yearly ? "/year · $3.25/mo" : "/month"; }
     function render() {
       view.innerHTML = '<div class="page pricing-page">' +
-        '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
+        '<section class="hero hero--v2 hero--solo reveal"><div class="hero-copy">' +
         '<span class="hero-badge">' + icon("sparkles", 15) + ' Founding pilot offer</span>' +
         '<h1 class="hero-title">Free forever. <span class="accent">Pro when you want more.</span></h1>' +
         '<p class="hero-sub">ClassCircle never sells student data, never runs ads, and never ' +
@@ -20831,6 +20836,9 @@
         (name === "" && a.dataset.route === "home") ||
         a.dataset.door === L.doorForRoute(name || "home"));
     });
+    document.body.dataset.route = name || "home";
+    document.body.classList.toggle("marketing",
+      !state.session && ["", "home", "pricing", "tour", "pilot"].indexOf(name) !== -1);
     var fn = ROUTES[name] || vHome;
     window.scrollTo(0, 0);
     if (!state.session && !PUBLIC_ROUTES[name]) { vGate(name, params); return; }

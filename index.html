@@ -3,15 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClassCircle — your circle for college life</title>
+<title>ClassCircle — Your entire student life. One circle.</title>
 <meta name="description" content="ClassCircle helps high-school and college students find colleges, study buddies and tutors, earn as a tutor, track applications, and plan exams — one trusted circle.">
 <meta name="theme-color" content="#4338ca">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ClassCircle — your entire student life. One circle.">
 <meta property="og:description" content="Learn better. Stay focused. Find your people. Discover your future — colleges, buddies, tutors, marketplace and Circle AI in one trusted student platform.">
-<meta name="twitter:card" content="summary">
-<meta name="version" content="1.29.0">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%234338ca' stroke-width='9'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23d97706'/%3E%3Ccircle cx='50' cy='14' r='7' fill='%237c3aed'/%3E%3C/svg%3E">
+<meta property="og:url" content="https://classcircle-ten.vercel.app/">
+<meta property="og:image" content="https://classcircle-ten.vercel.app/assets/brand/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ClassCircle — Your entire student life. One circle.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ClassCircle — Your entire student life. One circle.">
+<meta name="twitter:description" content="Learn better. Stay focused. Find your people. Discover your future.">
+<meta name="twitter:image" content="https://classcircle-ten.vercel.app/assets/brand/og-image.png">
+<link rel="canonical" href="https://classcircle-ten.vercel.app/">
+<meta name="version" content="1.30.0">
+<link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg?v=1.30.0">
+<link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png?v=1.30.0">
 <script>
   /* Theme init — runs before first paint to avoid a flash of the wrong theme. */
   (function () {
@@ -29,14 +39,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=1.29.0">
+<link rel="stylesheet" href="assets/css/app.css?v=1.30.0">
 </head>
 <body>
 <div id="app">
 
   <header class="topbar">
     <a class="brand" href="#/home" data-route="home" aria-label="ClassCircle home">
-      <span class="logo-mark" aria-hidden="true"></span>
+      <img class="logo-img" src="assets/brand/logo.svg?v=1.30.0" alt="" width="34" height="34">
       <span class="brand-name">ClassCircle</span>
     </a>
 
@@ -46,7 +56,7 @@
       <a href="#/mycircle" data-route="mycircle" data-door="circle">Circle</a>
       <a href="#/explore" data-route="explore" data-door="explore">Explore</a>
       <a href="#/profile" data-route="profile" data-door="profile">Profile</a>
-      <a href="#/pricing" data-route="pricing">Pro</a>
+      <a href="#/pricing" data-route="pricing">Pricing</a>
     </nav>
 
     <div class="topbar-actions">
@@ -247,74 +257,48 @@
     <div class="footer-grid">
       <div class="footer-col footer-brand">
         <a class="brand" href="#/home" data-route="home" aria-label="ClassCircle home">
-          <span class="logo-mark" aria-hidden="true"></span>
+          <img class="logo-img" src="assets/brand/logo.svg?v=1.30.0" alt="" width="34" height="34">
           <span class="brand-name">ClassCircle</span>
         </a>
-        <p>Your circle for college life — study buddies, tutors, deadlines
-           and earning, in one trusted place.</p>
+        <p>Your entire student life. One circle.<br>
+           Learn better. Stay focused. Find your people. Discover your future.</p>
         <p class="small muted"><span id="cc-mode"></span></p>
       </div>
-
       <nav class="footer-col" aria-label="Product">
         <h3>Product</h3>
+        <a href="#/tour" data-route="tour">How it works</a>
         <a href="#/colleges" data-route="colleges">Colleges</a>
-        <a href="#/circles" data-route="circles">Your circle</a>
-        <a href="#/rooms" data-route="rooms">Study rooms</a>
-        <a href="#/help" data-route="help">Help board</a>
-        <a href="#/wellbeing" data-route="wellbeing">Wellbeing &amp; support</a>
-        <a href="#/community" data-route="community">Community</a>
+        <a href="#/circles" data-route="circles">Circles</a>
         <a href="#/buddies" data-route="buddies">Study buddies</a>
-        <a href="#/tutors" data-route="tutors">Tutors</a>
-        <a href="#/marketplace" data-route="marketplace">Course marketplace</a>
-        <a href="#/marketplace-extras" data-route="marketplace-extras">Rentals, roommates &amp; deals</a>
-        <a href="#/apply" data-route="apply">Application center</a>
+        <a href="#/tutors" data-route="tutors">Tutors &amp; mentors</a>
+        <a href="#/marketplace" data-route="marketplace">Marketplace</a>
         <a href="#/ai" data-route="ai">Circle AI</a>
-        <a href="#/courses" data-route="courses">Courses</a>
-        <a href="#/academic" data-route="academic">Academic Hub</a>
-        <a href="#/focus" data-route="focus">Focus &amp; Productivity</a>
-        <a href="#/exams" data-route="exams">Exams</a>
-        <a href="#/discover" data-route="discover">Course &amp; career discovery</a>
-        <a href="#/majors" data-route="majors">Majors</a>
-        <a href="#/lecturers" data-route="lecturers">Lecturers</a>
-        <a href="#/questions" data-route="questions">Past questions</a>
-        <a href="#/books" data-route="books">Books &amp; resources</a>
-        <a href="#/professions" data-route="professions">Professions</a>
-        <a href="#/career" data-route="career">Career &amp; future</a>
-        <a href="#/courses" data-route="courses">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M8 7h8M8 11h6"/></svg>
-        <span>Courses</span>
-      </a>
-      <a href="#/ai" data-route="ai">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9.2l-4.3 1.6L12 15.4l-1.7-4.6L6 9.2l4.3-1.6Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>
-        <span>Circle AI</span>
-      </a>
-      <a href="#/semester" data-route="semester">Semester plan</a>
+        <a href="#/pricing" data-route="pricing">Pricing</a>
       </nav>
-
-      <nav class="footer-col" aria-label="Trust">
-        <h3>Trust</h3>
+      <nav class="footer-col" aria-label="Guides">
+        <h3>Guides</h3>
+        <a href="guides/best-colleges-computer-science-georgia.html">Best CS colleges in Georgia</a>
+        <a href="guides/how-to-choose-a-college.html">How to choose a college</a>
+        <a href="guides/scholarship-guide.html">Scholarship guide</a>
         <a href="#/pilot" data-route="pilot">Campus pilot</a>
-        <a href="#/earn" data-route="earn">Earn as a tutor</a>
-        <a href="#/marketplace" data-route="marketplace">Sell in the marketplace</a>
-        <a href="#/pricing" data-route="pricing">Pricing · Pro</a>
-        <a href="#/invite" data-route="invite">Invite your class</a>
         <a href="#/ambassador" data-route="ambassador">Campus Ambassadors</a>
-        <a href="guides/best-colleges-computer-science-georgia.html">Guide: CS colleges in Georgia</a>
-        <a href="guides/how-to-choose-a-college.html">Guide: how to choose a college</a>
-        <a href="guides/scholarship-guide.html">Guide: scholarships</a>
-        <a href="#/signup" data-route="signup">Join free</a>
-        <p class="small muted">Feedback button on every page — pilot
-           feedback decides the roadmap.</p>
+        <a href="#/invite" data-route="invite">Invite your class</a>
       </nav>
-
-      <div class="footer-col">
-        <h3>Safety</h3>
-        <p class="small muted">Under-18 profiles are never public, and contact
-           needs guardian consent — enforced in the database.</p>
-        <p class="small muted">No lead-selling, no student-data sale, no pay-to-rank. Any future sponsored placement is contextual and clearly labeled — never targeted at minors.</p>
-      </div>
+      <nav class="footer-col" aria-label="Trust and open source">
+        <h3>Trust</h3>
+        <a href="https://github.com/Sangeeth-Talluri/classcircle" rel="noopener">Open source on GitHub</a>
+        <a href="https://github.com/Sangeeth-Talluri/classcircle/blob/main/SECURITY.md" rel="noopener">Security</a>
+        <a href="https://github.com/Sangeeth-Talluri/classcircle/blob/main/CONTRIBUTING.md" rel="noopener">Contributing</a>
+        <a href="https://github.com/Sangeeth-Talluri/classcircle/blob/main/LICENSE" rel="noopener">MIT License</a>
+        <p class="small muted">Under-18 profiles are never public. Contact needs
+           guardian consent — enforced in the database.</p>
+        <p class="small muted">No student-data sale. No pay-to-rank. No targeted ads.</p>
+      </nav>
     </div>
-    <p class="footer-note"><strong>ClassCircle</strong> · Free and open source (MIT)</p>
+    <div class="footer-note">
+      <span><strong>ClassCircle</strong> · Free for students · Open source (MIT)</span>
+      <span>Built for students, not advertisers.</span>
+    </div>
   </footer>
 
   <button id="feedback-btn" class="btn btn--soft feedback-fab" type="button"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5Z"/></svg> Feedback</button>
@@ -323,12 +307,12 @@
 
 </div>
 
-<script src="assets/js/data.js?v=1.29.0"></script>
-<script src="assets/js/logic.js?v=1.29.0"></script>
-<script src="assets/js/config.js?v=1.29.0"></script>
+<script src="assets/js/data.js?v=1.30.0"></script>
+<script src="assets/js/logic.js?v=1.30.0"></script>
+<script src="assets/js/config.js?v=1.30.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/ai.js?v=1.29.0"></script>
-<script src="assets/js/api.js?v=1.29.0"></script>
-<script src="assets/js/app.js?v=1.29.0"></script>
+<script src="assets/js/ai.js?v=1.30.0"></script>
+<script src="assets/js/api.js?v=1.30.0"></script>
+<script src="assets/js/app.js?v=1.30.0"></script>
 </body>
 </html>
