@@ -2145,3 +2145,12 @@ body.guest .topnav a[data-route="profile"] { display: none; }
 @supports (animation-timeline: view()) {
   .reveal { animation-range: entry 0% entry 32%; }
 }
+@media (max-width: 520px) {
+  .topbar { gap: .5rem; padding-inline: .8rem; }
+  .brand { font-size: 1.12rem; gap: .45rem; }
+  .logo-img { width: 30px; height: 30px; }
+  .topbar-actions { gap: .45rem; }
+  .icon-btn { width: 38px; height: 38px; }
+  #auth-area .btn { padding-inline: .75rem; white-space: nowrap; }
+  .preview-title { letter-spacing: .02em; }
+}
