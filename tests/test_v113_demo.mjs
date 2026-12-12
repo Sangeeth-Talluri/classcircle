@@ -1,4 +1,4 @@
-// v1.32.0 living demo community: demo members badged everywhere,
+// v1.33.0 living demo community: demo members badged everywhere,
 // public tour, is_demo not user-writable, seed/proof tooling honest.
 // Run: node --test tests/test_v113_demo.mjs
 import { test } from "node:test";
@@ -14,9 +14,9 @@ const demo = read("docs/DEMO.md");
 const seed = read("tools/seed-demo-community.py");
 const proof = read("tools/e2e-demo-proof.py");
 
-test("version 1.32.0 everywhere", () => {
-  assert.ok(index.includes('content="1.32.0"'));
-  assert.ok(app.includes("v1.32.0"));
+test("version 1.33.0 everywhere", () => {
+  assert.ok(index.includes('content="1.33.0"'));
+  assert.ok(app.includes("v1.33.0"));
 });
 
 test("is_demo: readable for badging, never user-writable", () => {

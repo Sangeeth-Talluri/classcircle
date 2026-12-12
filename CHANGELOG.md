@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.33.0 — 2026-12-12
+
+Office-Hours Prep (roadmap: office-hours prep for students nobody
+taught the script — first-generation students especially).
+Hand-built release; spec in `specs/office-hours-prep.md`.
+**One calm page** (`#/office-hours`, Learn door; Ask routes
+"office hours / talk to my professor" here): pick one of six
+purposes (stuck, grade/feedback, course/path advice, research,
+future recommendation, introduce myself), add course/teacher,
+where you are stuck, and what you tried — get a prep sheet with
+an opener in plain words, three questions worth asking, what to
+bring, etiquette (posted times or email first; never ask for
+marks directly), a before-you-knock checklist, and a same-day
+thank-you. Pure deterministic logic, no model, nothing sent to
+any teacher; saved sheets stay on the device only, bounded to
+20, deletable on the page. No backend — 100k test trivially
+passed. 458 tests (429 Node + 29 Python). See
+docs/OFFICE-HOURS.md.
+
 ## 1.32.0 — 2026-12-11
 
 Radical declutter (owner critique: too busy, every screen too

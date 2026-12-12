@@ -1,4 +1,4 @@
-// v1.32.0 Wellbeing & Support (pillar 12 complete — the last
+// v1.33.0 Wellbeing & Support (pillar 12 complete — the last
 // missing pillar): mood check-in, private journal, breathing/
 // mindfulness, sleep, moderated campus counseling directory,
 // exam-stress toolkit, pseudonym peer circles. Hard rules:
@@ -23,12 +23,12 @@ const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college",
   school: "Georgia State University", verified_student: true };
 
-test("version 1.32.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.32.0">'));
+test("version 1.33.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.33.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.32.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.33.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.32.0"));
+  assert.ok(app.includes("v1.33.0"));
   assert.ok(index.includes('data-route="wellbeing"'));
 });
 

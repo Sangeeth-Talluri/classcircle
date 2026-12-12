@@ -1,4 +1,4 @@
-/* ClassCircle v1.32.0 — real product app.
+/* ClassCircle v1.33.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -21403,12 +21403,108 @@
     return false;
   }
 
+  /* v1.33 Office-Hours Prep: one calm page, local only. The prep
+     sheet is built by pure logic; saved sheets stay on this
+     device (bounded list), nothing is sent to any teacher. */
+  function vOfficeHours(params) {
+    params = params || {};
+    var saved = localGet("cc-office-hours-preps", []);
+    if (!Array.isArray(saved)) saved = [];
+    var purposeOpts = L.OFFICE_HOURS_PURPOSES.map(function (x) {
+      return '<option value="' + esc(x.id) + '">' + esc(x.label) +
+        "</option>";
+    }).join("");
+    function listHtml(items) {
+      return "<ul>" + items.map(function (i) {
+        return "<li>" + esc(i) + "</li>"; }).join("") + "</ul>";
+    }
+    function prepHtml(prep) {
+      return '<section class="card"><h3>Your prep sheet</h3>' +
+        "<p><strong>Say this first:</strong> " + esc(prep.opener) + "</p>" +
+        "<h4>Questions worth asking</h4>" + listHtml(prep.questions) +
+        "<h4>Bring</h4>" + listHtml(prep.bring) +
+        "<h4>Good manners that help</h4>" + listHtml(prep.etiquette) +
+        "<h4>Before you knock</h4>" + listHtml(prep.checklist) +
+        "<p><strong>After, same day:</strong> " + esc(prep.followUp) +
+        "</p></section>";
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Learn", "Office-Hours Prep",
+        "Nobody taught you the script. Pick why you are going, " +
+        "say where you are stuck, and walk in ready — opener, " +
+        "questions, what to bring, and a thank-you. Private: " +
+        "this stays on your device.") +
+      '<section class="card"><form id="oh-form">' +
+      '<label>Why are you going?<select id="oh-purpose">' +
+      purposeOpts + "</select></label>" +
+      '<label>Course (e.g. BIO 101)<input id="oh-course" ' +
+      'maxlength="80" placeholder="Course name or code"></label>' +
+      '<label>Teacher name (optional)<input id="oh-teacher" ' +
+      'maxlength="80" placeholder="Dr. Lee"></label>' +
+      '<label>Where are you stuck? (optional)<input id="oh-stuck" ' +
+      'maxlength="300" placeholder="The exact topic or problem"></label>' +
+      '<label>What did you already try? (optional)<input id="oh-tried" ' +
+      'maxlength="300" placeholder="I redid the worksheet twice"></label>' +
+      '<p class="small" id="oh-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Build my prep sheet</button></form></section>" +
+      '<div id="oh-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc((x.course || x.teacher || "Office hours") +
+                  " — " + x.purpose) +
+              ' <button class="btn btn--ghost" data-oh-open="' + i +
+              '">Open</button> <button class="btn btn--ghost" ' +
+              'data-oh-del="' + i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("oh-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var input = {
+        purpose: document.getElementById("oh-purpose").value,
+        course: document.getElementById("oh-course").value,
+        teacher: document.getElementById("oh-teacher").value,
+        stuck: document.getElementById("oh-stuck").value,
+        tried: document.getElementById("oh-tried").value
+      };
+      var errors = L.validateOfficeHoursInput(input);
+      if (errors.course) {
+        document.getElementById("oh-error").textContent = errors.course;
+        return;
+      }
+      var prep = L.officeHoursPrep(input);
+      document.getElementById("oh-result").innerHTML = prepHtml(prep);
+      saved = [prep].concat(saved).slice(0, 20);
+      localSet("cc-office-hours-preps", saved);
+      toast("Prep sheet ready — saved on this device.", "success");
+    });
+    $all("[data-oh-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var prep = saved[Number(b.dataset.ohOpen)];
+        if (prep) document.getElementById("oh-result").innerHTML =
+          prepHtml(prep);
+      });
+    });
+    $all("[data-oh-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.ohDel), 1);
+        localSet("cc-office-hours-preps", saved);
+        vOfficeHours(params);
+      });
+    });
+  }
+
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

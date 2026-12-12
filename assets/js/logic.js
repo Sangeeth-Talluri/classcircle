@@ -4231,18 +4231,18 @@
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
-      "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "questions", "books",
+      "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "questions", "books",
       "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
-      "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers",
+      "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours",
       "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
-      "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "exams",
+      "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "exams",
       "professions", "career", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers"],
+            "tutors", "lecturers", "office-hours"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn"],
@@ -4480,6 +4480,8 @@
       body: "Course maps and typical semester loads for your major." },
     { door: "learn", route: "tutors", icon: "graduation-cap", title: "Tutors & mentors",
       body: "Help from your own college, honest rates, ratings from completed sessions." },
+    { door: "learn", route: "office-hours", icon: "lightbulb", title: "Office-Hours Prep",
+      body: "Nobody taught you the script — opener, questions, what to bring, and a thank-you, ready before you knock." },
     { door: "learn", route: "lecturers", icon: "school", title: "Lecturers",
       body: "Structured verified-student ratings — never anonymous toxicity." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
@@ -4550,6 +4552,10 @@
       return showsApply(profile)
         ? { route: "colleges", params: { q: q }, kind: "colleges" }
         : { route: "ai", params: { prompt: q }, kind: "ai" };
+    if (has(["office hours", "office-hours", "talk to my professor",
+             "talk to my teacher", "ask my professor", "ask my teacher",
+             "recommendation letter prep", "meet my lecturer"]))
+      return { route: "office-hours", params: {}, kind: "office-hours" };
     if (has(["mood check", "check in with myself", "journal", "breathing",
              "mindfulness", "meditation", "sleep tracker", "sleep log",
              "counseling", "counselling", "crisis line", "988",
@@ -10484,6 +10490,147 @@
     return { ok: Object.keys(errors).length === 0, errors: errors };
   }
 
+  /* ---- v1.33: Office-Hours Prep ----
+     First-generation and shy students often skip office hours
+     because nobody taught them the script. This builds a calm,
+     concrete prep sheet from a purpose + where they are stuck:
+     an opener, questions worth asking, what to bring, etiquette,
+     and a follow-up thank-you. Pure and local: nothing is sent
+     anywhere, no teacher is contacted, no data leaves the device
+     unless the student chooses to use the words themselves. */
+  var OFFICE_HOURS_PURPOSES = [
+    { id: "stuck", label: "I am stuck on a topic or problem" },
+    { id: "grade", label: "I want to understand my grade or feedback" },
+    { id: "plan", label: "I want advice on courses or my path" },
+    { id: "research", label: "I am interested in research or projects" },
+    { id: "letter", label: "I may ask for a recommendation one day" },
+    { id: "introduce", label: "I just want to introduce myself" }
+  ];
+  function officeHoursPrep(input) {
+    input = input || {};
+    var purpose = OFFICE_HOURS_PURPOSES.some(function (x) {
+      return x.id === input.purpose; }) ? input.purpose : "stuck";
+    var course = String(input.course || "").trim().slice(0, 80);
+    var teacher = String(input.teacher || "").trim().slice(0, 80);
+    var stuck = String(input.stuck || "").trim().slice(0, 300);
+    var tried = String(input.tried || "").trim().slice(0, 300);
+    var who = teacher || "your teacher";
+    var where = course ? " in " + course : "";
+    var byPurpose = {
+      stuck: {
+        opener: "Hi, I am in your class" + where + ". I tried " +
+          (tried || "the problem on my own") + " and I got stuck" +
+          (stuck ? " on " + stuck : "") +
+          ". Could you help me see where my thinking went wrong?",
+        questions: [
+          "Where exactly did my approach go wrong?",
+          "What should I practice so this kind of problem gets easier?",
+          "Is there an example like this I can redo on my own after?"],
+        bring: ["Your attempt, even if it is wrong — it shows your thinking",
+                "The exact problem or page where you got stuck",
+                "One specific question, written down"] },
+      grade: {
+        opener: "Hi, I am in your class" + where +
+          ". I want to understand the feedback on my work" +
+          (stuck ? " about " + stuck : "") +
+          " so I can do better next time. Could we look at it together?",
+        questions: [
+          "Which part lost the most marks, and why?",
+          "What would a strong answer have done differently?",
+          "What is the one thing I should fix first next time?"],
+        bring: ["The graded work with the feedback on it",
+                "The rubric or marking guide, if you have it",
+                "A notebook — write down the advice before you leave"] },
+      plan: {
+        opener: "Hi, I am in your class" + where +
+          ". I am thinking about my next steps" +
+          (stuck ? " — " + stuck : "") +
+          " and I would value your advice on what to take or do next.",
+        questions: [
+          "Which courses build best on this one?",
+          "What do students who do well in this subject do next?",
+          "Is there a skill I should build before next term?"],
+        bring: ["Your current courses and grades, roughly",
+                "What you are choosing between, written down",
+                "Any deadline you are deciding by"] },
+      research: {
+        opener: "Hi, I am in your class" + where +
+          ". Your work on " + (stuck || "this subject") +
+          " interested me, and I wondered how a student can get " +
+          "involved in research or projects in this area.",
+        questions: [
+          "How do students usually start helping in your lab or projects?",
+          "What should I learn or read first to be ready?",
+          "Is there a small first task a beginner could try?"],
+        bring: ["One or two things you read about their work, and what you liked",
+                "Your courses so far and any skills you have",
+                "Your availability — hours per week, honestly"] },
+      letter: {
+        opener: "Hi, I am in your class" + where +
+          ". I am hoping to apply for " + (stuck || "future opportunities") +
+          " one day, and I wanted to ask what I can do in your class " +
+          "to earn a strong recommendation.",
+        questions: [
+          "What do you look for before writing a strong letter?",
+          "How can I show my work to you beyond exams?",
+          "When the time comes, how much notice do you need?"],
+        bring: ["Your goals, in two or three sentences",
+                "Work you are proud of from the class",
+                "No forms yet — this visit is about earning it first"] },
+      introduce: {
+        opener: "Hi, I am in your class" + where +
+          ". I wanted to introduce myself" +
+          (stuck ? " — I am especially interested in " + stuck : "") +
+          " and say I am enjoying the class so far.",
+        questions: [
+          "What is the best way to get help if I get stuck later?",
+          "Is there anything you wish students did earlier in this course?",
+          "Are there talks, clubs or readings you recommend?"],
+        bring: ["Just yourself — a short visit is fine",
+                "One genuine question about the subject",
+                "Your name and class section, said clearly"] }
+    };
+    var core = byPurpose[purpose];
+    return {
+      purpose: purpose, course: course, teacher: teacher,
+      opener: core.opener, questions: core.questions.slice(),
+      bring: core.bring.slice(),
+      etiquette: [
+        "Go during the posted office hours, or email " + who +
+          " politely to ask for a time — never just appear at a random hour.",
+        "Arrive with your question ready; ten focused minutes beat " +
+          "thirty vague ones, and other students may be waiting.",
+        "It is fine to say you do not understand yet — that is " +
+          "exactly what office hours are for.",
+        "Never ask for marks or answers directly; ask how to " +
+          "improve, and let the work speak."],
+      followUp: "Thank you for your time today" +
+        (teacher ? ", " + teacher : "") +
+        ". Your advice on " + (stuck || "my question") +
+        " helped — I will " +
+        (purpose === "stuck" ? "redo the problem and practice the step I missed."
+         : purpose === "grade" ? "apply it to my next piece of work."
+         : "follow up on what you suggested.") +
+        " I appreciate you making time for students.",
+      checklist: [
+        "I know the office-hours time and place (or I emailed to ask)",
+        "My one main question is written down",
+        "I am bringing my attempt or the work itself",
+        "I will write down the advice before I leave",
+        "I will send a short thank-you the same day"]
+    };
+  }
+  function validateOfficeHoursInput(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.course || "").trim() &&
+        !String(input.teacher || "").trim())
+      errors.course = "Add the course or the teacher's name so your " +
+        "opener sounds like you.";
+    return errors;
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -10992,7 +11139,10 @@
     usedPriceGuidance: usedPriceGuidance,
     wantedMatches: wantedMatches,
     sellerChatGate: sellerChatGate,
-    validateMaterialFields: validateMaterialFields
+    validateMaterialFields: validateMaterialFields,
+    OFFICE_HOURS_PURPOSES: OFFICE_HOURS_PURPOSES,
+    officeHoursPrep: officeHoursPrep,
+    validateOfficeHoursInput: validateOfficeHoursInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
