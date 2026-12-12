@@ -1,4 +1,4 @@
-// v1.30.0 People & Community extras (pillar 4): class activity
+// v1.31.0 People & Community extras (pillar 4): class activity
 // feed, campus events + RSVP, peer mentorship matching,
 // studying-now presence, subject Q&A with accepted answers.
 // Safety: minors gates, blocks, report auto-hide, verified
@@ -21,12 +21,12 @@ const HS = { role: "student", level: "high_school" };
 const COLLEGE = { role: "student", level: "college" };
 const NOW = "2026-12-11T17:00:00.000Z";
 
-test("version 1.30.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.30.0">'));
+test("version 1.31.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.31.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.30.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.31.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.30.0"));
+  assert.ok(app.includes("v1.31.0"));
 });
 
 test("community route: every persona, Circle door, sidebar, gate", () => {

@@ -1,4 +1,4 @@
-/* ClassCircle v1.30.0 — real product app.
+/* ClassCircle v1.31.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -369,31 +369,239 @@
   function goalsKey() {
     return "cc-goals-" + new Date().toISOString().slice(0, 10);
   }
+  /* ---- v1.31 personal command center pieces ---- */
+  function progressRing(pct, label, sub) {
+    var p = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+    return '<div class="cc-ring-wrap"><span class="match-ring cc-ring" ' +
+      'style="--p:' + p + '" role="img" aria-label="' + esc(label) +
+      ": " + (pct == null ? "not started" : p + "%") + '">' +
+      '<span class="match-score">' +
+      (pct == null ? "—" : p + "<small>%</small>") + "</span></span>" +
+      '<strong class="small">' + esc(label) + "</strong>" +
+      '<span class="small muted">' + esc(sub || "") + "</span></div>";
+  }
+  function progressionHtml(day) {
+    var p = day.proposal;
+    if (!p) return "";
+    if (p.kind === "setup") {
+      var stage = L.journeyStage(state.profile, day.progression);
+      var isHs = stage.stage === "high_school";
+      return '<section class="widget cc-proposal" aria-label="Set your stage">' +
+        '<h3 class="widget-title">' + icon("compass", 18) + " " +
+        esc(p.title) + "</h3><p class=\"small muted\">" +
+        esc(p.detail) + "</p>" +
+        '<form id="prog-setup-form" class="row cc-prog-form">' +
+        (isHs
+          ? '<label class="small">Grade <select class="select" id="prog-grade">' +
+            [9, 10, 11, 12].map(function (g) {
+              return '<option value="' + g + '">Grade ' + g + "</option>";
+            }).join("") + "</select></label>"
+          : '<label class="small">Year <select class="select" id="prog-year">' +
+            [1, 2, 3, 4, 5, 6].map(function (y) {
+              return '<option value="' + y + '">Year ' + y + "</option>";
+            }).join("") + '</select></label>' +
+            '<label class="small">Semester <select class="select" id="prog-sem">' +
+            '<option value="1">1</option><option value="2">2</option>' +
+            "</select></label>") +
+        '<label class="small">Term ends <input class="input" type="date" ' +
+        'id="prog-term-end" value="' + L.suggestedTermEnd(todayStr()) +
+        '"></label>' +
+        (isHs ? '<label class="small">Admitted college (seniors, optional) ' +
+          '<input class="input" id="prog-admitted" maxlength="160" ' +
+          'placeholder="Only if admitted"></label>' : "") +
+        '<button class="btn btn--primary btn--sm" type="submit">' +
+        esc(p.confirmLabel) + "</button>" +
+        '<button class="btn btn--ghost btn--sm" type="button" ' +
+        'data-prog-dismiss>Not now</button></form></section>';
+    }
+    return '<section class="widget cc-proposal" aria-label="Progression proposal">' +
+      '<h3 class="widget-title">' + icon("trending-up", 18) + " " +
+      esc(p.title) + "</h3><p class=\"small muted\">" +
+      esc(p.detail) + "</p>" +
+      (p.suggestedCircles.length
+        ? '<p class="small">New circle suggested: <strong>' +
+          esc(p.suggestedCircles.join(", ")) +
+          '</strong> · <a href="#/circles">Open circles</a></p>' : "") +
+      (p.passItOnPrompt
+        ? '<p class="small">' + icon("gift", 15) + " " +
+          esc(p.passItOnPrompt) +
+          ' <a href="#/marketplace?tab=materials">Books &amp; materials</a></p>'
+        : "") +
+      (p.needsAdmittedCollege
+        ? '<label class="small">Which college admitted you? ' +
+          '<input class="input" id="prog-admitted" maxlength="160" ' +
+          'placeholder="Your college"></label>' : "") +
+      '<div class="row"><button class="btn btn--primary btn--sm" ' +
+      'type="button" data-prog-confirm>' + esc(p.confirmLabel) +
+      '</button><button class="btn btn--ghost btn--sm" type="button" ' +
+      'data-prog-dismiss>Not yet — ask me later</button></div>' +
+      '<p class="small muted">We propose, you decide. Your grade/year ' +
+      "never changes silently.</p></section>";
+  }
+  function prioritizedHtml(day) {
+    var items = day.prioritized || [];
+    return '<section class="widget cc-priority"><h3 class="widget-title">' +
+      icon("target", 18) + ' Do this first — one list, ranked for you</h3>' +
+      (items.length ? '<ol class="cc-priority-list">' +
+        items.map(function (item, i) {
+          return '<li class="cc-priority-item"><span class="cc-rank">' +
+            (i + 1) + '</span><span class="cc-priority-main">' +
+            "<strong>" + esc(item.title) + "</strong> " +
+            '<span class="badge">' + esc(item.dueLabel) + "</span>" +
+            '<br><span class="small muted">' +
+            esc(item.reasons.join(" · ")) + "</span></span>" +
+            '<span class="row">' +
+            '<button class="btn btn--primary btn--sm" type="button" ' +
+            'data-focus-launch="' + item.focusMinutes +
+            '" data-focus-subject="' + esc(item.subject || item.title) +
+            '">' + item.focusMinutes + " min focus</button>" +
+            (item.helpRoute
+              ? '<a class="btn btn--soft btn--sm" href="#/' +
+                item.helpRoute + '">Get help</a>' : "") +
+            '<a class="btn btn--ghost btn--sm" href="#/' + item.route +
+            '">Open</a></span></li>';
+        }).join("") + "</ol>" +
+        '<p class="small muted">Ranked by deadline, impact and where ' +
+        "you're struggling — reasons shown, never a mystery order.</p>"
+        : '<p class="muted">Nothing pressing. Add assignments, exams ' +
+          'or goals and this list ranks itself.</p>' +
+          '<a class="btn btn--soft btn--sm" href="#/academic">' +
+          "Open Academic Hub</a>") +
+      "</section>";
+  }
+  function progressTimelineHtml(day) {
+    var t = day.timeline;
+    if (!t) return "";
+    var trend = t.gpaTrend.length
+      ? '<p class="small muted">Grade trend: ' +
+        t.gpaTrend.map(function (m) {
+          return esc(m.month) + " " + m.avgPercent + "%";
+        }).join(" to ") + "</p>"
+      : '<p class="small muted">Add grades and your trend appears ' +
+        "here — real rows only, never invented.</p>";
+    return '<section class="widget cc-progress"><h3 class="widget-title">' +
+      icon("trending-up", 18) + " Your progress — " +
+      esc(t.stage.label) + "</h3>" +
+      '<div class="cc-rings">' +
+      progressRing(t.semesterPct, "Semester",
+        t.stage.short) +
+      progressRing(t.syllabusPct, "Syllabus confidence",
+        t.syllabusSubjects.length + " subject(s)") +
+      progressRing(t.completionPct, "Assignments done",
+        t.assignmentsDone + "/" + t.assignmentsTotal) +
+      progressRing(t.goalsTotal
+        ? Math.round(100 * t.goalsDone / t.goalsTotal) : null,
+        "Today's goals", t.goalsDone + "/" + t.goalsTotal) +
+      "</div>" +
+      '<p class="small"><strong>' +
+      (t.gpa != null ? "GPA " + t.gpa.toFixed(2) : "GPA —") +
+      "</strong> · " + t.studyMinutes7 + " study min this week · " +
+      t.studyMinutes28 + " in 28 days" +
+      (t.streak && t.streak.current
+        ? " · " + t.streak.current + "-day streak" : "") + "</p>" +
+      trend +
+      (t.syllabusSubjects.length
+        ? '<p class="small muted">' + t.syllabusSubjects.map(
+            function (s) {
+              return esc(s.subject) + " " + s.pct + "%";
+            }).join(" · ") + "</p>" : "") +
+      '<p class="small"><strong>Weekly summary:</strong> ' +
+      esc(t.weekly.headline) + "</p>" +
+      (t.milestones.length
+        ? '<p class="small">' + t.milestones.map(function (m) {
+            return icon("check-circle", 14) + " " + esc(m.label);
+          }).join(" · ") + "</p>" : "") +
+      '<a class="btn btn--soft btn--sm" href="#/academic">' +
+      "Full progress report</a></section>";
+  }
+  function helpNearbyHtml(day) {
+    var h = day.helpNearby;
+    if (!h) return "";
+    var parts = [];
+    if (h.buddiesOnline.length)
+      parts.push("<strong>Buddies online:</strong> " +
+        h.buddiesOnline.map(function (b) {
+          return esc(b.name) + (b.isDemo ? " (demo)" : "");
+        }).join(", "));
+    else if (h.buddies.length)
+      parts.push("<strong>Your buddies:</strong> " +
+        h.buddies.map(function (b) {
+          return esc(b.name) + (b.isDemo ? " (demo)" : "");
+        }).join(", "));
+    if (h.tutors.length)
+      parts.push("<strong>Tutors for your subjects:</strong> " +
+        h.tutors.map(function (t) {
+          return esc(t.display_name) + " (" + esc(t.subject) + ")" +
+            (t.is_sample ? " (sample)" : "");
+        }).join(", "));
+    if (h.circleActivity.length)
+      parts.push("<strong>Circle activity:</strong> " +
+        h.circleActivity.map(function (p) {
+          return esc(p.title || p.kind) + " — " +
+            esc(p.display_name || "circle member") +
+            (p.is_sample ? " (sample)" : "");
+        }).join(" · "));
+    if (h.wantedAlerts && h.wantedAlerts.length)
+      parts.push("<strong>Books &amp; materials match:</strong> " +
+        h.wantedAlerts.map(function (a) {
+          return esc(a.title) + " (" + esc(a.reason) + ")";
+        }).join(", ") +
+        ' <a href="#/marketplace?tab=materials">See them</a>');
+    return '<section class="widget"><h3 class="widget-title">' +
+      icon("users", 18) + " Help nearby</h3>" +
+      (parts.length
+        ? parts.map(function (p) {
+            return '<p class="small">' + p + "</p>";
+          }).join("")
+        : '<p class="muted">No buddies or tutors yet — your circle ' +
+          "starts with one request.</p>") +
+      '<div class="row"><a class="btn btn--soft btn--sm" ' +
+      'href="#/buddies">Study buddies</a>' +
+      '<a class="btn btn--soft btn--sm" href="#/tutors">Tutors</a>' +
+      '<a class="btn btn--soft btn--sm" href="#/circles">Circles</a>' +
+      '<a class="btn btn--soft btn--sm" ' +
+      'href="#/marketplace?tab=materials">Books &amp; materials</a>' +
+      "</div></section>";
+  }
+  function continueHtml(day) {
+    var recent = (day.recentRoutes || []).filter(function (r) {
+      return r && r !== "home" && r !== "";
+    }).slice(0, 4);
+    var labels = { academic: "Academic Hub", study: "Study Buddy",
+      focus: "Focus & planner", exams: "Exam planner",
+      semester: "My semester", books: "Books & resources",
+      marketplace: "Marketplace", buddies: "Study buddies",
+      circles: "Circles", tutors: "Tutors", apply: "Apply",
+      colleges: "Colleges", career: "Career", ai: "Circle AI",
+      community: "Community", wellbeing: "Wellbeing",
+      journey: "My journey", dashboard: "Dashboard" };
+    if (!recent.length) return "";
+    return '<section class="widget"><h3 class="widget-title">' +
+      icon("clock", 18) + " Continue where you left off</h3>" +
+      '<div class="row">' + recent.map(function (r) {
+        return '<a class="btn btn--soft btn--sm" href="#/' + esc(r) +
+          '">' + esc(labels[r] || r) + "</a>";
+      }).join("") + "</div></section>";
+  }
   function myDayHtml(day) {
     var first = state.profile.display_name.split(" ")[0];
+    var stage = day.timeline ? day.timeline.stage
+      : L.journeyStage(state.profile, day.progression);
+    var exams = (day.examCountdowns || []);
     return '<section class="section myday reveal" aria-label="My Day">' +
-      '<div class="section-head"><div><div class="eyebrow">My Day</div>' +
+      '<div class="section-head"><div><div class="eyebrow">My Day · ' +
+      esc(stage.label) + "</div>" +
       '<h2>Hey, ' + esc(first) + ' — here is today.</h2>' +
-      '<p class="muted">' + esc(state.profile.school || "Your circle") + " · " +
-      esc(L.personaLabel(state.profile)) +
+      '<p class="muted">' + esc(state.profile.school || "Your circle") +
+      " · " + esc(L.personaLabel(state.profile)) +
       (day.streak && day.streak.current
         ? " · " + day.streak.current + "-day study streak" : "") +
-      '</p></div><a class="btn btn--soft" href="#/dashboard">Full dashboard</a></div>' +
+      '</p></div><a class="btn btn--soft" href="#/explore">' +
+      "Explore</a></div>" +
+      progressionHtml(day) +
       askBarHtml() +
+      prioritizedHtml(day) +
       '<div class="dash-grid">' +
-      '<section class="widget"><h3 class="widget-title">Your next step</h3>' +
-      '<p><strong>' + esc(day.nextStep.title) + '</strong></p>' +
-      '<p class="small muted">' + esc(day.nextStep.detail) + '</p>' +
-      '<a class="btn btn--primary btn--sm" href="#/' + day.nextStep.route + '">' +
-      esc(day.nextStep.action) + '</a></section>' +
-      '<section class="widget"><h3 class="widget-title">Coming up</h3>' +
-      (day.items.length ? day.items.map(function (item) {
-        return '<div class="list-item"><span class="icon-line">' +
-          icon(item.icon, 16) + '<strong>' + esc(item.title) + '</strong></span>' +
-          '<span class="small muted">' + esc(item.detail) + '</span>' +
-          '<a class="small" href="#/' + item.route + '">Open</a></div>';
-      }).join("") : '<p class="muted">Nothing urgent in the next two weeks. ' +
-        'A calm day is a good day to get ahead.</p>') + '</section>' +
       '<section class="widget"><h3 class="widget-title">' +
       icon("calendar", 18) + ' Today in class</h3>' +
       ((day.todayClasses || []).length ? day.todayClasses.map(function (c) {
@@ -407,7 +615,21 @@
       (day.overdueCount ? '<strong class="due--overdue">' + day.overdueCount +
         ' overdue</strong> · ' : '') +
       (day.dueTodayCount || 0) + ' due today · ' +
-      '<a href="#/academic">Open Academic Hub</a></p></section>' +
+      '<a href="#/academic">Open Academic Hub</a></p>' +
+      (exams.length
+        ? '<h4 class="widget-title">' + icon("alarm-clock", 16) +
+          " Exam countdowns</h4>" + exams.map(function (e) {
+            return '<div class="list-item"><strong>' + esc(e.subject) +
+              '</strong><span class="small muted">' +
+              (e.days === 0 ? "Today" : "in " + e.days + " day(s)") +
+              (e.confidence ? " · confidence " + e.confidence + "/5" : "") +
+              '</span></div>';
+          }).join("")
+        : "") +
+      (day.studyPlan
+        ? '<p class="small"><strong>Study plan:</strong> ' +
+          esc(day.studyPlan) + "</p>" : "") +
+      "</section>" +
       '<section class="widget"><h3 class="widget-title">' +
       icon("target", 18) + ' Today\'s goals</h3><div id="myday-goals"></div>' +
       '<form id="goal-form" class="row"><label class="sr-only" for="goal-input">Add a goal for today</label>' +
@@ -417,11 +639,15 @@
       '<section class="widget"><h3 class="widget-title">' +
       icon("clock", 18) + ' Focus timer</h3>' +
       '<div class="focus-clock" id="focus-clock" aria-live="polite">25:00</div>' +
+      '<p class="small muted" id="focus-subject"></p>' +
       '<div class="row"><button class="btn btn--primary btn--sm" type="button" data-focus="25">25 min</button>' +
       '<button class="btn btn--soft btn--sm" type="button" data-focus="50">50 min deep</button>' +
       '<button class="btn btn--ghost btn--sm" type="button" id="focus-stop">Stop</button></div>' +
       '<p class="small muted" id="focus-note">Pomodoro: focus, then a real break. ' +
       'Pair it with a study room to stay accountable. Completed sessions log to your focus analytics.</p></section>' +
+      progressTimelineHtml(day) +
+      helpNearbyHtml(day) +
+      continueHtml(day) +
       myDayRecommendationsHtml(day) +
       myDayFocusHtml(day) +
       '</div></section>';
@@ -602,10 +828,9 @@
         });
       });
     });
-    $all("[data-focus]").forEach(function (b) {
-      b.addEventListener("click", function () {
+    function startFocus(minutes, subject) {
         stopFocusTimer();
-        var plan = L.focusPlan(Number(b.dataset.focus));
+        var plan = L.focusPlan(Number(minutes));
         var left = plan.focusMinutes * 60;
         var clock = $("#focus-clock"), note = $("#focus-note");
         function tick() {
@@ -624,7 +849,8 @@
             API.logFocusSession({ profile_id: uid, day: todayStr(),
               minutes: plan.focusMinutes,
               break_minutes: plan.breakMinutes, kind: "pomodoro",
-              subject: "", end_hour: new Date().getHours() })
+              subject: String(subject || "").slice(0, 80),
+              end_hour: new Date().getHours() })
               .then(function (r) {
                 if (!r.error)
                   note.textContent += " Session logged to your " +
@@ -636,8 +862,120 @@
         }
         note.textContent = plan.label +
           " — phone down, one subject, you have got this.";
+        var subj = $("#focus-subject");
+        if (subj) subj.textContent = subject
+          ? "Focusing on: " + subject : "";
         tick();
         focusTimer = setInterval(tick, 1000);
+    }
+    $all("[data-focus]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        startFocus(b.dataset.focus, "");
+      });
+    });
+    /* Prioritized list launches a focus session for that item. */
+    $all("[data-focus-launch]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        startFocus(b.dataset.focusLaunch, b.dataset.focusSubject);
+        var clock = $("#focus-clock");
+        if (clock) clock.scrollIntoView({ behavior: "smooth",
+          block: "center" });
+      });
+    });
+    /* Progression: confirm / dismiss / setup — never silent. */
+    var proposal = day.proposal;
+    $all("[data-prog-dismiss]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!proposal) return;
+        var base = Object.assign({}, day.progression || {},
+          { profile_id: uid,
+            stage: (day.progression && day.progression.stage) ||
+              (L.personaOf(state.profile) === "high_school"
+                ? "high_school" : "college"),
+            dismissed_proposal_key: proposal.key,
+            dismissed_at: new Date().toISOString() });
+        if (base.stage === "high_school" && !base.grade_level)
+          base.grade_level = 9;
+        if (base.stage === "college" && !base.college_year)
+          base.college_year = 1;
+        delete base.created_at;
+        API.saveProgression(base).then(function (r) {
+          if (r.error) {
+            toast(L.authErrorMessage(r.error), "error"); return;
+          }
+          toast("Okay — we will ask again later, nothing changed.",
+            "info");
+          loadMyDay();
+        });
+      });
+    });
+    $all("[data-prog-confirm]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!proposal) return;
+        var admittedEl = $("#prog-admitted");
+        var admitted = admittedEl ? admittedEl.value.trim() : "";
+        if (proposal.needsAdmittedCollege && !admitted) {
+          toast("Tell us which college admitted you first — " +
+            "or dismiss and stay a senior for now.", "error");
+          return;
+        }
+        var applied = L.applyProgression(state.profile,
+          day.progression, proposal,
+          { today: today, admittedCollege: admitted });
+        if (!applied) return;
+        API.saveProgression(Object.assign(
+          { profile_id: uid }, applied.progression))
+        .then(function (r) {
+          if (r.error) {
+            toast(L.authErrorMessage(r.error), "error"); return;
+          }
+          var patch = applied.profilePatch;
+          var done = function () {
+            toast("Welcome to " + proposal.toLabel +
+              ". Subjects carried forward; pass last year's " +
+              "books on from Books & materials.", "success");
+            loadProfile().then(function () {
+              renderChrome(); loadMyDay();
+            });
+          };
+          if (Object.keys(patch).length)
+            API.updateProfile(uid, patch).then(function (r2) {
+              if (r2.error)
+                toast(L.authErrorMessage(r2.error), "error");
+              done();
+            });
+          else done();
+        });
+      });
+    });
+    var setupForm = $("#prog-setup-form");
+    if (setupForm) setupForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var isHs = L.personaOf(state.profile) === "high_school";
+      var admittedEl = $("#prog-admitted");
+      var admitted = admittedEl ? admittedEl.value.trim() : "";
+      var input = {
+        stage: isHs ? "high_school" : "college",
+        grade_level: isHs ? Number($("#prog-grade").value) : null,
+        college_year: isHs ? null : Number($("#prog-year").value),
+        semester_in_year: isHs ? null : Number($("#prog-sem").value),
+        term_end: $("#prog-term-end").value
+      };
+      var v = L.validateProgressionInput(input, today);
+      if (!v.ok) {
+        toast(Object.values(v.errors)[0], "error"); return;
+      }
+      API.saveProgression(Object.assign({ profile_id: uid,
+        term_start: today, admitted_college: admitted || null,
+        admitted: !!admitted, last_confirmed_at: today,
+        dismissed_proposal_key: null, dismissed_at: null }, input))
+      .then(function (r) {
+        if (r.error) {
+          toast(L.authErrorMessage(r.error), "error"); return;
+        }
+        toast("Stage saved — home and progress now follow you.",
+          "success");
+        loadMyDay();
       });
     });
     var stop = $("#focus-stop");
@@ -664,7 +1002,12 @@
       API.myReminderPrefs(uid), API.myReminderStates(uid),
       API.myStudySessionsAll(uid),
       API.myJourneyProfile(uid), API.myRecommendationFeedback(uid),
-      API.myAttempts(uid), API.myCareerAssessments(uid)
+      API.myAttempts(uid), API.myCareerAssessments(uid),
+      /* v1.31 command center: progression, progress, help nearby */
+      API.myProgression(uid), API.myGrades(uid), API.myTopics(uid),
+      API.myBuddyRequests(uid), API.listProfiles({ limit: 60 }),
+      API.listTutorListings({ limit: 40 }), API.myMemberships(uid),
+      API.myWantedAlerts(uid)
     ]).then(function (res) {
       if (!document.body.contains(slot)) return;
       var dailyGoals = res[7].data || [];
@@ -729,8 +1072,104 @@
         savedColleges: localGet("cc-saved-colleges", []),
         feedback: res[21].data || [], today: today
       });
-      slot.innerHTML = myDayHtml(day);
-      wireMyDay(day, { goalRows: goalRows });
+      /* ---- v1.31: personal command center data ---- */
+      day.progression = res[24].data || null;
+      day.proposal = L.progressionProposal(state.profile,
+        day.progression, today);
+      var weak = L.weakTopics(res[22].data || [], res[26].data || []);
+      day.prioritized = L.prioritizedDay(state.profile, {
+        assignments: res[5].data || [], exams: res[1].data || [],
+        apps: res[0].data || [], sessions: sessions,
+        weakTopics: weak, topics: res[26].data || []
+      }, today);
+      day.timeline = L.progressTimeline(state.profile, {
+        grades: res[25].data || [], topics: res[26].data || [],
+        assignments: res[5].data || [],
+        focusSessions: res[11].data || [],
+        semesterPlan: (res[3].data && res[3].data[0]) || {},
+        progression: day.progression,
+        streak: day.streak,
+        goalsDone: goalRows.filter(function (g) {
+          return g.done; }).length,
+        goalsTotal: goalRows.length
+      }, today);
+      day.examCountdowns = (res[1].data || []).map(function (e) {
+        return { subject: e.subject, confidence: e.confidence,
+          days: L.daysUntilExam
+            ? L.daysUntilExam(e.exam_date, today)
+            : Math.round((Date.parse(e.exam_date) -
+                Date.parse(today)) / 86400000) };
+      }).filter(function (e) {
+        return e.days >= 0 && e.days <= 60;
+      }).sort(function (a, b) { return a.days - b.days; })
+        .slice(0, 4);
+      var planToday = day.focus ? day.focus.planToday : [];
+      day.studyPlan = planToday.length
+        ? planToday.map(function (b) { return b.title; }).join(" · ")
+        : (day.prioritized.length
+          ? "Start with " + day.prioritized[0].title + " — " +
+            day.prioritized[0].focusMinutes + " focused minutes."
+          : null);
+      day.recentRoutes = localGet("cc-recent-routes", []);
+      /* Help nearby: accepted buddies (+ coarse presence), tutors
+         for my subjects, my circles' latest activity, wanted
+         book/material alerts. Demo/sample rows stay labeled. */
+      var profilesById = {};
+      (res[28].data || []).forEach(function (p) {
+        profilesById[p.id] = p;
+      });
+      var buddyIds = (res[27].data || [])
+        .filter(function (r) { return r.status === "accepted"; })
+        .map(function (r) {
+          return r.from_profile === uid ? r.to_profile
+                                        : r.from_profile;
+        });
+      var mySubjects = (state.profile.subjects || []).map(
+        function (x) { return String(x).toLowerCase(); });
+      var tutors = (res[29].data || []).filter(function (t) {
+        return t.profile_id !== uid && (!mySubjects.length ||
+          mySubjects.indexOf(String(t.subject || "")
+            .toLowerCase()) !== -1);
+      }).slice(0, 3);
+      var circleIds = (res[30].data || []).map(function (m) {
+        return m.circle_id;
+      });
+      var wantedAlerts = (res[31].data || [])
+        .filter(function (a) { return !a.seen_at; }).slice(0, 3)
+        .map(function (a) {
+          return { title: "A listing matches your wanted post",
+            reason: a.reason };
+        });
+      return Promise.all([
+        API.presenceFor(buddyIds),
+        circleIds.length ? API.feedCirclePosts(circleIds)
+                         : Promise.resolve({ data: [] })
+      ]).then(function (extra) {
+        if (!document.body.contains(slot)) return;
+        var presence = {};
+        (extra[0].data || []).forEach(function (row) {
+          presence[row.profile_id || row.id] =
+            row.presence || row.label;
+        });
+        var buddies = buddyIds.map(function (id) {
+          var p = profilesById[id];
+          return { id: id,
+            name: (p && p.display_name) || "Study buddy",
+            isDemo: isDemoId(id),
+            online: L.presenceLabel({ presence: presence[id] }) ===
+              "Online now" };
+        });
+        day.helpNearby = {
+          buddies: buddies.slice(0, 4),
+          buddiesOnline: buddies.filter(function (b) {
+            return b.online; }),
+          tutors: tutors,
+          circleActivity: (extra[1].data || []).slice(0, 3),
+          wantedAlerts: wantedAlerts
+        };
+        slot.innerHTML = myDayHtml(day);
+        wireMyDay(day, { goalRows: goalRows });
+      });
     }).catch(function () {
       slot.innerHTML = '<section class="section"><div class="banner banner--info">' +
         "My Day could not load your data just now — your dashboard still has everything. " +
@@ -757,7 +1196,7 @@
           '<a class="btn btn--soft" href="#/help">Ask on the help board</a></div></section>'
         : "") +
       '<div class="doors">' + items.map(function (item) {
-        return '<a class="door" href="#/' + item.route + '">' +
+        return '<a class="door" href="#/' + (item.href || item.route) + '">' +
           '<span class="door-icon" aria-hidden="true">' + icon(item.icon, 22) +
           '</span><strong>' + esc(item.title) + '</strong>' +
           '<span class="small muted">' + esc(item.body) + '</span></a>';
@@ -772,6 +1211,28 @@
   }
 
   function vHome() {
+    /* v1.31: signed-in home is PERSONAL ONLY — My Day command
+       center, no hero, no feature catalog, no pillar showcase,
+       no pricing. Discovery lives under Explore. Guests keep
+       the full landing below, unchanged. */
+    if (state.profile) {
+      view.innerHTML = '<div class="page">' +
+        '<div id="myday-slot"><section class="section">' +
+        '<p class="small muted">Loading My Day…</p></section></div>' +
+        "</div>";
+      loadMyDay();
+      return;
+    }
+    if (state.session) {
+      view.innerHTML = '<div class="page"><section class="section">' +
+        '<div class="section-head"><div><h2>Almost there</h2>' +
+        '<p class="muted">Finish your profile and home becomes ' +
+        "your personal command center — today's classes, ranked " +
+        "priorities, progress and help nearby.</p></div></div>" +
+        '<a class="btn btn--primary btn--lg" href="#/onboarding">' +
+        "Finish my profile</a></section></div>";
+      return;
+    }
     var colleges = (DATA.colleges && DATA.colleges.colleges) || [];
     view.innerHTML =
     '<div class="page">' +
@@ -11245,7 +11706,9 @@
   var MP_FORMAT_LABELS = { online: "Online", on_campus: "On campus",
     both: "Online or on campus" };
 
-  function vMarketplace() {
+  function vMarketplace(params) {
+    params = params || {};
+    var mpParams = params;
     view.innerHTML = skeleton(6);
     var me = state.profile;
     var myCollege = (me && me.school) || "";
@@ -11399,6 +11862,44 @@
           '<select class="select" id="mp-format">' + L.MARKETPLACE_FORMATS.map(function (f) {
             return '<option value="' + f + '">' + MP_FORMAT_LABELS[f] + "</option>";
           }).join("") + "</select></div></div>" +
+          '<fieldset class="card"><legend class="small"><strong>' +
+          "Books &amp; materials details</strong> (textbooks, notes, " +
+          "kits, instruments — helps juniors find and trust it)</legend>" +
+          '<div class="grid grid--2">' +
+          '<div class="field"><label class="label" for="mp-mat-kind">' +
+          'Material kind</label><select class="select" id="mp-mat-kind">' +
+          '<option value="">Not a material</option>' +
+          L.MATERIAL_KINDS.map(function (k) {
+            return '<option value="' + k.id + '">' + k.label + "</option>";
+          }).join("") + "</select></div>" +
+          '<div class="field"><label class="label" for="mp-isbn">ISBN</label>' +
+          '<input class="input" id="mp-isbn" maxlength="17" ' +
+          'placeholder="9780132350884"></div>' +
+          '<div class="field"><label class="label" for="mp-edition">' +
+          'Edition</label><input class="input" id="mp-edition" ' +
+          'maxlength="40" placeholder="8th"></div>' +
+          '<div class="field"><label class="label" for="mp-condition">' +
+          'Condition</label><select class="select" id="mp-condition">' +
+          '<option value="">Pick condition</option>' +
+          '<option value="new">New</option>' +
+          '<option value="like_new">Like new</option>' +
+          '<option value="good">Good</option>' +
+          '<option value="fair">Fair</option></select></div>' +
+          '<div class="field"><label class="label" for="mp-new-price">' +
+          'What it cost new ($)</label><input class="input" ' +
+          'id="mp-new-price" type="number" min="0" max="2000" step="1" ' +
+          'placeholder="120"></div>' +
+          '<div class="field"><label class="label" for="mp-pickup">' +
+          'Pickup area (public campus place)</label>' +
+          '<input class="input" id="mp-pickup" maxlength="80" ' +
+          'placeholder="Library entrance"></div>' +
+          '<div class="field"><label class="label" for="mp-seller-year">' +
+          'Your year (senior passing it down)</label>' +
+          '<select class="select" id="mp-seller-year">' +
+          '<option value="">Prefer not to say</option>' +
+          [1,2,3,4,5,6].map(function (y) {
+            return '<option value="' + y + '">Year ' + y + "</option>";
+          }).join("") + "</select></div></div></fieldset>" +
           '<label class="check-row"><input type="checkbox" id="mp-own"> ' +
           "This is my own work, and I have the right to share it.</label>" +
           '<label class="check-row"><input type="checkbox" id="mp-integrity"> ' +
@@ -11426,6 +11927,10 @@
           actions = '<button class="btn btn--ghost btn--sm" data-mp-status="cancelled" data-mp-req="' + esc(r.id) + '">Cancel</button>';
         else if (!asSeller && r.status === "completed")
           actions = '<button class="btn btn--soft btn--sm" data-mp-rate="' + esc(r.id) + '">Rate seller</button>';
+        if (r.status === "accepted" || r.status === "completed")
+          actions += '<button class="btn btn--primary btn--sm" ' +
+            'data-mp-chat="' + esc(r.id) + '">' +
+            iconLabel("message", "Seller chat", 14) + "</button>";
         return '<div class="list-item"><span><strong>' +
           esc(r.listing_title || "Marketplace request") + "</strong> " +
           '<span class="small muted">' + (asSeller ? "Incoming request" : "Your request") +
@@ -11488,6 +11993,14 @@
             '<select class="select" id="w-format">' + L.MARKETPLACE_FORMATS.map(function (f) {
               return '<option value="' + f + '">' + MP_FORMAT_LABELS[f] + "</option>";
             }).join("") + "</select></div></div>" +
+            '<div class="grid grid--2">' +
+            '<div class="field"><label class="label" for="w-isbn">ISBN (books)</label>' +
+            '<input class="input" id="w-isbn" maxlength="17" placeholder="9780132350884"></div>' +
+            '<div class="field"><label class="label" for="w-mat-kind">Material kind</label>' +
+            '<select class="select" id="w-mat-kind"><option value="">Any</option>' +
+            L.MATERIAL_KINDS.map(function (k) {
+              return '<option value="' + k.id + '">' + k.label + "</option>";
+            }).join("") + "</select></div></div>" +
             '<div class="field"><label class="label" for="w-desc">Details</label>' +
             '<textarea class="textarea" id="w-desc" rows="2" maxlength="1000" placeholder="What, when, and what good help looks like. No contact details."></textarea></div>' +
             '<button class="btn btn--primary" type="submit">Post to wanted board</button>' +
@@ -11511,6 +12024,131 @@
             : emptyState("No wanted posts yet", "Post what you need and scholars will respond.", "", "")) +
           form + responses;
       }
+      /* ---- v1.31 Books & Materials front: senior -> junior ---- */
+      function materialCard(l) {
+        var g = L.usedPriceGuidance(l);
+        var kind = (L.MATERIAL_KINDS.filter(function (k) {
+          return k.id === L.materialKindOf(l); })[0] || {}).label ||
+          "Materials";
+        var sameCollege = myCollege &&
+          String(l.college || "").trim().toLowerCase() ===
+            myCollege.trim().toLowerCase();
+        var own = me && l.seller_id === me.id;
+        return '<article class="card card--hover">' +
+          '<div class="row row--between"><span class="row">' +
+          '<span class="badge badge--fee">' + esc(kind) + "</span>" +
+          (l.course_code ? '<span class="badge">' +
+            esc(l.course_code) + "</span>" : "") +
+          (sameCollege ? '<span class="badge badge--verified">' +
+            "Your college · pickup</span>" : "") +
+          '</span><span class="price">' +
+          L.formatPrice(l.price_cents) + "</span></div>" +
+          '<h3 class="card-title">' + esc(l.title) + "</h3>" +
+          '<p class="small muted">' + esc(l.college) + " · " +
+          esc(l.subject) +
+          (l.isbn ? " · ISBN " + esc(l.isbn) : "") +
+          (l.edition ? " · " + esc(l.edition) + " edition" : "") +
+          (l.condition ? " · " +
+            esc(l.condition.replace("_", " ")) : "") +
+          (l.pickup_area ? " · pickup: " + esc(l.pickup_area) : "") +
+          "</p><p>" + esc(l.description) + "</p>" +
+          '<p class="small"><strong>' + esc(g.label) +
+          "</strong> — " + esc(g.detail) + "</p>" +
+          '<div class="row">' + avatar(l.display_name || "Senior", "sm") +
+          "<span><strong>" + esc(l.display_name || "ClassCircle scholar") +
+          "</strong> " +
+          (l.seller_year ? '<span class="badge">Year ' +
+            l.seller_year + " senior passing it down</span> " : "") +
+          (l.is_sample ? '<span class="badge badge--sample">Sample</span>'
+            : isDemoId(l.seller_id) ? demoBadge(l.seller_id) : "") +
+          "</span></div>" +
+          (l.is_sample
+            ? '<p class="small muted">Sample listing — real seniors ' +
+              "appear here as they list.</p>"
+            : own
+              ? '<p class="small muted">Your listing.</p>'
+              : '<div class="row"><button class="btn btn--primary" ' +
+                'data-mp-request="' + esc(l.id) +
+                '">Request — chat opens after accept</button>' +
+                '<button class="btn btn--ghost btn--sm" ' +
+                'data-mp-report="' + esc(l.id) +
+                '">Report</button></div>') +
+          "</article>";
+      }
+      function materialsSection() {
+        var alerts = me ? L.wantedMatches(myWanted, listings, me)
+                        : [];
+        return '<section class="section" id="mp-materials">' +
+          '<div class="section-head"><div><div class="eyebrow">' +
+          "Books &amp; materials</div>" +
+          "<h2>Seniors pass it down. Juniors save.</h2>" +
+          '<p class="muted">Textbooks by course or ISBN, notes, lab ' +
+          "kits, calculators, drafting, art and music instruments — " +
+          "from the year above you, same-college pickup first. " +
+          "Request first; seller chat opens only after they accept, " +
+          "with healthy-chat moderation and minors rules.</p></div>" +
+          '<a class="btn btn--soft" href="#/marketplace">' +
+          "All marketplace</a></div>" +
+          (alerts.length
+            ? '<div class="banner banner--info"><strong>Wanted ' +
+              "match:</strong> " + alerts.map(function (a) {
+                return esc(a.title) + " — " +
+                  esc(a.reasons.join(", "));
+              }).join(" · ") + "</div>" : "") +
+          '<div class="card filter-bar"><div class="grid grid--2">' +
+          '<div class="field"><label class="label" for="mat-q">' +
+          "Search title, course or ISBN</label>" +
+          '<input class="input" id="mat-q" placeholder="MATH 2211, ' +
+          '9780132350884, lab kit…"></div>' +
+          '<div class="field"><label class="label" for="mat-kind">' +
+          'Kind</label><select class="select" id="mat-kind">' +
+          '<option value="">All materials</option>' +
+          L.MATERIAL_KINDS.map(function (k) {
+            return '<option value="' + k.id + '">' + k.label +
+              "</option>";
+          }).join("") + "</select></div></div>" +
+          (myCollege
+            ? '<label class="check-row"><input type="checkbox" ' +
+              'id="mat-same" checked> My college only — pickup (' +
+              esc(myCollege) + ")</label>"
+            : '<p class="small muted">Add your college to your ' +
+              "profile for same-college pickup first.</p>") +
+          '<p class="small muted" id="mat-count"></p></div>' +
+          '<div class="grid grid--3" id="mat-grid"></div>' +
+          '<div class="section-head"><h2>Need it? Post wanted — ' +
+          "we alert you on a match</h2></div>" +
+          wantedSection() +
+          '<div class="section-head"><h2>Finished with yours? ' +
+          "Pass it down</h2>" +
+          '<p class="muted">List it below with ISBN, edition, ' +
+          "condition and what it cost new — juniors see honest " +
+          "used-vs-new guidance.</p></div>" +
+          sellSection() +
+          "</section>";
+      }
+      function renderMaterials() {
+        var grid = $("#mat-grid");
+        if (!grid) return;
+        var q = $("#mat-q").value.trim();
+        var shown = L.materialsSearch(listings, {
+          query: q, kind: $("#mat-kind").value,
+          myCollege: myCollege,
+          sameCollegeOnly: !!($("#mat-same") &&
+            $("#mat-same").checked)
+        });
+        $("#mat-count").textContent = shown.length +
+          " material listing(s)" +
+          (q ? ' for "' + q + '"' : "") +
+          " · same-college first, then price";
+        grid.innerHTML = shown.length
+          ? shown.map(materialCard).join("")
+          : emptyState("No materials yet",
+              "Post a wanted request with the ISBN or course — " +
+              "we alert you in-app when a senior lists it.",
+              "", "");
+        wireCards();
+      }
+
       function landingSections() {
         var tiles = MP_CATEGORIES.map(function (c) {
           return '<button type="button" class="card card--hover mp-tile" data-mp-cat="' +
@@ -11559,6 +12197,43 @@
       }
 
 
+      if (params.tab === "materials") {
+        view.innerHTML = '<div class="page">' +
+          (loadError
+            ? '<div class="banner banner--info">Materials are ' +
+              "launching soon — listings are not available right " +
+              "now.</div>" : "") +
+          (me && me.is_minor
+            ? '<div class="banner banner--warn">Your profile is ' +
+              "private. Requests need guardian consent on record" +
+              (me.guardian_consent
+                ? " — yours is recorded, so you can request."
+                : " — ask a parent/guardian to confirm first.") +
+              "</div>" : "") +
+          materialsSection() +
+          (me
+            ? '<div class="section-head"><h2>Your requests &amp; ' +
+              'seller chat</h2></div>' +
+              (requests.length
+                ? '<div class="stack">' +
+                  requests.map(requestRow).join("") + "</div>"
+                : emptyState("No requests yet",
+                    "Request a book or kit above — chat opens " +
+                    "after the seller accepts.", "", ""))
+            : "") +
+          "</div>";
+        ["mat-q"].forEach(function (id) {
+          document.getElementById(id).addEventListener("input",
+            renderMaterials);
+        });
+        ["mat-kind", "mat-same"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener("change", renderMaterials);
+        });
+        renderMaterials();
+        wireMarketplaceCommon();
+        return;
+      }
       view.innerHTML = '<div class="page">' +
         '<section class="hero hero--v2 reveal"><div class="hero-copy">' +
         '<span class="hero-badge">Marketplace · sellers keep ' + keepPct() + "% · " +
@@ -11817,8 +12492,11 @@
         });
         wireCards();
       }
+      function wireMarketplaceCommon() {
       ["mp-q", "mp-college-filter"].forEach(function (id) {
-        document.getElementById(id).addEventListener("input", function () {
+        var el0 = document.getElementById(id);
+        if (!el0) return;
+        el0.addEventListener("input", function () {
           var same = $("#mp-same");
           if (same && id === "mp-college-filter")
             same.checked = $("#mp-college-filter").value.trim().toLowerCase() ===
@@ -11840,12 +12518,11 @@
           renderGrid();
         });
       });
-      subjectAC($("#mp-q"));
-      collegeAC($("#mp-college-filter"));
+      if ($("#mp-q")) subjectAC($("#mp-q"));
+      if ($("#mp-college-filter")) collegeAC($("#mp-college-filter"));
       if ($("#mp-college")) collegeAC($("#mp-college"));
       if ($("#mp-subject")) subjectAC($("#mp-subject"));
-      browseChips();
-      renderGrid();
+      if ($("#mp-grid")) { browseChips(); renderGrid(); }
 
 
       $all("[data-mp-cat]").forEach(function (b) {
@@ -11885,10 +12562,12 @@
           description: $("#w-desc").value.trim() || null,
           budget_cents: budget === "" ? null
             : Math.round(Number(budget) * 100),
-          format: $("#w-format").value
+          format: $("#w-format").value,
+          isbn: $("#w-isbn") ? L.normalizeIsbn($("#w-isbn").value) || null : null,
+          material_kind: $("#w-mat-kind") ? $("#w-mat-kind").value || null : null
         }).then(function (r) {
           if (r.error) toast(L.authErrorMessage(r.error), "error");
-          else { toast("Posted to the wanted board!", "success"); vMarketplace(); }
+          else { toast("Posted to the wanted board!", "success"); vMarketplace(mpParams); }
         });
       });
       $all("[data-wanted-respond]").forEach(function (b) {
@@ -11922,7 +12601,7 @@
             }).then(function (r) {
               closeModal();
               if (r.error) toast(L.authErrorMessage(r.error), "error");
-              else { toast("Response sent!", "success"); vMarketplace(); }
+              else { toast("Response sent!", "success"); vMarketplace(mpParams); }
             });
           });
         });
@@ -11932,7 +12611,7 @@
           API.updateWanted(b.dataset.wantedFulfill, { status: "fulfilled" })
           .then(function (r) {
             if (r.error) toast(L.authErrorMessage(r.error), "error");
-            else vMarketplace();
+            else vMarketplace(mpParams);
           });
         });
       });
@@ -11940,7 +12619,7 @@
         b.addEventListener("click", function () {
           API.deleteWanted(b.dataset.wantedDel).then(function (r) {
             if (r.error) toast(L.authErrorMessage(r.error), "error");
-            else vMarketplace();
+            else vMarketplace(mpParams);
           });
         });
       });
@@ -11968,7 +12647,16 @@
           ownWorkAttested: $("#mp-own").checked,
           integrityAttested: $("#mp-integrity").checked
         };
+        var matInput = {
+          materialKind: $("#mp-mat-kind") ? $("#mp-mat-kind").value || null : null,
+          isbn: $("#mp-isbn") ? L.normalizeIsbn($("#mp-isbn").value) || null : null,
+          condition: $("#mp-condition") ? $("#mp-condition").value || null : null,
+          newPriceCents: $("#mp-new-price") && $("#mp-new-price").value !== ""
+            ? Math.round(Number($("#mp-new-price").value) * 100) : null
+        };
+        var mv = L.validateMaterialFields(matInput);
         var v = L.validateMarketplaceListing(input);
+        if (!mv.ok) v = { ok: false, errors: Object.assign({}, v.errors, mv.errors) };
         var err = $("#mp-err");
         if (!v.ok) {
           err.textContent = Object.keys(v.errors).map(function (k) {
@@ -11990,12 +12678,20 @@
           format: input.format,
           active: true,
           own_work_attested: true,
-          integrity_attested: true
+          integrity_attested: true,
+          material_kind: matInput.materialKind,
+          isbn: matInput.isbn,
+          edition: $("#mp-edition") ? $("#mp-edition").value.trim() || null : null,
+          condition: matInput.condition,
+          new_price_cents: matInput.newPriceCents,
+          pickup_area: $("#mp-pickup") ? $("#mp-pickup").value.trim() || null : null,
+          seller_year: $("#mp-seller-year") && $("#mp-seller-year").value
+            ? Number($("#mp-seller-year").value) : null
         }).then(function (r) {
           if (r.error) toast(L.authErrorMessage(r.error), "error");
           else {
             toast("Listing published! Scholars at your college can request it now.", "success");
-            vMarketplace();
+            vMarketplace(mpParams);
           }
         });
       });
@@ -12005,7 +12701,7 @@
           API.updateMarketplaceListing(b.dataset.mpToggle,
             { active: b.dataset.active !== "true" }).then(function (r) {
               if (r.error) toast(L.authErrorMessage(r.error), "error");
-              else vMarketplace();
+              else vMarketplace(mpParams);
             });
         });
       });
@@ -12013,7 +12709,7 @@
         b.addEventListener("click", function () {
           API.deleteMarketplaceListing(b.dataset.mpDel).then(function (r) {
             if (r.error) toast(L.authErrorMessage(r.error), "error");
-            else { toast("Listing deleted.", "success"); vMarketplace(); }
+            else { toast("Listing deleted.", "success"); vMarketplace(mpParams); }
           });
         });
       });
@@ -12022,7 +12718,7 @@
           API.updateMarketplaceRequest(b.dataset.mpReq, b.dataset.mpStatus)
           .then(function (r) {
             if (r.error) toast(L.authErrorMessage(r.error), "error");
-            else { toast("Request " + b.dataset.mpStatus + ".", "success"); vMarketplace(); }
+            else { toast("Request " + b.dataset.mpStatus + ".", "success"); vMarketplace(mpParams); }
           });
         });
       });
@@ -12030,7 +12726,7 @@
         b.addEventListener("click", function () {
           API.withdrawMarketplaceRequest(b.dataset.mpWithdraw).then(function (r) {
             if (r.error) toast(L.authErrorMessage(r.error), "error");
-            else { toast("Request withdrawn.", "success"); vMarketplace(); }
+            else { toast("Request withdrawn.", "success"); vMarketplace(mpParams); }
           });
         });
       });
@@ -12040,6 +12736,15 @@
           if (r) openMarketplaceRating(r);
         });
       });
+      $all("[data-mp-chat]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var r = requests.filter(function (x) {
+            return x.id === b.dataset.mpChat; })[0];
+          if (r) openSellerChat(r);
+        });
+      });
+      }
+      wireMarketplaceCommon();
     });
   }
 
@@ -12101,6 +12806,79 @@
     });
   }
 
+  /* Seller chat (v1.31): opens only after a mutual request
+     accept; healthy-chat moderation + minors rules enforced in
+     the DB (migration 30) and mirrored here for honest UI. */
+  function openSellerChat(request) {
+    var me = state.profile;
+    if (!me) { requireAuth("marketplace"); return; }
+    var otherId = request.buyer_id === me.id ? request.seller_id
+                                             : request.buyer_id;
+    var gate = L.sellerChatGate(me, { id: otherId }, request, []);
+    modal('<div class="modal-head"><h3>Seller chat — ' +
+      esc(request.listing_title || "Marketplace") + "</h3></div>" +
+      '<p class="muted small">Chat opened because the request was ' +
+      "accepted. Keep it kind and on ClassCircle: no contact " +
+      "details, meet for pickup in a public campus place in " +
+      "daytime. Flagged messages are held for review.</p>" +
+      '<div class="stack" id="seller-chat-log">' +
+      '<p class="small muted">Loading messages…</p></div>' +
+      (gate.ok
+        ? '<form id="seller-chat-form" class="row">' +
+          '<label class="sr-only" for="seller-chat-input">' +
+          "Message</label>" +
+          '<input class="input" id="seller-chat-input" ' +
+          'maxlength="1000" placeholder="Hi! Is pickup Thursday ' +
+          'at the library okay?">' +
+          '<button class="btn btn--primary" type="submit">' +
+          "Send</button></form>"
+        : '<div class="banner banner--warn">' +
+          esc(gate.detail || "Chat is not open for this request.") +
+          "</div>") +
+      '<div class="row"><button class="btn btn--ghost" ' +
+      'id="seller-chat-close">Close</button></div>');
+    $("#seller-chat-close").addEventListener("click", closeModal);
+    function renderLog(rows) {
+      var log = $("#seller-chat-log");
+      if (!log) return;
+      log.innerHTML = rows.length ? rows.map(function (m) {
+        var mine = m.sender_id === me.id;
+        return '<div class="list-item"><span><strong>' +
+          (mine ? "You" : "Them") + "</strong> " +
+          (m.status === "held"
+            ? '<span class="badge badge--pending">Held for ' +
+              "review</span> " : "") +
+          '<span class="small">' + esc(m.body) +
+          "</span></span></div>";
+      }).join("")
+        : '<p class="small muted">No messages yet — say hello ' +
+          "and agree a public pickup place and time.</p>";
+    }
+    API.marketplaceMessages(request.id).then(function (r) {
+      renderLog(r.data || []);
+    });
+    var form = $("#seller-chat-form");
+    if (form) form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var body = $("#seller-chat-input").value.trim();
+      if (!body) return;
+      var mod = L.moderateMessage(body);
+      API.sendMarketplaceMessage({ request_id: request.id,
+        sender_id: me.id, recipient_id: otherId, body: body })
+      .then(function (r) {
+        if (r.error) {
+          toast(L.authErrorMessage(r.error), "error"); return;
+        }
+        $("#seller-chat-input").value = "";
+        if (!mod.ok)
+          toast("Message held for review — keep chat kind and " +
+            "on ClassCircle.", "info");
+        API.marketplaceMessages(request.id).then(function (r2) {
+          renderLog(r2.data || []);
+        });
+      });
+    });
+  }
   function openMarketplaceRequest(l) {
     if (!requireAuth("marketplace")) return;
     if (!state.profile) { go("onboarding"); return; }
@@ -12145,7 +12923,7 @@
         if (r.error) toast(L.authErrorMessage(r.error), "error");
         else {
           toast("Request sent! Track it in your marketplace requests below.", "success");
-          vMarketplace();
+          vMarketplace(mpParams);
         }
       });
     });
@@ -20840,6 +21618,11 @@
     document.body.classList.toggle("marketing",
       !state.session && ["", "home", "pricing", "tour", "pilot"].indexOf(name) !== -1);
     var fn = ROUTES[name] || vHome;
+    if (state.profile && name && name !== "home") {
+      var recent = localGet("cc-recent-routes", [])
+        .filter(function (r) { return r !== name; });
+      localSet("cc-recent-routes", [name].concat(recent).slice(0, 6));
+    }
     window.scrollTo(0, 0);
     if (!state.session && !PUBLIC_ROUTES[name]) { vGate(name, params); return; }
     if (personaGate(name)) return;

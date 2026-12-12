@@ -1682,7 +1682,7 @@
       opts = opts || {};
       if (!client) return Promise.resolve(off());
       var q = client.from("marketplace_listings")
-        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,category,pack_sessions,price_cents,format,active,is_sample,created_at,updated_at")
+        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,category,pack_sessions,price_cents,format,active,is_sample,material_kind,isbn,edition,condition,new_price_cents,pickup_area,seller_year,created_at,updated_at")
         .eq("active", true)
         .order("created_at", { ascending: false });
       if (opts.college) q = q.ilike("college", String(opts.college).replace(/[%_]/g, " ").trim());
@@ -1706,14 +1706,14 @@
     myMarketplaceListings: function (uid) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("marketplace_listings")
-        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,category,pack_sessions,price_cents,format,active,is_sample,created_at,updated_at")
+        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,category,pack_sessions,price_cents,format,active,is_sample,material_kind,isbn,edition,condition,new_price_cents,pickup_area,seller_year,created_at,updated_at")
         .eq("seller_id", uid)
         .order("created_at", { ascending: false }).limit(50));
     },
     createMarketplaceListing: function (row) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("marketplace_listings").insert(row)
-        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,category,pack_sessions,price_cents,format,active,is_sample,created_at,updated_at")
+        .select("id,seller_id,display_name,college,course_code,subject,title,description,listing_type,category,pack_sessions,price_cents,format,active,is_sample,material_kind,isbn,edition,condition,new_price_cents,pickup_area,seller_year,created_at,updated_at")
         .single());
     },
     updateMarketplaceListing: function (id, patch) {
@@ -1780,7 +1780,7 @@
       opts = opts || {};
       if (!client) return Promise.resolve(off());
       var q = client.from("marketplace_wanted")
-        .select("id,buyer_id,display_name,college,category,subject,course_code,title,description,budget_cents,format,status,is_sample,created_at")
+        .select("id,buyer_id,display_name,college,category,subject,course_code,title,description,budget_cents,format,status,is_sample,isbn,material_kind,created_at")
         .eq("status", "open")
         .order("created_at", { ascending: false });
       if (opts.category) q = q.eq("category", opts.category);
@@ -1789,14 +1789,14 @@
     myWanted: function (uid) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("marketplace_wanted")
-        .select("id,buyer_id,display_name,college,category,subject,course_code,title,description,budget_cents,format,status,is_sample,created_at")
+        .select("id,buyer_id,display_name,college,category,subject,course_code,title,description,budget_cents,format,status,is_sample,isbn,material_kind,created_at")
         .eq("buyer_id", uid)
         .order("created_at", { ascending: false }).limit(50));
     },
     createWanted: function (row) {
       if (!client) return Promise.resolve(off());
       return wrap(client.from("marketplace_wanted").insert(row)
-        .select("id,buyer_id,display_name,college,category,subject,course_code,title,description,budget_cents,format,status,is_sample,created_at")
+        .select("id,buyer_id,display_name,college,category,subject,course_code,title,description,budget_cents,format,status,is_sample,isbn,material_kind,created_at")
         .single());
     },
     updateWanted: function (id, patch) {
@@ -1835,6 +1835,47 @@
       if (!client) return Promise.resolve(off());
       return wrap(client.from("marketplace_favorites").delete()
         .eq("user_id", uid).eq("listing_id", listingId));
+    },
+
+    /* ---- v1.31: progression, seller chat, wanted alerts ---- */
+    myProgression: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("student_progression").select("*")
+        .eq("profile_id", uid).maybeSingle());
+    },
+    saveProgression: function (row) {
+      if (!client) return Promise.resolve(off());
+      row = Object.assign({}, row,
+        { updated_at: new Date().toISOString() });
+      return wrap(client.from("student_progression")
+        .upsert(row, { onConflict: "profile_id" })
+        .select().single());
+    },
+    marketplaceMessages: function (requestId) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_messages")
+        .select("id,request_id,sender_id,recipient_id,body,status,created_at")
+        .eq("request_id", requestId)
+        .order("created_at", { ascending: true }).limit(200));
+    },
+    sendMarketplaceMessage: function (row) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_messages").insert(row)
+        .select("id,request_id,sender_id,recipient_id,body,status,created_at")
+        .single());
+    },
+    myWantedAlerts: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_wanted_alerts")
+        .select("id,wanted_id,listing_id,reason,seen_at,created_at")
+        .eq("buyer_id", uid)
+        .order("created_at", { ascending: false }).limit(50));
+    },
+    markWantedAlertsSeen: function (uid) {
+      if (!client) return Promise.resolve(off());
+      return wrap(client.from("marketplace_wanted_alerts")
+        .update({ seen_at: new Date().toISOString() })
+        .eq("buyer_id", uid).is("seen_at", null));
     },
 
     /* ---- Pro founding waitlist (intent only; no checkout yet) ---- */

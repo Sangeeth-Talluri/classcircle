@@ -2154,3 +2154,17 @@ body.guest .topnav a[data-route="profile"] { display: none; }
   #auth-area .btn { padding-inline: .75rem; white-space: nowrap; }
   .preview-title { letter-spacing: .02em; }
 }
+
+/* v1.31 personal command center */
+.cc-proposal { border: 1px solid var(--accent-bright); margin-bottom: 1rem; }
+.cc-prog-form { align-items: end; flex-wrap: wrap; gap: .75rem; }
+.cc-priority { margin-bottom: 1rem; }
+.cc-priority-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.cc-priority-item { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap;
+  padding: .6rem .75rem; border: 1px solid var(--border, #e5e7eb); border-radius: var(--radius-md, 12px); }
+.cc-rank { font-weight: 800; font-size: 1.1rem; min-width: 1.6rem; text-align: center;
+  color: var(--accent-bright); }
+.cc-priority-main { flex: 1 1 220px; }
+.cc-rings { display: flex; gap: 1.25rem; flex-wrap: wrap; margin: .5rem 0; }
+.cc-ring-wrap { display: grid; justify-items: center; gap: .15rem; text-align: center; }
+.cc-ring { width: 72px; height: 72px; }

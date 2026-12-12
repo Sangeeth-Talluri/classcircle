@@ -1,4 +1,4 @@
-// v1.30.0 Intelligence layer + College Discovery completion
+// v1.31.0 Intelligence layer + College Discovery completion
 // (pillar 6, the last partial -> 12/12 shipped): journey
 // profile with per-type consent, rule-based recommendations
 // with reasons, weekly progress coach, eligibility bands,
@@ -36,12 +36,12 @@ const GSU = { id: "gsu", name: "Georgia State University",
   actBand: "21-26 typical", netPriceBand: "$0-15k/yr",
   strengths: ["Business", "Computer Science"] };
 
-test("version 1.30.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.30.0">'));
+test("version 1.31.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.31.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.30.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.31.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.30.0"));
+  assert.ok(app.includes("v1.31.0"));
   assert.ok(index.includes('data-route="journey"'));
 });
 

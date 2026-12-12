@@ -1,4 +1,4 @@
-// v1.30.0 College/Admissions extras (pillar 7 complete):
+// v1.31.0 College/Admissions extras (pillar 7 complete):
 // scholarship search + eligibility matching, tuition/net-price
 // calculator, interview prep, resume builder, recommendation
 // tracker, financial-aid comparison.
@@ -30,12 +30,12 @@ const COLLEGE = { role: "student", level: "college" };
 const COLLEGE_SCH = { role: "student", level: "college",
   application_paths: ["scholarships"] };
 
-test("version 1.30.0 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.30.0">'));
+test("version 1.31.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.31.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.30.0"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.31.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.30.0"));
+  assert.ok(app.includes("v1.31.0"));
   assert.ok(index.includes('data-route="admissions"'));
 });
 

@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://classcircle-ten.vercel.app"><img src="https://img.shields.io/badge/live-classcircle--ten.vercel.app-4338ca.svg" alt="Live: classcircle-ten.vercel.app"></a>
-  <img src="https://img.shields.io/badge/tests-432%20passing-brightgreen.svg" alt="Tests: 432 passing">
+  <img src="https://img.shields.io/badge/tests-444%20passing-brightgreen.svg" alt="Tests: 444 passing">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
   <img src="https://img.shields.io/badge/build%20step-none-blue.svg" alt="No build step">
@@ -140,12 +140,12 @@ Full runbook, free-tier limits, and account steps:
 
 ## Tests
 
-432 tests, no test framework to install — Python's `unittest` and
+444 tests, no test framework to install — Python's `unittest` and
 Node's built-in test runner:
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (29)
-node --test tests/*.mjs              # logic + backend + product + design (395)
+node --test tests/*.mjs              # logic + backend + product + design (415)
 ```
 
 ## Safety and renunciations

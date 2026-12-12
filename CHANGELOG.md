@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.31.0 — 2026-12-11
+
+Logged-in experience rethink (owner critique: signed-in home
+repeated the landing feature list). Hand-built release.
+**Logged-in home is personal only** — My Day command center
+with journey stage, one prioritized list (deadline + impact +
+struggle, reasons shown, focus launch, help CTA), today's
+timetable, exam countdowns, study plan, progress rings +
+timeline (GPA trend, syllabus confidence, completion, study
+minutes, weekly summary, milestones), help nearby (buddies
+online, tutors, circle activity, wanted matches) and
+continue-where-you-left-off. No hero/catalog/pricing for
+members; discovery under Explore; guest landing unchanged.
+**Automatic progression** — term-date proposal engine
+(HS 9-12, senior admitted to freshman, college semester/year
+rollover, graduation) stored in `student_progression`;
+system proposes with one-tap confirm/dismiss (30-day snooze),
+never silently changes grade/persona; subjects carry forward,
+new-year circles suggested, pass-it-on prompted.
+**Books & Materials front** (`#/marketplace?tab=materials`) —
+textbooks by course/ISBN, notes, lab kits, calculators,
+drafting/art/music instruments, senior-to-junior framing,
+same-college pickup, used-vs-new guidance, wanted-match
+in-app alerts (DB trigger), seller chat after mutual accept
+with healthy-chat moderation + minors rules in SQL
+(migration 30, applied; anon 401 on private tables verified).
+444 tests (415 Node + 29 Python). See docs/COMMAND-CENTER.md.
+
 ## 1.30.0 — 2026-12-11
 
 Product-maturity pass (owner critique: looked like a student

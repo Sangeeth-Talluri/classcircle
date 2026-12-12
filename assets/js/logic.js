@@ -4512,6 +4512,9 @@
       body: "Portfolio, internship tracker, mock interviews, LinkedIn, alumni mentors — launch honestly." },
     { door: "explore", route: "marketplace", icon: "shopping-bag", title: "Marketplace",
       body: "Buy help, sell what you know, pass it on. Keep 90%." },
+    { door: "explore", route: "marketplace", href: "marketplace?tab=materials",
+      icon: "book-open", title: "Books & materials",
+      body: "Seniors pass textbooks, notes, lab kits and instruments down — by course or ISBN, same-college pickup." },
     { door: "explore", route: "marketplace-extras", icon: "key", title: "Rent, roommates & deals",
       body: "Rent textbooks and dorm gear, find adult roommates and rooms safely, and claim curated student deals." },
     { door: "explore", route: "earn", icon: "wallet", title: "Sell & earn",
@@ -9839,6 +9842,648 @@
         "student data and never profiles you for ads." };
   }
 
+  /* ---------- v1.31: personal command center ----------
+     Logged-in home is personal only (owner critique: a signed-in
+     student must never re-read the landing feature catalog).
+     These pure helpers power it: journey stage + term-date
+     progression proposals (propose, never silently change),
+     one prioritized list with reasons, a progress timeline from
+     real rows, and the books & materials marketplace front
+     (senior -> junior, ISBN/course, used-vs-new guidance,
+     wanted-match alerts, seller chat gate). */
+
+  var COLLEGE_YEAR_LABELS = ["", "Freshman", "Sophomore", "Junior",
+    "Senior", "5th year", "Graduate"];
+  function journeyStage(profile, prog) {
+    prog = prog || {};
+    var persona = personaOf(profile);
+    if (prog.stage === "graduated")
+      return { stage: "graduated", label: "Graduate — alumni",
+        short: "Alumni", grade: null, year: null, semester: null };
+    if (prog.stage === "high_school" ||
+        (!prog.stage && persona === "high_school")) {
+      var g = Number(prog.grade_level) || null;
+      return { stage: "high_school", grade: g, year: null,
+        semester: null,
+        label: g ? "Grade " + g + " · High school"
+                 : "High school — set your grade",
+        short: g ? "Grade " + g : "High school" };
+    }
+    var y = Number(prog.college_year) || null;
+    var sem = Number(prog.semester_in_year) || null;
+    var yearLabel = y ? (COLLEGE_YEAR_LABELS[y] || ("Year " + y))
+                      : null;
+    return { stage: "college", grade: null, year: y, semester: sem,
+      label: yearLabel
+        ? yearLabel + (sem ? " · Semester " + sem : "") + " · College"
+        : "College — set your year",
+      short: yearLabel || "College" };
+  }
+  /* Suggested next term end (US-typical, editable by the student):
+     Jan-May -> May 31, Jun-Aug -> Dec 15, Sep-Dec -> Dec 15 if
+     before Dec 16 else next May 31. Always strictly after today. */
+  function suggestedTermEnd(today) {
+    var day = isoDay(today);
+    var y = Number(day.slice(0, 4)), m = Number(day.slice(5, 7));
+    var candidates = [y + "-05-31", y + "-12-15", (y + 1) + "-05-31",
+                      (y + 1) + "-12-15"];
+    for (var i = 0; i < candidates.length; i++)
+      if (candidates[i] > day && daysUntil(candidates[i], day) >= 30)
+        return candidates[i];
+    return candidates[candidates.length - 1];
+  }
+  function progressionKey(prog, next) {
+    return [prog.stage || "", prog.grade_level || "",
+      prog.college_year || "", prog.semester_in_year || "",
+      prog.term_end || "", "to", next.stage || "",
+      next.grade_level || "", next.college_year || "",
+      next.semester_in_year || ""].join("-");
+  }
+  /* The proposal engine. Returns null when nothing is due, a
+     {kind:"setup"} proposal when we do not know the student's
+     grade/year + term end yet, or a transition proposal when the
+     term ends within 14 days or has ended. NEVER mutates profile
+     or progression — the UI asks, the student confirms/dismisses.
+     Dismissal snoozes the same proposal for 30 days. */
+  function progressionProposal(profile, prog, today) {
+    var day = isoDay(today);
+    prog = prog || null;
+    function dismissed(key) {
+      if (!prog || prog.dismissed_proposal_key !== key) return false;
+      var at = String(prog.dismissed_at || "").slice(0, 10);
+      return !!at && daysUntil(day, at) < 30 && daysUntil(day, at) >= 0;
+    }
+    if (!prog || !prog.term_end ||
+        (prog.stage === "high_school" && !prog.grade_level) ||
+        (prog.stage === "college" && !prog.college_year)) {
+      if (dismissed("setup")) return null;
+      return { kind: "setup", key: "setup", ready: true,
+        title: "Tell ClassCircle where you are",
+        detail: "Your grade or college year and when this term " +
+          "ends. Then home, progress and next-year circles stay " +
+          "right automatically — we always ask before changing " +
+          "anything.",
+        confirmLabel: "Set my stage",
+        carrySubjects: (profile && profile.subjects) || [],
+        suggestedCircles: [], passItOnPrompt: null };
+    }
+    if (prog.stage === "graduated") return null;
+    var daysLeft = daysUntil(String(prog.term_end).slice(0, 10), day);
+    if (daysLeft > 14) return null;
+    var next = null, kind = "";
+    if (prog.stage === "high_school") {
+      var g = Number(prog.grade_level);
+      if (g < 12) {
+        next = { stage: "high_school", grade_level: g + 1,
+                 college_year: null, semester_in_year: null };
+        kind = "hs_grade_up";
+      } else {
+        next = { stage: "college", grade_level: null,
+                 college_year: 1, semester_in_year: 1 };
+        kind = "hs_to_college";
+      }
+    } else if (Number(prog.semester_in_year) === 1) {
+      next = { stage: "college", grade_level: null,
+               college_year: Number(prog.college_year),
+               semester_in_year: 2 };
+      kind = "college_semester_up";
+    } else if (Number(prog.college_year) < 4) {
+      next = { stage: "college", grade_level: null,
+               college_year: Number(prog.college_year) + 1,
+               semester_in_year: 1 };
+      kind = "college_year_up";
+    } else {
+      next = { stage: "graduated", grade_level: null,
+               college_year: null, semester_in_year: null };
+      kind = "college_graduation";
+    }
+    var key = progressionKey(prog, next);
+    if (dismissed(key)) return null;
+    var from = journeyStage(profile, prog);
+    var to = journeyStage(profile, next);
+    var school = (profile && profile.school) || "your school";
+    var circles = [];
+    if (kind === "hs_grade_up")
+      circles = ["Grade " + next.grade_level + " at " + school];
+    else if (kind === "hs_to_college")
+      circles = ["Freshmen at " +
+        (prog.admitted_college || "your college")];
+    else if (kind === "college_year_up")
+      circles = [(COLLEGE_YEAR_LABELS[next.college_year] || "") +
+        "s at " + school];
+    else if (kind === "college_graduation")
+      circles = ["Alumni mentors — give back"];
+    return {
+      kind: kind, key: key, ready: daysLeft < 0,
+      daysLeft: daysLeft,
+      title: daysLeft < 0
+        ? "New term — move to " + to.short + "?"
+        : "Term ends in " + daysLeft + " day(s) — " +
+          to.short + " next?",
+      detail: "You are " + from.label + ". Confirm and ClassCircle " +
+        "updates your stage, carries your subjects forward, " +
+        "suggests your new-year circle and prompts pass-it-on " +
+        "for books and materials the year below needs. Nothing " +
+        "changes until you tap confirm.",
+      fromLabel: from.label, toLabel: to.label, next: next,
+      confirmLabel: "Yes, I'm " + to.short,
+      needsAdmittedCollege: kind === "hs_to_college" &&
+        !prog.admitted_college,
+      admittedCollege: prog.admitted_college || null,
+      carrySubjects: (profile && profile.subjects) || [],
+      suggestedCircles: circles,
+      passItOnPrompt: kind === "college_semester_up" ? null :
+        "Pass it on: list last year's textbooks, notes and " +
+        "instruments for the students coming up behind you."
+    };
+  }
+  /* Apply a CONFIRMED proposal (pure). Returns the new progression
+     row fields + the profile patch (level/school only when the
+     journey truly crosses HS -> college). */
+  function applyProgression(profile, prog, proposal, opts) {
+    opts = opts || {};
+    if (!proposal || !proposal.next) return null;
+    var day = isoDay(opts.today);
+    var next = proposal.next;
+    var admitted = String(opts.admittedCollege ||
+      (prog && prog.admitted_college) || "").trim();
+    var progression = {
+      stage: next.stage,
+      grade_level: next.grade_level,
+      college_year: next.college_year,
+      semester_in_year: next.semester_in_year,
+      term_label: opts.termLabel || null,
+      term_start: day,
+      term_end: opts.termEnd || suggestedTermEnd(day),
+      admitted_college: admitted || null,
+      admitted: !!admitted,
+      dismissed_proposal_key: null, dismissed_at: null,
+      last_confirmed_at: day
+    };
+    var profilePatch = {};
+    if (proposal.kind === "hs_to_college") {
+      profilePatch.level = "college";
+      if (admitted) profilePatch.school = admitted;
+    }
+    if (proposal.kind === "college_graduation")
+      profilePatch.role = "alumni";
+    return { progression: progression, profilePatch: profilePatch,
+      carrySubjects: (profile && profile.subjects) || [] };
+  }
+  function validateProgressionInput(input, today) {
+    input = input || {};
+    var errors = {};
+    if (["high_school", "college"].indexOf(input.stage) === -1)
+      errors.stage = "Choose high school or college.";
+    if (input.stage === "high_school") {
+      var g = Number(input.grade_level);
+      if (!(g >= 9 && g <= 12) || Math.floor(g) !== g)
+        errors.grade_level = "Grade must be 9, 10, 11 or 12.";
+    }
+    if (input.stage === "college") {
+      var y = Number(input.college_year);
+      if (!(y >= 1 && y <= 6) || Math.floor(y) !== y)
+        errors.college_year = "College year must be 1–6.";
+      var s = Number(input.semester_in_year);
+      if (s !== 1 && s !== 2)
+        errors.semester_in_year = "Semester must be 1 or 2.";
+    }
+    if (!input.term_end ||
+        isNaN(Date.parse(String(input.term_end) + "T00:00:00Z")))
+      errors.term_end = "When does this term end?";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  /* ---- prioritization engine: ONE ranked list, reasons shown --
+     Score = deadline urgency + impact (priority/kind) + struggle
+     (weak topic / low confidence in that subject). Every item
+     carries its reasons so the order is never a mystery, a focus
+     length to launch, and a help route when struggling. */
+  function prioritizedDay(profile, data, today) {
+    data = data || {};
+    var day = isoDay(today);
+    var weak = {};
+    (data.weakTopics || []).forEach(function (w) {
+      var subj = norm(w.subject || w.topic);
+      if (subj) weak[subj] = w;
+    });
+    (data.topics || []).forEach(function (t) {
+      if (t.confidence === "not_started" && t.subject)
+        weak[norm(t.subject)] = weak[norm(t.subject)] ||
+          { subject: t.subject, topic: t.topic };
+    });
+    function struggleFor(subject) {
+      var s = norm(subject);
+      if (!s) return null;
+      if (weak[s]) return weak[s];
+      var keys = Object.keys(weak);
+      for (var i = 0; i < keys.length; i++)
+        if (s.indexOf(keys[i]) !== -1 || keys[i].indexOf(s) !== -1)
+          return weak[keys[i]];
+      return null;
+    }
+    var items = [];
+    (data.assignments || []).forEach(function (a) {
+      if (assignmentDone(a)) return;
+      var dueDay = String(a.due_at || "").slice(0, 10);
+      var d = dueDay ? daysUntil(dueDay, day) : 99;
+      if (d > 14) return;
+      var score, reasons = [];
+      if (d < 0) { score = 100 + Math.min(-d, 10) * 2;
+        reasons.push("Overdue by " + (-d) + " day(s)"); }
+      else if (d === 0) { score = 90; reasons.push("Due today"); }
+      else if (d === 1) { score = 75; reasons.push("Due tomorrow"); }
+      else if (d <= 3) { score = 60;
+        reasons.push("Due in " + d + " days"); }
+      else if (d <= 7) { score = 40;
+        reasons.push("Due this week"); }
+      else { score = 25; reasons.push("Due in " + d + " days"); }
+      if (a.priority === "high") { score += 15;
+        reasons.push("You marked it high priority"); }
+      if (a.priority === "low") score -= 10;
+      if (a.kind === "project") { score += 10;
+        reasons.push("Project — bigger grade impact"); }
+      if (a.status === "in_progress") { score += 5;
+        reasons.push("Already started — finish it"); }
+      var struggle = struggleFor(a.subject);
+      if (struggle) { score += 20;
+        reasons.push("A subject you're finding hard — start " +
+          "early, help is one tap away"); }
+      items.push({ id: "assignment-" + (a.id || a.title),
+        kind: "assignment", title: a.title, subject: a.subject,
+        score: score, reasons: reasons, days: d,
+        dueLabel: d < 0 ? "Overdue" : d === 0 ? "Today"
+          : d === 1 ? "Tomorrow" : "In " + d + " days",
+        route: "academic", focusMinutes: d <= 0 ? 50 : 25,
+        helpRoute: struggle ? "tutors" : null });
+    });
+    (data.exams || []).forEach(function (e) {
+      var d = daysUntil(String(e.exam_date || "").slice(0, 10), day);
+      if (isNaN(d) || d < 0 || d > 21) return;
+      var score = d <= 1 ? 95 : d <= 3 ? 85 : d <= 7 ? 70
+        : d <= 14 ? 50 : 35;
+      var reasons = [d === 0 ? "Exam today"
+        : "Exam in " + d + " day(s)"];
+      var conf = Number(e.confidence) || 3;
+      if (conf <= 2) { score += 20;
+        reasons.push("Low confidence — revision matters more"); }
+      var struggle = struggleFor(e.subject);
+      if (struggle && conf > 2) { score += 10;
+        reasons.push("Weak topics in this subject"); }
+      items.push({ id: "exam-" + (e.id || e.subject), kind: "exam",
+        title: e.subject + " exam revision", subject: e.subject,
+        score: score, reasons: reasons, days: d,
+        dueLabel: d === 0 ? "Today" : "In " + d + " days",
+        route: "exams", focusMinutes: 50,
+        helpRoute: conf <= 2 ? "tutors" : null });
+    });
+    if (showsApply(profile)) (data.apps || []).forEach(function (a) {
+      if (!a.deadline) return;
+      var d = daysUntil(String(a.deadline).slice(0, 10), day);
+      if (isNaN(d) || d < 0 || d > 30) return;
+      var score = d === 0 ? 92 : d <= 3 ? 82 : d <= 7 ? 66
+        : d <= 14 ? 48 : 32;
+      items.push({ id: "app-" + (a.id || a.college_name),
+        kind: "deadline", title: a.college_name + " application",
+        subject: null, score: score,
+        reasons: [d === 0 ? "Deadline today"
+          : "Deadline in " + d + " day(s)",
+          "Applications cannot slip — one shot a year"],
+        days: d, dueLabel: d === 0 ? "Today" : "In " + d + " days",
+        route: "apply", focusMinutes: 50, helpRoute: null });
+    });
+    (data.sessions || []).forEach(function (s) {
+      if (s.status !== "requested" && s.status !== "accepted")
+        return;
+      var incoming = profile && s.tutor_id === profile.id &&
+        s.status === "requested";
+      items.push({ id: "session-" + (s.id || s.subject),
+        kind: "session",
+        title: (s.subject || "Study") + " session" +
+          (incoming ? " request" : ""),
+        subject: s.subject, score: incoming ? 65 : 55,
+        reasons: [incoming
+          ? "Someone is waiting on your answer"
+          : "Accepted — show up for each other"],
+        days: 99, dueLabel: incoming ? "Answer soon" : "Planned",
+        route: "dashboard", focusMinutes: 25, helpRoute: null });
+    });
+    /* A struggling subject with nothing due still earns a slot —
+       small, early, with help attached. */
+    var covered = {};
+    items.forEach(function (i) {
+      if (i.subject) covered[norm(i.subject)] = true;
+    });
+    Object.keys(weak).slice(0, 3).forEach(function (k) {
+      if (covered[k]) return;
+      var w = weak[k];
+      items.push({ id: "weak-" + k, kind: "weak_topic",
+        title: "Revisit " + (w.topic || w.subject),
+        subject: w.subject || w.topic, score: 45,
+        reasons: ["Flagged as a weak spot — 25 calm minutes " +
+          "now beats panic later"],
+        days: 99, dueLabel: "No deadline", route: "study",
+        focusMinutes: 25, helpRoute: "tutors" });
+    });
+    items.sort(function (a, b) {
+      return b.score - a.score || a.days - b.days ||
+        String(a.title).localeCompare(String(b.title));
+    });
+    return items.slice(0, 8);
+  }
+
+  /* ---- progress timeline: real rows only, no invented trend -- */
+  function progressTimeline(profile, data, today) {
+    data = data || {};
+    var day = isoDay(today);
+    var trend = gradeTrend(data.grades || []);
+    var byMonth = {};
+    trend.forEach(function (t) {
+      var m = t.date.slice(0, 7);
+      (byMonth[m] = byMonth[m] || []).push(t.percent);
+    });
+    var gpaTrend = Object.keys(byMonth).sort().map(function (m) {
+      var list = byMonth[m];
+      return { month: m,
+        avgPercent: Math.round(10 * list.reduce(function (s, x) {
+          return s + x; }, 0) / list.length) / 10,
+        grades: list.length };
+    });
+    var g = gpa(data.grades || []);
+    var topics = topicProgress(data.topics || []);
+    var work = assignmentStats(data.assignments || [], day);
+    function minutesSince(days) {
+      var from = addDays(day, -(days - 1));
+      return (data.focusSessions || []).reduce(function (s, f) {
+        var d = String(f.day || f.started_at || "").slice(0, 10);
+        return d >= from && d <= day
+          ? s + (Number(f.minutes) || 0) : s;
+      }, 0);
+    }
+    var study7 = minutesSince(7), studyPrev7 =
+      (data.focusSessions || []).reduce(function (s, f) {
+        var d = String(f.day || f.started_at || "").slice(0, 10);
+        return d >= addDays(day, -13) && d < addDays(day, -6)
+          ? s + (Number(f.minutes) || 0) : s;
+      }, 0);
+    var sem = semesterProgress(data.semesterPlan || {});
+    var stage = journeyStage(profile, data.progression);
+    var milestones = [];
+    if (work.done >= 1) milestones.push({ label: "First work " +
+      "handed in", done: true });
+    if (work.done >= 10) milestones.push({ label: "10 assignments " +
+      "completed", done: true });
+    if (topics.total && topics.overallPct >= 50)
+      milestones.push({ label: "Half the syllabus confident",
+        done: true });
+    if (data.streak && data.streak.current >= 7)
+      milestones.push({ label: "7-day study streak", done: true });
+    if (g && g.gpa >= 3.0) milestones.push({ label: "GPA at or " +
+      "above 3.0", done: true });
+    if (stage.stage === "high_school" && stage.grade === 12)
+      milestones.push({ label: "Senior year — applications season",
+        done: true });
+    if (stage.stage === "college" && stage.year === 4)
+      milestones.push({ label: "Senior year — launch season",
+        done: true });
+    var weekly = {
+      studyMinutes: study7,
+      studyDelta: study7 - studyPrev7,
+      assignmentsDone: work.done,
+      completionPct: work.completionPct,
+      headline: study7 === 0 && !work.done
+        ? "A quiet week so far — one small session restarts it."
+        : "This week: " + study7 + " study minute(s)" +
+          (studyPrev7 ? " (" + (study7 >= studyPrev7 ? "+" : "") +
+            (study7 - studyPrev7) + " vs last week)" : "") +
+          ", " + work.done + " assignment(s) completed overall."
+    };
+    return {
+      stage: stage,
+      gpa: g ? g.gpa : null, gpaCredits: g ? g.credits : null,
+      gpaTrend: gpaTrend,
+      syllabusPct: topics.overallPct,
+      syllabusSubjects: topics.subjects.map(function (s) {
+        return { subject: s.subject, pct: s.pct, total: s.total };
+      }),
+      completionPct: work.completionPct,
+      assignmentsDone: work.done, assignmentsTotal: work.total,
+      overdue: work.overdue,
+      studyMinutes7: study7, studyMinutes28: minutesSince(28),
+      semesterPct: sem.percent,
+      streak: data.streak || null,
+      goalsDone: data.goalsDone || 0, goalsTotal: data.goalsTotal || 0,
+      milestones: milestones, weekly: weekly
+    };
+  }
+
+  /* ---- books & materials marketplace front (v1.31) ----
+     Senior -> junior: textbooks by course/ISBN, notes, lab kits,
+     calculators, drafting/art/music instruments. Same-college
+     pickup first; seller chat only after a mutual request accept
+     (healthy-chat rules); used-vs-new guidance from the seller's
+     own new price — never invented market data. */
+  var MATERIAL_KINDS = [
+    { id: "textbook", label: "Textbooks",
+      types: ["used_book"] },
+    { id: "notes", label: "Notes & guides",
+      types: ["notes", "study_guide"] },
+    { id: "lab_kit", label: "Lab kits", types: ["materials"] },
+    { id: "calculator", label: "Calculators", types: ["materials"] },
+    { id: "drafting", label: "Drafting", types: ["materials"] },
+    { id: "art", label: "Art supplies", types: ["materials"] },
+    { id: "music", label: "Music instruments",
+      types: ["materials"] },
+    { id: "other", label: "Other materials",
+      types: ["materials", "free_giveaway"] }
+  ];
+  function normalizeIsbn(raw) {
+    return String(raw || "").replace(/[^0-9xX]/g, "").toUpperCase();
+  }
+  function validIsbn(raw) {
+    var s = normalizeIsbn(raw);
+    if (s.length === 10) {
+      var sum = 0;
+      for (var i = 0; i < 10; i++) {
+        var c = s[i] === "X" ? 10 : Number(s[i]);
+        if (isNaN(c)) return false;
+        sum += c * (10 - i);
+      }
+      return sum % 11 === 0;
+    }
+    if (s.length === 13 && /^\d{13}$/.test(s)) {
+      var total = 0;
+      for (var j = 0; j < 13; j++)
+        total += Number(s[j]) * (j % 2 ? 3 : 1);
+      return total % 10 === 0;
+    }
+    return false;
+  }
+  function materialKindOf(listing) {
+    if (!listing) return null;
+    if (listing.material_kind) return listing.material_kind;
+    if (listing.listing_type === "used_book") return "textbook";
+    if (listing.listing_type === "notes" ||
+        listing.listing_type === "study_guide") return "notes";
+    if (listing.listing_type === "materials" ||
+        listing.listing_type === "free_giveaway") return "other";
+    return null;
+  }
+  function isMaterialListing(listing) {
+    return !!materialKindOf(listing);
+  }
+  function materialsSearch(listings, filters) {
+    filters = filters || {};
+    var isbn = normalizeIsbn(filters.isbn || filters.query);
+    var out = (listings || []).filter(function (l) {
+      if (!isMaterialListing(l)) return false;
+      if (filters.kind && materialKindOf(l) !== filters.kind)
+        return false;
+      if (filters.course && norm(l.course_code) !==
+          norm(filters.course) &&
+          !textMatchesQuery(filters.course, l.course_code || ""))
+        return false;
+      if (filters.maxPriceCents != null &&
+          Number(l.price_cents) > filters.maxPriceCents)
+        return false;
+      if (filters.sameCollegeOnly && filters.myCollege &&
+          norm(l.college) !== norm(filters.myCollege)) return false;
+      if (isbn.length >= 10 && validIsbn(isbn))
+        return normalizeIsbn(l.isbn) === isbn;
+      if (filters.query && !textMatchesQuery(filters.query,
+          [l.title, l.subject, l.course_code, l.description,
+           l.college, l.isbn, materialKindOf(l)].join(" ")))
+        return false;
+      return true;
+    });
+    return marketplaceSort(out, filters.myCollege);
+  }
+  var CONDITION_BANDS = { new: [80, 95], like_new: [50, 70],
+    good: [35, 55], fair: [20, 40] };
+  function usedPriceGuidance(listing) {
+    listing = listing || {};
+    var price = Number(listing.price_cents) || 0;
+    var band = CONDITION_BANDS[listing.condition] || null;
+    if (price === 0)
+      return { label: "Free — pass it on", pctOfNew: 0,
+        fair: true, band: band,
+        detail: "A senior passing it down. Say thanks, use it " +
+          "well, pass it on again." };
+    var newPrice = Number(listing.new_price_cents) || 0;
+    if (!newPrice)
+      return { label: "No new price listed", pctOfNew: null,
+        fair: null, band: band,
+        detail: "Ask the seller what it cost new, and check the " +
+          "edition matches your course before you meet." };
+    var pct = Math.round(100 * price / newPrice);
+    var verdict = band
+      ? (pct < band[0] ? "Below the usual used range — a bargain " +
+          "if the edition is right"
+        : pct <= band[1] ? "Inside the usual used range for " +
+          "this condition"
+        : "Above the usual used range — negotiate or compare new")
+      : (pct <= 50 ? "Half the new price or less"
+                   : "More than half the new price — compare new");
+    return { label: pct + "% of the new price", pctOfNew: pct,
+      fair: band ? pct <= band[1] : pct <= 60, band: band,
+      detail: verdict + ". Guidance only — condition and " +
+        "edition decide the real value." };
+  }
+  /* Wanted-match alerts (in-app): my wanted posts vs live
+     listings. ISBN exact beats course+college beats subject+kind.
+     Own and sample listings never alert. */
+  function wantedMatches(wantedList, listings, me) {
+    var alerts = [];
+    (wantedList || []).forEach(function (w) {
+      if (w.status && w.status !== "open") return;
+      (listings || []).forEach(function (l) {
+        if (!isMaterialListing(l) || l.is_sample) return;
+        if (me && l.seller_id === me.id) return;
+        if (w.buyer_id && l.seller_id === w.buyer_id) return;
+        var reasons = [];
+        if (w.isbn && l.isbn &&
+            normalizeIsbn(w.isbn) === normalizeIsbn(l.isbn))
+          reasons.push("Same ISBN you asked for");
+        if (w.course_code && l.course_code &&
+            norm(w.course_code) === norm(l.course_code))
+          reasons.push("Same course: " + l.course_code);
+        if (w.material_kind && materialKindOf(l) === w.material_kind)
+          reasons.push("The kind of material you wanted");
+        if (w.subject && l.subject &&
+            norm(w.subject) === norm(l.subject))
+          reasons.push("Same subject: " + l.subject);
+        var sameCollege = w.college && l.college &&
+          norm(w.college) === norm(l.college);
+        if (sameCollege) reasons.push("At your college — pickup");
+        var strong = reasons.some(function (r) {
+          return r.indexOf("ISBN") !== -1 ||
+                 r.indexOf("Same course") !== -1;
+        });
+        if (!strong && reasons.length < 2) return;
+        if (w.budget_cents != null &&
+            Number(l.price_cents) > Number(w.budget_cents)) return;
+        alerts.push({ wantedId: w.id, listingId: l.id,
+          title: l.title, price_cents: l.price_cents,
+          college: l.college, reasons: reasons,
+          score: reasons.length + (strong ? 3 : 0) +
+            (sameCollege ? 1 : 0) });
+      });
+    });
+    return alerts.sort(function (a, b) { return b.score - a.score; })
+      .slice(0, 10);
+  }
+  /* Seller chat gate: mutual request first (accepted/completed),
+     participants only, minors need guardian consent + verified
+     counterpart, blocks honored — the healthy-chat rules, reused.
+     The DB enforces the same (migration 30). */
+  function sellerChatGate(me, other, request, blockedIds) {
+    if (!me || !request) return { ok: false, reason: "no_request" };
+    if (request.status !== "accepted" &&
+        request.status !== "completed")
+      return { ok: false, reason: "request_not_accepted",
+        detail: "Chat opens after the seller accepts your " +
+          "request — never open stranger messaging." };
+    var pair = [String(request.buyer_id), String(request.seller_id)];
+    if (pair.indexOf(String(me.id)) === -1)
+      return { ok: false, reason: "not_participants" };
+    if (other && pair.indexOf(String(other.id)) === -1)
+      return { ok: false, reason: "not_participants" };
+    if (other && (blockedIds || []).map(String)
+        .indexOf(String(other.id)) !== -1)
+      return { ok: false, reason: "blocked" };
+    if (me.is_minor && !me.guardian_consent)
+      return { ok: false, reason: "guardian_consent_needed" };
+    if (other && other.is_minor && !other.guardian_consent)
+      return { ok: false, reason: "guardian_consent_needed" };
+    if (me.is_minor && other && !other.verified_student)
+      return { ok: false, reason: "counterpart_not_verified" };
+    if (other && other.is_minor && !me.verified_student)
+      return { ok: false, reason: "counterpart_not_verified" };
+    return { ok: true, reason: null };
+  }
+  function validateMaterialFields(input) {
+    input = input || {};
+    var errors = {};
+    var kind = input.materialKind != null ? input.materialKind
+      : input.material_kind;
+    if (kind && !MATERIAL_KINDS.some(function (k) {
+      return k.id === kind;
+    })) errors.materialKind = "Pick a material kind.";
+    var isbn = input.isbn;
+    if (isbn && !validIsbn(isbn))
+      errors.isbn = "That ISBN does not check out — copy it " +
+        "from the back cover (10 or 13 digits).";
+    if (input.condition && !CONDITION_BANDS[input.condition])
+      errors.condition = "Pick a condition.";
+    var np = input.newPriceCents != null ? input.newPriceCents
+      : input.new_price_cents;
+    if (np != null && np !== "" &&
+        (!isFinite(Number(np)) || Number(np) < 0 ||
+         Number(np) > 200000))
+      errors.newPriceCents = "New price must be $0–$2,000.";
+    return { ok: Object.keys(errors).length === 0, errors: errors };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -10330,7 +10975,24 @@
     CAMPUS_INFO_KINDS: CAMPUS_INFO_KINDS,
     validateCampusInfo: validateCampusInfo,
     askSuggestions: askSuggestions,
-    buildDataExport: buildDataExport
+    buildDataExport: buildDataExport,
+    journeyStage: journeyStage,
+    suggestedTermEnd: suggestedTermEnd,
+    progressionProposal: progressionProposal,
+    applyProgression: applyProgression,
+    validateProgressionInput: validateProgressionInput,
+    prioritizedDay: prioritizedDay,
+    progressTimeline: progressTimeline,
+    MATERIAL_KINDS: MATERIAL_KINDS,
+    normalizeIsbn: normalizeIsbn,
+    validIsbn: validIsbn,
+    materialKindOf: materialKindOf,
+    isMaterialListing: isMaterialListing,
+    materialsSearch: materialsSearch,
+    usedPriceGuidance: usedPriceGuidance,
+    wantedMatches: wantedMatches,
+    sellerChatGate: sellerChatGate,
+    validateMaterialFields: validateMaterialFields
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
