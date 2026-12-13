@@ -2204,3 +2204,20 @@ body.guest .topnav a[data-route="profile"] { display: none; }
 .myday .widget { margin-top: var(--space-5); }
 .myday .section-head { margin-bottom: var(--space-2); }
 .ask-bar { margin-top: var(--space-6); }
+
+/* ---- v1.33.1 first-impression fixes ---- */
+/* "Pricing & questions" sits on the dark CTA band: white, underlined,
+   above the band's decorative rings — never ink-on-indigo. */
+.cta-band .quiet-link {
+  color: #ffffff; text-decoration: underline;
+  text-underline-offset: 4px; position: relative; z-index: 1;
+  align-self: center; padding: .5rem .25rem;
+}
+.cta-band .quiet-link:hover { color: #e9e7fd; }
+/* The hero "Matched" pill hangs below the preview card instead of
+   overlapping its title bar. */
+.preview { margin-bottom: 1.25rem; }
+.preview-float { top: auto; bottom: -1rem; left: 1.25rem; right: auto; }
+@media (max-width: 640px) {
+  .preview-float { left: .75rem; bottom: -.9rem; }
+}

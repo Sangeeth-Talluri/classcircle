@@ -1,4 +1,4 @@
-/* ClassCircle v1.33.0 — real product app.
+/* ClassCircle v1.33.1 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -21593,6 +21593,7 @@
     }).then(function () {
       state.ready = true;
       renderChrome();
+      document.body.classList.add("cc-ready");
       if (state.profile && localGet("cc-class-invite", null))
         processPendingClassInvite();
       else route();

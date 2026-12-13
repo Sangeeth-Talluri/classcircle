@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.33.1 — 2026-12-13
+
+First-impression fixes (hand-built; the three defects found in the
+Dec 12 morning check). **No cold-load flash:** the static shell
+stays hidden until the app renders the real first screen
+(`cc-ready`), with a 4-second failsafe and a no-JS override so the
+page can never stay blank. **Hero pill:** the "Matched" pill now
+hangs below the preview card instead of overlapping its title bar.
+**Pricing link:** "Pricing & questions" on the dark CTA band is
+white and underlined, above the decorative rings — it was
+ink-on-indigo and unreadable. No feature, route, or data change;
+100k test untouched. 462 tests (433 Node + 29 Python); new tests in
+`tests/test_v1331_first_impression.mjs`.
+
 ## 1.33.0 — 2026-12-12
 
 Office-Hours Prep (roadmap: office-hours prep for students nobody
