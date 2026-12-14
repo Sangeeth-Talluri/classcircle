@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Agent context hygiene (docs only, no user-facing change): added a
+lean `AGENTS.md` — boundaries, commands, and pointers to the real
+docs, nothing a model can infer from the code — with a test keeping
+it under 200 lines, pointed at existing docs, and free of generic
+advice, lint rules, and duplicated lines.
+
 ## 1.34.0 — 2026-12-14
 
 Grade Rescue Plan (roadmap: the "am I going to fail?" sheet).
