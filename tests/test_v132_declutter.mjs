@@ -68,8 +68,8 @@ test("declutter CSS: calm page, quiet links, disclosure", () => {
     assert.ok(css.includes(cls), cls);
 });
 
-test("version 1.33.1 in meta and asset refs", () => {
-  assert.ok(index.includes('<meta name="version" content="1.33.1">'));
+test("version 1.34.0 in meta and asset refs", () => {
+  assert.ok(index.includes('<meta name="version" content="1.34.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.33.1"));
+  assert.ok(refs.length >= 5 && refs.every(r => r === "?v=1.34.0"));
 });

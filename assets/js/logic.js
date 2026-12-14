@@ -4231,18 +4231,18 @@
      access); signed-in personas see only what makes sense. */
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
-      "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "questions", "books",
+      "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
       "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
-      "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours",
+      "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
       "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
-      "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "exams",
+      "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
       "professions", "career", "discover", "ai", "academic", "study", "focus", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     mentor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "professions", "career", "discover", "questions", "books", "ai", "academic", "study", "focus", "pricing",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours"],
+            "tutors", "lecturers", "office-hours", "grade-rescue"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn"],
@@ -4482,6 +4482,8 @@
       body: "Help from your own college, honest rates, ratings from completed sessions." },
     { door: "learn", route: "office-hours", icon: "lightbulb", title: "Office-Hours Prep",
       body: "Nobody taught you the script — opener, questions, what to bring, and a thank-you, ready before you knock." },
+    { door: "learn", route: "grade-rescue", icon: "flag", title: "Grade Rescue Plan",
+      body: "Behind in a course? Honest math on what the remaining work needs, plus a calm week-by-week plan." },
     { door: "learn", route: "lecturers", icon: "school", title: "Lecturers",
       body: "Structured verified-student ratings — never anonymous toxicity." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
@@ -4556,6 +4558,13 @@
              "talk to my teacher", "ask my professor", "ask my teacher",
              "recommendation letter prep", "meet my lecturer"]))
       return { route: "office-hours", params: {}, kind: "office-hours" };
+    if (has(["grade rescue", "rescue my grade", "save my grade",
+             "failing", "fail this", "raise my grade",
+             "improve my grade", "bring my grade up",
+             "get my grade up", "what do i need to pass",
+             "need to pass", "pass this class", "pass this course",
+             "grade plan", "behind in my class", "behind in class"]))
+      return { route: "grade-rescue", params: {}, kind: "grade-rescue" };
     if (has(["mood check", "check in with myself", "journal", "breathing",
              "mindfulness", "meditation", "sleep tracker", "sleep log",
              "counseling", "counselling", "crisis line", "988",
@@ -10630,6 +10639,293 @@
     return errors;
   }
 
+  /* v1.34 Grade Rescue Plan: honest math plus a calm week-by-week
+     plan for a student who is behind. Pure deterministic logic —
+     no model, no backend, and never a promised grade: the sheet
+     shows what average the remaining work needs, whether that is
+     secured, reachable, or out of reach, and the next steps either
+     way. Saved sheets stay on the device (app.js, bounded 20). */
+  var GRADE_RESCUE_MAX_TOPICS = 5;
+  var GRADE_RESCUE_MAX_DAYS = 84; /* 12 weeks — beyond that it is a
+                                     semester plan, not a rescue */
+  function gradeRescueTopics(raw) {
+    var seen = {}, out = [];
+    (Array.isArray(raw) ? raw : []).forEach(function (t) {
+      var name = String((t && typeof t === "object" ? t.topic : t) || "")
+        .trim().slice(0, 80);
+      var key = norm(name);
+      if (!name || seen[key]) return;
+      seen[key] = 1;
+      out.push(name);
+    });
+    return out.slice(0, GRADE_RESCUE_MAX_TOPICS);
+  }
+  function gradeRescueDays(input) {
+    var days = Number(input.daysLeft);
+    if (!(days > 0) && Number(input.weeksLeft) > 0)
+      days = Number(input.weeksLeft) * 7;
+    if (!(days > 0)) return null;
+    return Math.max(1, Math.min(GRADE_RESCUE_MAX_DAYS,
+                                Math.round(days)));
+  }
+  function validateGradeRescueInput(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.course || "").trim())
+      errors.course = "Add the course name so the sheet is yours.";
+    var earned = Number(input.earned), possible = Number(input.possible);
+    var remaining = Number(input.remainingPoints);
+    var target = Number(input.targetPercent);
+    if (!(possible > 0) || !(earned >= 0) || earned > possible * 1.1)
+      errors.standing = "Add the points you have earned and the " +
+        "points possible so far (check the points you entered).";
+    if (!(remaining >= 0) || input.remainingPoints === "" ||
+        input.remainingPoints == null)
+      errors.remaining = "Add the points still to come — 0 if " +
+        "nothing is left to grade.";
+    if (!(target > 0 && target <= 100))
+      errors.target = "Pick a target percent between 1 and 100.";
+    if (gradeRescueDays(input) === null)
+      errors.time = "Add how many days are left until the course ends.";
+    return errors;
+  }
+  function gradeRescuePlan(input) {
+    input = input || {};
+    var errors = validateGradeRescueInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+               reason: errors.course || errors.standing ||
+                 errors.remaining || errors.target || errors.time };
+    var course = String(input.course).trim().slice(0, 80);
+    var earned = Number(input.earned), possible = Number(input.possible);
+    var remaining = Number(input.remainingPoints);
+    var target = Number(input.targetPercent);
+    var daysLeft = gradeRescueDays(input);
+    var weeksLeft = Math.ceil(daysLeft / 7);
+    var topics = gradeRescueTopics(input.weakTopics);
+    var forecast = gradeForecast(earned, possible, remaining, target);
+    if (!forecast.ok)
+      return { ok: false, errors: {}, reason: forecast.reason };
+    var state = forecast.state; /* secured | reachable |
+                                   out_of_reach | missed */
+    var total = possible + remaining;
+    function pctOf(points) {
+      return Math.round(1000 * points / total) / 10;
+    }
+    var bestReachable = remaining > 0 ? pctOf(earned + remaining)
+                                      : forecast.finalPercent;
+    var strongFinish = remaining > 0
+      ? pctOf(earned + 0.85 * remaining) : forecast.finalPercent;
+    var currentPercent = forecast.currentPercent != null
+      ? forecast.currentPercent
+      : Math.round(1000 * earned / possible) / 10;
+
+    var headline, mathLines = [], reframe = [];
+    mathLines.push("So far: " + earned + " of " + possible +
+      " points (" + currentPercent + "%).");
+    if (state === "secured" && remaining > 0) {
+      headline = "Your " + target + "% target in " + course +
+        " is already secured by the points you have.";
+      mathLines.push("Even with no more points, you finish at " +
+        pctOf(earned) + "%. The remaining " + remaining +
+        " points can only add to that — up to " + bestReachable + "%.");
+      reframe = [
+        "Keep showing up and hand everything in; secured is not " +
+          "the same as finished.",
+        "Use the freed pressure to protect your other courses.",
+        "If you want a higher target, run this sheet again with " +
+          "the new number and see what it asks of you."];
+    } else if (state === "secured") {
+      headline = course + " is done at " + forecast.finalPercent +
+        "% — at or above your " + target + "% target.";
+      mathLines.push("No points remain to be graded.");
+      reframe = ["Nothing to rescue here. Take the win, and put " +
+        "the time into the courses still in play."];
+    } else if (state === "reachable") {
+      headline = target + "% in " + course + " is still reachable — " +
+        "it asks for about " + forecast.neededPercent +
+        "% on the work that remains.";
+      mathLines.push("You need about " +
+        Math.ceil(target / 100 * total - earned) + " of the " +
+        remaining + " remaining points.");
+      mathLines.push("A strong finish (85% on what remains) lands " +
+        "near " + strongFinish + "%; a perfect finish lands at " +
+        bestReachable + "%.");
+      if (forecast.neededPercent >= 90)
+        mathLines.push("That is a high average to hold. It is " +
+          "possible on paper, so treat every remaining item as " +
+          "counting — and talk to your instructor early, not late.");
+      reframe = [
+        "One course, one average to aim at, " + daysLeft +
+          " days to work in. Small steady sessions beat one " +
+          "desperate night.",
+        "Protect the easy points first: hand everything in, on " +
+          "time, even when it is not perfect."];
+    } else if (state === "out_of_reach") {
+      headline = target + "% in " + course + " is out of reach " +
+        "this term — the remaining points cannot carry it, " +
+        "even at 100%.";
+      mathLines.push("It would take about " +
+        forecast.neededPercent + "% on the remaining work, " +
+        "which is more than full marks.");
+      mathLines.push("The best finish still open is " +
+        bestReachable + "%; a strong finish (85% on what " +
+        "remains) lands near " + strongFinish + "%.");
+      reframe = [
+        "Aim at the best finish still open (" + bestReachable +
+          "%) — every point you still earn counts for your " +
+          "record and for what you actually learn.",
+        "Protect your other courses: do not let one hard term " +
+          "in " + course + " pull down classes you can still win.",
+        "Talk to your instructor or advisor soon — ask what " +
+          "options exist (incomplete, retake, withdrawal " +
+          "deadlines) before those doors close. Office-Hours " +
+          "Prep can help you plan that talk."];
+    } else { /* missed: nothing remains and target not met */
+      headline = course + " ended at " + forecast.finalPercent +
+        "%, below your " + target + "% target, and no points " +
+        "remain to change it.";
+      mathLines.push("No points remain to be graded.");
+      reframe = [
+        "One course result is not your whole record. Protect " +
+          "your other courses first.",
+        "Talk to your advisor about retake or grade-replacement " +
+          "options and their deadlines, while choices are open.",
+        "Write down what went wrong while it is fresh — that " +
+          "note is the start of the next attempt, not a verdict."];
+    }
+
+    /* Week-by-week plan: weakest topic first, interleaved so no
+       week is one topic only, the weakest revisited briefly every
+       week, and the final stretch kept light (review, not new
+       material). No topics named: work from marked work instead —
+       never invent topics for the student. */
+    var weeks = [];
+    if (state !== "missed" && remaining > 0) {
+      for (var w = 0; w < weeksLeft; w++) {
+        var last = w === weeksLeft - 1;
+        var focus, sessions;
+        if (topics.length) {
+          focus = topics[w % topics.length];
+          var second = topics[(w + 1) % topics.length];
+          sessions = [
+            "Learn " + focus + " properly: one worked example, " +
+              "then problems on your own until the steps feel plain.",
+            (second === focus
+              ? "Mixed practice on " + focus +
+                " — old questions, timed, then check every mistake."
+              : "Interleave " + second + " so it stays warm " +
+                "while " + focus + " gets the main effort."),
+            (w === 0
+              ? "Short revisit of " + topics[0] +
+                " at the end of the week — say it back in your " +
+                "own words."
+              : "Short revisit of " + topics[0] +
+                " (your weakest) — a few questions, not a marathon.")
+          ];
+        } else {
+          focus = w === 0 ? "Find where the marks went"
+                          : "Practice what lost marks";
+          sessions = [
+            "Go through your marked work and list the topics " +
+              "that lost the most points — weakest first.",
+            "Practice questions on the weakest topic, timed, " +
+              "then check every mistake the same day.",
+            "Redo one old question from scratch without notes."];
+        }
+        if (last) {
+          focus = "Light finish — review only";
+          sessions = [
+            "No new topics in the final days. Redo questions " +
+              "you already know how to start.",
+            "One calm pass over your mistake list, then stop.",
+            "Sleep properly the night before anything graded — " +
+              "a rested mind keeps points a tired one drops."];
+        }
+        weeks.push({ week: w + 1,
+          label: weeksLeft === 1 ? "This week" : "Week " + (w + 1),
+          focus: focus, sessions: sessions, light: last });
+      }
+    }
+
+    var checklist;
+    if (state === "out_of_reach" || state === "missed") {
+      checklist = [
+        "Book the instructor or advisor talk this week — options " +
+          "have deadlines",
+        "List what is still graded in " + course +
+          " and hand every item in",
+        "Check your other courses: which one needs protection " +
+          "most this week?",
+        topics.length
+          ? "One short session on " + topics[0] +
+            " — understanding still counts, even now"
+          : "One short review of your marked work — understanding " +
+            "still counts, even now",
+        "Tell one person you trust how this term is going"];
+    } else if (state === "secured") {
+      checklist = [
+        "Confirm what is still graded in " + course +
+          " and hand it all in",
+        "Give the saved hours to the course that needs them most",
+        "Thank the people who helped you get here"];
+    } else {
+      checklist = [
+        "Write the needed average (" + forecast.neededPercent +
+          "%) where you plan your week",
+        topics.length
+          ? "First session on " + topics[0] +
+            " — your weakest topic goes first"
+          : "List your weakest topics from marked work, weakest first",
+        "Put three study sessions in your calendar before the " +
+          "week fills up",
+        "Hand in everything due this week, even if imperfect",
+        "Ask one question — in a study room, to a tutor, or at " +
+          "office hours — before you get stuck alone"];
+    }
+
+    var linksByState = {
+      reachable: [
+        { label: "Study rooms for this course", route: "rooms" },
+        { label: "Practice questions", route: "questions" },
+        { label: "Find a tutor", route: "tutors" },
+        { label: "Office-Hours Prep", route: "office-hours" },
+        { label: "Focus timer and planner", route: "focus" }],
+      out_of_reach: [
+        { label: "Office-Hours Prep — plan the talk",
+          route: "office-hours" },
+        { label: "Focus timer and planner", route: "focus" },
+        { label: "Study rooms for this course", route: "rooms" },
+        { label: "Find a tutor", route: "tutors" }],
+      missed: [
+        { label: "Office-Hours Prep — plan the talk",
+          route: "office-hours" },
+        { label: "Focus timer and planner", route: "focus" }],
+      secured: [
+        { label: "Focus timer and planner", route: "focus" },
+        { label: "Practice questions", route: "questions" },
+        { label: "Study rooms for this course", route: "rooms" }]
+    };
+
+    return {
+      ok: true, course: course, state: state,
+      targetPercent: target, currentPercent: currentPercent,
+      neededPercent: forecast.neededPercent,
+      finalPercent: forecast.finalPercent != null
+        ? forecast.finalPercent : null,
+      bestReachablePercent: bestReachable,
+      strongFinishPercent: strongFinish,
+      earned: earned, possible: possible, remainingPoints: remaining,
+      daysLeft: daysLeft, weeksLeft: weeksLeft, topics: topics,
+      headline: headline, mathLines: mathLines, reframe: reframe,
+      weeks: weeks, checklist: checklist,
+      links: linksByState[state].slice(),
+      note: "This sheet shows the math and a steady plan. No " +
+        "plan decides a grade — your work, and your instructor's " +
+        "marking, do. Numbers use the points you entered; check " +
+        "them against your syllabus."
+    };
+  }
 
   var api = {
     filterColleges: filterColleges,
@@ -11142,7 +11438,10 @@
     validateMaterialFields: validateMaterialFields,
     OFFICE_HOURS_PURPOSES: OFFICE_HOURS_PURPOSES,
     officeHoursPrep: officeHoursPrep,
-    validateOfficeHoursInput: validateOfficeHoursInput
+    validateOfficeHoursInput: validateOfficeHoursInput,
+    GRADE_RESCUE_MAX_TOPICS: GRADE_RESCUE_MAX_TOPICS,
+    gradeRescuePlan: gradeRescuePlan,
+    validateGradeRescueInput: validateGradeRescueInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

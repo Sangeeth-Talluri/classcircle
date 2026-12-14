@@ -1,4 +1,4 @@
-/* ClassCircle v1.33.1 — real product app.
+/* ClassCircle v1.34.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -14394,7 +14394,10 @@
           return '<button class="btn btn--soft btn--sm" type="button" data-prefill="' +
             esc(c.course) + '">' + esc(c.course) + "</button>";
         }).join("") : "") +
-      '</div><p id="forecast-result" class="academic-forecast" aria-live="polite"></p></form>';
+      '</div><p id="forecast-result" class="academic-forecast" aria-live="polite"></p>' +
+      '<p class="small">Behind in a course? <a class="quiet-link" ' +
+      'href="#/grade-rescue">Build a Grade Rescue Plan</a> — honest ' +
+      'math and a calm week-by-week plan.</p></form>';
   }
 
   function academicAttendanceHtml(labels, data) {
@@ -21498,13 +21501,145 @@
     });
   }
 
+  /* v1.34 Grade Rescue Plan: one calm page, local only. Pure
+     logic does the math; saved sheets stay on this device
+     (bounded list). Signed-in students get their weak topics
+     prefilled from their own practice data — read-only, and the
+     sheet itself never leaves the device. */
+  function vGradeRescue(params) {
+    params = params || {};
+    var saved = localGet("cc-grade-rescue-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function listHtml(items) {
+      return "<ul>" + items.map(function (i) {
+        return "<li>" + esc(i) + "</li>"; }).join("") + "</ul>";
+    }
+    function sheetHtml(plan) {
+      return '<section class="card"><h3>Your rescue sheet — ' +
+        esc(plan.course) + "</h3>" +
+        "<p><strong>" + esc(plan.headline) + "</strong></p>" +
+        "<h4>The honest math</h4>" + listHtml(plan.mathLines) +
+        "<h4>How to hold this</h4>" + listHtml(plan.reframe) +
+        (plan.weeks.length
+          ? "<h4>Week by week</h4>" + plan.weeks.map(function (w) {
+              return "<p><strong>" + esc(w.label) + " — " +
+                esc(w.focus) + "</strong></p>" +
+                listHtml(w.sessions);
+            }).join("")
+          : "") +
+        "<h4>This week</h4>" + listHtml(plan.checklist) +
+        "<h4>Help that already exists here</h4><p>" +
+        plan.links.map(function (l) {
+          return '<a class="quiet-link" href="#/' + esc(l.route) +
+            '">' + esc(l.label) + "</a>";
+        }).join(" · ") + "</p>" +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    var topicInputs = [0, 1, 2, 3, 4].map(function (i) {
+      return '<label>Weak topic ' + (i + 1) +
+        (i === 0 ? " (weakest first)" : " (optional)") +
+        '<input class="gr-topic" maxlength="80" ' +
+        'placeholder="The topic that costs you marks"></label>';
+    }).join("");
+    view.innerHTML = '<div class="page">' +
+      pageHead("Learn", "Grade Rescue Plan",
+        "Behind in a course? Put in your points and your target. " +
+        "You get the honest math — what average the remaining " +
+        "work needs — and a calm week-by-week plan. No promised " +
+        "grades, nothing sent anywhere: this stays on your device.") +
+      '<section class="card"><form id="gr-form">' +
+      '<label>Course<input id="gr-course" maxlength="80" ' +
+      'placeholder="BIO 101"></label>' +
+      '<label>Points earned so far<input id="gr-earned" ' +
+      'type="number" min="0" step="0.5"></label>' +
+      '<label>Points possible so far<input id="gr-possible" ' +
+      'type="number" min="0" step="0.5"></label>' +
+      '<label>Points still to come<input id="gr-remaining" ' +
+      'type="number" min="0" step="0.5"></label>' +
+      '<label>Target final percent<input id="gr-target" ' +
+      'type="number" min="1" max="100" step="1" value="80"></label>' +
+      '<label>Days left in the course<input id="gr-days" ' +
+      'type="number" min="1" max="84" step="1"></label>' +
+      topicInputs +
+      '<p class="small" id="gr-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Build my rescue sheet</button></form></section>" +
+      '<div id="gr-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.course + " — target " + x.targetPercent +
+                  "% (" + x.state.replace(/_/g, " ") + ")") +
+              ' <button class="btn btn--ghost" data-gr-open="' + i +
+              '">Open</button> <button class="btn btn--ghost" ' +
+              'data-gr-del="' + i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    /* Prefill weak topics from the student's own practice data. */
+    if (state.profile && state.profile.id) {
+      Promise.all([API.myAttempts(state.profile.id),
+                   API.myTopics(state.profile.id)])
+        .then(function (res) {
+          var weak = L.weakTopics(res[0].data || [],
+                                  res[1].data || []).slice(0, 5);
+          var inputs = $all(".gr-topic");
+          weak.forEach(function (w, i) {
+            if (inputs[i] && !inputs[i].value)
+              inputs[i].value = w.topic;
+          });
+        }).catch(function () { /* prefill is a bonus, never a block */ });
+    }
+    var form = document.getElementById("gr-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function num(id) {
+        var v = document.getElementById(id).value;
+        return v === "" ? null : Number(v);
+      }
+      var input = {
+        course: document.getElementById("gr-course").value,
+        earned: num("gr-earned"), possible: num("gr-possible"),
+        remainingPoints: num("gr-remaining"),
+        targetPercent: num("gr-target"), daysLeft: num("gr-days"),
+        weakTopics: $all(".gr-topic").map(function (i) {
+          return i.value; })
+      };
+      var plan = L.gradeRescuePlan(input);
+      if (!plan.ok) {
+        document.getElementById("gr-error").textContent = plan.reason;
+        return;
+      }
+      document.getElementById("gr-result").innerHTML = sheetHtml(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-grade-rescue-plans", saved);
+      toast("Rescue sheet ready — saved on this device.", "success");
+    });
+    $all("[data-gr-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.grOpen)];
+        if (plan) document.getElementById("gr-result").innerHTML =
+          sheetHtml(plan);
+      });
+    });
+    $all("[data-gr-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.grDel), 1);
+        localSet("cc-grade-rescue-plans", saved);
+        vGradeRescue(params);
+      });
+    });
+  }
+
 
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

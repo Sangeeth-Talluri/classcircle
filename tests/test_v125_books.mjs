@@ -1,4 +1,4 @@
-// v1.33.1 Books & Resources (pillar 9 complete): textbook search
+// v1.34.0 Books & Resources (pillar 9 complete): textbook search
 // (Open Library, cached with freshness, offline fallback), reading
 // lists, OER library, personal shelf, shared original notes,
 // shelf-checked reviews. Integrity: metadata + links only, never
@@ -24,12 +24,12 @@ const COLLEGE = { role: "student", level: "college" };
 const TUTOR = { role: "tutor", level: "college" };
 const MENTOR = { role: "mentor", level: "college" };
 
-test("version 1.33.1 in meta and every asset ref", () => {
-  assert.ok(index.includes('<meta name="version" content="1.33.1">'));
+test("version 1.34.0 in meta and every asset ref", () => {
+  assert.ok(index.includes('<meta name="version" content="1.34.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
-  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.33.1"),
+  assert.ok(refs.length >= 6 && refs.every((r) => r === "?v=1.34.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.33.1"));
+  assert.ok(app.includes("v1.34.0"));
   assert.ok(index.includes('data-route="books"'));
 });
 

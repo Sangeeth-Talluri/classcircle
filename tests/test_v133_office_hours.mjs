@@ -72,9 +72,9 @@ test("page is local-only and bounded; route registered; version moves", () => {
   assert.ok(app.includes("cc-office-hours-preps"));
   assert.ok(app.includes("slice(0, 20)"), "saved list bounded");
   const view = app.slice(app.indexOf("function vOfficeHours"),
-                         app.indexOf("var ROUTES"));
+                         app.indexOf("function vGradeRescue"));
   assert.ok(!view.includes("API."), "no backend calls from this page");
-  assert.ok(index.includes('content="1.33.1"'));
-  assert.ok(index.includes("?v=1.33.1"));
+  assert.ok(index.includes('content="1.34.0"'));
+  assert.ok(index.includes("?v=1.34.0"));
   assert.ok(!index.includes("1.32.0"));
 });

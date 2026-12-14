@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.34.0 — 2026-12-14
+
+Grade Rescue Plan (roadmap: the "am I going to fail?" sheet).
+Hand-built release; spec in `specs/grade-rescue-plan.md`.
+**One calm page** (`#/grade-rescue`, Learn door behind the
+curated disclosure; linked from Academic Hub grades; Ask routes
+"failing / raise my grade / what do I need to pass" here): course,
+points earned/possible, points still to come, target percent,
+days left, up to five weak topics (prefilled from the student's
+own practice weak topics when signed in). Pure deterministic
+logic reusing `gradeForecast` returns one rescue sheet — the
+honest math (secured / reachable / out of reach / missed, never
+a promised grade), a plain reframe when out of reach (best
+finish still open, protect other courses, talk to instructor or
+advisor before option deadlines), a week-by-week plan (weakest
+topic first, interleaved, light final days), a this-week
+checklist, and links only to existing help (rooms, questions,
+tutors, office-hours prep, focus). Saved sheets stay on the
+device only, bounded to 20, deletable. No backend, no payments,
+no new contact surface — 100k test trivially passed. 473 tests
+(444 Node + 29 Python); new tests in
+`tests/test_v134_grade_rescue.mjs`. See docs/GRADE-RESCUE.md.
+
 ## 1.33.1 — 2026-12-13
 
 First-impression fixes (hand-built; the three defects found in the
