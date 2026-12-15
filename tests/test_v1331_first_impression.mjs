@@ -30,6 +30,6 @@ test("matched pill hangs below the preview, never over its title bar", () => {
 });
 
 test("version moved everywhere it is stamped", () => {
-  assert.ok(index.includes('<meta name="version" content="1.34.0">'));
+  assert.ok(index.includes('<meta name="version" content="1.35.0">'));
   assert.ok(!index.includes("v=1.33.0"));
 });

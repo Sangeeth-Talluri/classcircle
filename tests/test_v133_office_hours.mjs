@@ -74,7 +74,7 @@ test("page is local-only and bounded; route registered; version moves", () => {
   const view = app.slice(app.indexOf("function vOfficeHours"),
                          app.indexOf("function vGradeRescue"));
   assert.ok(!view.includes("API."), "no backend calls from this page");
-  assert.ok(index.includes('content="1.34.0"'));
-  assert.ok(index.includes("?v=1.34.0"));
+  assert.ok(index.includes('content="1.35.0"'));
+  assert.ok(index.includes("?v=1.35.0"));
   assert.ok(!index.includes("1.32.0"));
 });

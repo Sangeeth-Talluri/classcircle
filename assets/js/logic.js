@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4523,6 +4523,8 @@
       body: "Rent textbooks and dorm gear, find adult roommates and rooms safely, and claim curated student deals." },
     { door: "explore", route: "earn", icon: "wallet", title: "Sell & earn",
       body: "Tutor, sell notes and services. One published fee." },
+    { door: "explore", route: "summer-bridge", icon: "flag", title: "Summer Bridge",
+      body: "Deposited? One calm checklist from deposit to move-in — aid, housing, orientation, holds, billing." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4565,6 +4567,12 @@
              "need to pass", "pass this class", "pass this course",
              "grade plan", "behind in my class", "behind in class"]))
       return { route: "grade-rescue", params: {}, kind: "grade-rescue" };
+    if (has(["summer bridge", "summer melt", "melt away",
+             "deposited", "paid my deposit", "enrollment deposit",
+             "after deposit", "move-in", "move in day",
+             "before college starts", "admitted what next",
+             "orientation checklist", "first week of college"]))
+      return { route: "summer-bridge", params: {}, kind: "summer-bridge" };
     if (has(["mood check", "check in with myself", "journal", "breathing",
              "mindfulness", "meditation", "sleep tracker", "sleep log",
              "counseling", "counselling", "crisis line", "988",
@@ -10927,6 +10935,320 @@
     };
   }
 
+  /* v1.35 Summer Bridge: deposit-to-move-in anti-melt companion.
+     Pure deterministic logic — no model, no backend, no invented
+     facts about the named college, and no new contact surface:
+     belonging steps point only at the existing buddies/circles
+     surfaces. The sheet orders the steps students quietly miss
+     (aid verification, holds, housing, orientation, health
+     records, billing, placement, move-in) into Now / Next /
+     Before move-in / First week, each with why it matters and
+     what done looks like. Saved plans stay on the device
+     (app.js, bounded 20). */
+  var SUMMER_BRIDGE_AID_STATUSES = ["not_started", "pending",
+                                    "verified", "unsure"];
+  var SUMMER_BRIDGE_MAX_WEEKS = 52;
+  function summerBridgeAidStatus(raw) {
+    var v = norm(raw).replace(/[\s-]+/g, "_");
+    if (!v) return "unsure";
+    return SUMMER_BRIDGE_AID_STATUSES.indexOf(v) !== -1 ? v : null;
+  }
+  /* Weeks left from weeksLeft, or from startDate against `today`
+     (Date or ISO string; defaults to now, like daysUntil).
+     Returns {weeksLeft, daysLeft, startDate} or null. */
+  function summerBridgeTiming(input, today) {
+    var start = String(input.startDate || "").trim();
+    if (start) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
+      var days = daysUntil(start, today);
+      if (!isFinite(days)) return null;
+      return { weeksLeft: Math.ceil(days / 7), daysLeft: days,
+               startDate: start };
+    }
+    var weeks = Number(input.weeksLeft);
+    if (input.weeksLeft !== "" && input.weeksLeft != null &&
+        isFinite(weeks))
+      return { weeksLeft: Math.round(weeks),
+               daysLeft: Math.round(weeks) * 7, startDate: null };
+    return null;
+  }
+  function validateSummerBridgeInput(input, today) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.college || "").trim())
+      errors.college = "Add the college you deposited at so the " +
+        "checklist is yours.";
+    var timing = summerBridgeTiming(input, today);
+    if (!timing)
+      errors.start = "Add your start date, or how many weeks " +
+        "are left until classes start.";
+    else if (timing.daysLeft < 0)
+      errors.start = "That start date has passed — check the " +
+        "date, or enter 0 weeks if you start now.";
+    else if (timing.weeksLeft > SUMMER_BRIDGE_MAX_WEEKS)
+      errors.start = "That start is over a year away. Summer " +
+        "Bridge covers the deposit-to-move-in stretch — come " +
+        "back when you are inside a year.";
+    if (summerBridgeAidStatus(input.aidStatus) === null)
+      errors.aid = "Pick where your financial aid stands: not " +
+        "started, pending, verified, or not sure.";
+    return errors;
+  }
+  function summerBridgePlan(input, today) {
+    input = input || {};
+    var errors = validateSummerBridgeInput(input, today);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+               reason: errors.college || errors.start || errors.aid };
+    var college = String(input.college).trim().slice(0, 80);
+    var timing = summerBridgeTiming(input, today);
+    var weeksLeft = Math.max(0, timing.weeksLeft);
+    var aidStatus = summerBridgeAidStatus(input.aidStatus);
+    var firstGen = !!input.firstGen;
+    var international = !!input.international;
+    var livingAtHome = !!input.livingAtHome;
+
+    var urgency, nudge;
+    if (weeksLeft === 0) {
+      urgency = "move_in";
+      nudge = "You start now. Check holds and billing today, " +
+        "then use the First week list — one day at a time.";
+    } else if (weeksLeft <= 3) {
+      urgency = "close";
+      nudge = "Close now — holds, aid, and billing first. " +
+        "Anything with a college deadline beats anything else.";
+    } else if (weeksLeft <= 7) {
+      urgency = "steady";
+      nudge = "A steady pace wins: about two items a week " +
+        "clears this list before move-in week.";
+    } else {
+      urgency = "early";
+      nudge = "You have time — one item a week is plenty. " +
+        "Early is calm: aid and housing deadlines reward it.";
+    }
+    var headline = weeksLeft === 0
+      ? "Starting at " + college + " now — here is your first week."
+      : "Deposited at " + college + " — about " + weeksLeft +
+        (weeksLeft === 1 ? " week" : " weeks") +
+        " to move-in. Here is the calm way through.";
+
+    function item(id, title, why, doneWhen) {
+      return { id: id, title: title, why: why, doneWhen: doneWhen };
+    }
+    var aidItem = {
+      not_started: item("aid-verification",
+        "Open your aid portal and check for verification",
+        "Many students are picked for verification and never " +
+          "see the request; unpaid aid is the top melt cause.",
+        "You can sign in to the aid portal and no form is " +
+          "waiting on you."),
+      unsure: item("aid-verification",
+        "Open your aid portal and check for verification",
+        "Not sure is normal — the portal knows. A missed " +
+          "verification form can hold up all of your aid.",
+        "You can sign in to the aid portal and no form is " +
+          "waiting on you."),
+      pending: item("aid-verification",
+        "Chase your pending aid verification",
+        "Aid stays an estimate until verification clears, " +
+          "and the first bill will not wait for it.",
+        "The portal shows verification complete, or you know " +
+          "the one document still missing and its deadline."),
+      verified: item("aid-verification",
+        "Save your final aid letter",
+        "Verified aid can still change if your enrollment or " +
+          "housing changes; the letter is your proof.",
+        "The final letter is saved somewhere you can find it, " +
+          "and you know what would change it.")
+    }[aidStatus];
+
+    var nowItems = [
+      item("portal-email",
+        "Sign in to the student portal and college email",
+        "Deadlines, holds, and bills hide there — not in " +
+          "your personal inbox.",
+        "You can sign in without help and have checked the " +
+          "college email once."),
+      aidItem,
+      item("holds",
+        "Check for holds on your account",
+        "A hold can block class registration, housing, or " +
+          "your bill — and most holds are small fixes.",
+        "The portal shows no holds, or you know who owns " +
+          "each hold and what clears it.")
+    ];
+    if (international)
+      nowItems.push(item("visa-documents",
+        "Confirm your visa and arrival documents",
+        "International arrival has fixed steps and dates; " +
+          "late paper can mean a late start.",
+        "Your documents are in order and you know where and " +
+          "when to report on arrival."));
+    if (firstGen)
+      nowItems.push(item("support-office",
+        "Find the first-generation / student support office",
+        "You do not have to decode college alone — this " +
+          "office exists for exactly your questions.",
+        "You know the office name and have one question " +
+          "ready to ask them."));
+
+    var nextItems = [
+      livingAtHome
+        ? item("commute-plan",
+            "Plan your commute and meal decision",
+            "Living at home saves money and still needs a " +
+              "plan: travel time, parking or transit, food.",
+            "You know how you travel there, what it costs, " +
+              "and whether a meal plan makes sense.")
+        : item("housing",
+            "Finish housing and meal plan choices",
+            "Housing fills in deposit order at many colleges; " +
+              "late choices mean fewer options.",
+            "Housing application and deposit are in, and your " +
+              "meal plan choice is recorded."),
+      item("orientation",
+        "Sign up for orientation",
+        "Orientation is where advising, ID cards, and first " +
+          "friends usually happen.",
+        "Your orientation date is booked and on your calendar."),
+      item("placement-advising",
+        "Do placement steps and meet advising",
+        "Placement decides your first math, writing, or " +
+          "language class — guessing costs a semester.",
+        "Placement is done or booked, and you know how " +
+          "first classes get picked."),
+      item("health-records",
+        "Send health and immunization records",
+        "Missing records can block registration or move-in " +
+          "at the last minute.",
+        "The health portal shows your records received, and " +
+          "you have decided on student health insurance."),
+      item("final-transcript",
+        "Send your final transcript",
+        "Colleges confirm your deposit with final grades; " +
+          "a missing transcript can freeze everything.",
+        "Your school confirms the final transcript was sent.")
+    ];
+
+    var beforeItems = [
+      item("billing",
+        "Read the first bill and pick a payment path",
+        "The first bill surprises more families than any " +
+          "other step — read it before the due date.",
+        "You know the amount, the due date, and whether a " +
+          "payment plan is set up."),
+      livingAtHome
+        ? item("commute-trial",
+            "Do one trial run to campus",
+            "First-day travel stress is avoidable: time the " +
+              "real trip once, at the real hour.",
+            "You have travelled the route once and know your " +
+              "leave-home time.")
+        : item("move-in-slot",
+            "Book your move-in slot and pack light",
+            "Move-in day runs on slots and small rooms; " +
+              "packing light is a gift to future you.",
+            "Your slot is booked and you know what the room " +
+              "already provides."),
+      item("id-card",
+        "Sort your student ID card",
+        "The ID opens doors, dining, and the library from " +
+          "day one.",
+        "Your photo is uploaded or you know where to get " +
+          "the card in person."),
+      item("pre-arrival-circle",
+        "Say hello in a circle you already belong to",
+        "One familiar name before arrival makes the first " +
+          "week smaller. Existing buddies and circles only — " +
+          "this page adds no new way to contact anyone.",
+        "You have looked at your existing buddies or circles " +
+          "here, or decided to wait until you arrive.")
+    ];
+    if (international)
+      beforeItems.push(item("arrival-plan",
+        "Plan arrival day end to end",
+        "Jet lag plus paperwork is a hard first day; a " +
+          "written plan keeps it simple.",
+        "Travel, first-night sleep, and the reporting " +
+          "office visit are written down in order."));
+
+    var firstWeekItems = [
+      item("find-classes",
+        "Walk to every classroom once",
+        "Finding rooms calmly beats sprinting on day one.",
+        "You can reach each class without your phone."),
+      item("advisor-hello",
+        "Introduce yourself to your advisor",
+        "Advisors help students they know; a short hello " +
+          "now pays off all year.",
+        "You have visited or booked a first advising chat."),
+      item("one-circle",
+        "Join one circle or buddy match here",
+        "Belonging is built in small rooms: one study " +
+          "circle beats ten follows.",
+        "You are in one existing circle or buddy match, " +
+          "with the same safety rules as always."),
+      item("recheck-money",
+        "Recheck holds and billing once more",
+        "New holds and charges can appear after classes " +
+          "start; catching them early is cheap.",
+        "Portal shows no new holds and the bill matches " +
+          "what you expected."),
+      item("sleep-routine",
+        "Set a sleep and study routine",
+        "The first weeks set the pattern the term follows.",
+        "You have a wake time, a study place, and one " +
+          "weekly check-in with yourself.")
+    ];
+
+    var phases = [
+      { id: "now", label: "Now", when: "This week",
+        items: nowItems },
+      { id: "next", label: "Next",
+        when: weeksLeft > 7 ? "The coming weeks"
+              : "As soon as Now is clear",
+        items: nextItems },
+      { id: "before-move-in",
+        label: livingAtHome ? "Before classes start"
+                            : "Before move-in",
+        when: weeksLeft === 0 ? "Today, if not done"
+              : "The last two weeks",
+        items: beforeItems },
+      { id: "first-week", label: "First week",
+        when: "Once classes start", items: firstWeekItems }
+    ];
+    var focusPhaseId = weeksLeft === 0 ? "first-week"
+      : weeksLeft <= 2 ? "before-move-in" : "now";
+    var focus = phases.filter(function (p) {
+      return p.id === focusPhaseId; })[0];
+    var checklist = focus.items.slice(0, 4).map(function (i) {
+      return i.title; });
+
+    return {
+      ok: true, college: college,
+      weeksLeft: weeksLeft, daysLeft: timing.daysLeft,
+      startDate: timing.startDate,
+      aidStatus: aidStatus, firstGen: firstGen,
+      international: international, livingAtHome: livingAtHome,
+      urgency: urgency, headline: headline, nudge: nudge,
+      phases: phases, focusPhaseId: focusPhaseId,
+      checklist: checklist,
+      links: [
+        { label: "Your existing buddies", route: "buddies" },
+        { label: "Your existing circles", route: "circles" },
+        { label: "Scholarships & admissions extras",
+          route: "admissions" },
+        { label: "Application center", route: "apply" },
+        { label: "Wellbeing & support", route: "wellbeing" }],
+      note: "This checklist is a calm order for common steps. " +
+        "There is no guarantee in it: " + college + " sets " +
+        "the real deadlines, amounts, and requirements, and " +
+        "its portal and letters are the source of truth. " +
+        "Nothing here is sent anywhere, and this page adds " +
+        "no new way to contact anyone."
+    };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -11441,7 +11763,10 @@
     validateOfficeHoursInput: validateOfficeHoursInput,
     GRADE_RESCUE_MAX_TOPICS: GRADE_RESCUE_MAX_TOPICS,
     gradeRescuePlan: gradeRescuePlan,
-    validateGradeRescueInput: validateGradeRescueInput
+    validateGradeRescueInput: validateGradeRescueInput,
+    SUMMER_BRIDGE_AID_STATUSES: SUMMER_BRIDGE_AID_STATUSES,
+    summerBridgePlan: summerBridgePlan,
+    validateSummerBridgeInput: validateSummerBridgeInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

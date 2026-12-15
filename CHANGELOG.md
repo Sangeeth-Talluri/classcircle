@@ -8,6 +8,31 @@ docs, nothing a model can infer from the code — with a test keeping
 it under 200 lines, pointed at existing docs, and free of generic
 advice, lint rules, and duplicated lines.
 
+## 1.35.0 — 2026-12-15
+
+Summer Bridge (roadmap #4: the deposit-to-move-in anti-melt
+companion). Hand-built release; spec in `specs/summer-bridge.md`
+(spec gate validated, config valid; no model run). **One calm
+page** (`#/summer-bridge`, Explore door behind the curated
+disclosure; Ask routes "summer bridge / deposited / move-in /
+melt" here): college name, start date or weeks left,
+first-generation / international / living-at-home flags, and aid
+status. Pure deterministic logic returns one phased checklist —
+Now / Next / Before move-in / First week — covering aid
+verification (worded per aid status), housing or commute,
+orientation, holds, health/immunization records, billing,
+placement, final transcript, and move-in, each item with why it
+matters and what done looks like. Nudges change with
+weeks-to-start (early / steady / close / starting now). Honest
+note: no guarantee, the college's portal and letters are the
+source of truth, nothing invented about the named college.
+Pre-arrival belonging links only to the existing buddies/circles
+surfaces — no new contact surface, minors safety untouched.
+Saved plans stay on the device only, bounded to 20, deletable.
+No backend, no payments — 100k test trivially passed. 487 tests
+(454 Node + 33 Python); new tests in
+`tests/test_v135_summer_bridge.mjs`. See docs/SUMMER-BRIDGE.md.
+
 ## 1.34.0 — 2026-12-14
 
 Grade Rescue Plan (roadmap: the "am I going to fail?" sheet).

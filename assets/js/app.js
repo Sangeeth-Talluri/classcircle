@@ -1,4 +1,4 @@
-/* ClassCircle v1.34.0 — real product app.
+/* ClassCircle v1.35.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20506,6 +20506,7 @@
     invite: ["Invite your class", "One link per community — your classmates join a circle that is already waiting."],
     ambassador: ["Campus Ambassadors", "Build your campus community, earn free founding Pro and a badge."],
     journey: ["My journey & consent", "Journey profile with per-type consent, recommendations that show their reasons, weekly progress coach, export and delete controls — no data sale, no ad profiling."],
+    "summer-bridge": ["Summer Bridge", "Deposited? One calm checklist from deposit to move-in — aid, housing, orientation, holds, billing."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -21634,12 +21635,130 @@
   }
 
 
+  /* v1.35 Summer Bridge: one calm page, local only. Pure logic
+     orders the deposit-to-move-in steps; saved plans stay on this
+     device (bounded list). Belonging links go only to the
+     existing buddies/circles surfaces — no new contact surface. */
+  function vSummerBridge(params) {
+    params = params || {};
+    var saved = localGet("cc-summer-bridge-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function planHtml(plan) {
+      return '<section class="card"><h3>Your Summer Bridge — ' +
+        esc(plan.college) + "</h3>" +
+        "<p><strong>" + esc(plan.headline) + "</strong></p>" +
+        "<p>" + esc(plan.nudge) + "</p>" +
+        plan.phases.map(function (phase) {
+          return "<h4>" + esc(phase.label) +
+            ' <span class="small muted">(' + esc(phase.when) +
+            ")</span></h4>" +
+            phase.items.map(function (i) {
+              return "<p><strong>" + esc(i.title) +
+                "</strong><br>" + esc(i.why) +
+                '<br><span class="small muted">Done when: ' +
+                esc(i.doneWhen) + "</span></p>";
+            }).join("");
+        }).join("") +
+        "<h4>Help that already exists here</h4><p>" +
+        plan.links.map(function (l) {
+          return '<a class="quiet-link" href="#/' + esc(l.route) +
+            '">' + esc(l.label) + "</a>";
+        }).join(" · ") + "</p>" +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Explore", "Summer Bridge",
+        "Deposited at your college? This is the calm checklist " +
+        "from deposit to move-in — aid, housing, orientation, " +
+        "holds, billing — each step with why it matters. No " +
+        "guarantee and nothing sent anywhere: this stays on " +
+        "your device.") +
+      '<section class="card"><form id="sb-form">' +
+      '<label>College you deposited at<input id="sb-college" ' +
+      'maxlength="80" placeholder="Your college"></label>' +
+      '<label>Start date (or use weeks left below)' +
+      '<input id="sb-start" type="date"></label>' +
+      '<label>Weeks left until classes start' +
+      '<input id="sb-weeks" type="number" min="0" max="52" ' +
+      'step="1"></label>' +
+      '<label>Where does your financial aid stand?' +
+      '<select id="sb-aid">' +
+      '<option value="unsure">Not sure</option>' +
+      '<option value="not_started">Not started</option>' +
+      '<option value="pending">Pending / verification asked</option>' +
+      '<option value="verified">Verified / final letter</option>' +
+      "</select></label>" +
+      '<label class="check-row"><input type="checkbox" ' +
+      'id="sb-firstgen"> First in my family to go to college</label>' +
+      '<label class="check-row"><input type="checkbox" ' +
+      'id="sb-international"> International student</label>' +
+      '<label class="check-row"><input type="checkbox" ' +
+      'id="sb-home"> Living at home</label>' +
+      '<p class="small" id="sb-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Build my Summer Bridge</button></form></section>" +
+      '<div id="sb-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.college + " — " + x.weeksLeft +
+                  " week(s) to start") +
+              ' <button class="btn btn--ghost" data-sb-open="' + i +
+              '">Open</button> <button class="btn btn--ghost" ' +
+              'data-sb-del="' + i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("sb-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function val(id) { return document.getElementById(id).value; }
+      function checked(id) {
+        return document.getElementById(id).checked; }
+      var weeks = val("sb-weeks");
+      var input = {
+        college: val("sb-college"),
+        startDate: val("sb-start") || null,
+        weeksLeft: weeks === "" ? null : Number(weeks),
+        aidStatus: val("sb-aid"),
+        firstGen: checked("sb-firstgen"),
+        international: checked("sb-international"),
+        livingAtHome: checked("sb-home")
+      };
+      var plan = L.summerBridgePlan(input);
+      if (!plan.ok) {
+        document.getElementById("sb-error").textContent = plan.reason;
+        return;
+      }
+      document.getElementById("sb-result").innerHTML = planHtml(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-summer-bridge-plans", saved);
+      toast("Summer Bridge ready — saved on this device.", "success");
+    });
+    $all("[data-sb-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.sbOpen)];
+        if (plan) document.getElementById("sb-result").innerHTML =
+          planHtml(plan);
+      });
+    });
+    $all("[data-sb-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.sbDel), 1);
+        localSet("cc-summer-bridge-plans", saved);
+        vSummerBridge(params);
+      });
+    });
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
