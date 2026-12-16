@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4525,6 +4525,8 @@
       body: "Tutor, sell notes and services. One published fee." },
     { door: "explore", route: "summer-bridge", icon: "flag", title: "Summer Bridge",
       body: "Deposited? One calm checklist from deposit to move-in — aid, housing, orientation, holds, billing." },
+    { door: "explore", route: "major-fit", icon: "compass", title: "Major Fit Validator",
+      body: "Thinking of switching majors? Honest credit math and fit signals, side by side — a thinking aid, never a promise." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4567,6 +4569,13 @@
              "need to pass", "pass this class", "pass this course",
              "grade plan", "behind in my class", "behind in class"]))
       return { route: "grade-rescue", params: {}, kind: "grade-rescue" };
+    if (has(["major fit", "switch majors", "switch my major",
+             "switching majors", "should i switch", "change my major",
+             "changing majors", "changing my major", "wrong major",
+             "major regret", "regret my major", "hate my major",
+             "drop my major", "leave my major", "is my major right",
+             "major validator", "credits lost if i switch"]))
+      return { route: "major-fit", params: {}, kind: "major-fit" };
     if (has(["summer bridge", "summer melt", "melt away",
              "deposited", "paid my deposit", "enrollment deposit",
              "after deposit", "move-in", "move in day",
@@ -11249,6 +11258,384 @@
     };
   }
 
+  /* v1.36 Major Fit Validator: should I switch majors, honestly.
+     Pure deterministic logic — no model, no backend, no invented
+     facts. Salary figures are only ever what the student typed,
+     labelled as entered by the student with a source to verify,
+     and never enough on their own to drive the verdict. The
+     verdict band is a thinking aid, never a promise; the college
+     degree audit and advisor are the source of truth for what
+     actually counts. Talking to students in the alternative
+     major goes through the existing circles/buddies surfaces —
+     this page adds no new contact surface. Saved plans stay on
+     the device (app.js, bounded 20). */
+  var MAJOR_FIT_VERDICTS = ["stay_and_deepen", "test_before_switching",
+                            "switch_looks_worth_it", "not_enough_signal"];
+  var MAJOR_FIT_TASTE = ["yes", "no", "unsure"];
+  function majorFitNum(raw) {
+    if (raw === "" || raw == null) return null;
+    var n = Number(raw);
+    return isFinite(n) ? n : NaN;
+  }
+  function majorFitTaste(raw) {
+    var v = norm(raw);
+    if (!v) return null;
+    return MAJOR_FIT_TASTE.indexOf(v) !== -1 ? v : undefined;
+  }
+  function validateMajorFitInput(input) {
+    input = input || {};
+    var errors = {};
+    var current = String(input.currentMajor || "").trim();
+    var alternative = String(input.alternativeMajor || "").trim();
+    if (!current)
+      errors.currentMajor = "Add your current major so the " +
+        "sheet is about your real choice.";
+    else if (alternative &&
+             norm(current) === norm(alternative))
+      errors.alternativeMajor = "That is the same major on " +
+        "both sides — add a different alternative, or leave " +
+        "it blank to check the fit of staying.";
+    var completed = majorFitNum(input.creditsCompleted);
+    if (completed === null || isNaN(completed))
+      errors.creditsCompleted = "Add the credits you have " +
+        "completed so far (0 is fine if you are starting).";
+    else if (completed < 0)
+      errors.creditsCompleted = "Credits completed cannot " +
+        "be negative.";
+    else if (completed > 200)
+      errors.creditsCompleted = "That is more credits than " +
+        "a degree holds — check the number against your " +
+        "degree audit.";
+    var counting = majorFitNum(input.creditsCounting);
+    if (isNaN(counting))
+      errors.creditsCounting = "Credits that would count " +
+        "must be a number, or left blank if you do not know yet.";
+    else if (counting !== null && counting < 0)
+      errors.creditsCounting = "Credits that would count " +
+        "cannot be negative.";
+    else if (counting !== null && completed !== null &&
+             !isNaN(completed) && counting > completed)
+      errors.creditsCounting = "More credits cannot count " +
+        "toward the alternative than you have completed — " +
+        "check both numbers against your degree audit.";
+    var pace = majorFitNum(input.creditsPerSemester);
+    if (pace === null || isNaN(pace))
+      errors.creditsPerSemester = "Add how many credits you " +
+        "usually take per semester.";
+    else if (pace <= 0)
+      errors.creditsPerSemester = "Credits per semester must " +
+        "be at least 1 — at a pace of 0 no switch ever finishes.";
+    else if (pace > 30)
+      errors.creditsPerSemester = "That pace is above a full " +
+        "load at almost every college — check the number.";
+    var left = majorFitNum(input.semestersLeft);
+    if (isNaN(left))
+      errors.semestersLeft = "Semesters left must be a " +
+        "number, or left blank if you have no target yet.";
+    else if (left !== null && (left < 0 || left > 16))
+      errors.semestersLeft = "Semesters left should be " +
+        "between 0 and 16 — check the number.";
+    ["interestCurrent", "energyCurrent",
+     "interestAlternative", "energyAlternative"].forEach(function (k) {
+      var v = majorFitNum(input[k]);
+      if (isNaN(v) || (v !== null && (v < 1 || v > 5)))
+        errors[k] = "Rate this from 1 to 5, or leave it blank.";
+    });
+    ["likedCoreCourses", "wouldTakeMore",
+     "curiousAlternative"].forEach(function (k) {
+      if (majorFitTaste(input[k]) === undefined)
+        errors[k] = "Pick yes, no, or not sure.";
+    });
+    ["salaryCurrent", "salaryAlternative"].forEach(function (k) {
+      var v = majorFitNum(input[k]);
+      if (isNaN(v) || (v !== null && v < 0))
+        errors[k] = "Enter a salary figure you found, or " +
+          "leave it blank — this page never invents one.";
+    });
+    return errors;
+  }
+  function majorFitPlan(input) {
+    input = input || {};
+    var errors = validateMajorFitInput(input);
+    if (Object.keys(errors).length) {
+      var first = ["currentMajor", "alternativeMajor",
+        "creditsCompleted", "creditsCounting",
+        "creditsPerSemester", "semestersLeft", "interestCurrent",
+        "energyCurrent", "interestAlternative",
+        "energyAlternative", "likedCoreCourses", "wouldTakeMore",
+        "curiousAlternative", "salaryCurrent",
+        "salaryAlternative"].filter(function (k) {
+          return errors[k]; })[0];
+      return { ok: false, errors: errors, reason: errors[first] };
+    }
+    var current = String(input.currentMajor).trim().slice(0, 80);
+    var alternative =
+      String(input.alternativeMajor || "").trim().slice(0, 80) || null;
+    var completed = majorFitNum(input.creditsCompleted);
+    var counting = majorFitNum(input.creditsCounting);
+    var pace = majorFitNum(input.creditsPerSemester);
+    var semestersLeft = majorFitNum(input.semestersLeft);
+    var interestCurrent = majorFitNum(input.interestCurrent);
+    var energyCurrent = majorFitNum(input.energyCurrent);
+    var interestAlternative = majorFitNum(input.interestAlternative);
+    var energyAlternative = majorFitNum(input.energyAlternative);
+    var likedCore = majorFitTaste(input.likedCoreCourses);
+    var wouldTakeMore = majorFitTaste(input.wouldTakeMore);
+    var curiousAlternative = majorFitTaste(input.curiousAlternative);
+    var salaryCurrent = majorFitNum(input.salaryCurrent);
+    var salaryAlternative = majorFitNum(input.salaryAlternative);
+    var reason = String(input.reason || "").trim().slice(0, 240) || null;
+
+    /* Switch-cost math: only from entered numbers. Unknown
+       counting credits stay unknown — a range, never a guess. */
+    var creditsLost = counting === null ? null : completed - counting;
+    function extraAt(p) {
+      return creditsLost === null ? null
+        : creditsLost === 0 ? 0 : Math.ceil(creditsLost / p);
+    }
+    var extraSemesters = extraAt(pace);
+    var extraRange = creditsLost === null ? null : {
+      low: extraAt(Math.min(30, pace * 1.25)),
+      high: extraAt(Math.max(1, pace * 0.75))
+    };
+    var switchCost = {
+      creditsCompleted: completed,
+      creditsCounting: counting,
+      creditsLost: creditsLost,
+      creditsPerSemester: pace,
+      extraSemesters: extraSemesters,
+      extraRange: extraRange,
+      semestersLeft: semestersLeft,
+      extendsBeyondTarget: (extraSemesters !== null &&
+        semestersLeft !== null) ? extraSemesters > semestersLeft
+        : null,
+      summary: creditsLost === null
+        ? "You have completed " + completed + " credits. How " +
+          "many would count toward " +
+          (alternative || "another major") + " is unknown yet, " +
+          "so the cost of switching could be anywhere from 0 " +
+          "to " + completed + " credits — the degree audit " +
+          "settles it."
+        : creditsLost === 0
+          ? "All " + completed + " completed credits would " +
+            "count — on the numbers you entered, switching " +
+            "costs no credits and no extra semesters."
+          : "Switching would leave " + creditsLost + " of your " +
+            completed + " credits not counting. At " + pace +
+            " credits a semester that is about " +
+            extraSemesters + " extra semester" +
+            (extraSemesters === 1 ? "" : "s") + " to replace " +
+            "them (roughly " + extraRange.low + "–" +
+            extraRange.high + " if your pace runs faster or " +
+            "slower). Sequencing and prerequisites can add " +
+            "more — the degree audit is the source of truth."
+    };
+
+    /* Fit signals, stated plainly with the numbers behind them. */
+    var signals = [];
+    var interestGap = (interestCurrent !== null &&
+      interestAlternative !== null)
+      ? interestAlternative - interestCurrent : null;
+    var energyGap = (energyCurrent !== null &&
+      energyAlternative !== null)
+      ? energyAlternative - energyCurrent : null;
+    if (interestGap !== null)
+      signals.push({ id: "interest-gap",
+        label: "Interest gap",
+        detail: "You rated interest " + interestCurrent +
+          "/5 in " + current + " and " + interestAlternative +
+          "/5 in " + (alternative || "the alternative") +
+          " — a gap of " + (interestGap > 0 ? "+" : "") +
+          interestGap + "." });
+    if (energyGap !== null)
+      signals.push({ id: "energy-gap", label: "Energy gap",
+        detail: "Energy: " + energyCurrent + "/5 now, " +
+          energyAlternative + "/5 for the alternative — a " +
+          "gap of " + (energyGap > 0 ? "+" : "") + energyGap + "." });
+    if (likedCore)
+      signals.push({ id: "course-taste", label: "Course taste",
+        detail: likedCore === "yes"
+          ? "You liked the core courses of " + current +
+            " — the daily work itself fits, not just the idea."
+          : likedCore === "no"
+            ? "You did not like the core courses of " + current +
+              " — the daily work is the thing you would live " +
+              "with, so this weighs more than the title."
+            : "You are not sure about the core courses of " +
+              current + " yet — that is a testable question." });
+    if (wouldTakeMore)
+      signals.push({ id: "would-take-more",
+        label: "Would take more",
+        detail: wouldTakeMore === "yes"
+          ? "You would take more " + current + " courses even " +
+            "if they were not required."
+          : wouldTakeMore === "no"
+            ? "You would not take more " + current + " courses " +
+              "by choice."
+            : "You are not sure you would take more " + current +
+              " courses by choice." });
+    if (curiousAlternative)
+      signals.push({ id: "curious-alternative",
+        label: "Curiosity about the alternative",
+        detail: curiousAlternative === "yes"
+          ? "The " + (alternative || "alternative") +
+            " courses themselves pull you, not only the exit."
+          : curiousAlternative === "no"
+            ? "The alternative courses do not pull you yet — " +
+              "leaving is clearer than arriving."
+            : "You have not tasted the alternative courses " +
+              "enough to know." });
+
+    var salary = (salaryCurrent === null &&
+                  salaryAlternative === null) ? null : {
+      current: salaryCurrent, alternative: salaryAlternative,
+      difference: (salaryCurrent !== null &&
+                   salaryAlternative !== null)
+        ? salaryAlternative - salaryCurrent : null,
+      label: "Salary figures entered by you — not checked " +
+        "here. Verify the source, the year, and whether it " +
+        "is a starting or mid-career figure before it weighs " +
+        "on the decision; salary alone never drives this " +
+        "verdict."
+    };
+
+    /* Verdict band: a thinking aid, never a promise. Salary is
+       deliberately not an input to the band. */
+    var tasteNegative = likedCore === "no" || wouldTakeMore === "no";
+    var tastePositive = likedCore === "yes" && wouldTakeMore !== "no";
+    var verdictId, verdictWhy;
+    if (!alternative || interestGap === null) {
+      verdictId = "not_enough_signal";
+      verdictWhy = !alternative
+        ? "No alternative major named yet, so there is " +
+          "nothing to weigh " + current + " against. Name " +
+          "one candidate — even a rough one — and rate your " +
+          "interest in both."
+        : "Interest ratings for both majors are missing, so " +
+          "the fit side of the sheet is blank. Rate both " +
+          "honestly (1–5) and run it again.";
+    } else if (interestGap <= 0 && (tastePositive ||
+               interestCurrent >= 4)) {
+      verdictId = "stay_and_deepen";
+      verdictWhy = "Your interest in " + current + " is at " +
+        "least as strong as in " + alternative +
+        (tastePositive ? " and the core courses themselves " +
+          "fit" : "") + ". Deepening — a minor, a certificate, " +
+        "research, or the " + alternative + " flavour inside " +
+        current + " — likely beats paying the switch cost.";
+    } else if (interestGap >= 2 && interestAlternative >= 4 &&
+               tasteNegative && extraSemesters !== null &&
+               extraSemesters <= 2) {
+      verdictId = "switch_looks_worth_it";
+      verdictWhy = "Interest pulls strongly toward " +
+        alternative + " (+" + interestGap + "), the daily " +
+        "work of " + current + " does not fit, and the credit " +
+        "cost is bounded at about " + extraSemesters +
+        " extra semester" + (extraSemesters === 1 ? "" : "s") +
+        " on your numbers. Worth taking to an advisor as a " +
+        "real plan — after the degree-audit check below.";
+    } else {
+      verdictId = "test_before_switching";
+      verdictWhy = interestGap <= 0
+        ? "Interest does not pull toward " + alternative +
+          ", but something is making you look. Test the " +
+          "alternative cheaply before paying any switch cost."
+        : "Interest pulls toward " + alternative + " (+" +
+          interestGap + "), but " +
+          (extraSemesters === null
+            ? "the credit cost is still unknown"
+            : extraSemesters > 2
+              ? "the credit cost is real (about " +
+                extraSemesters + " extra semesters)"
+              : "the course-taste signal is not settled yet") +
+          ". A cheap test first turns a guess into evidence.";
+    }
+    var verdictLabels = {
+      stay_and_deepen: "Stay and deepen",
+      test_before_switching: "Test before switching",
+      switch_looks_worth_it: "Switch looks worth it",
+      not_enough_signal: "Not enough signal yet"
+    };
+    var verdict = { id: verdictId, label: verdictLabels[verdictId],
+      why: verdictWhy,
+      note: "A thinking aid from your own numbers — not a " +
+        "decision and not a promise about either major." };
+
+    var altName = alternative || "the alternative major";
+    var checklist = [
+      { id: "degree-audit", title: "Run the degree audit both ways",
+        why: "Only the audit says which credits actually " +
+          "count toward " + altName + " and what sequencing " +
+          "adds. Bring both printouts to advising." },
+      { id: "one-course", title: "Take one real " + altName +
+          " course",
+        why: "One core course (not the easiest elective) " +
+          "tests the daily work before you pay the full " +
+          "switch cost." },
+      { id: "advisor-talk", title: "Talk to an advisor in both majors",
+        why: "Advisors know the hidden gates: GPA cutoffs, " +
+          "application windows, prerequisite chains, and aid " +
+          "or graduation-timeline effects." },
+      { id: "talk-to-students",
+        title: "Talk to students already in " + altName,
+        why: "Through the existing circles and buddies " +
+          "surfaces here, or your college's own major " +
+          "society — this page adds no new way to contact " +
+          "anyone. Ask what the worst week looks like." },
+      { id: "minor-path", title: "Price the minor / certificate path",
+        why: "Keeping " + current + " and adding " + altName +
+          " as a minor or certificate sometimes buys most of " +
+          "the benefit at none of the credit cost." },
+      { id: "timeline-money",
+        title: "Check aid and graduation timeline effects",
+        why: "Extra semesters can change aid, housing, visa " +
+          "status, and loan totals. Confirm with the aid " +
+          "office before deciding, not after." }
+    ];
+    var advisorQuestions = [
+      "Which of my completed credits count toward " + altName +
+        ", exactly — can we run the degree audit together?",
+      "What prerequisite chains could add semesters beyond " +
+        "the credit count?",
+      "Is there a GPA cutoff, application window, or cap for " +
+        "switching into " + altName + "?",
+      "How would switching change my aid, graduation date, " +
+        "and total cost?",
+      "If I stay in " + current + ", what minor, certificate, " +
+        "or course path gets me closest to " + altName + "?",
+      "Which one " + altName + " course should I take next " +
+        "term to test the fit honestly?"
+    ];
+
+    return {
+      ok: true, currentMajor: current, alternativeMajor: alternative,
+      reason: reason,
+      headline: alternative
+        ? current + " vs " + alternative + " — the credit " +
+          "math and the fit signals, side by side."
+        : "Checking the fit of " + current + " — name an " +
+          "alternative to weigh it against.",
+      switchCost: switchCost, signals: signals,
+      interestGap: interestGap, energyGap: energyGap,
+      verdict: verdict, salary: salary,
+      checklist: checklist, advisorQuestions: advisorQuestions,
+      links: [
+        { label: "Majors", route: "majors" },
+        { label: "Professions", route: "professions" },
+        { label: "Career & future", route: "career" },
+        { label: "Office-Hours Prep", route: "office-hours" },
+        { label: "Academic Hub", route: "academic" }],
+      note: "This sheet is a thinking aid built only from " +
+        "numbers you entered. There is no guarantee in it: " +
+        "your college degree audit and your advisor are the " +
+        "source of truth for what counts, what it costs, and " +
+        "what either major leads to. Salary figures, if any, " +
+        "were entered by you and must be verified against " +
+        "their source. Nothing here is sent anywhere, and " +
+        "this page adds no new way to contact anyone."
+    };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -11766,7 +12153,10 @@
     validateGradeRescueInput: validateGradeRescueInput,
     SUMMER_BRIDGE_AID_STATUSES: SUMMER_BRIDGE_AID_STATUSES,
     summerBridgePlan: summerBridgePlan,
-    validateSummerBridgeInput: validateSummerBridgeInput
+    validateSummerBridgeInput: validateSummerBridgeInput,
+    MAJOR_FIT_VERDICTS: MAJOR_FIT_VERDICTS,
+    majorFitPlan: majorFitPlan,
+    validateMajorFitInput: validateMajorFitInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -8,6 +8,39 @@ docs, nothing a model can infer from the code — with a test keeping
 it under 200 lines, pointed at existing docs, and free of generic
 advice, lint rules, and duplicated lines.
 
+## 1.36.0 — 2026-12-16
+
+Major Fit Validator (roadmap #9: should I switch majors,
+honestly). Hand-built release; spec in
+`specs/major-fit-validator.md` (osf spec gate validated via
+`osf validate` + `osf add`, item registered; no model run).
+**One calm page** (`#/major-fit`, Explore door behind the
+curated disclosure; Ask routes "major fit / switch majors /
+wrong major / major regret" here): current and optional
+alternative major, credits completed / counting toward the
+alternative, pace, semesters left, interest and energy ratings
+(1–5) for both sides, course-taste checks, optional
+student-entered salary figures, and the student's reason. Pure
+deterministic logic returns the switch-cost math (credits lost,
+extra semesters at the entered pace, honest faster/slower
+range; unknown counting credits stay a 0-to-all range, never a
+guess), fit signals with the numbers behind them, one verdict
+band (stay and deepen / test before switching / switch looks
+worth it / not enough signal) that is a thinking aid, never a
+promise, a test-before-you-switch checklist, and advisor
+questions. Salary figures are only ever what the student
+typed, labelled as entered by the student with a source to
+verify, and never drive the verdict alone. Honest note: no
+guarantee, the college degree audit and advisor are the source
+of truth. Links only to existing majors/professions/career/
+office-hours/academic routes; talking to students in the
+alternative major goes through the existing circles/buddies
+surfaces — no new contact surface, minors safety untouched.
+Saved plans stay on the device only, bounded to 20, deletable.
+No backend, no payments — 100k test trivially passed. 498 tests
+(465 Node + 33 Python); new tests in
+`tests/test_v136_major_fit.mjs`. See docs/MAJOR-FIT.md.
+
 ## 1.35.0 — 2026-12-15
 
 Summer Bridge (roadmap #4: the deposit-to-move-in anti-melt

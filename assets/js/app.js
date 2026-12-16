@@ -1,4 +1,4 @@
-/* ClassCircle v1.35.0 — real product app.
+/* ClassCircle v1.36.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20507,6 +20507,7 @@
     ambassador: ["Campus Ambassadors", "Build your campus community, earn free founding Pro and a badge."],
     journey: ["My journey & consent", "Journey profile with per-type consent, recommendations that show their reasons, weekly progress coach, export and delete controls — no data sale, no ad profiling."],
     "summer-bridge": ["Summer Bridge", "Deposited? One calm checklist from deposit to move-in — aid, housing, orientation, holds, billing."],
+    "major-fit": ["Major Fit Validator", "Thinking of switching majors? Honest credit math and fit signals side by side — a thinking aid, never a promise."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -21753,12 +21754,205 @@
     });
   }
 
+  /* v1.36 Major Fit Validator: one calm page, local only. Pure
+     logic weighs switch-cost math against fit signals; salary
+     figures are only what the student typed, labelled as such.
+     Saved plans stay on this device (bounded list). Links go
+     only to existing majors/professions/career/office-hours/
+     academic surfaces — no new contact surface. */
+  function vMajorFit(params) {
+    params = params || {};
+    var saved = localGet("cc-major-fit-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function planHtml(plan) {
+      return '<section class="card"><h3>Major Fit — ' +
+        esc(plan.currentMajor) +
+        (plan.alternativeMajor
+          ? " vs " + esc(plan.alternativeMajor) : "") + "</h3>" +
+        "<p><strong>" + esc(plan.headline) + "</strong></p>" +
+        (plan.reason
+          ? '<p class="small muted">Your reason: ' +
+            esc(plan.reason) + "</p>" : "") +
+        "<h4>The switch cost, on your numbers</h4><p>" +
+        esc(plan.switchCost.summary) + "</p>" +
+        (plan.signals.length
+          ? "<h4>Fit signals</h4>" + plan.signals.map(function (s) {
+              return "<p><strong>" + esc(s.label) +
+                "</strong><br>" + esc(s.detail) + "</p>";
+            }).join("") : "") +
+        (plan.salary
+          ? "<h4>Salary figures you entered</h4><p>" +
+            esc(plan.currentMajor) + ": " +
+            (plan.salary.current == null ? "not entered"
+              : esc(String(plan.salary.current))) + " · " +
+            esc(plan.alternativeMajor || "Alternative") + ": " +
+            (plan.salary.alternative == null ? "not entered"
+              : esc(String(plan.salary.alternative))) +
+            '<br><span class="small muted">' +
+            esc(plan.salary.label) + "</span></p>" : "") +
+        "<h4>" + esc(plan.verdict.label) + "</h4><p>" +
+        esc(plan.verdict.why) +
+        '<br><span class="small muted">' +
+        esc(plan.verdict.note) + "</span></p>" +
+        "<h4>Test before you switch</h4>" +
+        plan.checklist.map(function (i) {
+          return "<p><strong>" + esc(i.title) +
+            "</strong><br>" + esc(i.why) + "</p>";
+        }).join("") +
+        "<h4>Questions for your advisor</h4>" +
+        plan.advisorQuestions.map(function (q) {
+          return "<p>" + esc(q) + "</p>";
+        }).join("") +
+        "<h4>Help that already exists here</h4><p>" +
+        plan.links.map(function (l) {
+          return '<a class="quiet-link" href="#/' + esc(l.route) +
+            '">' + esc(l.label) + "</a>";
+        }).join(" · ") + "</p>" +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    function ratingSelect(id, label) {
+      return "<label>" + label + '<select id="' + id + '">' +
+        '<option value="">Not rated yet</option>' +
+        [1, 2, 3, 4, 5].map(function (n) {
+          return '<option value="' + n + '">' + n + " / 5</option>";
+        }).join("") + "</select></label>";
+    }
+    function tasteSelect(id, label) {
+      return "<label>" + label + '<select id="' + id + '">' +
+        '<option value="">Not sure yet</option>' +
+        '<option value="yes">Yes</option>' +
+        '<option value="no">No</option>' +
+        '<option value="unsure">Not sure</option>' +
+        "</select></label>";
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Explore", "Major Fit Validator",
+        "Thinking of switching majors? Put the honest credit " +
+        "math next to your interest and course taste — one " +
+        "calm sheet to take to your advisor. A thinking aid, " +
+        "never a promise, and nothing sent anywhere: this " +
+        "stays on your device.") +
+      '<section class="card"><form id="mf-form">' +
+      '<label>Current major<input id="mf-current" ' +
+      'maxlength="80" placeholder="Your current major"></label>' +
+      '<label>Alternative major (optional)' +
+      '<input id="mf-alternative" maxlength="80" ' +
+      'placeholder="The major you are weighing"></label>' +
+      '<label>Credits completed so far' +
+      '<input id="mf-completed" type="number" min="0" ' +
+      'max="200" step="1"></label>' +
+      '<label>Credits that would count toward the alternative ' +
+      '(leave blank if unknown)' +
+      '<input id="mf-counting" type="number" min="0" ' +
+      'max="200" step="1"></label>' +
+      '<label>Credits you usually take per semester' +
+      '<input id="mf-pace" type="number" min="1" max="30" ' +
+      'step="1"></label>' +
+      '<label>Semesters left in your plan (optional)' +
+      '<input id="mf-left" type="number" min="0" max="16" ' +
+      'step="1"></label>' +
+      ratingSelect("mf-interest-current",
+        "Interest in your current major") +
+      ratingSelect("mf-energy-current",
+        "Energy your current major gives you") +
+      ratingSelect("mf-interest-alternative",
+        "Interest in the alternative major") +
+      ratingSelect("mf-energy-alternative",
+        "Energy the alternative major gives you") +
+      tasteSelect("mf-liked-core",
+        "Did you like the core courses of your current major?") +
+      tasteSelect("mf-take-more",
+        "Would you take more of them by choice?") +
+      tasteSelect("mf-curious",
+        "Do the alternative courses themselves pull you?") +
+      '<label>Salary figure you found for the current major ' +
+      '(optional, entered by you — verify its source)' +
+      '<input id="mf-salary-current" type="number" min="0" ' +
+      'step="1"></label>' +
+      '<label>Salary figure you found for the alternative ' +
+      '(optional, entered by you — verify its source)' +
+      '<input id="mf-salary-alternative" type="number" min="0" ' +
+      'step="1"></label>' +
+      '<label>Why are you considering a switch? (optional)' +
+      '<input id="mf-reason" maxlength="240" ' +
+      'placeholder="In your own words"></label>' +
+      '<p class="small" id="mf-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Check my major fit</button></form></section>" +
+      '<div id="mf-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.currentMajor +
+                  (x.alternativeMajor
+                    ? " vs " + x.alternativeMajor : "") +
+                  " — " + (x.verdict ? x.verdict.label : "")) +
+              ' <button class="btn btn--ghost" data-mf-open="' + i +
+              '">Open</button> <button class="btn btn--ghost" ' +
+              'data-mf-del="' + i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("mf-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function val(id) { return document.getElementById(id).value; }
+      function num(id) {
+        var v = val(id);
+        return v === "" ? null : Number(v);
+      }
+      var input = {
+        currentMajor: val("mf-current"),
+        alternativeMajor: val("mf-alternative"),
+        creditsCompleted: num("mf-completed"),
+        creditsCounting: num("mf-counting"),
+        creditsPerSemester: num("mf-pace"),
+        semestersLeft: num("mf-left"),
+        interestCurrent: num("mf-interest-current"),
+        energyCurrent: num("mf-energy-current"),
+        interestAlternative: num("mf-interest-alternative"),
+        energyAlternative: num("mf-energy-alternative"),
+        likedCoreCourses: val("mf-liked-core") || null,
+        wouldTakeMore: val("mf-take-more") || null,
+        curiousAlternative: val("mf-curious") || null,
+        salaryCurrent: num("mf-salary-current"),
+        salaryAlternative: num("mf-salary-alternative"),
+        reason: val("mf-reason")
+      };
+      var plan = L.majorFitPlan(input);
+      if (!plan.ok) {
+        document.getElementById("mf-error").textContent = plan.reason;
+        return;
+      }
+      document.getElementById("mf-result").innerHTML = planHtml(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-major-fit-plans", saved);
+      toast("Major Fit sheet ready — saved on this device.", "success");
+    });
+    $all("[data-mf-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.mfOpen)];
+        if (plan) document.getElementById("mf-result").innerHTML =
+          planHtml(plan);
+      });
+    });
+    $all("[data-mf-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.mfDel), 1);
+        localSet("cc-major-fit-plans", saved);
+        vMajorFit(params);
+      });
+    });
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
