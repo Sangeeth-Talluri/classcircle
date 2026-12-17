@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
@@ -4486,6 +4486,8 @@
       body: "Behind in a course? Honest math on what the remaining work needs, plus a calm week-by-week plan." },
     { door: "learn", route: "lecturers", icon: "school", title: "Lecturers",
       body: "Structured verified-student ratings — never anonymous toxicity." },
+    { door: "learn", route: "group-project", icon: "users", title: "Group-Project Team Planner",
+      body: "Roles sized to your real team, milestones backwards from the due date, and a fair team contract." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4576,6 +4578,14 @@
              "drop my major", "leave my major", "is my major right",
              "major validator", "credits lost if i switch"]))
       return { route: "major-fit", params: {}, kind: "major-fit" };
+    if (has(["group project", "team project", "group work",
+             "group assignment", "team assignment",
+             "group presentation", "team contract",
+             "project roles", "silent teammate",
+             "teammate not helping", "teammates not helping",
+             "group member not", "team planner"]))
+      return { route: "group-project", params: {},
+               kind: "group-project" };
     if (has(["summer bridge", "summer melt", "melt away",
              "deposited", "paid my deposit", "enrollment deposit",
              "after deposit", "move-in", "move in day",
@@ -11636,6 +11646,440 @@
     };
   }
 
+  /* v1.37 Group-Project Team Planner: roles, milestones, and a
+     fair team contract for a team the student already has.
+     Pure deterministic logic — no model, no backend, no
+     matching, no invented teammates or parts. Finding people
+     stays on the existing buddies/circles/rooms surfaces; this
+     page adds no new contact surface and no peer ratings.
+     Saved plans stay on the device (app.js, bounded 20). */
+  var GROUP_PROJECT_STRENGTHS = ["organizing", "research",
+    "writing", "building", "presenting", "detail"];
+  var GROUP_PROJECT_WORK_STYLES = ["steady", "front-loaded",
+    "deadline-driven", "async-first"];
+  var GROUP_PROJECT_MAX_PARTS = 6;
+  function groupProjectDate(raw) {
+    var s = String(raw || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    var d = new Date(s + "T00:00:00Z");
+    return isNaN(d.getTime()) ||
+      d.toISOString().slice(0, 10) !== s ? null : d;
+  }
+  function groupProjectIso(d) { return d.toISOString().slice(0, 10); }
+  function groupProjectAddDays(d, n) {
+    return new Date(d.getTime() + n * 86400000);
+  }
+  function groupProjectParts(raw) {
+    var lines = Array.isArray(raw) ? raw
+      : String(raw || "").split(/\r?\n/);
+    return lines.map(function (p) {
+      return String(p || "").trim().slice(0, 80);
+    }).filter(function (p) { return p; });
+  }
+  function validateGroupProjectInput(input) {
+    input = input || {};
+    var errors = {};
+    if (!String(input.projectName || "").trim())
+      errors.projectName = "Add the course or project name so " +
+        "the plan is about your real project.";
+    var team = input.teamSize === "" || input.teamSize == null
+      ? null : Number(input.teamSize);
+    if (team === null || !isFinite(team) ||
+        Math.floor(team) !== team || team < 2 || team > 6)
+      errors.teamSize = "Team size must be a whole number " +
+        "from 2 to 6 — this planner sizes roles to the team " +
+        "you actually have.";
+    var today = input.today ? groupProjectDate(input.today) : null;
+    if (input.today && !today)
+      errors.today = "Today must be a real date (YYYY-MM-DD).";
+    var due = input.dueDate ? groupProjectDate(input.dueDate) : null;
+    if (input.dueDate && !due)
+      errors.dueDate = "Due date must be a real date " +
+        "(YYYY-MM-DD), or leave it blank and enter days left.";
+    var days = input.daysLeft === "" || input.daysLeft == null
+      ? null : Number(input.daysLeft);
+    if (days !== null && (!isFinite(days) ||
+        Math.floor(days) !== days || days < 0 || days > 365))
+      errors.daysLeft = "Days left must be a whole number " +
+        "from 0 to 365.";
+    if (!due && days === null && !errors.dueDate &&
+        !errors.daysLeft)
+      errors.daysLeft = "Add the due date, or how many days " +
+        "are left — milestones are planned backwards from it.";
+    if (due && today && due.getTime() < today.getTime())
+      errors.dueDate = "That due date has already passed — " +
+        "check the date against your syllabus.";
+    var strengths = input.strengths || [];
+    if (!Array.isArray(strengths) || strengths.some(function (s) {
+          return GROUP_PROJECT_STRENGTHS.indexOf(norm(s)) === -1;
+        }))
+      errors.strengths = "Pick strengths from the list, or " +
+        "leave them blank and decide roles at kickoff.";
+    if (input.workStyle &&
+        GROUP_PROJECT_WORK_STYLES.indexOf(norm(input.workStyle)) === -1)
+      errors.workStyle = "Pick a work style from the list, or " +
+        "leave it blank.";
+    var parts = groupProjectParts(input.parts);
+    if (parts.length > GROUP_PROJECT_MAX_PARTS)
+      errors.parts = "Keep it to at most " +
+        GROUP_PROJECT_MAX_PARTS + " parts — merge the small " +
+        "ones so every part has a clear owner.";
+    return errors;
+  }
+  function groupProjectPlan(input) {
+    input = input || {};
+    var errors = validateGroupProjectInput(input);
+    if (Object.keys(errors).length) {
+      var first = ["projectName", "teamSize", "dueDate",
+        "daysLeft", "today", "strengths", "workStyle",
+        "parts"].filter(function (k) { return errors[k]; })[0];
+      return { ok: false, errors: errors, reason: errors[first] };
+    }
+    var projectName =
+      String(input.projectName).trim().slice(0, 80);
+    var teamSize = Number(input.teamSize);
+    var today = input.today ? groupProjectDate(input.today)
+      : groupProjectDate(groupProjectIso(new Date()));
+    var due = input.dueDate ? groupProjectDate(input.dueDate)
+      : groupProjectAddDays(today, Number(input.daysLeft));
+    var daysLeft = Math.round(
+      (due.getTime() - today.getTime()) / 86400000);
+    var strengths = (input.strengths || []).map(norm)
+      .filter(function (s, i, a) { return a.indexOf(s) === i; });
+    var workStyle = norm(input.workStyle) || null;
+    var parts = groupProjectParts(input.parts);
+
+    /* Four core functions, combined or split to fit the real
+       team exactly — one slot per person, no invented names. */
+    var FUNCTIONS = {
+      coordinator: { title: "Coordinator",
+        owns: "The plan itself: milestones, meeting times, " +
+          "the shared doc, and asking the instructor early " +
+          "when something is unclear.",
+        firstTask: "Book the kickoff and put every milestone " +
+          "date in the shared doc.",
+        checkIn: "Are we on the milestone dates, and who is " +
+          "blocked?" },
+      researcher: { title: "Researcher",
+        owns: "Sources and evidence: finding, checking, and " +
+          "citing what the project stands on.",
+        firstTask: "List the sources each part needs and flag " +
+          "anything you cannot find.",
+        checkIn: "Which claims still need a source?" },
+      writer: { title: "Writer",
+        owns: "The words: outline, draft text, and one voice " +
+          "across sections written by different people.",
+        firstTask: "Draft the outline headings before anyone " +
+          "writes full sections.",
+        checkIn: "Which section is thinnest right now?" },
+      builder: { title: "Builder",
+        owns: "The made thing: slides, code, model, data, or " +
+          "figures — whatever the project hands in.",
+        firstTask: "Set up the shared file or template everyone " +
+          "will build in.",
+        checkIn: "Does the built piece match the outline?" },
+      writerBuilder: { title: "Writer / Builder",
+        owns: "Making the thing: draft text and the slides, " +
+          "code, model, or figures that carry it.",
+        firstTask: "Set up the shared doc and draft the " +
+          "outline headings.",
+        checkIn: "What is made, and what is still only planned?" },
+      reviewer: { title: "Reviewer",
+        owns: "Fresh eyes: checking against the rubric, " +
+          "catching gaps, and proofing before submission.",
+        firstTask: "Turn the rubric or brief into a checklist " +
+          "the team reviews against.",
+        checkIn: "What would lose marks if we submitted today?" },
+      presenter: { title: "Presenter",
+        owns: "The telling: presentation or demo flow, timing, " +
+          "and rehearsing who says what.",
+        firstTask: "Sketch the presentation flow from the " +
+          "outline, even before the draft exists.",
+        checkIn: "Can we say the main point in one minute?" },
+      reviewerPresenter: { title: "Reviewer / Presenter",
+        owns: "Fresh eyes and the telling: rubric check, " +
+          "proofing, presentation flow, and timing.",
+        firstTask: "Turn the rubric into a review checklist " +
+          "and sketch the presentation flow.",
+        checkIn: "What would lose marks, and can we say the " +
+          "main point in one minute?" }
+    };
+    var SPLITS = {
+      2: [["coordinator", "writerBuilder"],
+          ["researcher", "reviewerPresenter"]],
+      3: [["coordinator", "reviewer"],
+          ["researcher"],
+          ["writerBuilder", "presenter"]],
+      4: [["coordinator"], ["researcher"], ["writerBuilder"],
+          ["reviewerPresenter"]],
+      5: [["coordinator"], ["researcher"], ["writer"],
+          ["builder"], ["reviewerPresenter"]],
+      6: [["coordinator"], ["researcher"], ["writer"],
+          ["builder"], ["reviewer"], ["presenter"]]
+    };
+    var roles = SPLITS[teamSize].map(function (fns, i) {
+      return {
+        slot: i + 1,
+        functions: fns.slice(),
+        title: fns.map(function (f) {
+          return FUNCTIONS[f].title; }).join(" + "),
+        owns: fns.map(function (f) {
+          return FUNCTIONS[f].owns; }).join(" "),
+        firstTask: FUNCTIONS[fns[0]].firstTask,
+        checkIn: FUNCTIONS[fns[0]].checkIn
+      };
+    });
+    var roleNote = teamSize <= 3
+      ? "With " + teamSize + " people, roles combine — the " +
+        "split above covers all four jobs without inventing " +
+        "teammates. Review each other's work, never only " +
+        "your own."
+      : teamSize >= 5
+        ? "With " + teamSize + " people, writing/building" +
+          (teamSize === 6 ? " and reviewing/presenting" : "") +
+          " split into separate owners so nobody is a " +
+          "passenger and nobody carries two big jobs."
+        : "Four people, four jobs: one clear owner each. " +
+          "Everyone still reviews someone else's part.";
+
+    /* Strengths point at a starting role, not a life sentence. */
+    var STRENGTH_ROLE = { organizing: "coordinator",
+      research: "researcher", writing: "writer",
+      building: "builder", presenting: "presenter",
+      detail: "reviewer" };
+    var STRENGTH_LABEL = { organizing: "Organizing",
+      research: "Research", writing: "Writing",
+      building: "Building", presenting: "Presenting",
+      detail: "Detail and checking" };
+    function roleForFunction(fn) {
+      for (var i = 0; i < roles.length; i++) {
+        var fns = roles[i].functions;
+        if (fns.indexOf(fn) !== -1 ||
+            (fn === "writer" && fns.indexOf("writerBuilder") !== -1) ||
+            (fn === "builder" &&
+             fns.indexOf("writerBuilder") !== -1) ||
+            (fn === "reviewer" &&
+             fns.indexOf("reviewerPresenter") !== -1) ||
+            (fn === "presenter" &&
+             fns.indexOf("reviewerPresenter") !== -1))
+          return roles[i];
+      }
+      return roles[0];
+    }
+    var strengthGuidance = strengths.map(function (s) {
+      var role = roleForFunction(STRENGTH_ROLE[s]);
+      return { strength: s, label: STRENGTH_LABEL[s],
+        suggestedRole: role.title, slot: role.slot,
+        detail: "Your " + STRENGTH_LABEL[s].toLowerCase() +
+          " strength points at " + role.title + " (person " +
+          role.slot + " in the split). Offer it at kickoff — " +
+          "a strength is a starting offer, not doing that " +
+          "whole job alone; agree a backup who can step in." };
+    });
+    if (!strengthGuidance.length)
+      strengthGuidance = [{ strength: null, label: "No strengths picked",
+        suggestedRole: null, slot: null,
+        detail: "No strengths picked yet — at kickoff, each " +
+          "person names one job they would enjoy and one " +
+          "they want to learn, then match roles to that. " +
+          "Everyone leaves owning a visible piece." }];
+
+    /* Entered parts get a starting owner and a different
+       reviewer — a suggestion to confirm, not an assignment
+       of real people. */
+    var partAssignments = parts.map(function (part, i) {
+      var owner = roles[i % roles.length];
+      var reviewer = roles[(i + 1) % roles.length];
+      return { part: part, suggestedOwner: owner.title,
+        ownerSlot: owner.slot, reviewer: reviewer.title,
+        reviewerSlot: reviewer.slot,
+        doneWhen: "Done when the reviewer has read it " +
+          "against the rubric and the owner has answered " +
+          "their comments — not when the owner feels finished." };
+    });
+
+    /* Milestones backwards from the due date. */
+    var tight = daysLeft <= 3;
+    function offsetAt(frac) {
+      return Math.min(daysLeft, Math.max(0,
+        Math.round(frac * daysLeft)));
+    }
+    var milestoneDefs = [
+      { id: "kickoff", title: "Kickoff — roles and contract",
+        offset: 0,
+        do: "Agree the role split, assign every part an owner " +
+          "and a reviewer, and read the team contract out " +
+          "loud. Fifteen honest minutes here saves the last " +
+          "night." },
+      { id: "outline", title: "Outline and sources agreed",
+        offset: offsetAt(0.25),
+        do: "Outline headings and the source list exist in the " +
+          "shared doc. Anything nobody can find gets asked " +
+          "about now, while the instructor can still help." },
+      { id: "draft", title: "Full draft exists",
+        offset: offsetAt(0.6),
+        do: "Every part has a rough version in the shared " +
+          "doc. Rough and present beats polished and missing: " +
+          "the review step needs something to review." },
+      { id: "review", title: "Review against the rubric",
+        offset: offsetAt(0.8),
+        do: "Reviewers check each part against the rubric or " +
+          "brief, owners answer comments, and the team cuts " +
+          "or fixes the weakest section first." },
+      { id: "final", title: "Final-ready, with buffer",
+        offset: daysLeft >= 7 ? daysLeft - 1 : daysLeft,
+        do: daysLeft >= 7
+          ? "Finished a day early on purpose: proof, format, " +
+            "rehearse if presenting, and keep the due day " +
+            "for surprises only."
+          : "Finished and checked. With this little time " +
+            "there is no buffer day — protect this date." },
+      { id: "due", title: "Due — submit",
+        offset: daysLeft,
+        do: "Submit from the one shared final version, then " +
+          "confirm the submission receipt together so nobody " +
+          "wonders whether it went in." }
+    ];
+    var milestones = milestoneDefs.map(function (m) {
+      return { id: m.id, title: m.title,
+        offsetDays: m.offset,
+        daysBeforeDue: daysLeft - m.offset,
+        date: groupProjectIso(groupProjectAddDays(today, m.offset)),
+        do: m.do };
+    });
+
+    var cadence = daysLeft > 14
+      ? "Twice a week, 20 minutes: one to unblock, one to " +
+        "review progress against the milestones."
+      : daysLeft >= 7
+        ? "Every two days, 15 minutes, plus the milestone " +
+          "dates above as fixed check-ins."
+        : "A short check-in every day until submission — " +
+          "with " + daysLeft + " day" +
+          (daysLeft === 1 ? "" : "s") + " left, silence is " +
+          "the biggest risk.";
+    var responseWindow = daysLeft >= 7 ? "24 hours" : "the same day";
+    var contract = [
+      { id: "response-time", title: "Response time",
+        detail: "Everyone replies in the team chat within " +
+          responseWindow + ", even if the reply is only " +
+          "\"seen, working on it Friday\". A short reply " +
+          "beats a perfect late one." },
+      { id: "meeting-cadence", title: "Meeting cadence",
+        detail: cadence + " The coordinator books them; " +
+          "missing one means sending your update in writing " +
+          "before it starts." },
+      { id: "one-shared-version", title: "One shared version",
+        detail: "One shared doc or folder is the project. " +
+          "Work that lives only on someone's laptop does not " +
+          "exist for the team — paste rough work in early." },
+      { id: "decision-rule", title: "How decisions get made",
+        detail: "Small calls: the part owner decides and " +
+          "notes it. Big calls (scope, structure, cutting a " +
+          "section): the whole team, coordinator breaks a " +
+          "tie. Nobody rewrites another person's part " +
+          "without telling them first." },
+      { id: "silent-member", title: "If someone goes silent",
+        detail: "Talk first, privately and kindly — ask if " +
+          "they are okay and what is blocking them; life " +
+          "happens. Then document the facts: agreed tasks " +
+          "and dates, in writing, without blame. If it " +
+          "continues, redistribute the work to protect the " +
+          "deadline and tell the instructor early with the " +
+          "facts and what the team already tried. Never " +
+          "public ratings, call-outs, or shaming — private " +
+          "and constructive, in that order." },
+      { id: "credit", title: "Credit and fairness",
+        detail: "Everyone's name and contribution are stated " +
+          "honestly, including help received. If the brief " +
+          "asks for individual contributions, write them " +
+          "from the milestone record, not from memory or " +
+          "frustration." }
+    ];
+
+    var checkInScript = [
+      "Opening: \"Quick round — each person: done, doing, " +
+        "blocked. Two minutes each, no apologising for " +
+        "rough work.\"",
+      "Status: \"Against our milestones, are we where the " +
+        "plan says? Which part is thinnest right now?\"",
+      "Blockers: \"What do you need from someone else here " +
+        "to finish your part? Name it now, not the night " +
+        "before.\"",
+      "Quiet teammate, privately: \"Hey, I noticed we have " +
+        "not heard from you on your part — are you okay? " +
+        "What would make it doable: a smaller piece, more " +
+        "time, or pairing up? We need a plan by tomorrow " +
+        "so the team can adjust.\"",
+      "Closing: \"Confirming out loud: who owns what, by " +
+        "when, and who reviews it. I will paste that in " +
+        "the shared doc now.\""
+    ];
+
+    var workStyleNote = !workStyle ? null
+      : workStyle === "steady"
+        ? "Steady style: the milestone dates are your pace — " +
+          "small visible progress at every check-in."
+        : workStyle === "front-loaded"
+          ? "Front-loaded style: aim to beat the draft " +
+            "milestone, then spend the saved time on review " +
+            "quality, not on adding scope."
+          : workStyle === "deadline-driven"
+            ? "Deadline-driven style, honestly: the draft and " +
+              "review milestones are guardrails, not " +
+              "suggestions — a group project cannot be " +
+              "all-nightered by one person for everyone."
+            : "Async-first style: written updates in the " +
+              "shared doc replace most meetings, but keep " +
+              "the kickoff and review as real conversations " +
+              "and hold the response-time rule strictly.";
+
+    var warnings = [];
+    if (daysLeft === 0)
+      warnings.push("Due today: submit the best complete " +
+        "version you have, confirm the receipt together, " +
+        "and if something is genuinely missing, tell the " +
+        "instructor now rather than after the deadline.");
+    else if (tight)
+      warnings.push("Tight timeline: " + daysLeft + " day" +
+        (daysLeft === 1 ? "" : "s") + " left, so milestones " +
+        "share days. Cut scope before cutting review — a " +
+        "smaller finished project beats a bigger unfinished " +
+        "one.");
+    if (!parts.length)
+      warnings.push("No project parts listed yet — the " +
+        "kickoff's first job is splitting the brief into " +
+        "at most six parts, each with an owner and reviewer.");
+
+    return {
+      ok: true, projectName: projectName, teamSize: teamSize,
+      today: groupProjectIso(today),
+      dueDate: groupProjectIso(due), daysLeft: daysLeft,
+      strengths: strengths, workStyle: workStyle,
+      workStyleNote: workStyleNote, parts: parts,
+      headline: projectName + " — " + teamSize + " people, " +
+        daysLeft + " day" + (daysLeft === 1 ? "" : "s") +
+        " left. Roles, milestones, and a fair contract.",
+      roles: roles, roleNote: roleNote,
+      strengthGuidance: strengthGuidance,
+      partAssignments: partAssignments,
+      milestones: milestones, contract: contract,
+      checkInScript: checkInScript, warnings: warnings,
+      links: [
+        { label: "Study buddies", route: "buddies" },
+        { label: "Circles", route: "circles" },
+        { label: "Study rooms", route: "rooms" }],
+      note: "This plans your team — it does not match you " +
+        "with strangers and adds no new way to contact " +
+        "anyone. Finding people stays on the existing " +
+        "buddies, circles, and rooms surfaces, with their " +
+        "safety gates unchanged. Role and part suggestions " +
+        "are starting points to confirm with your team, " +
+        "never ratings of anyone. Nothing here is sent " +
+        "anywhere; saved plans stay on this device."
+    };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -12156,7 +12600,12 @@
     validateSummerBridgeInput: validateSummerBridgeInput,
     MAJOR_FIT_VERDICTS: MAJOR_FIT_VERDICTS,
     majorFitPlan: majorFitPlan,
-    validateMajorFitInput: validateMajorFitInput
+    validateMajorFitInput: validateMajorFitInput,
+    GROUP_PROJECT_STRENGTHS: GROUP_PROJECT_STRENGTHS,
+    GROUP_PROJECT_WORK_STYLES: GROUP_PROJECT_WORK_STYLES,
+    GROUP_PROJECT_MAX_PARTS: GROUP_PROJECT_MAX_PARTS,
+    groupProjectPlan: groupProjectPlan,
+    validateGroupProjectInput: validateGroupProjectInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

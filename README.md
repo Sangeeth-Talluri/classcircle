@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://classcircle-ten.vercel.app"><img src="https://img.shields.io/badge/live-classcircle--ten.vercel.app-4338ca.svg" alt="Live: classcircle-ten.vercel.app"></a>
-  <img src="https://img.shields.io/badge/tests-498%20passing-brightgreen.svg" alt="Tests: 498 passing">
+  <img src="https://img.shields.io/badge/tests-509%20passing-brightgreen.svg" alt="Tests: 509 passing">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
   <img src="https://img.shields.io/badge/build%20step-none-blue.svg" alt="No build step">
@@ -51,7 +51,7 @@ lives in [`docs/VISION.md`](docs/VISION.md).
 
 | # | Pillar | Route | What it does |
 | --- | --- | --- | --- |
-| 1 | Academic Hub | `#/academic` | Assignment/homework tracker, group projects, timetable, grade/GPA tracker with a what-do-I-need forecast, Grade Rescue Plan (`#/grade-rescue` — honest math and a calm week-by-week plan when behind, never a promised grade), attendance, syllabus confidence, progress report |
+| 1 | Academic Hub | `#/academic` | Assignment/homework tracker, Group-Project Team Planner (`#/group-project` — roles sized to your real team, milestones backwards from the due date, a fair team contract; plans your team, never matches strangers), timetable, grade/GPA tracker with a what-do-I-need forecast, Grade Rescue Plan (`#/grade-rescue` — honest math and a calm week-by-week plan when behind, never a promised grade), attendance, syllabus confidence, progress report |
 | 2 | AI Study Buddy | `#/study`, `#/ai` | Circle AI advisor and coaches, quiz generator + manual builder, flashcards with spaced review, timed practice tests, document tutor, lecture summarizer, weak-topic detection, revision planner |
 | 3 | Focus & Productivity | `#/focus` | Habit tracker, smart in-app reminder center, daily/weekly planner, distraction journal, study challenges, accountability partners, focus analytics |
 | 4 | People & Community | `#/community`, `#/buddies`, `#/circles`, `#/rooms` | Circles and class feed, study-buddy matching with mutual-accept healthy chat, study rooms, help board, campus events, peer mentorship, studying-now presence, subject Q&A |
@@ -140,12 +140,12 @@ Full runbook, free-tier limits, and account steps:
 
 ## Tests
 
-498 tests, no test framework to install — Python's `unittest` and
+509 tests, no test framework to install — Python's `unittest` and
 Node's built-in test runner:
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (33)
-node --test tests/*.mjs              # logic + backend + product + design (465)
+node --test tests/*.mjs              # logic + backend + product + design (476)
 ```
 
 ## Safety and renunciations

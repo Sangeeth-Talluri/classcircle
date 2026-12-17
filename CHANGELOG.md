@@ -8,6 +8,37 @@ docs, nothing a model can infer from the code — with a test keeping
 it under 200 lines, pointed at existing docs, and free of generic
 advice, lint rules, and duplicated lines.
 
+## 1.37.0 — 2026-12-17
+
+Group-Project Team Planner (roadmap #8: group projects fail on
+unclear roles, no milestones, silent members). Hand-built
+release; spec in `specs/group-project-planner.md` (osf spec
+gate validated via `osf validate` + `osf add`, item
+registered; no model run). **One calm page**
+(`#/group-project`, Learn door behind the curated disclosure;
+Ask routes "group project / team project / group work" here):
+course/project name, due date or days left, team size (2–6),
+the student's strengths, work style, and up to 6 project
+parts they type. Pure deterministic logic returns a role
+split sized exactly to the team (coordinator, researcher,
+writer/builder, reviewer/presenter combined honestly for 2–3
+people, split for 5–6, never inventing teammates),
+strength-to-role guidance, starting owner/reviewer suggestions
+per part, milestones backwards from the due date (kickoff,
+outline, draft, review, final-ready with buffer, due) with
+computed dates and a tight-timeline warning, a team contract
+(response time, meeting cadence, one shared version, decision
+rule, credit, and a silent-member path: talk first privately,
+document facts, then instructor — never public ratings), and
+a check-in script. Honest note: this plans your team; it does
+not match you with strangers. Links only to existing
+buddies/circles/rooms routes; no new contact surface, minors
+safety untouched, no anonymous peer ratings. Saved plans stay
+on the device only, bounded to 20, deletable. No backend, no
+payments — 100k test trivially passed. 509 tests (476 Node +
+33 Python); new tests in `tests/test_v137_group_project.mjs`.
+See docs/GROUP-PROJECT.md.
+
 ## 1.36.0 — 2026-12-16
 
 Major Fit Validator (roadmap #9: should I switch majors,

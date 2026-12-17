@@ -1,4 +1,4 @@
-/* ClassCircle v1.36.0 — real product app.
+/* ClassCircle v1.37.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20508,6 +20508,7 @@
     journey: ["My journey & consent", "Journey profile with per-type consent, recommendations that show their reasons, weekly progress coach, export and delete controls — no data sale, no ad profiling."],
     "summer-bridge": ["Summer Bridge", "Deposited? One calm checklist from deposit to move-in — aid, housing, orientation, holds, billing."],
     "major-fit": ["Major Fit Validator", "Thinking of switching majors? Honest credit math and fit signals side by side — a thinking aid, never a promise."],
+    "group-project": ["Group-Project Team Planner", "Roles sized to your real team, milestones backwards from the due date, and a fair team contract — plans your team, never matches strangers."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -21947,12 +21948,200 @@
     });
   }
 
+  /* v1.37 Group-Project Team Planner: one calm page, local
+     only. Pure logic sizes roles to the real team, plans
+     milestones backwards from the due date, and writes a fair
+     team contract. Saved plans stay on this device (bounded
+     list). Links go only to existing buddies/circles/rooms
+     surfaces — this plans your team, it does not match you
+     with strangers and adds no new contact surface. */
+  function vGroupProject(params) {
+    params = params || {};
+    var saved = localGet("cc-group-project-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function planHtml(plan) {
+      return '<section class="card"><h3>Group project — ' +
+        esc(plan.projectName) + "</h3>" +
+        "<p><strong>" + esc(plan.headline) + "</strong></p>" +
+        plan.warnings.map(function (w) {
+          return '<p class="small">' + esc(w) + "</p>";
+        }).join("") +
+        (plan.workStyleNote
+          ? '<p class="small muted">' + esc(plan.workStyleNote) +
+            "</p>" : "") +
+        "<h4>Role split for " + esc(String(plan.teamSize)) +
+        " people</h4>" +
+        plan.roles.map(function (r) {
+          return "<p><strong>Person " + esc(String(r.slot)) +
+            " — " + esc(r.title) + "</strong><br>" +
+            esc(r.owns) + '<br><span class="small muted">' +
+            "First task: " + esc(r.firstTask) +
+            " Check-in: " + esc(r.checkIn) + "</span></p>";
+        }).join("") +
+        '<p class="small muted">' + esc(plan.roleNote) + "</p>" +
+        "<h4>Your strengths</h4>" +
+        plan.strengthGuidance.map(function (s) {
+          return "<p><strong>" + esc(s.label) +
+            "</strong><br>" + esc(s.detail) + "</p>";
+        }).join("") +
+        (plan.partAssignments.length
+          ? "<h4>Project parts — starting owners</h4>" +
+            plan.partAssignments.map(function (p) {
+              return "<p><strong>" + esc(p.part) +
+                "</strong><br>Suggested owner: " +
+                esc(p.suggestedOwner) + " (person " +
+                esc(String(p.ownerSlot)) + ") · Reviewer: " +
+                esc(p.reviewer) + " (person " +
+                esc(String(p.reviewerSlot)) +
+                ')<br><span class="small muted">' +
+                esc(p.doneWhen) + "</span></p>";
+            }).join("") +
+            '<p class="small muted">Starting suggestions to ' +
+            "confirm together at kickoff — not assignments of " +
+            "real people.</p>"
+          : "") +
+        "<h4>Milestones backwards from " + esc(plan.dueDate) +
+        "</h4>" +
+        plan.milestones.map(function (m) {
+          return "<p><strong>" + esc(m.date) + " — " +
+            esc(m.title) + "</strong>" +
+            (m.daysBeforeDue
+              ? ' <span class="small muted">(' +
+                esc(String(m.daysBeforeDue)) +
+                " days before due)</span>" : "") +
+            "<br>" + esc(m.do) + "</p>";
+        }).join("") +
+        "<h4>Team contract — agree this at kickoff</h4>" +
+        plan.contract.map(function (c) {
+          return "<p><strong>" + esc(c.title) +
+            "</strong><br>" + esc(c.detail) + "</p>";
+        }).join("") +
+        "<h4>Check-in script</h4>" +
+        plan.checkInScript.map(function (s) {
+          return "<p>" + esc(s) + "</p>";
+        }).join("") +
+        "<h4>Finding people, if you still need them</h4><p>" +
+        plan.links.map(function (l) {
+          return '<a class="quiet-link" href="#/' + esc(l.route) +
+            '">' + esc(l.label) + "</a>";
+        }).join(" · ") + "</p>" +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    var strengthLabels = { organizing: "Organizing",
+      research: "Research", writing: "Writing",
+      building: "Building (slides, code, making)",
+      presenting: "Presenting",
+      detail: "Detail and checking" };
+    view.innerHTML = '<div class="page">' +
+      pageHead("Learn", "Group-Project Team Planner",
+        "Group projects fail on unclear roles, no milestones, " +
+        "and silent members — not on talent. Plan your real " +
+        "team in one calm sheet: who owns what, dates " +
+        "backwards from the deadline, and a fair contract. " +
+        "This plans your team; it does not match you with " +
+        "strangers, and nothing is sent anywhere.") +
+      '<section class="card"><form id="gp-form">' +
+      '<label>Course or project name<input id="gp-name" ' +
+      'maxlength="80" placeholder="e.g. Biology lab report">' +
+      "</label>" +
+      '<label>Due date<input id="gp-due" type="date"></label>' +
+      '<label>Or days left (if you prefer)' +
+      '<input id="gp-days" type="number" min="0" max="365" ' +
+      'step="1"></label>' +
+      '<label>Team size (people, including you)' +
+      '<select id="gp-team">' +
+      [2, 3, 4, 5, 6].map(function (n) {
+        return '<option value="' + n + '"' +
+          (n === 4 ? " selected" : "") + ">" + n +
+          " people</option>";
+      }).join("") + "</select></label>" +
+      "<fieldset><legend>Your strengths (pick any)</legend>" +
+      L.GROUP_PROJECT_STRENGTHS.map(function (s) {
+        return '<label><input type="checkbox" ' +
+          'class="gp-strength" value="' + esc(s) + '"> ' +
+          esc(strengthLabels[s]) + "</label>";
+      }).join("") + "</fieldset>" +
+      '<label>Your work style<select id="gp-style">' +
+      '<option value="">Not sure</option>' +
+      '<option value="steady">Steady, a bit at a time</option>' +
+      '<option value="front-loaded">Front-loaded, finish early</option>' +
+      '<option value="deadline-driven">Deadline-driven</option>' +
+      '<option value="async-first">Async-first, written updates</option>' +
+      "</select></label>" +
+      '<label>Project parts (one per line, up to 6)' +
+      '<textarea id="gp-parts" rows="4" maxlength="600" ' +
+      'placeholder="Introduction&#10;Data and figures&#10;' +
+      'Slides"></textarea></label>' +
+      '<p class="small" id="gp-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Plan my team</button></form></section>" +
+      '<div id="gp-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.projectName + " — " + x.teamSize +
+                  " people, due " + x.dueDate) +
+              ' <button class="btn btn--ghost" data-gp-open="' + i +
+              '">Open</button> <button class="btn btn--ghost" ' +
+              'data-gp-del="' + i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("gp-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function val(id) { return document.getElementById(id).value; }
+      var now = new Date();
+      var today = now.getFullYear() + "-" +
+        String(now.getMonth() + 1).padStart(2, "0") + "-" +
+        String(now.getDate()).padStart(2, "0");
+      var days = val("gp-days");
+      var input = {
+        projectName: val("gp-name"),
+        dueDate: val("gp-due") || null,
+        daysLeft: days === "" ? null : Number(days),
+        teamSize: Number(val("gp-team")),
+        strengths: $all(".gp-strength")
+          .filter(function (c) { return c.checked; })
+          .map(function (c) { return c.value; }),
+        workStyle: val("gp-style") || null,
+        parts: val("gp-parts"),
+        today: today
+      };
+      var plan = L.groupProjectPlan(input);
+      if (!plan.ok) {
+        document.getElementById("gp-error").textContent = plan.reason;
+        return;
+      }
+      document.getElementById("gp-result").innerHTML = planHtml(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-group-project-plans", saved);
+      toast("Team plan ready — saved on this device.", "success");
+    });
+    $all("[data-gp-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.gpOpen)];
+        if (plan) document.getElementById("gp-result").innerHTML =
+          planHtml(plan);
+      });
+    });
+    $all("[data-gp-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.gpDel), 1);
+        localSet("cc-group-project-plans", saved);
+        vGroupProject(params);
+      });
+    });
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
