@@ -1,4 +1,4 @@
-/* ClassCircle v1.37.0 — real product app.
+/* ClassCircle v1.38.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20509,6 +20509,7 @@
     "summer-bridge": ["Summer Bridge", "Deposited? One calm checklist from deposit to move-in — aid, housing, orientation, holds, billing."],
     "major-fit": ["Major Fit Validator", "Thinking of switching majors? Honest credit math and fit signals side by side — a thinking aid, never a promise."],
     "group-project": ["Group-Project Team Planner", "Roles sized to your real team, milestones backwards from the due date, and a fair team contract — plans your team, never matches strangers."],
+    "money-companion": ["Money Companion", "Your numbers in, one calm weekly safe-to-spend number out — no products recommended, no shame, nothing sent anywhere."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -22136,12 +22137,247 @@
     });
   }
 
+  /* v1.38 Money Companion: one calm page, local only. Pure
+     logic turns the student's own numbers into a weekly
+     safe-to-spend figure, a monthly surplus or deficit, an
+     end-of-term projection, cushion progress, and optional
+     meal-plan and loan estimates. No product recommendations,
+     no invented campus resources — basic-needs help is
+     guidance plus questions to ask. Saved plans stay on this
+     device (bounded list). */
+  function vMoneyCompanion(params) {
+    params = params || {};
+    var saved = localGet("cc-money-companion-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function money(n) {
+      return "$" + Number(n).toLocaleString("en-US",
+        { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+    function rows(list) {
+      return list.filter(function (r) { return r.amount > 0; })
+        .map(function (r) {
+          return "<p><strong>" + esc(r.label) + "</strong> — " +
+            esc(money(r.amount)) + " a month</p>";
+        }).join("");
+    }
+    function planHtml(plan) {
+      return '<section class="card"><h3>Money Companion — ' +
+        esc(String(plan.monthsLeft)) + " month(s) left</h3>" +
+        "<p><strong>" + esc(plan.headline) + "</strong></p>" +
+        plan.warnings.map(function (w) {
+          return '<p class="small">' + esc(w) + "</p>";
+        }).join("") +
+        "<h4>The month, plainly</h4>" +
+        "<p>Money in: <strong>" +
+        esc(money(plan.income.totalMonthly)) +
+        " a month</strong>" +
+        (plan.income.aidMonthly > 0
+          ? ' <span class="small muted">(including your aid ' +
+            "refund spread over the term: " +
+            esc(money(plan.income.aidMonthly)) +
+            " a month)</span>" : "") + "<br>" +
+        "Fixed costs: <strong>" +
+        esc(money(plan.fixedMonthly)) + " a month</strong><br>" +
+        "Flexible spending planned: <strong>" +
+        esc(money(plan.variableMonthly)) +
+        " a month</strong> (about " +
+        esc(money(plan.weeklyPlannedFlexible)) + " a week)<br>" +
+        (plan.monthlySurplus >= 0
+          ? "Room left: <strong>" +
+            esc(money(plan.monthlySurplus)) + " a month</strong>"
+          : "Short by: <strong>" +
+            esc(money(Math.abs(plan.monthlySurplus))) +
+            " a month</strong>") + "</p>" +
+        "<h4>Weekly safe-to-spend</h4><p><strong>" +
+        esc(money(plan.weeklySafeToSpend)) +
+        " a week</strong> for flexible spending after fixed " +
+        "costs, on your numbers. " +
+        (plan.weeklyLeftover >= 0
+          ? "Your current plan leaves about " +
+            esc(money(plan.weeklyLeftover)) +
+            " a week beyond that."
+          : "Your current plan goes about " +
+            esc(money(Math.abs(plan.weeklyLeftover))) +
+            " a week past it — the levers below close that " +
+            "gap.") + "</p>" +
+        "<h4>End of term</h4><p>Starting from " +
+        esc(money(plan.currentSavings)) + " saved, this pace " +
+        "ends the term near <strong>" +
+        esc(money(plan.endOfTermProjection)) + "</strong>" +
+        (plan.runwayMonths !== null
+          ? " — savings cover about " +
+            esc(String(plan.runwayMonths)) +
+            " month(s) of the shortfall, so a change now " +
+            "beats a surprise later." : ".") + "</p>" +
+        "<h4>Emergency cushion</h4><p><strong>" +
+        esc(money(plan.cushion.current)) + " of " +
+        esc(money(plan.cushion.goal)) + " (" +
+        esc(String(plan.cushion.percent)) + "%)</strong>" +
+        (plan.cushion.remaining > 0
+          ? " — " + esc(money(plan.cushion.remaining)) +
+            " to go" +
+            (plan.cushion.monthsToGoal !== null
+              ? ", about " +
+                esc(String(plan.cushion.monthsToGoal)) +
+                " month(s) at your current pace." : ".")
+          : ".") + "<br>" + esc(plan.cushion.detail) + "</p>" +
+        (plan.levers.length
+          ? "<h4>Levers, if you want them</h4>" +
+            plan.levers.map(function (l) {
+              return "<p>" + esc(l) + "</p>";
+            }).join("")
+          : "") +
+        (rows(plan.fixed) || rows(plan.variable)
+          ? "<h4>Where it goes</h4>" + rows(plan.fixed) +
+            rows(plan.variable) : "") +
+        (plan.mealPlan
+          ? "<h4>Meal plan vs groceries</h4><p>Meal plan: " +
+            esc(money(plan.mealPlan.mealPlanCostPerTerm)) +
+            " for the term. Groceries at " +
+            esc(money(plan.mealPlan.groceriesPerWeek)) +
+            " a week over " +
+            esc(String(plan.mealPlan.weeksLeft)) + " weeks: " +
+            esc(money(plan.mealPlan.groceriesPerTerm)) +
+            ".<br>" + esc(plan.mealPlan.detail) + "</p>"
+          : "") +
+        (plan.loan
+          ? "<h4>Loan payoff estimate</h4><p>" +
+            esc(plan.loan.detail) + "</p>"
+          : "") +
+        "<h4>If money is tight right now</h4>" +
+        plan.basicNeeds.map(function (b) {
+          return "<p><strong>" + esc(b.title) +
+            "</strong><br>" + esc(b.detail) + "</p>";
+        }).join("") +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    function field(id, label) {
+      return "<label>" + esc(label) +
+        '<input id="' + id + '" type="number" min="0" ' +
+        'max="100000" step="any" inputmode="decimal"></label>';
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Learn", "Money Companion",
+        "One calm sheet for semester money: your numbers in, " +
+        "a weekly safe-to-spend figure out, plus an honest " +
+        "end-of-term view. No products recommended, no " +
+        "shame, and nothing is sent anywhere.") +
+      '<section class="card"><form id="mc-form">' +
+      "<fieldset><legend>Time left in the term</legend>" +
+      '<label>Months left<input id="mc-months" type="number" ' +
+      'min="1" max="12" step="1" value="4"></label>' +
+      '<label>Weeks left (optional — estimated from months ' +
+      'if blank)<input id="mc-weeks" type="number" min="1" ' +
+      'max="52" step="1"></label></fieldset>' +
+      "<fieldset><legend>Money in</legend>" +
+      field("mc-job", "Job income per month ($)") +
+      field("mc-family", "Family support per month ($)") +
+      field("mc-aid", "Aid refund for the whole term ($, " +
+        "optional)") + "</fieldset>" +
+      "<fieldset><legend>Fixed costs per month</legend>" +
+      field("mc-rent", "Rent / housing ($)") +
+      field("mc-phone", "Phone ($)") +
+      field("mc-transport", "Transport ($)") +
+      field("mc-subs", "Subscriptions ($)") + "</fieldset>" +
+      "<fieldset><legend>Flexible spending per month</legend>" +
+      field("mc-groceries", "Groceries ($)") +
+      field("mc-eating", "Eating out ($)") +
+      field("mc-fun", "Fun / going out ($)") +
+      field("mc-other", "Other flexible ($)") + "</fieldset>" +
+      field("mc-savings", "Current savings ($)") +
+      "<fieldset><legend>Meal plan vs groceries (optional)" +
+      "</legend>" +
+      field("mc-mealplan", "Meal plan cost for the term ($)") +
+      field("mc-grocweek", "Groceries per week ($)") +
+      "</fieldset>" +
+      "<fieldset><legend>Loan payoff estimate (optional)" +
+      "</legend>" +
+      field("mc-loanbal", "Loan balance still owed ($)") +
+      '<label>Interest rate, percent per year' +
+      '<input id="mc-loanapr" type="number" min="0" max="40" ' +
+      'step="any" inputmode="decimal"></label>' +
+      field("mc-loanpay", "Monthly payment ($)") +
+      "</fieldset>" +
+      '<p class="small" id="mc-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "See my weekly number</button></form></section>" +
+      '<div id="mc-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.headline) +
+              ' <button class="btn btn--ghost" data-mc-open="' +
+              i + '">Open</button> ' +
+              '<button class="btn btn--ghost" data-mc-del="' +
+              i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("mc-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function num(id) {
+        var v = document.getElementById(id).value;
+        return v === "" ? null : Number(v);
+      }
+      var input = {
+        monthsLeft: num("mc-months"),
+        weeksLeft: num("mc-weeks"),
+        jobMonthly: num("mc-job"),
+        familyMonthly: num("mc-family"),
+        aidRefundPerTerm: num("mc-aid"),
+        rentMonthly: num("mc-rent"),
+        phoneMonthly: num("mc-phone"),
+        transportMonthly: num("mc-transport"),
+        subscriptionsMonthly: num("mc-subs"),
+        groceriesMonthly: num("mc-groceries"),
+        eatingOutMonthly: num("mc-eating"),
+        funMonthly: num("mc-fun"),
+        otherVariableMonthly: num("mc-other"),
+        currentSavings: num("mc-savings"),
+        mealPlanCostPerTerm: num("mc-mealplan"),
+        groceriesPerWeek: num("mc-grocweek"),
+        loanBalance: num("mc-loanbal"),
+        loanAprPercent: num("mc-loanapr"),
+        loanMonthlyPayment: num("mc-loanpay")
+      };
+      var plan = L.moneyCompanionPlan(input);
+      if (!plan.ok) {
+        document.getElementById("mc-error").textContent =
+          plan.reason;
+        return;
+      }
+      document.getElementById("mc-result").innerHTML =
+        planHtml(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-money-companion-plans", saved);
+      toast("Money plan ready — saved on this device.",
+        "success");
+    });
+    $all("[data-mc-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.mcOpen)];
+        if (plan) document.getElementById("mc-result")
+          .innerHTML = planHtml(plan);
+      });
+    });
+    $all("[data-mc-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.mcDel), 1);
+        localSet("cc-money-companion-plans", saved);
+        vMoneyCompanion(params);
+      });
+    });
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

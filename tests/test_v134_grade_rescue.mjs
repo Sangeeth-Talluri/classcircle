@@ -161,7 +161,7 @@ test("page: local-only saved sheets bounded 20, route, hub link", () => {
     "no backend writes from this page");
   assert.ok(app.includes('href="#/grade-rescue"'),
     "Academic Hub grades link");
-  assert.ok(index.includes('content="1.37.0"'));
-  assert.ok(index.includes("?v=1.37.0"));
+  assert.ok(index.includes('content="1.38.0"'));
+  assert.ok(index.includes("?v=1.38.0"));
   assert.ok(!index.includes("1.33.1"));
 });

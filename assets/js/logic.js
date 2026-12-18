@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
@@ -4488,6 +4488,8 @@
       body: "Structured verified-student ratings — never anonymous toxicity." },
     { door: "learn", route: "group-project", icon: "users", title: "Group-Project Team Planner",
       body: "Roles sized to your real team, milestones backwards from the due date, and a fair team contract." },
+    { door: "learn", route: "money-companion", icon: "wallet", title: "Money Companion",
+      body: "Your numbers in, one calm weekly safe-to-spend number out — no products, no shame, nothing sent anywhere." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4586,6 +4588,17 @@
              "group member not", "team planner"]))
       return { route: "group-project", params: {},
                kind: "group-project" };
+    if (has(["money companion", "budget", "meal plan",
+             "meal-plan", "meal swipes", "student loan",
+             "loan payoff", "pay off my loan", "loan payment",
+             "safe to spend", "weekly spending", "spending plan",
+             "money plan", "semester budget", "ran out of money",
+             "out of money", "emergency fund",
+             "emergency cushion", "food pantry", "basic needs",
+             "how much can i spend", "save money",
+             "saving money", "my savings", "afford rent"]))
+      return { route: "money-companion", params: {},
+               kind: "money-companion" };
     if (has(["summer bridge", "summer melt", "melt away",
              "deposited", "paid my deposit", "enrollment deposit",
              "after deposit", "move-in", "move in day",
@@ -12080,6 +12093,358 @@
     };
   }
 
+  /* v1.38 Money Companion: a calm semester money planner from
+     the student's own numbers only. Pure deterministic logic —
+     no model, no backend, no product recommendations, no
+     affiliate anything, no invented campus resources. The
+     basic-needs section is generic guidance plus questions to
+     ask, because ClassCircle has no verified campus directory
+     and claims none. Saved plans stay on the device (app.js,
+     bounded 20). */
+  var MONEY_CUSHION_GOAL = 500;
+  var MONEY_MAX_AMOUNT = 100000;
+  var MONEY_FIELDS = ["jobMonthly", "familyMonthly",
+    "aidRefundPerTerm", "rentMonthly", "phoneMonthly",
+    "transportMonthly", "subscriptionsMonthly",
+    "groceriesMonthly", "eatingOutMonthly", "funMonthly",
+    "otherVariableMonthly", "currentSavings",
+    "mealPlanCostPerTerm", "groceriesPerWeek",
+    "loanBalance", "loanMonthlyPayment"];
+  function moneyNum(raw) {
+    if (raw === "" || raw == null) return null;
+    var n = Number(raw);
+    return isFinite(n) ? n : NaN;
+  }
+  function moneyRound(n) { return Math.round(n * 100) / 100; }
+  function validateMoneyCompanionInput(input) {
+    input = input || {};
+    var errors = {};
+    var months = moneyNum(input.monthsLeft);
+    if (months === null || isNaN(months) ||
+        Math.floor(months) !== months || months < 1 ||
+        months > 12)
+      errors.monthsLeft = "How many months are left in the " +
+        "term? A whole number from 1 to 12 — the plan spreads " +
+        "your numbers over that time.";
+    var weeks = moneyNum(input.weeksLeft);
+    if (weeks !== null && (isNaN(weeks) ||
+        Math.floor(weeks) !== weeks || weeks < 1 || weeks > 52))
+      errors.weeksLeft = "Weeks left must be a whole number " +
+        "from 1 to 52, or leave it blank and we estimate it " +
+        "from the months.";
+    MONEY_FIELDS.forEach(function (f) {
+      var v = moneyNum(input[f]);
+      if (v !== null && (isNaN(v) || v < 0 ||
+          v > MONEY_MAX_AMOUNT))
+        errors[f] = "Use a number from 0 to " +
+          MONEY_MAX_AMOUNT + " — your own figure, no commas " +
+          "needed. Leave it blank if it does not apply.";
+    });
+    var mealCost = moneyNum(input.mealPlanCostPerTerm);
+    var grocWeek = moneyNum(input.groceriesPerWeek);
+    if ((mealCost === null) !== (grocWeek === null) &&
+        !errors.mealPlanCostPerTerm && !errors.groceriesPerWeek)
+      errors.mealPlanCostPerTerm = "For the meal-plan " +
+        "comparison, add both numbers — the meal plan cost " +
+        "for the term and your groceries per week — or leave " +
+        "both blank.";
+    var loanBal = moneyNum(input.loanBalance);
+    var loanPay = moneyNum(input.loanMonthlyPayment);
+    var apr = moneyNum(input.loanAprPercent);
+    if (apr !== null && (isNaN(apr) || apr < 0 || apr > 40))
+      errors.loanAprPercent = "Interest rate must be a " +
+        "percent from 0 to 40, or leave it blank for 0.";
+    if ((loanBal !== null || loanPay !== null || apr !== null) &&
+        !errors.loanBalance && !errors.loanMonthlyPayment) {
+      if (!loanBal || loanBal <= 0)
+        errors.loanBalance = "Add the loan balance you still " +
+          "owe, or clear the loan fields to skip the estimate.";
+      else if (!loanPay || loanPay <= 0)
+        errors.loanMonthlyPayment = "Add the monthly payment " +
+          "you make (or plan to make), or clear the loan " +
+          "fields to skip the estimate.";
+    }
+    return errors;
+  }
+  function moneyCompanionPlan(input) {
+    input = input || {};
+    var errors = validateMoneyCompanionInput(input);
+    if (Object.keys(errors).length) {
+      var order = ["monthsLeft", "weeksLeft"].concat(MONEY_FIELDS)
+        .concat(["loanAprPercent"]);
+      var first = order.filter(function (k) {
+        return errors[k];
+      })[0];
+      return { ok: false, errors: errors, reason: errors[first],
+        note: moneyCompanionNote() };
+    }
+    function val(f) {
+      var v = moneyNum(input[f]);
+      return v === null ? 0 : v;
+    }
+    var monthsLeft = Number(input.monthsLeft);
+    var weeksLeft = moneyNum(input.weeksLeft) === null
+      ? Math.max(1, Math.round(monthsLeft * 52 / 12))
+      : Number(input.weeksLeft);
+    var aidMonthly = val("aidRefundPerTerm") / monthsLeft;
+    var incomeMonthly = val("jobMonthly") +
+      val("familyMonthly") + aidMonthly;
+    var fixed = [
+      { id: "rent", label: "Rent / housing",
+        amount: val("rentMonthly") },
+      { id: "phone", label: "Phone",
+        amount: val("phoneMonthly") },
+      { id: "transport", label: "Transport",
+        amount: val("transportMonthly") },
+      { id: "subscriptions", label: "Subscriptions",
+        amount: val("subscriptionsMonthly") }];
+    var variable = [
+      { id: "groceries", label: "Groceries",
+        amount: val("groceriesMonthly") },
+      { id: "eating-out", label: "Eating out",
+        amount: val("eatingOutMonthly") },
+      { id: "fun", label: "Fun / going out",
+        amount: val("funMonthly") },
+      { id: "other", label: "Other flexible spending",
+        amount: val("otherVariableMonthly") }];
+    function sum(rows) {
+      return rows.reduce(function (a, r) {
+        return a + r.amount;
+      }, 0);
+    }
+    var fixedMonthly = sum(fixed);
+    var variableMonthly = sum(variable);
+    var spendingMonthly = fixedMonthly + variableMonthly;
+    var monthlySurplus = incomeMonthly - spendingMonthly;
+    var weekly = function (monthly) {
+      return moneyRound(monthly * 12 / 52);
+    };
+    /* Safe-to-spend: what is left for flexible spending each
+       week after fixed costs, from the student's own income.
+       Never negative — a shortfall is named in warnings. */
+    var weeklySafeToSpend = weekly(
+      Math.max(0, incomeMonthly - fixedMonthly));
+    var currentSavings = val("currentSavings");
+    var endOfTerm = currentSavings +
+      monthlySurplus * monthsLeft;
+    var runwayMonths = monthlySurplus < 0
+      ? moneyRound(currentSavings / Math.abs(monthlySurplus))
+      : null;
+
+    var cushion = {
+      goal: MONEY_CUSHION_GOAL,
+      current: moneyRound(currentSavings),
+      percent: Math.min(100, Math.round(
+        currentSavings / MONEY_CUSHION_GOAL * 100)),
+      remaining: moneyRound(Math.max(0,
+        MONEY_CUSHION_GOAL - currentSavings)),
+      monthsToGoal: currentSavings >= MONEY_CUSHION_GOAL ? 0
+        : monthlySurplus > 0 ? Math.ceil(
+            (MONEY_CUSHION_GOAL - currentSavings) /
+            monthlySurplus)
+        : null,
+      detail: currentSavings >= MONEY_CUSHION_GOAL
+        ? "You already hold the $" + MONEY_CUSHION_GOAL +
+          " starter cushion. That is real protection — keep " +
+          "it boring and untouched if you can."
+        : "A $" + MONEY_CUSHION_GOAL + " starter cushion is " +
+          "the first goal, not a judgment: it turns most " +
+          "small emergencies into inconveniences. Whatever " +
+          "you have now is the start, and small regular " +
+          "amounts count."
+    };
+
+    var warnings = [];
+    var levers = [];
+    if (incomeMonthly <= 0)
+      warnings.push("No money in is entered yet, so this " +
+        "plan only shows spending. Add a job, family support, " +
+        "or an aid refund when you know it — and see the " +
+        "basic-needs help below either way.");
+    if (fixedMonthly > incomeMonthly && incomeMonthly > 0)
+      warnings.push("Fixed costs alone are more than the " +
+        "money coming in. That gap cannot be closed by " +
+        "skipping small things — it needs a fixed-cost " +
+        "change (housing, plan, transport) or more income, " +
+        "and the financial aid office is a fair place to " +
+        "ask what options exist.");
+    if (monthlySurplus < 0) {
+      var deficit = Math.abs(monthlySurplus);
+      warnings.push("Spending is about $" +
+        moneyRound(deficit) + " a month more than the money " +
+        "coming in. At this pace savings run out in about " +
+        runwayMonths + " month(s) — knowing the number " +
+        "early is what makes it fixable.");
+      if (variableMonthly > 0) {
+        var cutPct = Math.min(100, Math.round(
+          deficit / variableMonthly * 100));
+        levers.push("Cut flexible spending by $" +
+          moneyRound(deficit) + " a month (about " + cutPct +
+          "% of it) and the month balances.");
+        var biggest = variable.slice().sort(function (a, b) {
+          return b.amount - a.amount;
+        })[0];
+        if (biggest.amount > 0)
+          levers.push("Your biggest flexible category is " +
+            biggest.label.toLowerCase() + " at $" +
+            moneyRound(biggest.amount) + " a month — start " +
+            "there; small cuts in the biggest line beat " +
+            "painful cuts everywhere.");
+      }
+      levers.push("Or add about $" + moneyRound(deficit) +
+        " a month of income — a few extra shifts, or ask " +
+        "the aid office about work-study or emergency " +
+        "grants. Either side of the line works; you do not " +
+        "have to do both.");
+    } else if (monthlySurplus > 0 && incomeMonthly > 0) {
+      levers.push("You have about $" +
+        moneyRound(monthlySurplus) + " a month of room. " +
+        "Sending some of it to the cushion first is the " +
+        "calm default; the rest is genuinely yours to enjoy.");
+    }
+
+    var mealPlan = null;
+    if (moneyNum(input.mealPlanCostPerTerm) !== null) {
+      var mealCost = val("mealPlanCostPerTerm");
+      var grocTerm = val("groceriesPerWeek") * weeksLeft;
+      var diff = moneyRound(Math.abs(mealCost - grocTerm));
+      mealPlan = {
+        mealPlanCostPerTerm: moneyRound(mealCost),
+        groceriesPerWeek: moneyRound(val("groceriesPerWeek")),
+        groceriesPerTerm: moneyRound(grocTerm),
+        weeksLeft: weeksLeft,
+        cheaper: mealCost < grocTerm ? "meal-plan"
+          : grocTerm < mealCost ? "groceries" : "tie",
+        differencePerTerm: diff,
+        detail: mealCost === grocTerm
+          ? "On your numbers the two cost the same over " +
+            weeksLeft + " weeks — choose on time and " +
+            "convenience, not money."
+          : "On your numbers, " +
+            (mealCost < grocTerm ? "the meal plan"
+              : "groceries") + " cost about $" + diff +
+            " less over " + weeksLeft + " weeks. Money is " +
+            "only one side: cooking time, kitchen access, " +
+            "and food you actually eat count too."
+      };
+    }
+
+    var loan = null;
+    if (moneyNum(input.loanBalance) !== null) {
+      var balance = val("loanBalance");
+      var payment = val("loanMonthlyPayment");
+      var aprPct = moneyNum(input.loanAprPercent) === null
+        ? 0 : Number(input.loanAprPercent);
+      var monthlyRate = aprPct / 100 / 12;
+      var firstInterest = balance * monthlyRate;
+      if (payment <= firstInterest) {
+        loan = { balance: moneyRound(balance),
+          monthlyPayment: moneyRound(payment),
+          aprPercent: aprPct, neverPaysOff: true,
+          months: null, totalInterest: null, totalPaid: null,
+          minimumToCoverInterest: moneyRound(firstInterest),
+          detail: "At $" + moneyRound(payment) + " a month " +
+            "the payment does not cover the roughly $" +
+            moneyRound(firstInterest) + " of interest added " +
+            "each month, so the balance never falls. Any " +
+            "payment above $" + moneyRound(firstInterest) +
+            " starts shrinking it — and your loan servicer " +
+            "or aid office can explain your real options. " +
+            "This is an estimate from your numbers, not " +
+            "financial advice." };
+      } else {
+        var bal = balance, months = 0, interest = 0;
+        while (bal > 0 && months < 1200) {
+          var i = bal * monthlyRate;
+          interest += i;
+          bal = bal + i - Math.min(payment, bal + i);
+          months++;
+        }
+        loan = { balance: moneyRound(balance),
+          monthlyPayment: moneyRound(payment),
+          aprPercent: aprPct, neverPaysOff: false,
+          months: months,
+          years: moneyRound(months / 12),
+          totalInterest: moneyRound(interest),
+          totalPaid: moneyRound(balance + interest),
+          minimumToCoverInterest: moneyRound(firstInterest),
+          detail: "Paying $" + moneyRound(payment) +
+            " a month clears $" + moneyRound(balance) +
+            " in about " + months + " month(s), with roughly $" +
+            moneyRound(interest) + " of interest along the " +
+            "way. Standard amortization math on your " +
+            "numbers — an estimate, not financial advice; " +
+            "your servicer's figures are the source of truth." };
+      }
+    }
+
+    return {
+      ok: true,
+      monthsLeft: monthsLeft, weeksLeft: weeksLeft,
+      income: { jobMonthly: moneyRound(val("jobMonthly")),
+        familyMonthly: moneyRound(val("familyMonthly")),
+        aidRefundPerTerm: moneyRound(val("aidRefundPerTerm")),
+        aidMonthly: moneyRound(aidMonthly),
+        totalMonthly: moneyRound(incomeMonthly) },
+      fixed: fixed, variable: variable,
+      fixedMonthly: moneyRound(fixedMonthly),
+      variableMonthly: moneyRound(variableMonthly),
+      spendingMonthly: moneyRound(spendingMonthly),
+      monthlySurplus: moneyRound(monthlySurplus),
+      weeklySafeToSpend: weeklySafeToSpend,
+      weeklyPlannedFlexible: weekly(variableMonthly),
+      weeklyLeftover: weekly(monthlySurplus),
+      currentSavings: moneyRound(currentSavings),
+      endOfTermProjection: moneyRound(endOfTerm),
+      runwayMonths: runwayMonths,
+      cushion: cushion, mealPlan: mealPlan, loan: loan,
+      warnings: warnings, levers: levers,
+      basicNeeds: [
+        { id: "food-pantry", title: "Campus food pantry",
+          detail: "Many campuses run a free food pantry for " +
+            "students — no proof of need, no shame, it " +
+            "exists to be used. Check your student-life or " +
+            "dean-of-students page, and ask: where is it, " +
+            "when is it open, and do I need my student ID?" },
+        { id: "emergency-grant", title: "Emergency grants",
+          detail: "Many schools keep small emergency grants " +
+            "for a sudden bill that would otherwise end a " +
+            "term. Ask the dean of students or aid office: " +
+            "is there an emergency fund, who can apply, and " +
+            "how fast does it decide?" },
+        { id: "aid-office", title: "Financial aid office",
+          detail: "If income dropped or costs jumped since " +
+            "your aid was set, the aid office can sometimes " +
+            "re-review your package. Ask: can my aid be " +
+            "reconsidered, are there work-study openings, " +
+            "and what deadlines apply?" },
+        { id: "ask-early", title: "Ask early, in writing",
+          detail: "Offices can do more before a deadline " +
+            "than after. One short email — what changed, " +
+            "what you need, by when — is enough to start, " +
+            "and you can keep the reply for reference." }],
+      headline: "About $" + weeklySafeToSpend +
+        " a week is safe for flexible spending after fixed " +
+        "costs; the month " +
+        (monthlySurplus >= 0 ? "leaves about $" +
+          moneyRound(monthlySurplus) + " of room."
+          : "runs about $" + moneyRound(Math.abs(monthlySurplus)) +
+            " short."),
+      note: moneyCompanionNote()
+    };
+  }
+  function moneyCompanionNote() {
+    return "Every number here is yours — typed by you, " +
+      "computed on this device, and sent nowhere. " +
+      "Projections and the loan estimate are arithmetic on " +
+      "those numbers, not financial advice, and nothing " +
+      "here recommends a product, account, or card. The " +
+      "basic-needs section is general guidance and " +
+      "questions to ask; ClassCircle keeps no directory " +
+      "of campus resources and invents none. Saved plans " +
+      "stay on this device.";
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -12605,7 +12970,10 @@
     GROUP_PROJECT_WORK_STYLES: GROUP_PROJECT_WORK_STYLES,
     GROUP_PROJECT_MAX_PARTS: GROUP_PROJECT_MAX_PARTS,
     groupProjectPlan: groupProjectPlan,
-    validateGroupProjectInput: validateGroupProjectInput
+    validateGroupProjectInput: validateGroupProjectInput,
+    MONEY_CUSHION_GOAL: MONEY_CUSHION_GOAL,
+    moneyCompanionPlan: moneyCompanionPlan,
+    validateMoneyCompanionInput: validateMoneyCompanionInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

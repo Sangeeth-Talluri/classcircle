@@ -1,12 +1,44 @@
 # Changelog
 
-## Unreleased
+## 1.38.0 — 2026-12-18
 
-Agent context hygiene (docs only, no user-facing change): added a
-lean `AGENTS.md` — boundaries, commands, and pointers to the real
-docs, nothing a model can infer from the code — with a test keeping
-it under 200 lines, pointed at existing docs, and free of generic
-advice, lint rules, and duplicated lines.
+Money Companion (roadmap #10: semester money is the quiet
+stress under student life). Hand-built release; spec in
+`specs/money-companion.md` (osf spec gate validated via
+`osf validate` + `osf add`, item registered; no model run).
+**One calm page** (`#/money-companion`, Learn door behind the
+curated disclosure; Ask routes "budget / meal plan / student
+loan / safe to spend" here): money in (monthly job and family
+support, optional per-term aid refund spread over the months
+left), fixed costs (rent, phone, transport, subscriptions),
+variable categories, months/weeks left, and current savings.
+Pure deterministic logic returns a weekly safe-to-spend
+number after fixed costs, the monthly surplus or deficit, an
+end-of-term projection with savings runway when spending
+beats income, emergency-cushion progress toward a $500
+starter goal (honest framing, no shame), and — only from
+numbers the student enters — a meal-plan vs groceries
+comparison and a loan payoff estimate (standard amortization,
+including the payment-too-low case where the balance never
+falls; labelled an estimate, not financial advice). Deficit
+warnings carry concrete levers, never moralizing. Basic-needs
+help is generic guidance and questions to ask (campus food
+pantry, emergency grants, financial aid office) — no invented
+campus resources, no fake directory. No product
+recommendations, no affiliate anything, no charges, no new
+contact surface, minors safety untouched. Saved plans stay
+on the device only, bounded to 20, deletable. No backend, no
+payments — 100k test trivially passed. 519 tests (486 Node +
+33 Python); new tests in
+`tests/test_v138_money_companion.mjs`. See
+docs/MONEY-COMPANION.md.
+
+Also in this release, agent context hygiene (docs only, no
+user-facing change, committed before this release): added a
+lean `AGENTS.md` — boundaries, commands, and pointers to the
+real docs, nothing a model can infer from the code — with a
+test keeping it under 200 lines, pointed at existing docs,
+and free of generic advice, lint rules, and duplicated lines.
 
 ## 1.37.0 — 2026-12-17
 

@@ -62,7 +62,7 @@ lives in [`docs/VISION.md`](docs/VISION.md).
 | 9 | Books & Resources | `#/books` | Textbook search (Open Library) with library, used-copy, and free open alternatives; reading lists, curated OER library, personal shelf, shared original notes, past questions |
 | 10 | Career & Future | `#/career` | Portfolio builder, internship program discovery and application tracker, mock interviews, LinkedIn guidance, alumni mentors, career progress dashboard |
 | 11 | Student Marketplace | `#/marketplace`, `#/marketplace-extras` | Learn / Services / Stuff / Wanted, pass-it-on, rentals, adults-only roommate and accommodation discovery, curated student deals, seller analytics |
-| 12 | Wellbeing & Support | `#/wellbeing` | Private mood check-in and journal, guided breathing, sleep log, counseling directory with crisis resources always visible, exam-stress toolkit, moderated peer-support circles |
+| 12 | Wellbeing & Support | `#/wellbeing` | Private mood check-in and journal, guided breathing, sleep log, counseling directory with crisis resources always visible, exam-stress toolkit, moderated peer-support circles, Money Companion (`#/money-companion` — your numbers in, one calm weekly safe-to-spend figure out, cushion progress and basic-needs guidance; no products recommended, nothing sent anywhere) |
 
 Navigation is five doors by everyday behavior — **Home, Learn, Circle,
 Explore, Profile** — not twelve pillars in a menu. Persona rules keep
