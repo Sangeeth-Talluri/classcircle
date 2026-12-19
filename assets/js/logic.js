@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
@@ -4490,6 +4490,8 @@
       body: "Roles sized to your real team, milestones backwards from the due date, and a fair team contract." },
     { door: "learn", route: "money-companion", icon: "wallet", title: "Money Companion",
       body: "Your numbers in, one calm weekly safe-to-spend number out — no products, no shame, nothing sent anywhere." },
+    { door: "learn", route: "housing-safety", icon: "key", title: "Housing & Lease Safety",
+      body: "True monthly cost per person, move-in cash, and the lease red flags to check before you sign — no listings, no matching." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4605,6 +4607,17 @@
              "before college starts", "admitted what next",
              "orientation checklist", "first week of college"]))
       return { route: "summer-bridge", params: {}, kind: "summer-bridge" };
+    if (has(["landlord", "apartment", "security deposit",
+             "rent deposit", "deposit back", "my deposit",
+             "housing safety", "lease safety", "housing planner",
+             "housing costs", "true cost of housing",
+             "move-in costs", "move in costs", "renters insurance",
+             "renter insurance", "guarantor", "early termination",
+             "sublet rule", "subletting rules"]) ||
+        /(^|[^a-z])lease([^a-z]|$)/.test(n) ||
+        n === "housing" || n === "deposit")
+      return { route: "housing-safety", params: {},
+               kind: "housing-safety" };
     if (has(["mood check", "check in with myself", "journal", "breathing",
              "mindfulness", "meditation", "sleep tracker", "sleep log",
              "counseling", "counselling", "crisis line", "988",
@@ -12445,6 +12458,340 @@
       "stay on this device.";
   }
 
+  /* v1.39 Housing & Lease Safety Planner: true cost and
+     red-flag checklist from the student's own numbers only.
+     Pure deterministic logic — no model, no backend, no
+     listings, no roommate matching, no contact surface, and
+     no legal advice: warnings are generic guidance plus
+     questions to ask, never a statement of what any law
+     requires. Saved plans stay on the device (app.js,
+     bounded 20). */
+  var HOUSING_MAX_AMOUNT = 100000;
+  var HOUSING_AMOUNT_FIELDS = ["rentMonthly", "deposit",
+    "oneTimeFees", "utilitiesMonthly"];
+  var HOUSING_CHECKLIST = [
+    { id: "leaseInWriting", label: "Lease in writing",
+      flag: "No written lease yet. A verbal promise is hard " +
+        "to prove later — rent, dates, and who pays for what " +
+        "should be written down before money moves.",
+      next: "Ask for the full lease in writing and read it " +
+        "before signing or paying; keep your own copy.",
+      ask: "Ask: can I have the complete lease in writing, " +
+        "with rent, dates, fees, and who pays utilities, " +
+        "before I pay anything?" },
+    { id: "depositReceipt", label: "Deposit receipt",
+      flag: "No deposit receipt planned. Without a receipt, " +
+        "proving what you paid — and getting it back — gets " +
+        "much harder.",
+      next: "Pay in a way that leaves a record and get a " +
+        "dated receipt showing the amount and what it covers.",
+      ask: "Ask: will I get a dated receipt for the deposit, " +
+        "and when and how is it returned, with what possible " +
+        "deductions?" },
+    { id: "conditionPhotos", label: "Move-in condition photos",
+      flag: "No move-in photos planned. Existing damage can " +
+        "be charged to you later if there is no dated record " +
+        "of how the place looked when you arrived.",
+      next: "On move-in day, photograph or video every room, " +
+        "wall, floor, and appliance, and note anything " +
+        "already damaged in writing.",
+      ask: "Ask: is there a move-in condition form we both " +
+        "sign, and can I attach my dated photos to it?" },
+    { id: "guarantorClear", label: "Guarantor requirement clear",
+      flag: "Guarantor requirement is not clear yet. Some " +
+        "leases need a guarantor or co-signer, and finding " +
+        "out late can delay or lose the place.",
+      next: "Confirm whether a guarantor is required, what " +
+        "they must show, and by when — before you rely on " +
+        "this place.",
+      ask: "Ask: do I need a guarantor or co-signer, what " +
+        "exactly must they provide, and what is the deadline?" },
+    { id: "earlyTermination", label: "Early-termination clause",
+      flag: "Early-termination terms are not checked. Plans " +
+        "change — leaving early without knowing the cost can " +
+        "mean paying rent for months you do not live there.",
+      next: "Find the early-termination wording in the lease " +
+        "and note the notice period and any fee.",
+      ask: "Ask: if I must leave early, how much notice is " +
+        "required and what would it cost in total?" },
+    { id: "subletRule", label: "Sublet rule known",
+      flag: "Sublet rule is not known. Subletting without " +
+        "permission, where permission is required, can put " +
+        "the lease itself at risk.",
+      next: "Check whether subletting or a lease transfer is " +
+        "allowed, and what approval it needs, before " +
+        "counting on it for a summer or term away.",
+      ask: "Ask: may I sublet or transfer the lease, and " +
+        "whose written approval do I need first?" },
+    { id: "repairContact", label: "Repair contact known",
+      flag: "No repair contact yet. When heat, water, or a " +
+        "lock fails, you need to know exactly who to contact " +
+        "and how fast they respond.",
+      next: "Save the repair contact and the emergency path " +
+        "in your phone before move-in, and ask what counts " +
+        "as an emergency.",
+      ask: "Ask: who do I contact for repairs and for " +
+        "emergencies, and how quickly do you usually respond?" },
+    { id: "rentersInsurance", label: "Renters insurance considered",
+      flag: "Renters insurance is not considered yet. A " +
+        "landlord's cover usually protects the building, not " +
+        "your belongings or your liability.",
+      next: "Check whether the lease requires renters " +
+        "insurance and what it would cost you; decide with " +
+        "real numbers, not a guess.",
+      ask: "Ask: does this lease require renters insurance, " +
+        "and if so, what minimum cover must I show?" }
+  ];
+  function housingNum(raw) {
+    if (raw === "" || raw == null) return null;
+    var n = Number(raw);
+    return isFinite(n) ? n : NaN;
+  }
+  function housingRound(n) { return Math.round(n * 100) / 100; }
+  function validateHousingSafetyInput(input) {
+    input = input || {};
+    var errors = {};
+    HOUSING_AMOUNT_FIELDS.forEach(function (f) {
+      var v = housingNum(input[f]);
+      if (v !== null && (isNaN(v) || v < 0 ||
+          v > HOUSING_MAX_AMOUNT))
+        errors[f] = "Use a number from 0 to " +
+          HOUSING_MAX_AMOUNT + " — your own figure, no " +
+          "commas needed. Leave it blank if it does not apply.";
+    });
+    var rent = housingNum(input.rentMonthly);
+    if (!errors.rentMonthly && (rent === null || rent <= 0))
+      errors.rentMonthly = "Add the total monthly rent for " +
+        "the whole place — the plan splits it between the " +
+        "people sharing.";
+    var months = housingNum(input.leaseMonths);
+    if (months === null || isNaN(months) ||
+        Math.floor(months) !== months || months < 1 ||
+        months > 36)
+      errors.leaseMonths = "How many months is the lease? " +
+        "A whole number from 1 to 36.";
+    var people = housingNum(input.peopleSharing);
+    if (people !== null && (isNaN(people) ||
+        Math.floor(people) !== people || people < 1 ||
+        people > 10))
+      errors.peopleSharing = "People sharing (including " +
+        "you) must be a whole number from 1 to 10, or leave " +
+        "it blank for just you.";
+    var days = housingNum(input.daysUntilMoveIn);
+    if (days !== null && (isNaN(days) ||
+        Math.floor(days) !== days || days < 0 || days > 730))
+      errors.daysUntilMoveIn = "Days until move-in must be " +
+        "a whole number from 0 to 730, or leave it blank.";
+    HOUSING_CHECKLIST.forEach(function (item) {
+      var v = input[item.id];
+      if (v !== undefined && v !== null &&
+          typeof v !== "boolean")
+        errors[item.id] = "Checklist answers are yes or no.";
+    });
+    return errors;
+  }
+  function housingSafetyPlan(input) {
+    input = input || {};
+    var errors = validateHousingSafetyInput(input);
+    if (Object.keys(errors).length) {
+      var order = HOUSING_AMOUNT_FIELDS.concat(
+        ["leaseMonths", "peopleSharing", "daysUntilMoveIn"])
+        .concat(HOUSING_CHECKLIST.map(function (i) {
+          return i.id; }));
+      var first = order.filter(function (k) {
+        return errors[k];
+      })[0];
+      return { ok: false, errors: errors,
+        reason: errors[first], note: housingSafetyNote() };
+    }
+    function val(f) {
+      var v = housingNum(input[f]);
+      return v === null ? 0 : v;
+    }
+    var rent = val("rentMonthly");
+    var deposit = val("deposit");
+    var fees = val("oneTimeFees");
+    var utilities = val("utilitiesMonthly");
+    var leaseMonths = Number(input.leaseMonths);
+    var people = housingNum(input.peopleSharing) === null
+      ? 1 : Number(input.peopleSharing);
+    var days = housingNum(input.daysUntilMoveIn);
+
+    var monthlyTotal = rent + utilities;
+    var monthlyPerPerson = monthlyTotal / people;
+    /* Move-in cash assumes first month's rent, deposit, and
+       one-time fees are due before keys change hands; the
+       assumption is stated wherever the number appears. */
+    var moveInCash = rent + deposit + fees;
+    var totalLeaseCost = monthlyTotal * leaseMonths + fees;
+    var depositMonths = rent > 0 ? deposit / rent : 0;
+
+    var checked = HOUSING_CHECKLIST.filter(function (item) {
+      return input[item.id] === true;
+    });
+    var unchecked = HOUSING_CHECKLIST.filter(function (item) {
+      return input[item.id] !== true;
+    });
+    var redFlags = unchecked.map(function (item) {
+      return { id: item.id, title: item.label,
+        detail: item.flag, nextStep: item.next,
+        ask: item.ask };
+    });
+    if (depositMonths > 1.5)
+      redFlags.push({ id: "deposit-size",
+        title: "Deposit is large next to rent",
+        detail: "The deposit you entered is about " +
+          housingRound(depositMonths) + " months of rent. " +
+          "That may be normal where you are, or it may not — " +
+          "either way, know exactly what it covers before " +
+          "paying.",
+        nextStep: "Get the deposit amount, what it covers, " +
+          "and the return conditions in writing.",
+        ask: "Ask: why is the deposit this size, what does " +
+          "it cover, and when and how is it returned?" });
+    if (utilities <= 0)
+      redFlags.push({ id: "utilities-missing",
+        title: "No utilities estimate entered",
+        detail: "Utilities are entered as $0, so the true " +
+          "monthly cost here is rent only. Heat, power, " +
+          "water, and internet can change the real number " +
+          "a lot.",
+        nextStep: "Ask what utilities are included and what " +
+          "a typical month costs, then re-run this sheet " +
+          "with that estimate.",
+        ask: "Ask: which utilities are included in rent, " +
+          "and what does a typical month cost for the rest?" });
+    if (people > 1)
+      redFlags.push({ id: "shared-lease",
+        title: "Sharing: know who owes what",
+        detail: "With " + people + " people sharing, the " +
+          "split here assumes everyone pays their share on " +
+          "time. What happens if one person leaves or pays " +
+          "late depends on the lease wording.",
+        nextStep: "Check whether the lease makes each person " +
+          "responsible only for their share or for the whole " +
+          "rent, and agree the split in writing together.",
+        ask: "Ask: if one of us leaves or misses rent, who " +
+          "is responsible for the full amount?" });
+
+    var readiness = {
+      checkedCount: checked.length,
+      totalCount: HOUSING_CHECKLIST.length,
+      percent: Math.round(checked.length /
+        HOUSING_CHECKLIST.length * 100),
+      band: unchecked.length === 0 ? "basics-covered"
+        : unchecked.length <= 3 ? "a-few-gaps"
+        : "several-gaps",
+      detail: unchecked.length === 0
+        ? "Every checklist basic is covered. Still read the " +
+          "lease itself before signing — this sheet cannot " +
+          "read it for you."
+        : unchecked.length <= 3
+        ? "A few gaps remain. Each one below has a concrete " +
+          "next step and a question to ask — closing them " +
+          "before signing is the cheap moment."
+        : "Several basics are not covered yet. Slow down " +
+          "before signing or paying: work through the flags " +
+          "below first, starting with a written lease and " +
+          "a deposit receipt."
+    };
+
+    var timing = days === null ? null : {
+      daysUntilMoveIn: days,
+      detail: days <= 7
+        ? "Move-in is within a week. Prioritise the written " +
+          "lease, deposit receipt, repair contact, and " +
+          "dated condition photos on the day itself."
+        : days <= 30
+        ? "Move-in is within a month. There is time to close " +
+          "the gaps below in writing — use it before money " +
+          "moves, not after."
+        : "Move-in is more than a month away. Use the time " +
+          "to compare the true monthly cost, not just the " +
+          "advertised rent, and to get answers in writing."
+    };
+
+    return {
+      ok: true,
+      rentMonthly: housingRound(rent),
+      deposit: housingRound(deposit),
+      oneTimeFees: housingRound(fees),
+      utilitiesMonthly: housingRound(utilities),
+      leaseMonths: leaseMonths,
+      peopleSharing: people,
+      daysUntilMoveIn: days,
+      monthlyTotal: housingRound(monthlyTotal),
+      monthlyPerPerson: housingRound(monthlyPerPerson),
+      rentPerPerson: housingRound(rent / people),
+      utilitiesPerPerson: housingRound(utilities / people),
+      moveInCashTotal: housingRound(moveInCash),
+      moveInCashPerPerson: housingRound(moveInCash / people),
+      moveInAssumption: "Move-in cash assumes first " +
+        "month's rent, the deposit, and one-time fees are " +
+        "due before keys change hands. If your lease asks " +
+        "for something different, trust the lease.",
+      totalLeaseCost: housingRound(totalLeaseCost),
+      totalLeaseCostPerPerson: housingRound(
+        totalLeaseCost / people),
+      totalCashOutWithDeposit: housingRound(
+        totalLeaseCost + deposit),
+      depositMonthsOfRent: housingRound(depositMonths),
+      readiness: readiness,
+      redFlags: redFlags,
+      questionsToAsk: redFlags.map(function (f) {
+        return f.ask;
+      }),
+      timing: timing,
+      moveInChecklist: [
+        { id: "dated-photos", title: "Dated photos or video",
+          detail: "Every room, wall, floor, window, and " +
+            "appliance on move-in day, before your things " +
+            "go in. Keep the originals with their dates." },
+        { id: "condition-form", title: "Signed condition form",
+          detail: "Note existing damage in writing and keep " +
+            "a signed copy — or send your notes and photos " +
+            "in writing the same day and keep the reply." },
+        { id: "meter-readings", title: "Meter readings",
+          detail: "Photograph electricity, gas, and water " +
+            "meters so you are not billed for use before " +
+            "you arrived." },
+        { id: "keys", title: "Keys and access",
+          detail: "Count keys, fobs, mailbox and parking " +
+            "access, and note what you received in writing." },
+        { id: "copies", title: "Lease and receipt copies",
+          detail: "Keep your signed lease, deposit receipt, " +
+            "and every payment record somewhere you can " +
+            "find them months later." },
+        { id: "repair-contact", title: "Repair contact saved",
+          detail: "Save who to contact for repairs and " +
+            "emergencies in your phone, with the response " +
+            "time you were told to expect." },
+        { id: "payment-record", title: "Rent payment record",
+          detail: "Pay in a way that leaves a record each " +
+            "month, and keep proof of every payment." }
+      ],
+      headline: "True monthly cost is about $" +
+        housingRound(monthlyPerPerson) + " per person (" +
+        "$" + housingRound(monthlyTotal) + " for the place, " +
+        "rent plus your utilities estimate); move-in cash " +
+        "is about $" + housingRound(moveInCash / people) +
+        " per person.",
+      note: housingSafetyNote()
+    };
+  }
+  function housingSafetyNote() {
+    return "Every number here is yours — typed by you, " +
+      "computed on this device, and sent nowhere. Figures " +
+      "are estimates from those numbers, and the checklist " +
+      "is general guidance with questions to ask, not " +
+      "legal advice: rules vary by place and school, so " +
+      "the lease itself and local tenant help or your " +
+      "school housing office are the source of truth. " +
+      "ClassCircle keeps no housing listings here, matches " +
+      "no roommates, and invents no campus resources. " +
+      "Saved plans stay on this device.";
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -12973,7 +13320,10 @@
     validateGroupProjectInput: validateGroupProjectInput,
     MONEY_CUSHION_GOAL: MONEY_CUSHION_GOAL,
     moneyCompanionPlan: moneyCompanionPlan,
-    validateMoneyCompanionInput: validateMoneyCompanionInput
+    validateMoneyCompanionInput: validateMoneyCompanionInput,
+    HOUSING_CHECKLIST: HOUSING_CHECKLIST,
+    housingSafetyPlan: housingSafetyPlan,
+    validateHousingSafetyInput: validateHousingSafetyInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

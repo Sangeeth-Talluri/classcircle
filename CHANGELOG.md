@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.39.0 — 2026-12-19
+
+Housing & Lease Safety Planner (roadmap #12 Campus Life
+Layer, safe slice only). Hand-built release; spec in
+`specs/housing-lease-safety.md` (osf spec gate validated via
+`osf validate` + `osf add`, item registered; no model run).
+**One calm page** (`#/housing-safety`, Learn door behind the
+curated disclosure; Ask routes "lease / housing / apartment /
+deposit / landlord" here, without stealing enrollment-deposit,
+roommate-search, or college-housing questions): lease basics
+the student was quoted (total monthly rent, deposit, one-time
+fees, lease months, people sharing including them, utilities
+estimate, optional days until move-in) and a checklist (lease
+in writing, deposit receipt, condition photos, guarantor
+requirement, early-termination clause, sublet rule, repair
+contact, renters insurance). Pure deterministic logic returns
+true monthly cost per person, total move-in cash (first month
+plus deposit plus fees, assumption stated), total lease cost
+with the deposit kept separate, red-flag warnings for every
+unchecked item with a concrete next step and question to ask
+(plus large-deposit, missing-utilities, and sharing flags), a
+readiness count, and a move-in documentation checklist.
+Estimates are labelled estimates; guidance is generic only —
+not legal advice, no claim about what any law requires, no
+invented campus resources. No listings, no roommate matching,
+no contact surface, no payments, minors safety untouched.
+Saved plans stay on the device only, bounded to 20, deletable.
+No backend — 100k test trivially passed. 529 tests (496 Node +
+33 Python); new tests in
+`tests/test_v139_housing_safety.mjs`. See
+docs/HOUSING-SAFETY.md.
+
 ## 1.38.0 — 2026-12-18
 
 Money Companion (roadmap #10: semester money is the quiet

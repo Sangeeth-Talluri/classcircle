@@ -1,4 +1,4 @@
-/* ClassCircle v1.38.0 — real product app.
+/* ClassCircle v1.39.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20510,6 +20510,7 @@
     "major-fit": ["Major Fit Validator", "Thinking of switching majors? Honest credit math and fit signals side by side — a thinking aid, never a promise."],
     "group-project": ["Group-Project Team Planner", "Roles sized to your real team, milestones backwards from the due date, and a fair team contract — plans your team, never matches strangers."],
     "money-companion": ["Money Companion", "Your numbers in, one calm weekly safe-to-spend number out — no products recommended, no shame, nothing sent anywhere."],
+    "housing-safety": ["Housing & Lease Safety", "True monthly cost per person, move-in cash, and lease red flags before you sign — no listings, no matching, not legal advice."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -22372,12 +22373,206 @@
     });
   }
 
+  /* v1.39 Housing & Lease Safety Planner: one calm page,
+     local only. Pure logic turns the student's own lease
+     numbers into true monthly cost per person, move-in
+     cash, total lease cost, red-flag warnings with questions
+     to ask, and a move-in documentation checklist. No
+     listings, no roommate matching, no contact surface, not
+     legal advice. Saved plans stay on this device (bounded
+     list). */
+  function vHousingSafety(params) {
+    params = params || {};
+    var saved = localGet("cc-housing-safety-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function money(n) {
+      return "$" + Number(n).toLocaleString("en-US",
+        { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+    function planHtml(plan) {
+      return '<section class="card"><h3>Housing &amp; Lease ' +
+        "Safety — " + esc(String(plan.leaseMonths)) +
+        "-month lease, " + esc(String(plan.peopleSharing)) +
+        " sharing</h3>" +
+        "<p><strong>" + esc(plan.headline) + "</strong></p>" +
+        "<h4>The true monthly cost</h4><p>Rent " +
+        esc(money(plan.rentMonthly)) + " plus utilities " +
+        "estimate " + esc(money(plan.utilitiesMonthly)) +
+        " is <strong>" + esc(money(plan.monthlyTotal)) +
+        " a month</strong> for the place — <strong>" +
+        esc(money(plan.monthlyPerPerson)) + " per " +
+        "person</strong> (" + esc(money(plan.rentPerPerson)) +
+        " rent + " + esc(money(plan.utilitiesPerPerson)) +
+        " utilities). An estimate from your numbers.</p>" +
+        "<h4>Move-in cash</h4><p><strong>" +
+        esc(money(plan.moveInCashTotal)) + " total, " +
+        esc(money(plan.moveInCashPerPerson)) +
+        " per person</strong> — first month's rent, deposit " +
+        esc(money(plan.deposit)) + ", and one-time fees " +
+        esc(money(plan.oneTimeFees)) + ". " +
+        esc(plan.moveInAssumption) + "</p>" +
+        "<h4>Whole lease</h4><p>About <strong>" +
+        esc(money(plan.totalLeaseCost)) + "</strong> over " +
+        esc(String(plan.leaseMonths)) + " months (" +
+        esc(money(plan.totalLeaseCostPerPerson)) +
+        " per person), not counting the deposit. With the " +
+        "deposit paid out, cash out is about " +
+        esc(money(plan.totalCashOutWithDeposit)) +
+        "; the deposit may come back, which is why it is " +
+        "kept separate.</p>" +
+        (plan.timing
+          ? "<p>" + esc(plan.timing.detail) + "</p>" : "") +
+        "<h4>Before you sign — " +
+        esc(String(plan.readiness.checkedCount)) + " of " +
+        esc(String(plan.readiness.totalCount)) +
+        " basics covered</h4><p>" +
+        esc(plan.readiness.detail) + "</p>" +
+        (plan.redFlags.length
+          ? plan.redFlags.map(function (f) {
+              return "<p><strong>" + esc(f.title) +
+                "</strong><br>" + esc(f.detail) + "<br>" +
+                esc(f.nextStep) + "<br><em>" + esc(f.ask) +
+                "</em></p>";
+            }).join("")
+          : "<p>No red flags from your checklist answers. " +
+            "Still read the lease itself before signing.</p>") +
+        "<h4>Move-in documentation checklist</h4>" +
+        plan.moveInChecklist.map(function (c) {
+          return "<p><strong>" + esc(c.title) +
+            "</strong><br>" + esc(c.detail) + "</p>";
+        }).join("") +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    function field(id, label) {
+      return "<label>" + esc(label) +
+        '<input id="' + id + '" type="number" min="0" ' +
+        'max="100000" step="any" inputmode="decimal"></label>';
+    }
+    function check(id, label) {
+      return '<label><input id="' + id +
+        '" type="checkbox"> ' + esc(label) + "</label>";
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Learn", "Housing & Lease Safety",
+        "One calm sheet before you sign: true monthly cost " +
+        "per person, move-in cash, and the lease red flags " +
+        "to check. No listings, no roommate matching, " +
+        "not legal advice — and nothing is sent anywhere.") +
+      '<section class="card"><form id="hs-form">' +
+      "<fieldset><legend>The place, in your numbers</legend>" +
+      field("hs-rent", "Total rent for the whole place, " +
+        "per month ($)") +
+      field("hs-deposit", "Deposit, total ($)") +
+      field("hs-fees", "One-time fees, total — application, " +
+        "admin ($)") +
+      field("hs-utilities", "Utilities estimate for the " +
+        "whole place, per month ($)") +
+      '<label>Lease length (months)<input id="hs-months" ' +
+      'type="number" min="1" max="36" step="1" value="12">' +
+      "</label>" +
+      '<label>People sharing, including you<input ' +
+      'id="hs-people" type="number" min="1" max="10" ' +
+      'step="1" value="1"></label>' +
+      '<label>Days until move-in (optional)<input ' +
+      'id="hs-days" type="number" min="0" max="730" ' +
+      'step="1"></label></fieldset>' +
+      "<fieldset><legend>Before you sign — check what is " +
+      "already true</legend>" +
+      check("hs-lease", "Lease in writing, and I can read " +
+        "it before paying") +
+      check("hs-receipt", "I will get a dated deposit " +
+        "receipt") +
+      check("hs-photos", "I will take dated move-in " +
+        "condition photos") +
+      check("hs-guarantor", "Guarantor requirement is " +
+        "clear to me") +
+      check("hs-termination", "I know the early-" +
+        "termination terms") +
+      check("hs-sublet", "I know the sublet rule") +
+      check("hs-repairs", "I know who to contact for " +
+        "repairs") +
+      check("hs-insurance", "Renters insurance is " +
+        "considered / arranged") +
+      "</fieldset>" +
+      '<p class="small" id="hs-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "See the true cost</button></form></section>" +
+      '<div id="hs-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.headline) +
+              ' <button class="btn btn--ghost" data-hs-open="' +
+              i + '">Open</button> ' +
+              '<button class="btn btn--ghost" data-hs-del="' +
+              i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("hs-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function num(id) {
+        var v = document.getElementById(id).value;
+        return v === "" ? null : Number(v);
+      }
+      function yes(id) {
+        return document.getElementById(id).checked;
+      }
+      var input = {
+        rentMonthly: num("hs-rent"),
+        deposit: num("hs-deposit"),
+        oneTimeFees: num("hs-fees"),
+        utilitiesMonthly: num("hs-utilities"),
+        leaseMonths: num("hs-months"),
+        peopleSharing: num("hs-people"),
+        daysUntilMoveIn: num("hs-days"),
+        leaseInWriting: yes("hs-lease"),
+        depositReceipt: yes("hs-receipt"),
+        conditionPhotos: yes("hs-photos"),
+        guarantorClear: yes("hs-guarantor"),
+        earlyTermination: yes("hs-termination"),
+        subletRule: yes("hs-sublet"),
+        repairContact: yes("hs-repairs"),
+        rentersInsurance: yes("hs-insurance")
+      };
+      var plan = L.housingSafetyPlan(input);
+      if (!plan.ok) {
+        document.getElementById("hs-error").textContent =
+          plan.reason;
+        return;
+      }
+      document.getElementById("hs-result").innerHTML =
+        planHtml(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-housing-safety-plans", saved);
+      toast("Housing plan ready — saved on this device.",
+        "success");
+    });
+    $all("[data-hs-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.hsOpen)];
+        if (plan) document.getElementById("hs-result")
+          .innerHTML = planHtml(plan);
+      });
+    });
+    $all("[data-hs-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.hsDel), 1);
+        localSet("cc-housing-safety-plans", saved);
+        vHousingSafety(params);
+      });
+    });
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
