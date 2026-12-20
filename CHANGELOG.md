@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.40.0 — 2026-12-20
+
+Campus Office Navigator — "who owns my problem?"
+(hidden-curriculum help, especially first-generation
+students). Hand-built release; spec in
+`specs/campus-office-navigator.md` (osf spec gate validated
+via `osf validate` + `osf add`, item registered; no model
+run). **One calm page** (`#/campus-offices`, Learn door
+behind the curated disclosure; Ask routes "who do I ask /
+which office / bursar / registrar / hold on my account /
+who handles / campus office / dean of students" here,
+without stealing professor office-hours, lease and
+housing-cost, budget and loan, or wellbeing and crisis
+questions): the student picks a problem category
+(bill-or-hold, financial-aid, records-transcript,
+advising-degree, housing, health-wellbeing, it-account,
+professor-class, safety-reporting, jobs-internships) plus
+optional urgency, already-tried state, and a short detail
+line in their own words. Pure deterministic logic returns
+the generic owner office, what that office can and cannot
+decide, what to bring, 3-5 exact questions to ask, a
+copyable polite email script (name/ID/date placeholders,
+the student's detail line inserted; ClassCircle sends
+nothing), an escalation path, and a record-keeping
+checklist. Urgency and already-tried change the advice
+honestly: urgent means go in person or call rather than
+relying on email; no-reply produces a follow-up script
+plus escalation guidance. Office names vary by school —
+general guidance, not a directory, no campus contacts
+invented. Safety invents no resources: immediate danger
+means call the local emergency number, and crisis
+resources point to the existing Wellbeing page; health is
+generic guidance only, never a diagnosis. No new contact
+surface, no stranger messaging, no payments, minors safety
+untouched, safety and belonging never paywalled. Saved
+plans stay on the device only, bounded to 20, deletable;
+the detail line is stored only there, only if saved. No
+backend — 100k test trivially passed. 540 tests (507 Node
++ 33 Python); new tests in
+`tests/test_v140_campus_offices.mjs`. See
+docs/CAMPUS-OFFICES.md.
+
 ## 1.39.0 — 2026-12-19
 
 Housing & Lease Safety Planner (roadmap #12 Campus Life

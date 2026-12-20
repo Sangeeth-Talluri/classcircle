@@ -1,4 +1,4 @@
-/* ClassCircle v1.39.0 — real product app.
+/* ClassCircle v1.40.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20511,6 +20511,7 @@
     "group-project": ["Group-Project Team Planner", "Roles sized to your real team, milestones backwards from the due date, and a fair team contract — plans your team, never matches strangers."],
     "money-companion": ["Money Companion", "Your numbers in, one calm weekly safe-to-spend number out — no products recommended, no shame, nothing sent anywhere."],
     "housing-safety": ["Housing & Lease Safety", "True monthly cost per person, move-in cash, and lease red flags before you sign — no listings, no matching, not legal advice."],
+    "campus-offices": ["Campus Office Navigator", "Who owns my problem? The right office, what to bring, exact questions, and a polite email script — general guidance, not a directory, nothing sent for you."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -22567,12 +22568,182 @@
     });
   }
 
+  /* v1.40 Campus Office Navigator: who owns my problem?
+     Generic office guidance, what to bring, exact questions,
+     a copyable email script (ClassCircle sends nothing),
+     escalation and record-keeping. No directory, no invented
+     contacts. Saved plans stay on this device (bounded
+     list); the detail line is stored only there, only if
+     saved. */
+  function vCampusOffices(params) {
+    params = params || {};
+    var saved = localGet("cc-campus-offices-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function list(items) {
+      return "<ul>" + items.map(function (i) {
+        return "<li>" + esc(i) + "</li>";
+      }).join("") + "</ul>";
+    }
+    function planHtml(plan) {
+      return '<section class="card"><h3>Campus Office ' +
+        "Navigator — " + esc(plan.label) + "</h3>" +
+        "<p><strong>" + esc(plan.headline) + "</strong></p>" +
+        (plan.safetyNote
+          ? "<p><strong>" + esc(plan.safetyNote) +
+            "</strong></p>" : "") +
+        plan.advice.map(function (a) {
+          return "<p>" + esc(a) + "</p>";
+        }).join("") +
+        "<h4>What this office can decide</h4>" +
+        list(plan.canDecide) +
+        "<h4>What it cannot decide</h4>" +
+        list(plan.cannotDecide) +
+        "<h4>What to bring / have ready</h4>" +
+        list(plan.bring) +
+        "<h4>Exact questions to ask</h4><ol>" +
+        plan.questions.map(function (q) {
+          return "<li>" + esc(q) + "</li>";
+        }).join("") + "</ol>" +
+        "<h4>A polite email script — copy, edit, send it " +
+        "yourself</h4><p>ClassCircle sends nothing. Fill " +
+        "the placeholders in brackets before sending.</p>" +
+        '<pre class="small" style="white-space:pre-wrap">' +
+        esc(plan.emailScript) + "</pre>" +
+        '<button class="btn btn--ghost" data-co-copy="1">' +
+        "Copy the script</button>" +
+        "<h4>If you get stuck or hear nothing</h4><p>" +
+        esc(plan.escalation.wait) + "</p><p>" +
+        esc(plan.escalation.next) + "</p><p>" +
+        esc(plan.escalation.keepRecords) + "</p>" +
+        "<h4>Keep a record</h4>" +
+        plan.recordChecklist.map(function (c) {
+          return "<p><strong>" + esc(c.title) +
+            "</strong><br>" + esc(c.detail) + "</p>";
+        }).join("") +
+        (plan.wellbeingPointer
+          ? '<p><a href="#/wellbeing">Open the Wellbeing ' +
+            "page for crisis resources</a></p>" : "") +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    function wireCopy(plan) {
+      $all("[data-co-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (navigator.clipboard)
+            navigator.clipboard.writeText(plan.emailScript)
+              .then(function () {
+                toast("Script copied — edit the " +
+                  "placeholders before sending.", "success");
+              });
+          else
+            toast("Copy is not available here — select " +
+              "the script text to copy it.", "info");
+        });
+      });
+    }
+    function options(items, labels) {
+      return items.map(function (v, i) {
+        return '<option value="' + esc(v) + '">' +
+          esc(labels[i]) + "</option>";
+      }).join("");
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Learn", "Campus Office Navigator",
+        "Who owns my problem? Pick the problem and get the " +
+        "right office, what to bring, exact questions, and " +
+        "a polite email script. Office names vary by " +
+        "school — general guidance, not a directory, and " +
+        "nothing is sent anywhere.") +
+      '<section class="card"><form id="co-form">' +
+      "<fieldset><legend>Your problem</legend>" +
+      '<label>What is the problem closest to?' +
+      '<select id="co-category">' +
+      L.CAMPUS_OFFICES.map(function (o) {
+        return '<option value="' + esc(o.id) + '">' +
+          esc(o.label) + "</option>";
+      }).join("") + "</select></label>" +
+      '<label>How urgent is it?<select id="co-urgency">' +
+      options(L.CAMPUS_URGENCIES,
+        ["Routine — no close deadline",
+         "Soon — a deadline is coming",
+         "Urgent — today matters"]) +
+      "</select></label>" +
+      '<label>What have you already tried?' +
+      '<select id="co-tried">' +
+      options(L.CAMPUS_TRIED,
+        ["Nothing yet", "I emailed", "I visited",
+         "I asked and got no reply"]) +
+      "</select></label>" +
+      '<label>One short detail line, in your words ' +
+      "(optional — used only in your own email script)" +
+      '<input id="co-detail" type="text" maxlength="300" ' +
+      'placeholder="e.g. Hold appeared after I paid on ' +
+      'Jan 5"></label>' +
+      "</fieldset>" +
+      '<p class="small" id="co-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Who owns my problem?</button></form></section>" +
+      '<div id="co-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.headline) +
+              ' <button class="btn btn--ghost" data-co-open="' +
+              i + '">Open</button> ' +
+              '<button class="btn btn--ghost" data-co-del="' +
+              i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("co-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var input = {
+        category: document.getElementById("co-category").value,
+        urgency: document.getElementById("co-urgency").value,
+        alreadyTried: document.getElementById("co-tried").value,
+        detail: document.getElementById("co-detail").value
+      };
+      var plan = L.campusOfficePlan(input);
+      if (!plan.ok) {
+        document.getElementById("co-error").textContent =
+          plan.reason;
+        return;
+      }
+      document.getElementById("co-result").innerHTML =
+        planHtml(plan);
+      wireCopy(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-campus-offices-plans", saved);
+      toast("Office plan ready — saved on this device.",
+        "success");
+    });
+    $all("[data-co-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.coOpen)];
+        if (plan) {
+          document.getElementById("co-result")
+            .innerHTML = planHtml(plan);
+          wireCopy(plan);
+        }
+      });
+    });
+    $all("[data-co-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.coDel), 1);
+        localSet("cc-campus-offices-plans", saved);
+        vCampusOffices(params);
+      });
+    });
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

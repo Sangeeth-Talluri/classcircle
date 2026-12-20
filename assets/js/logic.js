@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
@@ -4492,6 +4492,8 @@
       body: "Your numbers in, one calm weekly safe-to-spend number out — no products, no shame, nothing sent anywhere." },
     { door: "learn", route: "housing-safety", icon: "key", title: "Housing & Lease Safety",
       body: "True monthly cost per person, move-in cash, and the lease red flags to check before you sign — no listings, no matching." },
+    { door: "learn", route: "campus-offices", icon: "compass", title: "Campus Office Navigator",
+      body: "Who owns my problem? The right office, what to bring, exact questions, and a polite email script — nothing is sent for you." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4624,6 +4626,14 @@
              "exam stress", "feeling stressed", "anxious", "wellbeing",
              "well-being", "peer support", "wind down"]))
       return { route: "wellbeing", params: {}, kind: "wellbeing" };
+    if (has(["campus office", "campus offices", "office navigator",
+             "who do i ask", "who should i ask", "which office",
+             "who handles", "who owns my problem", "bursar",
+             "registrar", "hold on my account", "account hold",
+             "dean of students", "which department handles",
+             "who do i contact about", "who is responsible for my"]))
+      return { route: "campus-offices", params: {},
+               kind: "campus-offices" };
     if (has(["habit", "reminder", "remind me", "distraction", "burnout", "pomodoro",
              "accountability", "daily question", "focus timer",
              "study challenge", "weekly planner", "day planner"]))
@@ -12792,6 +12802,583 @@
       "Saved plans stay on this device.";
   }
 
+  /* v1.40 Campus Office Navigator: who owns my problem?
+     Hidden-curriculum help from a generic catalogue only.
+     Pure deterministic logic — no model, no backend, no
+     directory, no invented campus contacts, and nothing is
+     sent: the email script is text the student copies and
+     sends themselves, or not. Office names vary by school.
+     Saved plans stay on the device (app.js, bounded 20);
+     the student's detail line is stored only there, and
+     only if they save the plan. */
+  var CAMPUS_URGENCIES = ["routine", "soon", "urgent"];
+  var CAMPUS_TRIED = ["none", "emailed", "visited", "no-reply"];
+  var CAMPUS_DETAIL_MAX = 300;
+  var CAMPUS_OFFICES = [
+    { id: "bill-or-hold", label: "Bill, payment, or account hold",
+      owner: "Bursar / student accounts",
+      topic: "a charge or hold on my student account",
+      subject: "Question about my student account bill / hold",
+      canDecide: ["Explain each charge on your bill and when " +
+          "it is due",
+        "Say exactly what is causing a hold and what clears it",
+        "Confirm whether a payment arrived and how it was " +
+          "applied",
+        "Explain payment-plan or due-date options your school " +
+          "offers"],
+      cannotDecide: ["Change your financial aid award — that " +
+          "is the financial aid office",
+        "Change grades, enrollment, or your transcript",
+        "Waive a charge just because it is unexpected — ask " +
+          "what review or appeal path exists"],
+      bring: ["Student ID",
+        "Screenshot or printout of the bill or hold message, " +
+          "with dates",
+        "Payment confirmations or receipts, with dates and " +
+          "amounts",
+        "Names of anyone you already spoke with, and when"],
+      questions: ["Which exact charge or hold is on my " +
+          "account, and what put it there?",
+        "What exactly clears this hold, and how long does " +
+          "clearing take after I do it?",
+        "Is any part of this bill still being reviewed or " +
+          "adjusted?",
+        "What is my next deadline, and what happens if I " +
+          "miss it?"],
+      wait: "Give a routine email 2-3 business days. If a " +
+        "registration or payment deadline is close, go in " +
+        "person instead of waiting.",
+      next: "If the charge came from aid, housing, or another " +
+        "office, ask the bursar which office must fix the " +
+        "source charge first — then take that name to that " +
+        "office. If you are stuck between offices, the dean " +
+        "of students office can usually help you find the " +
+        "right door." },
+    { id: "financial-aid", label: "Financial aid, grants, or aid status",
+      owner: "Financial aid office",
+      topic: "my financial aid",
+      subject: "Question about my financial aid",
+      canDecide: ["Explain your aid offer, what each part is, " +
+          "and what is still missing",
+        "Say which documents or steps are blocking your aid",
+        "Explain how changes — credits, housing, income — " +
+          "can affect aid, and what review paths exist"],
+      cannotDecide: ["Remove a bursar hold directly — the " +
+          "bursar clears holds once the cause is fixed",
+        "Guarantee aid that has not been awarded",
+        "Change your grades or enrollment status"],
+      bring: ["Student ID",
+        "Your aid offer or award letter, and any aid emails " +
+          "with dates",
+        "Screenshots of missing-document or to-do items",
+        "A short note of what changed, if anything — credits, " +
+          "housing, income, family situation"],
+      questions: ["What is the exact status of my aid right " +
+          "now, and what is blocking it?",
+        "Which documents do you still need from me, and by " +
+          "what date?",
+        "When should I expect the next update or payment?",
+        "If my situation has changed, is there a review I " +
+          "can ask for, and how?"],
+      wait: "Give a routine email 2-3 business days; aid " +
+        "offices get very busy near term starts, so a short " +
+        "follow-up after that is reasonable.",
+      next: "Ask for the name of the aid counselor assigned " +
+        "to you, if your school assigns one. If answers " +
+        "conflict or nothing moves, ask how to reach a " +
+        "supervisor in the aid office, and keep every email." },
+    { id: "records-transcript",
+      label: "Records, transcript, enrollment, or graduation check",
+      owner: "Registrar",
+      topic: "my student record",
+      subject: "Question about my student record / transcript",
+      canDecide: ["Explain what is on your official record " +
+          "and how to request a transcript",
+        "Confirm enrollment status and enrollment " +
+          "verification",
+        "Explain add/drop, withdrawal, and graduation-check " +
+          "steps and deadlines"],
+      cannotDecide: ["Change a grade a professor submitted — " +
+          "that starts with the professor",
+        "Decide your degree plan — that is academic advising",
+        "Clear a money hold — that is the bursar"],
+      bring: ["Student ID",
+        "Screenshot of the record, transcript, or error " +
+          "message, with dates",
+        "Course names and term, if a course is the problem",
+        "Any confirmation emails about the request"],
+      questions: ["What exactly does my record show right " +
+          "now, and what is wrong or missing?",
+        "What form or step fixes this, and what is the " +
+          "deadline?",
+        "How long does the fix take once I submit it?",
+        "Who confirms to me, in writing, that it is done?"],
+      wait: "Give a routine email 2-3 business days. Near " +
+        "add/drop or graduation deadlines, go in person.",
+      next: "If a grade or course fact is wrong, the " +
+        "professor or department usually must correct it " +
+        "before the registrar can. Ask the registrar whose " +
+        "correction they need, in writing." },
+    { id: "advising-degree",
+      label: "Degree plan, courses, major, or requirements",
+      owner: "Academic advising",
+      topic: "my degree plan and course choices",
+      subject: "Advising question about my degree plan",
+      canDecide: ["Map which requirements you have met and " +
+          "which remain",
+        "Help choose courses and sequence them by term",
+        "Explain major-change, minor, and substitution " +
+          "steps at your school"],
+      cannotDecide: ["Override a full class or a professor's " +
+          "grade on their own",
+        "Change your aid or your bill",
+        "Promise that a course will count — get " +
+          "substitutions confirmed in writing"],
+      bring: ["Student ID",
+        "Your degree audit or progress report, if you can " +
+          "open it",
+        "The courses you are considering, with terms",
+        "Any deadline you are working against — " +
+          "registration, graduation, aid"],
+      questions: ["Which requirements do I still need, in " +
+          "plain words?",
+        "If I take these courses this term, am I on track " +
+          "to finish when I hope to?",
+        "Does anything need written approval before I " +
+          "register?",
+        "Who is my assigned advisor, and how do I book " +
+          "time with them?"],
+      wait: "Give a routine email 2-3 business days; before " +
+        "registration opens, book early — advising fills up.",
+      next: "If your advisor cannot decide it, ask which " +
+        "department or dean's office owns that decision and " +
+        "what they need from you in writing." },
+    { id: "housing", label: "Campus housing, room, or meal plan",
+      owner: "Housing office",
+      topic: "my campus housing",
+      subject: "Question about my campus housing",
+      canDecide: ["Explain room assignment, room-change, and " +
+          "housing-contract steps",
+        "Say what a housing or meal-plan charge covers",
+        "Explain move-in, move-out, and break-housing " +
+          "options your school offers"],
+      cannotDecide: ["Fix an off-campus lease — that is " +
+          "between you and the landlord (see the Housing " +
+          "& Lease Safety page here)",
+        "Change your aid award or remove a bursar hold",
+        "Guarantee a specific room or roommate"],
+      bring: ["Student ID",
+        "Your housing contract or assignment email, with " +
+          "dates",
+        "Screenshots of the charge, message, or problem",
+        "Names and dates from anyone you already spoke with"],
+      questions: ["What exactly is my housing status right " +
+          "now?",
+        "What are my options, and what does each one cost " +
+          "or commit me to?",
+        "What is the deadline for each option?",
+        "Can you confirm the decision and next step in " +
+          "writing?"],
+      wait: "Give a routine email 2-3 business days. A " +
+        "safety or lock problem in your room is not routine " +
+        "— contact housing or campus safety the same day " +
+        "through your school's own channels.",
+      next: "If the issue is a charge, the bursar may need " +
+        "housing to correct it first — ask housing to say so " +
+        "in writing. If you feel unsafe where you live, the " +
+        "dean of students office is the next door." },
+    { id: "health-wellbeing",
+      label: "Health, counseling, or wellbeing support",
+      owner: "Student health / counseling center",
+      topic: "getting health or counseling support",
+      subject: "Question about student health / counseling " +
+        "support",
+      canDecide: ["Explain how to book care and what it " +
+          "costs or covers",
+        "Help you find the right kind of support — medical, " +
+          "counseling, or both",
+        "Explain excuse-note or documentation steps your " +
+          "school uses"],
+      cannotDecide: ["Be replaced by this page — ClassCircle " +
+          "gives general guidance only and never diagnoses",
+        "Share your health details with professors without " +
+          "the process your school requires",
+        "Decide grades or deadlines — professors and the " +
+          "dean of students office own those"],
+      bring: ["Student ID",
+        "Insurance card or coverage details, if you have " +
+          "them",
+        "A short note of what you need help with and since " +
+          "when — only what you choose to share",
+        "Any deadline the health issue is affecting"],
+      questions: ["How do I book an appointment, and how " +
+          "soon is the first opening?",
+        "What will it cost me, and what does my coverage " +
+          "include?",
+        "If I need documentation for a professor, what is " +
+          "the process?",
+        "What should I do if this gets worse before my " +
+          "appointment?"],
+      wait: "For routine booking, expect a reply within a " +
+        "few business days. If you feel worse or unsafe, do " +
+        "not wait on email — use the crisis resources on " +
+        "the Wellbeing page here, or your local emergency " +
+        "number if someone is in immediate danger.",
+      next: "If you cannot get care in time, ask the center " +
+        "what other options they recommend, and tell the " +
+        "dean of students office if classes or deadlines " +
+        "are affected. Crisis resources live on the " +
+        "Wellbeing page (#/wellbeing) — this page does not " +
+        "duplicate that directory." },
+    { id: "it-account",
+      label: "Login, email, Wi-Fi, or account access",
+      owner: "IT help desk",
+      topic: "my student account access",
+      subject: "Help with my student account access",
+      canDecide: ["Restore login, email, and account access",
+        "Explain password, multi-factor, and device steps",
+        "Say whether an outage is known and when it may be " +
+          "fixed"],
+      cannotDecide: ["Change grades, aid, or holds — account " +
+          "access is their lane",
+        "Ask for your password — a real help desk never " +
+          "needs it; never share it",
+        "Extend a professor's deadline — ask the professor, " +
+          "with the IT ticket number as proof"],
+      bring: ["Student ID and your school username",
+        "Screenshot of the exact error message, with the " +
+          "date and time",
+        "Which device and network you were on",
+        "Any ticket or reference number you already have"],
+      questions: ["Is this a known outage, or only my " +
+          "account?",
+        "What exact steps restore my access, and how long " +
+          "does it take?",
+        "Can I have a ticket or reference number for this?",
+        "If a deadline is affected, can you confirm the " +
+          "problem in writing for my professor?"],
+      wait: "Account problems usually move fast — if a " +
+        "deadline is today, call or go in person rather " +
+        "than waiting on email.",
+      next: "Keep the ticket number and ask for the next " +
+        "level of support if the first fix fails. If a " +
+        "class deadline is hit, email the professor the " +
+        "ticket number the same day." },
+    { id: "professor-class",
+      label: "A class, grade, or professor problem",
+      owner: "Your professor, then department chair",
+      topic: "a question about my class",
+      subject: "Question about class — [course name/number]",
+      canDecide: ["Explain a grade, feedback, or class rule " +
+          "and what can still be done",
+        "Decide extensions or make-up options within their " +
+          "course policy",
+        "Correct a grading or recording mistake"],
+      cannotDecide: ["Change aid, holds, or your official " +
+          "record directly",
+        "Break their own stated policy for one student " +
+          "without a reason — ask what the policy allows",
+        "Be skipped without trying first — chairs usually " +
+          "ask whether you spoke with the professor"],
+      bring: ["Student ID and the course name/number",
+        "The syllabus section or assignment involved",
+        "Your graded work or screenshot, with dates",
+        "A short, calm note of what happened and what you " +
+          "are asking for"],
+      questions: ["Can you help me understand how this grade " +
+          "or decision was reached?",
+        "Is there anything I can still do — revise, make " +
+          "up, or plan differently?",
+        "What should I focus on for the rest of the term?",
+        "If we cannot resolve this, what is the next step " +
+          "in the department?"],
+      wait: "Give a professor 2-3 business days to reply; " +
+        "office hours are often faster than email — the " +
+        "Office-Hours Prep page here helps you prepare.",
+      next: "If the professor does not reply or you cannot " +
+        "resolve it together, the department chair is the " +
+        "next door — bring dates and copies of what you " +
+        "already tried. The dean of students office can " +
+        "advise if you feel stuck or treated unfairly." },
+    { id: "safety-reporting",
+      label: "Safety, harassment, or reporting a concern",
+      owner: "Dean of students office",
+      topic: "a safety concern I need guidance on",
+      subject: "Request for guidance about a safety concern",
+      canDecide: ["Listen, explain reporting options, and " +
+          "connect you to the right campus process",
+        "Help with class, housing, or deadline impacts " +
+          "while a concern is handled",
+        "Say what confidentiality they can and cannot offer " +
+          "before you share details"],
+      cannotDecide: ["Replace emergency help — if someone is " +
+          "in immediate danger, call your local emergency " +
+          "number first",
+        "Guarantee a particular outcome of any process",
+        "Be replaced by this page — ClassCircle invents no " +
+          "resources and reports nothing for you"],
+      bring: ["Student ID",
+        "Dates, times, and places, written down while they " +
+          "are fresh",
+        "Screenshots or messages, kept unedited",
+        "Names of anyone who saw what happened, if you know " +
+          "them"],
+      questions: ["What are my options for reporting or " +
+          "getting support, and what does each one start?",
+        "What can you keep confidential, and what must you " +
+          "share?",
+        "How can classes, housing, or deadlines be " +
+          "protected while this is handled?",
+        "Who is my one contact person, and how do I reach " +
+          "them?"],
+      wait: "Do not wait on email if anyone is in immediate " +
+        "danger — call your local emergency number. For " +
+        "non-emergency concerns, expect a reply within a " +
+        "few business days, and follow up sooner if you " +
+        "feel unsafe.",
+      next: "Crisis resources are on the Wellbeing page " +
+        "(#/wellbeing) — this page does not duplicate that " +
+        "directory. If the first office does not respond, " +
+        "ask the dean of students office who else owns " +
+        "your concern, and keep records of every step." },
+    { id: "jobs-internships",
+      label: "Jobs, internships, or career help",
+      owner: "Career center",
+      topic: "jobs and internships",
+      subject: "Career help — jobs / internships",
+      canDecide: ["Review resumes and help you prepare for " +
+          "interviews",
+        "Explain campus job and internship postings and " +
+          "deadlines",
+        "Connect you to career fairs and employer events " +
+          "your school runs"],
+      cannotDecide: ["Guarantee a job or internship",
+        "Decide work-authorization or visa questions — ask " +
+          "which office owns those at your school",
+        "Change your aid, grades, or degree plan"],
+      bring: ["Student ID",
+        "Your resume draft, even a rough one",
+        "The kinds of roles and terms you are aiming for",
+        "Any posting or deadline you are working against"],
+      questions: ["What should I fix first in my resume for " +
+          "the roles I want?",
+        "Where does my school post campus jobs and " +
+          "internships, and when do they open?",
+        "Can I practice an interview or get feedback before " +
+          "a real one?",
+        "If work authorization applies to me, which office " +
+          "must I check with first?"],
+      wait: "Give a routine email 2-3 business days; near a " +
+        "posting deadline, go in person or book the first " +
+        "open slot.",
+      next: "Ask who advises students in your major, and " +
+        "keep a simple list of where you applied and when — " +
+        "the career center can help you follow up well." }
+  ];
+  function campusOfficeById(id) {
+    for (var i = 0; i < CAMPUS_OFFICES.length; i++)
+      if (CAMPUS_OFFICES[i].id === id) return CAMPUS_OFFICES[i];
+    return null;
+  }
+  function validateCampusOfficeInput(input) {
+    input = input || {};
+    var errors = {};
+    if (!campusOfficeById(input.category))
+      errors.category = "Pick the problem closest to yours " +
+        "— that decides which office owns it.";
+    if (input.urgency !== undefined && input.urgency !== null &&
+        input.urgency !== "" &&
+        CAMPUS_URGENCIES.indexOf(input.urgency) === -1)
+      errors.urgency = "Urgency is routine, soon, or urgent.";
+    if (input.alreadyTried !== undefined &&
+        input.alreadyTried !== null && input.alreadyTried !== "" &&
+        CAMPUS_TRIED.indexOf(input.alreadyTried) === -1)
+      errors.alreadyTried = "Already-tried is none, emailed, " +
+        "visited, or no-reply.";
+    if (input.detail !== undefined && input.detail !== null) {
+      if (typeof input.detail !== "string")
+        errors.detail = "The detail line is one short " +
+          "sentence in your own words.";
+      else if (input.detail.trim().length > CAMPUS_DETAIL_MAX)
+        errors.detail = "Keep the detail line under " +
+          CAMPUS_DETAIL_MAX + " characters — dates and " +
+          "amounts help more than a long story.";
+    }
+    return errors;
+  }
+  function campusOfficeNote() {
+    return "Office names vary by school — yours may use a " +
+      "different name for the same job. This is general " +
+      "guidance, not a directory: ClassCircle invents no " +
+      "campus contacts, sends nothing for you, and the " +
+      "email script is yours to copy, edit, and send " +
+      "yourself, or not. Your detail line is used only in " +
+      "your own script and is stored only on this device, " +
+      "and only if you save the plan. Saved plans stay on " +
+      "this device.";
+  }
+  function campusOfficePlan(input) {
+    input = input || {};
+    var errors = validateCampusOfficeInput(input);
+    if (Object.keys(errors).length) {
+      var order = ["category", "urgency", "alreadyTried",
+        "detail"];
+      var first = order.filter(function (k) {
+        return errors[k];
+      })[0];
+      return { ok: false, errors: errors,
+        reason: errors[first], note: campusOfficeNote() };
+    }
+    var office = campusOfficeById(input.category);
+    var urgency = input.urgency || "routine";
+    var tried = input.alreadyTried || "none";
+    var detail = typeof input.detail === "string"
+      ? input.detail.trim() : "";
+
+    var advice = [];
+    if (office.id === "safety-reporting")
+      advice.push("If someone is in immediate danger, call " +
+        "your local emergency number first — do not start " +
+        "with email. Crisis resources are on the Wellbeing " +
+        "page (#/wellbeing).");
+    if (urgency === "urgent")
+      advice.push("Urgent: go in person or call today if " +
+        "you can — do not rely on email alone. Take your " +
+        "student ID and screenshots, and ask for the next " +
+        "step and deadline in writing before you leave.");
+    else if (urgency === "soon")
+      advice.push("Soon: contact the office within the " +
+        "next few business days, and name your deadline " +
+        "in the first message so they can judge timing.");
+    else
+      advice.push("Routine: a polite email is a fine first " +
+        "step. Keep it short, name what you need, and " +
+        "allow a few business days for a reply.");
+    if (tried === "no-reply")
+      advice.push("No reply yet: use the follow-up script " +
+        "below — polite, short, with the date you first " +
+        "wrote. If there is still no reply after the wait " +
+        "below, escalate to the next office and say when " +
+        "you first asked.");
+    else if (tried === "emailed")
+      advice.push("You already emailed: keep that sent " +
+        "email. If the wait below passes with no reply, " +
+        "follow up once, politely, rather than starting " +
+        "over with a new office.");
+    else if (tried === "visited")
+      advice.push("You already visited: send a short email " +
+        "summarizing what was said and promised, so there " +
+        "is a written record with dates and names.");
+    else
+      advice.push("Start with the owner office below — " +
+        "asking the wrong office first is the delay this " +
+        "page exists to prevent.");
+
+    var followUp = tried === "no-reply";
+    var detailLine = detail ||
+      "[One or two sentences about your situation — " +
+      "dates and amounts help.]";
+    var emailSubject = (followUp ? "Follow-up: " : "") +
+      office.subject + " — [Your full name], [Student ID]";
+    var emailScript = [
+      "Subject: " + emailSubject,
+      "",
+      "Dear " + office.owner + " team,",
+      "",
+      "My name is [Your full name] and my student ID is " +
+        "[Student ID]. I am writing about " + office.topic +
+        ".",
+      detailLine,
+      followUp
+        ? "I first wrote on [date you first wrote] and have " +
+          "not heard back yet, so I am following up " +
+          "politely. Could you please confirm my message " +
+          "reached the right office?"
+        : "Could you please help me understand the next " +
+          "step?",
+      "My main questions are:",
+      "1. " + office.questions[0],
+      "2. " + office.questions[1],
+      "Thank you for your time. Please let me know the " +
+        "next step and any deadline I should watch.",
+      "",
+      "[Your full name]",
+      "[Student ID] · [Date]"
+    ].join("\n");
+
+    var wait = urgency === "urgent"
+      ? "Do not wait on email for an urgent problem — go " +
+        "in person or call today, and use email afterwards " +
+        "to create a written record."
+      : followUp
+      ? "You have already waited once. Send the follow-up " +
+        "now; if there is no reply within 2 more business " +
+        "days, escalate to the next step below."
+      : office.wait;
+
+    var safetyNote = office.id === "safety-reporting"
+      ? "If someone is in immediate danger, call your " +
+        "local emergency number. For crisis resources, " +
+        "use the Wellbeing page (#/wellbeing), where they " +
+        "already live — this page invents no resources " +
+        "and duplicates no directory."
+      : office.id === "health-wellbeing"
+      ? "General guidance only — this page never " +
+        "diagnoses. For crisis resources, use the " +
+        "Wellbeing page (#/wellbeing), where they already " +
+        "live."
+      : null;
+
+    return {
+      ok: true,
+      category: office.id,
+      label: office.label,
+      urgency: urgency,
+      alreadyTried: tried,
+      detail: detail,
+      owner: office.owner,
+      headline: "Start with: " + office.owner + " — for " +
+        office.label.toLowerCase() + ".",
+      canDecide: office.canDecide.slice(),
+      cannotDecide: office.cannotDecide.slice(),
+      bring: office.bring.slice(),
+      questions: office.questions.slice(),
+      advice: advice,
+      emailSubject: emailSubject,
+      emailScript: emailScript,
+      isFollowUp: followUp,
+      escalation: {
+        wait: wait,
+        next: office.next,
+        keepRecords: "Keep every email, screenshot, date, " +
+          "name, and reference number in one place — " +
+          "escalation goes faster when you can show what " +
+          "you already tried and when."
+      },
+      recordChecklist: [
+        { id: "date", title: "Date and time",
+          detail: "When you emailed, called, or visited — " +
+            "write it down the same day." },
+        { id: "who", title: "Who you spoke with",
+          detail: "Name and office of the person, so you " +
+            "can ask for them again." },
+        { id: "promised", title: "What was promised",
+          detail: "The exact next step and deadline you " +
+            "were told, in their words where you can." },
+        { id: "reference", title: "Reference number",
+          detail: "Ticket, case, or confirmation number — " +
+            "ask for one if none is offered." },
+        { id: "copies", title: "Copies kept",
+          detail: "Sent emails, screenshots, and receipts " +
+            "saved somewhere you can find them weeks later." }
+      ],
+      safetyNote: safetyNote,
+      wellbeingPointer: office.id === "safety-reporting" ||
+        office.id === "health-wellbeing",
+      note: campusOfficeNote()
+    };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -13323,7 +13910,12 @@
     validateMoneyCompanionInput: validateMoneyCompanionInput,
     HOUSING_CHECKLIST: HOUSING_CHECKLIST,
     housingSafetyPlan: housingSafetyPlan,
-    validateHousingSafetyInput: validateHousingSafetyInput
+    validateHousingSafetyInput: validateHousingSafetyInput,
+    CAMPUS_OFFICES: CAMPUS_OFFICES,
+    CAMPUS_URGENCIES: CAMPUS_URGENCIES,
+    CAMPUS_TRIED: CAMPUS_TRIED,
+    campusOfficePlan: campusOfficePlan,
+    validateCampusOfficeInput: validateCampusOfficeInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

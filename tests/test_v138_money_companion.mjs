@@ -237,7 +237,7 @@ test("page: local-only saved plans bounded 20, route, version", () => {
     "honest no-products note on the page");
   assert.ok(!/API\.(create|update|delete|insert|upsert)/.test(view),
     "no backend writes from this page");
-  assert.ok(index.includes('content="1.39.0"'));
-  assert.ok(index.includes("?v=1.39.0"));
+  assert.ok(index.includes('content="1.40.0"'));
+  assert.ok(index.includes("?v=1.40.0"));
   assert.ok(!index.includes("1.37.0"));
 });
