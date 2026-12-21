@@ -1,4 +1,4 @@
-/* ClassCircle v1.40.0 — real product app.
+/* ClassCircle v1.41.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20512,6 +20512,7 @@
     "money-companion": ["Money Companion", "Your numbers in, one calm weekly safe-to-spend number out — no products recommended, no shame, nothing sent anywhere."],
     "housing-safety": ["Housing & Lease Safety", "True monthly cost per person, move-in cash, and lease red flags before you sign — no listings, no matching, not legal advice."],
     "campus-offices": ["Campus Office Navigator", "Who owns my problem? The right office, what to bring, exact questions, and a polite email script — general guidance, not a directory, nothing sent for you."],
+    "course-drop": ["Course Drop Decision Planner", "Before you drop or withdraw: credits after, checks that can change the answer, alternatives, and exact questions — a thinking aid, not a decision, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -22738,12 +22739,228 @@
     });
   }
 
+  /* v1.41 Course Drop Decision Planner: before you drop
+     or withdraw. Student-typed facts only, honest verdict
+     band, consequence flags, alternatives, questions, and
+     a copyable advisor script (ClassCircle sends nothing
+     and changes no enrollment). Saved plans stay on this
+     device (bounded list). */
+  function vCourseDrop(params) {
+    params = params || {};
+    var saved = localGet("cc-course-drop-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function list(items) {
+      return "<ul>" + items.map(function (i) {
+        return "<li>" + esc(i) + "</li>";
+      }).join("") + "</ul>";
+    }
+    function planHtml(plan) {
+      return '<section class="card"><h3>Course Drop ' +
+        "Decision — " +
+        esc(plan.courseName || "this course") + "</h3>" +
+        "<p><strong>" + esc(plan.headline) +
+        "</strong></p><p>" + esc(plan.verdictWhy) +
+        "</p>" +
+        (plan.safetyNote
+          ? "<p><strong>" + esc(plan.safetyNote) +
+            "</strong></p>" : "") +
+        "<h4>Checks that can change the answer</h4>" +
+        plan.flags.map(function (f) {
+          return "<p><strong>" + esc(f.title) +
+            "</strong><br>" + esc(f.detail) + "</p>";
+        }).join("") +
+        "<h4>Alternatives to try first</h4>" +
+        list(plan.alternatives) +
+        "<h4>Exact questions to ask</h4><ol>" +
+        plan.questions.map(function (q) {
+          return "<li>" + esc(q) + "</li>";
+        }).join("") + "</ol>" +
+        "<h4>A polite advisor email — copy, edit, send " +
+        "it yourself</h4><p>ClassCircle sends nothing " +
+        "and changes no enrollment. Fill the " +
+        "placeholders in brackets before sending.</p>" +
+        '<pre class="small" style="white-space:pre-wrap">' +
+        esc(plan.emailScript) + "</pre>" +
+        '<button class="btn btn--ghost" data-cd-copy="1">' +
+        "Copy the script</button>" +
+        "<h4>Next steps, in order</h4><ol>" +
+        plan.nextSteps.map(function (s) {
+          return "<li>" + esc(s) + "</li>";
+        }).join("") + "</ol>" +
+        (plan.wellbeingPointer
+          ? '<p><a href="#/wellbeing">Open the Wellbeing ' +
+            "page for support resources</a></p>" : "") +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    function wireCopy(plan) {
+      $all("[data-cd-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (navigator.clipboard)
+            navigator.clipboard.writeText(plan.emailScript)
+              .then(function () {
+                toast("Script copied — edit the " +
+                  "placeholders before sending.", "success");
+              });
+          else
+            toast("Copy is not available here — select " +
+              "the script text to copy it.", "info");
+        });
+      });
+    }
+    function options(items, labels) {
+      return items.map(function (v, i) {
+        return '<option value="' + esc(v) + '">' +
+          esc(labels[i]) + "</option>";
+      }).join("");
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Learn", "Course Drop Decision Planner",
+        "Before you drop or withdraw: your credits " +
+        "after, the checks that can change the answer, " +
+        "alternatives to try first, and exact questions " +
+        "to ask. A thinking aid, not a decision — your " +
+        "school's rules and deadlines decide, and " +
+        "nothing is sent anywhere.") +
+      '<section class="card"><form id="cd-form">' +
+      "<fieldset><legend>The course</legend>" +
+      '<label>Course name (optional)' +
+      '<input id="cd-name" type="text" maxlength="80" ' +
+      'placeholder="e.g. Chem 101"></label>' +
+      '<label>Credits for this course' +
+      '<input id="cd-course" type="number" min="0.5" ' +
+      'max="12" step="0.5" required></label>' +
+      '<label>Total credits you are taking this term' +
+      '<input id="cd-total" type="number" min="1" ' +
+      'max="30" step="0.5" required></label>' +
+      '<label>Minimum credits you must keep, if you ' +
+      "know it (optional — leave blank if unsure)" +
+      '<input id="cd-min" type="number" min="0" ' +
+      'max="30" step="0.5"></label>' +
+      '<label>Days until the drop/withdrawal deadline, ' +
+      "if you know it (optional)" +
+      '<input id="cd-days" type="number" min="-60" ' +
+      'max="365" step="1"></label>' +
+      "</fieldset>" +
+      "<fieldset><legend>Your situation</legend>" +
+      '<label>Main reason you are considering it' +
+      '<select id="cd-reason">' +
+      options(L.COURSE_DROP_REASONS,
+        ["Grade risk — I may fail or hurt my GPA",
+         "Overload — too much this term",
+         "Wrong fit — not what I expected",
+         "Schedule conflict",
+         "Health or life — I need room to cope",
+         "Another reason"]) +
+      "</select></label>" +
+      '<label>Grade outlook right now' +
+      '<select id="cd-outlook">' +
+      options(L.COURSE_DROP_OUTLOOKS,
+        ["Passing", "Borderline", "Failing",
+         "I do not know"]) +
+      "</select></label>" +
+      '<label>Is it required for your degree?' +
+      '<select id="cd-required">' +
+      options(L.COURSE_DROP_REQUIRED,
+        ["Yes, required", "No, elective",
+         "I do not know"]) +
+      "</select></label>" +
+      '<label>If you drop, when would you retake it?' +
+      '<select id="cd-retake">' +
+      options(L.COURSE_DROP_RETAKE,
+        ["Next term", "Later", "Not needed",
+         "I do not know"]) +
+      "</select></label>" +
+      "</fieldset>" +
+      "<fieldset><legend>Already done (tick any)</legend>" +
+      L.COURSE_DROP_CHECKS.map(function (c, i) {
+        return '<label><input type="checkbox" ' +
+          'class="cd-check" value="' + esc(c) + '"> ' +
+          esc(["I talked to my instructor",
+               "I talked to my advisor",
+               "I checked the aid impact",
+               "I checked prerequisites / degree plan"][i]) +
+          "</label>";
+      }).join("") +
+      "</fieldset>" +
+      '<p class="small" id="cd-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Show my decision sheet</button></form></section>" +
+      '<div id="cd-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this device</h3>' +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.headline) +
+              ' <button class="btn btn--ghost" data-cd-open="' +
+              i + '">Open</button> ' +
+              '<button class="btn btn--ghost" data-cd-del="' +
+              i + '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("cd-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function num(id) {
+        var v = document.getElementById(id).value;
+        return v === "" ? null : Number(v);
+      }
+      var input = {
+        courseName: document.getElementById("cd-name").value,
+        courseCredits: num("cd-course"),
+        totalCredits: num("cd-total"),
+        minCredits: num("cd-min"),
+        daysUntilDeadline: num("cd-days"),
+        reason: document.getElementById("cd-reason").value,
+        gradeOutlook:
+          document.getElementById("cd-outlook").value,
+        requiredForDegree:
+          document.getElementById("cd-required").value,
+        retake: document.getElementById("cd-retake").value,
+        checks: $all(".cd-check")
+          .filter(function (b) { return b.checked; })
+          .map(function (b) { return b.value; })
+      };
+      var plan = L.courseDropPlan(input);
+      if (!plan.ok) {
+        document.getElementById("cd-error").textContent =
+          plan.reason;
+        return;
+      }
+      document.getElementById("cd-result").innerHTML =
+        planHtml(plan);
+      wireCopy(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-course-drop-plans", saved);
+      toast("Decision sheet ready — saved on this device.",
+        "success");
+    });
+    $all("[data-cd-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.cdOpen)];
+        if (plan) {
+          document.getElementById("cd-result")
+            .innerHTML = planHtml(plan);
+          wireCopy(plan);
+        }
+      });
+    });
+    $all("[data-cd-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.cdDel), 1);
+        localSet("cc-course-drop-plans", saved);
+        vCourseDrop(params);
+      });
+    });
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.41.0 — 2026-12-21
+
+Course Drop Decision Planner — "should I drop this
+course?" (hidden-curriculum help, especially
+first-generation students; the drop/withdraw decision
+named in Grade Rescue only as a deadline to beat).
+Hand-built release; spec in
+`specs/course-drop-decision.md` (osf spec gate validated
+via `osf validate` + `osf add`, item registered; no model
+run). **One calm page** (`#/course-drop`, Learn door
+behind the curated disclosure; Ask routes "drop a class /
+withdraw from a course / should I drop / W on my
+transcript / add-drop deadline" here, without stealing
+drop-my-major, failing/grade-rescue, office-hours,
+registrar-transcript, budget/loan, or wellbeing/crisis
+questions): the student types course name (optional),
+course credits, total credits, minimum credits they must
+keep if known (blank stays unknown — never an invented
+threshold), days until the deadline if known, reason,
+grade outlook, required-for-degree, retake timing, and
+checks already done. Pure deterministic logic returns
+credits remaining and load change, one verdict band
+(check first / deadline first / dropping may protect /
+stay and rescue / talk before deciding) labelled a
+thinking aid, never a decision, consequence flags (aid,
+prerequisites, transcript/refund, status/eligibility,
+deadline state), alternatives to try first, exact
+questions, a copyable advisor email script, and ordered
+next steps. School rules vary, so aid minimums,
+transcript marks, and refund windows appear only as
+questions to verify, never as fact. Health/life reasons
+point to the existing Wellbeing page; no diagnosis, no
+invented resources. Nothing is sent, no enrollment is
+changed, no new contact surface, minors safety untouched,
+safety and belonging never paywalled. Saved plans stay on
+the device only, bounded to 20, deletable. No backend —
+100k test trivially passed. 553 tests (520 Node + 33
+Python); new tests in `tests/test_v141_course_drop.mjs`.
+See docs/COURSE-DROP.md.
+
 ## 1.40.0 — 2026-12-20
 
 Campus Office Navigator — "who owns my problem?"

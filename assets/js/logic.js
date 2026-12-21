@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
@@ -4494,6 +4494,8 @@
       body: "True monthly cost per person, move-in cash, and the lease red flags to check before you sign — no listings, no matching." },
     { door: "learn", route: "campus-offices", icon: "compass", title: "Campus Office Navigator",
       body: "Who owns my problem? The right office, what to bring, exact questions, and a polite email script — nothing is sent for you." },
+    { door: "learn", route: "course-drop", icon: "clipboard-list", title: "Course Drop Decision",
+      body: "Before you drop or withdraw: your credits after, the checks that can change the answer, and exact questions — a thinking aid, not a decision." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4584,6 +4586,18 @@
              "drop my major", "leave my major", "is my major right",
              "major validator", "credits lost if i switch"]))
       return { route: "major-fit", params: {}, kind: "major-fit" };
+    if (has(["drop a class", "drop my class",
+             "drop this class", "drop a course",
+             "drop my course", "drop this course",
+             "dropping a class", "dropping a course",
+             "withdraw from a course",
+             "withdraw from my class",
+             "withdraw from this course",
+             "course withdrawal", "should i drop",
+             "w on my transcript", "add drop deadline",
+             "add/drop"]))
+      return { route: "course-drop", params: {},
+               kind: "course-drop" };
     if (has(["group project", "team project", "group work",
              "group assignment", "team assignment",
              "group presentation", "team contract",
@@ -13379,6 +13393,425 @@
     };
   }
 
+  /* v1.41 Course Drop Decision Planner: before you drop or
+     withdraw. Pure deterministic logic over the student's
+     own typed facts — no model, no backend, nothing sent,
+     no enrollment changed. School rules (aid minimums,
+     transcript marks, refund windows, eligibility) vary,
+     so they appear only as questions to verify; a blank
+     minimum stays unknown, never an invented threshold.
+     Saved plans stay on the device (app.js, bounded 20). */
+  var COURSE_DROP_REASONS = ["grade-risk", "overload",
+    "wrong-fit", "schedule-conflict", "health-life", "other"];
+  var COURSE_DROP_OUTLOOKS = ["passing", "borderline",
+    "failing", "unknown"];
+  var COURSE_DROP_REQUIRED = ["yes", "no", "unknown"];
+  var COURSE_DROP_RETAKE = ["next-term", "later",
+    "not-needed", "unknown"];
+  var COURSE_DROP_CHECKS = ["talked-instructor",
+    "talked-advisor", "checked-aid", "checked-prereqs"];
+  var COURSE_DROP_VERDICTS = ["check-first", "deadline-first",
+    "drop-may-protect", "stay-and-rescue",
+    "talk-before-deciding"];
+  function courseDropNum(v) {
+    if (v === undefined || v === null || v === "") return null;
+    var n = Number(v);
+    return isFinite(n) ? n : NaN;
+  }
+  function validateCourseDropInput(input) {
+    input = input || {};
+    var errors = {};
+    if (input.courseName !== undefined &&
+        input.courseName !== null) {
+      if (typeof input.courseName !== "string")
+        errors.courseName = "The course name is short " +
+          "text, like the name on your schedule.";
+      else if (input.courseName.trim().length > 80)
+        errors.courseName = "Keep the course name under " +
+          "80 characters.";
+    }
+    var course = courseDropNum(input.courseCredits);
+    if (course === null || isNaN(course) ||
+        course <= 0 || course > 12)
+      errors.courseCredits = "Course credits are a number " +
+        "above 0 and at most 12 — use the credits on " +
+        "your schedule.";
+    var total = courseDropNum(input.totalCredits);
+    if (total === null || isNaN(total) ||
+        total <= 0 || total > 30)
+      errors.totalCredits = "Total credits this term are " +
+        "a number above 0 and at most 30.";
+    else if (!errors.courseCredits && total < course)
+      errors.totalCredits = "Total credits cannot be " +
+        "less than this course's credits — check both " +
+        "numbers on your schedule.";
+    var min = courseDropNum(input.minCredits);
+    if (min !== null && (isNaN(min) || min < 0 || min > 30))
+      errors.minCredits = "Minimum credits to keep is a " +
+        "number from 0 to 30, or leave it blank if you " +
+        "do not know it yet.";
+    var days = courseDropNum(input.daysUntilDeadline);
+    if (days !== null && (isNaN(days) ||
+        Math.floor(days) !== days || days < -60 || days > 365))
+      errors.daysUntilDeadline = "Days until the deadline " +
+        "is a whole number, or leave it blank if you do " +
+        "not know the deadline yet.";
+    if (COURSE_DROP_REASONS.indexOf(input.reason) === -1)
+      errors.reason = "Pick the reason closest to yours " +
+        "— it changes which checks matter most.";
+    if (input.gradeOutlook !== undefined &&
+        input.gradeOutlook !== null && input.gradeOutlook !== "" &&
+        COURSE_DROP_OUTLOOKS.indexOf(input.gradeOutlook) === -1)
+      errors.gradeOutlook = "Grade outlook is passing, " +
+        "borderline, failing, or unknown.";
+    if (input.requiredForDegree !== undefined &&
+        input.requiredForDegree !== null &&
+        input.requiredForDegree !== "" &&
+        COURSE_DROP_REQUIRED.indexOf(
+          input.requiredForDegree) === -1)
+      errors.requiredForDegree = "Required for your degree " +
+        "is yes, no, or unknown.";
+    if (input.retake !== undefined && input.retake !== null &&
+        input.retake !== "" &&
+        COURSE_DROP_RETAKE.indexOf(input.retake) === -1)
+      errors.retake = "Retake timing is next term, later, " +
+        "not needed, or unknown.";
+    if (input.checks !== undefined && input.checks !== null) {
+      if (!Array.isArray(input.checks) ||
+          input.checks.some(function (c) {
+            return COURSE_DROP_CHECKS.indexOf(c) === -1;
+          }))
+        errors.checks = "Checks are only the four listed " +
+          "steps you may already have done.";
+    }
+    return errors;
+  }
+  function courseDropNote() {
+    return "This sheet is a thinking aid, not a decision " +
+      "and not advice from your school: drop and " +
+      "withdrawal rules, deadlines, transcript marks, " +
+      "refund windows, and aid minimums vary by school " +
+      "and program, so verify each flag with the office " +
+      "that owns it before you act. Every number here is " +
+      "yours — typed by you, computed on this device, " +
+      "and sent nowhere; ClassCircle changes no " +
+      "enrollment and sends nothing for you. Saved plans " +
+      "stay on this device.";
+  }
+  function courseDropPlan(input) {
+    input = input || {};
+    var errors = validateCourseDropInput(input);
+    if (Object.keys(errors).length) {
+      var order = ["courseName", "courseCredits",
+        "totalCredits", "minCredits", "daysUntilDeadline",
+        "reason", "gradeOutlook", "requiredForDegree",
+        "retake", "checks"];
+      var first = order.filter(function (k) {
+        return errors[k];
+      })[0];
+      return { ok: false, errors: errors,
+        reason: errors[first], note: courseDropNote() };
+    }
+    var name = typeof input.courseName === "string"
+      ? input.courseName.trim() : "";
+    var course = courseDropNum(input.courseCredits);
+    var total = courseDropNum(input.totalCredits);
+    var min = courseDropNum(input.minCredits);
+    var days = courseDropNum(input.daysUntilDeadline);
+    var reason = input.reason;
+    var outlook = input.gradeOutlook || "unknown";
+    var required = input.requiredForDegree || "unknown";
+    var retake = input.retake || "unknown";
+    var checks = (input.checks || []).slice();
+    function did(id) { return checks.indexOf(id) !== -1; }
+
+    var after = Math.round((total - course) * 10) / 10;
+    var loadDropPct = Math.round(course / total * 100);
+    var belowMin = min === null ? null : after < min;
+    var deadlineState = days === null ? "unknown"
+      : days < 0 ? "passed"
+      : days <= 2 ? "urgent"
+      : days <= 14 ? "soon" : "open";
+
+    var flags = [];
+    if (min === null)
+      flags.push({ id: "minimum-unknown",
+        title: "Minimum credits unknown",
+        detail: "You did not enter a minimum you must " +
+          "keep, so this sheet cannot tell whether " +
+          after + " credits is enough. Ask your advisor " +
+          "and aid office what minimum applies to you " +
+          "before deciding — do not guess it." });
+    else if (belowMin)
+      flags.push({ id: "below-minimum",
+        title: "Below the minimum you entered",
+        detail: "Dropping leaves " + after + " credits, " +
+          "below the " + min + "-credit minimum you " +
+          "entered. Confirm with your advisor and aid " +
+          "office what that changes before you drop." });
+    else
+      flags.push({ id: "minimum-ok",
+        title: "At or above the minimum you entered",
+        detail: "Dropping leaves " + after + " credits, " +
+          "at or above the " + min + "-credit minimum " +
+          "you entered. Still confirm it with your " +
+          "advisor — other minimums may apply to you." });
+    if (!did("checked-aid"))
+      flags.push({ id: "aid-unchecked",
+        title: "Aid impact not checked yet",
+        detail: "Dropping can affect aid, scholarships, " +
+          "or progress rules at some schools. Ask the " +
+          "financial aid office what changes for you, " +
+          "in writing, before the deadline." });
+    if (!did("checked-prereqs"))
+      flags.push({ id: "prereqs-unchecked",
+        title: "Prerequisite chain not checked yet",
+        detail: "If later courses need this one first, " +
+          "dropping can move a whole sequence. Check " +
+          "your degree plan or ask your advisor which " +
+          "courses this one unlocks." });
+    if (required === "yes")
+      flags.push({ id: "required-course",
+        title: "Required for your degree",
+        detail: "A required course usually has to be " +
+          "taken sometime. The real question is when: " +
+          "ask when it is offered next and what a later " +
+          "term does to your graduation plan." });
+    else if (required === "unknown")
+      flags.push({ id: "required-unknown",
+        title: "Degree requirement unknown",
+        detail: "You are not sure whether this course " +
+          "is required. Check your degree audit or ask " +
+          "your advisor — an elective and a required " +
+          "course are very different drops." });
+    if (!did("talked-instructor"))
+      flags.push({ id: "instructor-not-asked",
+        title: "Instructor not asked yet",
+        detail: "Instructors often know your real " +
+          "standing and options you cannot see. A short " +
+          "office-hours visit before deciding is cheap " +
+          "and often changes the picture." });
+    if (!did("talked-advisor"))
+      flags.push({ id: "advisor-not-asked",
+        title: "Advisor not asked yet",
+        detail: "Your advisor owns the degree-plan side " +
+          "of this choice. Bring this sheet's questions " +
+          "before you change enrollment, not after." });
+    flags.push({ id: "transcript-refund",
+      title: "Transcript mark and refund window",
+      detail: "What mark appears (if any) and whether " +
+        "any tuition comes back depend on your school " +
+        "and the date. Ask the registrar and bursar " +
+        "which deadline you are in — do not assume." });
+    flags.push({ id: "status-eligibility",
+      title: "Status and eligibility check",
+      detail: "If housing, a visa, athletics, a job, " +
+        "or insurance depends on your enrollment level, " +
+        "ask the office that owns it before dropping. " +
+        "This sheet cannot know those rules for you." });
+    if (deadlineState === "passed")
+      flags.push({ id: "deadline-passed",
+        title: "Deadline may already have passed",
+        detail: "You entered a deadline in the past. " +
+          "Confirm the real date today — some schools " +
+          "have a later withdrawal date or an appeal " +
+          "path, and only the registrar can say." });
+    else if (deadlineState === "unknown")
+      flags.push({ id: "deadline-unknown",
+        title: "Deadline unknown",
+        detail: "You did not enter the drop/withdrawal " +
+          "deadline. Find it on the academic calendar " +
+          "or ask the registrar first — every other " +
+          "step depends on how much time you have." });
+
+    var verdict, verdictWhy;
+    if (deadlineState === "passed" ||
+        deadlineState === "urgent") {
+      verdict = "deadline-first";
+      verdictWhy = deadlineState === "passed"
+        ? "The deadline you entered has passed, so the " +
+          "first job is confirming the real date and " +
+          "what options remain — today, in person if " +
+          "you can."
+        : "Your deadline is within two days. Confirm " +
+          "the exact date and time, talk to your " +
+          "advisor today, and decide with the flags " +
+          "below answered — not after the window closes.";
+    } else if (min === null || !did("checked-aid") ||
+        !did("checked-prereqs") || belowMin) {
+      verdict = "check-first";
+      verdictWhy = "Some checks that can change the " +
+        "answer are still open. Dropping before those " +
+        "answers is how a calm decision becomes an " +
+        "expensive surprise — work the flags below " +
+        "first, starting with aid and prerequisites.";
+    } else if ((reason === "overload" ||
+        reason === "health-life" ||
+        outlook === "failing") &&
+        did("talked-instructor") && did("talked-advisor")) {
+      verdict = "drop-may-protect";
+      verdictWhy = "You have done the key checks, and " +
+        "the load or grade risk is real. Dropping may " +
+        "protect your other courses and your health — " +
+        "confirm the deadline and retake term with " +
+        "your advisor, then decide without shame.";
+    } else if (outlook === "passing" ||
+        outlook === "borderline") {
+      verdict = "stay-and-rescue";
+      verdictWhy = "Your grade outlook is still alive. " +
+        "Before dropping, try the rescue steps below " +
+        "for a week or two if the deadline allows — " +
+        "office hours, a study plan, and one honest " +
+        "check of what the remaining work needs.";
+    } else {
+      verdict = "talk-before-deciding";
+      verdictWhy = "The facts typed here do not settle " +
+        "it either way. Talk to your instructor and " +
+        "advisor with the questions below, then decide " +
+        "before the deadline — either answer can be " +
+        "the right one with real information.";
+    }
+
+    var alternatives = [
+      "Office hours first: ask where you really stand " +
+        "and what the remaining work can still change " +
+        "(#/office-hours has the script).",
+      "Grade Rescue: run the honest math on what the " +
+        "remaining points need before you give up on " +
+        "the course (#/grade-rescue).",
+      "Tutor or study room: a few focused sessions on " +
+        "the weakest topics can move a borderline " +
+        "course (#/tutors, #/rooms).",
+      "Ask about other options your school may offer — " +
+        "for example an incomplete, a section change, " +
+        "or a later withdrawal date. Only your school " +
+        "can say whether any apply to you.",
+      "Lighten elsewhere: if overload is the problem, " +
+        "check whether a different course or commitment " +
+        "is the safer one to set down."
+    ];
+    var questions = [
+      "What is my exact drop/withdrawal deadline, and " +
+        "what mark appears on my transcript if I drop " +
+        "now?",
+      "If I drop to " + after + " credits, what changes " +
+        "for my financial aid, scholarships, and " +
+        "progress rules?",
+      "Is this course required for my degree, which " +
+        "later courses need it first, and when is it " +
+        "offered next?",
+      "What would you do in my place, and what am I " +
+        "not seeing about this choice?",
+      "If I stay, what is the most realistic path to a " +
+        "passing grade from here?"
+    ];
+    var courseLabel = name || "this course";
+    var emailSubject = "Advice before I decide about " +
+      courseLabel + " — [Your full name], [Student ID]";
+    var emailScript = [
+      "Subject: " + emailSubject,
+      "",
+      "Dear [Advisor name],",
+      "",
+      "My name is [Your full name] and my student ID " +
+        "is [Student ID]. I am deciding whether to " +
+        "drop " + courseLabel + " (" + course +
+        " credits; I am taking " + total +
+        " credits this term, so dropping would leave " +
+        "me at " + after + ").",
+      "Before I change anything, could I ask:",
+      "1. " + questions[0],
+      "2. " + questions[1],
+      "3. " + questions[2],
+      "I want to decide before the deadline and " +
+        "understand the effects first. Thank you for " +
+        "your guidance.",
+      "",
+      "[Your full name]",
+      "[Student ID] · [Date]"
+    ].join("\n");
+
+    var nextSteps = [];
+    if (deadlineState === "passed" ||
+        deadlineState === "urgent")
+      nextSteps.push("Today: confirm the real deadline " +
+        "with the registrar and talk to your advisor — " +
+        "in person or by phone, not email alone.");
+    else if (deadlineState === "unknown")
+      nextSteps.push("First: find the exact " +
+        "drop/withdrawal deadline on the academic " +
+        "calendar or from the registrar, and write " +
+        "it down.");
+    else
+      nextSteps.push("Write the deadline (" + days +
+        " day(s) away, as you entered it) somewhere " +
+        "you will see it, and decide at least a day " +
+        "before it.");
+    if (!did("talked-instructor"))
+      nextSteps.push("Visit office hours and ask where " +
+        "you stand and what can still change.");
+    if (!did("checked-aid"))
+      nextSteps.push("Ask the financial aid office, in " +
+        "writing, what dropping to " + after +
+        " credits changes for you.");
+    if (!did("checked-prereqs"))
+      nextSteps.push("Check which later courses need " +
+        "this one first, and when it is offered next.");
+    if (!did("talked-advisor"))
+      nextSteps.push("Send or bring the advisor script " +
+        "below — ClassCircle sends nothing; you copy, " +
+        "edit, and send it yourself, or not.");
+    nextSteps.push("Decide, then confirm the change " +
+      "went through in your student portal and keep " +
+      "the confirmation with its date.");
+    if (retake === "next-term" || retake === "later")
+      nextSteps.push("Put the retake term on your plan " +
+        "now, while the reason is fresh, so the course " +
+        "does not quietly block graduation later.");
+
+    var wellbeingPointer = reason === "health-life";
+    return {
+      ok: true,
+      courseName: name,
+      courseCredits: course,
+      totalCredits: total,
+      minCredits: min,
+      daysUntilDeadline: days,
+      reason: reason,
+      gradeOutlook: outlook,
+      requiredForDegree: required,
+      retake: retake,
+      checks: checks,
+      creditsAfter: after,
+      loadDropPct: loadDropPct,
+      belowMinimum: belowMin,
+      deadlineState: deadlineState,
+      verdict: verdict,
+      verdictWhy: verdictWhy,
+      headline: "Dropping " + courseLabel + " leaves " +
+        after + " of " + total + " credits (" +
+        loadDropPct + "% lighter load). Verdict: " +
+        verdict.replace(/-/g, " ") +
+        " — a thinking aid, not a decision.",
+      flags: flags,
+      alternatives: alternatives,
+      questions: questions,
+      emailSubject: emailSubject,
+      emailScript: emailScript,
+      nextSteps: nextSteps,
+      wellbeingPointer: wellbeingPointer,
+      safetyNote: wellbeingPointer
+        ? "Health and life come first, and dropping a " +
+          "course to protect them is a real option, " +
+          "not a failure. This page gives general " +
+          "guidance only and never diagnoses; support " +
+          "and crisis resources live on the Wellbeing " +
+          "page (#/wellbeing)."
+        : null,
+      note: courseDropNote()
+    };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -13915,7 +14348,15 @@
     CAMPUS_URGENCIES: CAMPUS_URGENCIES,
     CAMPUS_TRIED: CAMPUS_TRIED,
     campusOfficePlan: campusOfficePlan,
-    validateCampusOfficeInput: validateCampusOfficeInput
+    validateCampusOfficeInput: validateCampusOfficeInput,
+    COURSE_DROP_REASONS: COURSE_DROP_REASONS,
+    COURSE_DROP_OUTLOOKS: COURSE_DROP_OUTLOOKS,
+    COURSE_DROP_REQUIRED: COURSE_DROP_REQUIRED,
+    COURSE_DROP_RETAKE: COURSE_DROP_RETAKE,
+    COURSE_DROP_CHECKS: COURSE_DROP_CHECKS,
+    COURSE_DROP_VERDICTS: COURSE_DROP_VERDICTS,
+    courseDropPlan: courseDropPlan,
+    validateCourseDropInput: validateCourseDropInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
