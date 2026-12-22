@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4445,7 +4445,7 @@
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
             "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop"],
-    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class"],
+    circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
@@ -4510,6 +4510,8 @@
       body: "Class activity feed, campus events, peer mentors, studying now and subject Q&A." },
     { door: "circle", route: "tutors", icon: "lightbulb", title: "Ask a Senior",
       body: "Mentors and seniors who already walked your path — ask before you guess." },
+    { door: "circle", route: "roommate-agreement", icon: "users", title: "Roommate Agreement Planner",
+      body: "Split costs exactly, rotate chores, agree quiet hours and guests — a thinking aid, not a legal lease, nothing sent." },
     { door: "explore", route: "colleges", icon: "school", title: "Colleges",
       body: "154 US colleges, real cost and fit — no recruiter spam, no data sale." },
     { door: "explore", route: "admissions", icon: "trophy", title: "Scholarships & admissions extras",
@@ -4648,6 +4650,15 @@
              "who do i contact about", "who is responsible for my"]))
       return { route: "campus-offices", params: {},
                kind: "campus-offices" };
+    if (has(["roommate agreement", "roommate conflict",
+             "roommate chores", "chores", "quiet hours",
+             "split rent with roommates",
+             "split rent with my roommate",
+             "split bills with roommates",
+             "roommate split", "guests staying over",
+             "roommate guests", "roommate rules"]))
+      return { route: "roommate-agreement", params: {},
+               kind: "roommate-agreement" };
     if (has(["habit", "reminder", "remind me", "distraction", "burnout", "pomodoro",
              "accountability", "daily question", "focus timer",
              "study challenge", "weekly planner", "day planner"]))
@@ -13812,6 +13823,525 @@
     };
   }
 
+  /* v1.42 Roommate Agreement Planner: costs, chores,
+     quiet hours, and guests agreed before resentment
+     builds. Pure deterministic logic over the student's
+     own typed facts — no model, no backend, nothing
+     sent, no roommate matching. A thinking aid, not a
+     legal lease: school housing rules vary, so they
+     appear only as questions to verify. Saved plans
+     stay on the device (app.js, bounded 20). */
+  var ROOMMATE_SPLIT_METHODS = ["equal", "custom"];
+  var ROOMMATE_CHORES = ["kitchen", "bathroom", "floors",
+    "trash-recycling", "dishes", "common-areas",
+    "shared-supplies"];
+  var ROOMMATE_CHORE_LABELS = {
+    "kitchen": "Kitchen counters and stove",
+    "bathroom": "Bathroom",
+    "floors": "Floors",
+    "trash-recycling": "Trash and recycling",
+    "dishes": "Dishes and sink",
+    "common-areas": "Common areas tidy",
+    "shared-supplies": "Shared supplies restock"
+  };
+  var ROOMMATE_QUIET_HOURS = ["set-hours",
+    "weeknights-only", "exam-weeks", "none", "undecided"];
+  var ROOMMATE_GUEST_POLICIES = ["ask-first",
+    "advance-notice", "limited-nights", "unlimited",
+    "undecided"];
+  var ROOMMATE_CONCERNS = ["noise", "cleanliness",
+    "guests", "shared-food", "bathroom-time",
+    "temperature", "privacy", "bills-late"];
+  var ROOMMATE_CONCERN_LABELS = {
+    "noise": "noise",
+    "cleanliness": "cleanliness",
+    "guests": "guests",
+    "shared-food": "shared food and fridge space",
+    "bathroom-time": "bathroom time",
+    "temperature": "temperature",
+    "privacy": "privacy and personal space",
+    "bills-late": "bills paid late"
+  };
+  var ROOMMATE_READINESS = ["ready-to-discuss",
+    "fill-the-gaps", "talk-first"];
+  function roommateNum(v) {
+    if (v === undefined || v === null || v === "") return null;
+    var n = Number(v);
+    return isFinite(n) ? n : NaN;
+  }
+  function validateRoommateAgreementInput(input) {
+    input = input || {};
+    var errors = {};
+    var people = roommateNum(input.people);
+    if (people === null || isNaN(people) ||
+        Math.floor(people) !== people ||
+        people < 2 || people > 8)
+      errors.people = "People sharing (including you) " +
+        "is a whole number from 2 to 8.";
+    var rent = roommateNum(input.totalRentMonthly);
+    if (rent === null || isNaN(rent) ||
+        rent <= 0 || rent > 30000)
+      errors.totalRentMonthly = "Total monthly rent is " +
+        "a number above 0 — use the full amount for " +
+        "the whole home, before splitting.";
+    var other = roommateNum(input.otherSharedMonthly);
+    if (other !== null && (isNaN(other) ||
+        other < 0 || other > 10000))
+      errors.otherSharedMonthly = "Other shared monthly " +
+        "costs (utilities, internet, supplies) are a " +
+        "number from 0 up, or leave it blank for none.";
+    if (ROOMMATE_SPLIT_METHODS.indexOf(
+        input.splitMethod) === -1)
+      errors.splitMethod = "Pick how costs split: equal " +
+        "shares, or custom percents you agree together.";
+    if (input.splitMethod === "custom") {
+      var pcts = input.customPercents;
+      if (!Array.isArray(pcts) || errors.people ||
+          pcts.length !== people)
+        errors.customPercents = "Custom percents need " +
+          "one percent per person — " +
+          (errors.people ? "the same count as people " +
+            "sharing." : people + " percents for " +
+            people + " people.");
+      else if (pcts.some(function (p) {
+          var n = roommateNum(p);
+          return n === null || isNaN(n) || n < 0 || n > 100;
+        }))
+        errors.customPercents = "Each custom percent is " +
+          "a number from 0 to 100.";
+      else {
+        var sum = pcts.reduce(function (a, p) {
+          return a + Number(p);
+        }, 0);
+        if (Math.abs(sum - 100) > 0.01)
+          errors.customPercents = "Custom percents add " +
+            "to " + Math.round(sum * 100) / 100 +
+            " — adjust them together so they add to " +
+            "exactly 100.";
+      }
+    }
+    if (input.chores !== undefined && input.chores !== null) {
+      if (!Array.isArray(input.chores) ||
+          input.chores.some(function (c) {
+            return ROOMMATE_CHORES.indexOf(c) === -1;
+          }))
+        errors.chores = "Chores are only the listed " +
+          "shared jobs.";
+    }
+    if (ROOMMATE_QUIET_HOURS.indexOf(
+        input.quietHours) === -1)
+      errors.quietHours = "Pick a quiet-hours choice — " +
+        "\"undecided\" is honest and changes the plan.";
+    if (ROOMMATE_GUEST_POLICIES.indexOf(
+        input.guestPolicy) === -1)
+      errors.guestPolicy = "Pick a guest policy — " +
+        "\"undecided\" is honest and changes the plan.";
+    if (input.concerns !== undefined &&
+        input.concerns !== null) {
+      if (!Array.isArray(input.concerns) ||
+          input.concerns.some(function (c) {
+            return ROOMMATE_CONCERNS.indexOf(c) === -1;
+          }))
+        errors.concerns = "Shared-space concerns are " +
+          "only the listed topics.";
+    }
+    if (input.conflictAlready !== undefined &&
+        input.conflictAlready !== null &&
+        typeof input.conflictAlready !== "boolean")
+      errors.conflictAlready = "Say yes or no: has a " +
+        "roommate conflict already happened?";
+    return errors;
+  }
+  function roommateAgreementNote() {
+    return "This sheet is a thinking aid, not a legal " +
+      "lease and not legal advice: school housing " +
+      "rules, guest limits, quiet-hours rules, and " +
+      "occupancy limits vary by school and landlord, " +
+      "so verify each question below with the housing " +
+      "office or landlord who owns it. Every number " +
+      "here is yours — typed by you, computed on this " +
+      "device, and sent nowhere; ClassCircle sends " +
+      "nothing, moves no money, and finds no " +
+      "roommates. Saved plans stay on this device.";
+  }
+  function roommateAgreementPlan(input) {
+    input = input || {};
+    var errors = validateRoommateAgreementInput(input);
+    if (Object.keys(errors).length) {
+      var order = ["people", "totalRentMonthly",
+        "otherSharedMonthly", "splitMethod",
+        "customPercents", "chores", "quietHours",
+        "guestPolicy", "concerns", "conflictAlready"];
+      var first = order.filter(function (k) {
+        return errors[k];
+      })[0];
+      return { ok: false, errors: errors,
+        reason: errors[first],
+        note: roommateAgreementNote() };
+    }
+    var people = roommateNum(input.people);
+    var rent = roommateNum(input.totalRentMonthly);
+    var other = roommateNum(input.otherSharedMonthly) || 0;
+    var method = input.splitMethod;
+    var chores = (input.chores || []).slice();
+    var quiet = input.quietHours;
+    var guests = input.guestPolicy;
+    var concerns = (input.concerns || []).slice();
+    var conflict = input.conflictAlready === true;
+
+    /* Exact split: integer cents, largest-remainder
+       allocation, shares always sum to the total. */
+    var totalCents = Math.round((rent + other) * 100);
+    var percents = method === "custom"
+      ? input.customPercents.map(Number)
+      : Array.from({ length: people }, function () {
+          return 100 / people;
+        });
+    var raw = percents.map(function (p) {
+      return totalCents * p / 100;
+    });
+    var cents = raw.map(function (r) {
+      return Math.floor(r);
+    });
+    var leftover = totalCents - cents.reduce(
+      function (a, c) { return a + c; }, 0);
+    var byFraction = raw.map(function (r, i) {
+      return { i: i, frac: r - Math.floor(r) };
+    }).sort(function (a, b) {
+      return b.frac - a.frac || a.i - b.i;
+    });
+    var remainderCarriers = [];
+    for (var k = 0; k < leftover; k++) {
+      var idx = byFraction[k % people].i;
+      cents[idx] += 1;
+      remainderCarriers.push("Person " + (idx + 1));
+    }
+    var shares = cents.map(function (c, i) {
+      return { person: "Person " + (i + 1),
+        percent: Math.round(percents[i] * 100) / 100,
+        cents: c, amount: c / 100,
+        amountLabel: formatMoney(c) };
+    });
+    var roundingRemainder = {
+      cents: leftover,
+      carriedBy: remainderCarriers,
+      note: leftover === 0
+        ? "The split divides exactly — no rounding " +
+          "remainder."
+        : "Rounding remainder: " + leftover +
+          " cent(s) cannot divide evenly, so the " +
+          "extra cent(s) go to " +
+          remainderCarriers.join(", ") +
+          " (1 cent each). Shares still " +
+          "sum to the exact total."
+    };
+
+    var maxPct = Math.max.apply(null, percents);
+    var minPct = Math.min.apply(null, percents);
+    var equalPct = 100 / people;
+    var unequal = maxPct - equalPct >= 20 ||
+      (minPct > 0 && maxPct >= 2 * minPct &&
+       maxPct - minPct >= 15);
+    var zeroShare = minPct === 0;
+
+    var flags = [];
+    if (conflict)
+      flags.push({ id: "conflict-already",
+        title: "Talk first — a conflict already happened",
+        detail: "Repair before rules: use the script " +
+          "below to name what happened calmly, hear " +
+          "the other side fully, and agree one small " +
+          "change before signing anything together." });
+    if (unequal)
+      flags.push({ id: "unequal-burden",
+        title: "One person carries much more",
+        detail: "The largest share is " +
+          (Math.round(maxPct * 100) / 100) +
+          "% against an equal share of about " +
+          (Math.round(equalPct * 10) / 10) +
+          "%. That can be fair (bigger room, private " +
+          "bathroom) — but say the reason out loud " +
+          "together so it never feels like a surprise " +
+          "tax." });
+    if (zeroShare)
+      flags.push({ id: "zero-share",
+        title: "Someone pays nothing",
+        detail: "A 0% share is a gift, not a split. " +
+          "Agree together how long it lasts and what " +
+          "happens when it ends, before resentment " +
+          "does the talking." });
+    if (quiet === "none")
+      flags.push({ id: "no-quiet-hours",
+        title: "No quiet hours",
+        detail: "Sleep is where roommate goodwill goes " +
+          "to die. Even a loose agreement — headphones " +
+          "after an agreed time on weeknights — " +
+          "prevents the most common fight." });
+    else if (quiet === "undecided")
+      flags.push({ id: "quiet-undecided",
+        title: "Quiet hours undecided",
+        detail: "Decide this together before move-in " +
+          "or the first early exam: whose sleep " +
+          "schedule is earliest, and what counts as " +
+          "quiet after that?" });
+    if (guests === "unlimited")
+      flags.push({ id: "guests-unlimited",
+        title: "Guests unlimited",
+        detail: "Unlimited guests quietly becomes a " +
+          "extra roommate who pays nothing. Agree a " +
+          "nights-per-week limit and a heads-up rule " +
+          "while everyone is still friendly." });
+    else if (guests === "undecided")
+      flags.push({ id: "guests-undecided",
+        title: "Guest policy undecided",
+        detail: "Guests are the second most common " +
+          "fight. Decide together: heads-up first, " +
+          "overnight limits, and whose space guests " +
+          "use." });
+    if (!chores.length)
+      flags.push({ id: "no-chores-chosen",
+        title: "No chores chosen",
+        detail: "Unowned chores do not disappear — " +
+          "they land on the tidiest person until they " +
+          "explode. Pick the shared jobs above and " +
+          "rotate them." });
+    if (concerns.length >= 4)
+      flags.push({ id: "many-concerns",
+        title: "Many shared-space concerns",
+        detail: "You marked " + concerns.length +
+          " concern areas. That is honest, not " +
+          "hopeless — rank them together, settle the " +
+          "top two first, and review the rest in a " +
+          "month." });
+    flags.push({ id: "verify-housing-rules",
+      title: "Verify your housing rules",
+      detail: "Guest limits, quiet-hours rules, " +
+        "occupancy, and who is responsible on the " +
+        "lease vary by school and landlord. The " +
+        "questions below are for your housing office " +
+        "or landlord — this sheet cannot know those " +
+        "rules for you." });
+
+    var choreRotation = chores.map(function (c, i) {
+      var orderNames = [];
+      for (var j = 0; j < people; j++)
+        orderNames.push("Person " +
+          ((i + j) % people + 1));
+      return { chore: c,
+        label: ROOMMATE_CHORE_LABELS[c],
+        startsWith: orderNames[0],
+        rotation: orderNames.join(" → ") +
+          ", then repeat weekly" };
+    });
+
+    var shareLine = shares.map(function (s) {
+      return s.person + " pays " + s.amountLabel +
+        " (" + s.percent + "%)";
+    }).join("; ");
+    var clauses = [
+      "Costs: shared monthly costs total " +
+        formatMoney(totalCents) + " (rent " +
+        formatMoney(Math.round(rent * 100)) +
+        (other > 0 ? " plus " +
+          formatMoney(Math.round(other * 100)) +
+          " other shared costs" : "") + "). " +
+        shareLine + ". Everyone pays by [day of " +
+        "month] using [payment method you agree]; " +
+        "if someone will be late, they say so before " +
+        "the due day, not after.",
+      chores.length
+        ? "Chores rotate weekly: " +
+          choreRotation.map(function (r) {
+            return r.label + " starts with " +
+              r.startsWith;
+          }).join("; ") +
+          ". Swap weeks by agreement, not by " +
+          "silently skipping."
+        : "Chores: we have not picked shared jobs " +
+          "yet — we will choose owners and a weekly " +
+          "rotation together before [date].",
+      { "set-hours": "Quiet hours: shared spaces " +
+          "stay quiet from [start time] to [end " +
+          "time]; headphones and closed doors after " +
+          "that.",
+        "weeknights-only": "Quiet hours: weeknights " +
+          "stay quiet from [start time]; weekends " +
+          "are flexible by heads-up.",
+        "exam-weeks": "Quiet hours: during exam " +
+          "weeks, shared spaces stay quiet from " +
+          "[start time]; other weeks we keep noise " +
+          "reasonable after [time].",
+        "none": "Quiet hours: we have not agreed " +
+          "quiet hours yet — we will revisit this " +
+          "before the first exam week, honestly.",
+        "undecided": "Quiet hours: undecided — we " +
+          "will decide together by [date], starting " +
+          "from the earliest sleeper's schedule."
+      }[quiet],
+      { "ask-first": "Guests: ask everyone first " +
+          "before a guest stays over; no answer " +
+          "means not yet, not yes.",
+        "advance-notice": "Guests: give at least " +
+          "[notice period] heads-up before guests, " +
+          "and overnight guests need everyone's OK.",
+        "limited-nights": "Guests: overnight guests " +
+          "at most [nights] night(s) a week per " +
+          "person, with a heads-up first.",
+        "unlimited": "Guests: currently unlimited — " +
+          "we will review this in [review period] " +
+          "and set a limit if it stops feeling fair.",
+        "undecided": "Guests: undecided — we will " +
+          "decide heads-up and overnight limits " +
+          "together by [date]."
+      }[guests]
+    ];
+    if (concerns.length)
+      clauses.push("Shared spaces: we talked about " +
+        concerns.map(function (c) {
+          return ROOMMATE_CONCERN_LABELS[c];
+        }).join(", ") +
+        ". Our starting agreement: [write what you " +
+        "decide together for each].");
+    clauses.push("When something feels unfair, we " +
+      "raise it within a day or two, kindly and " +
+      "directly, before it becomes a story about " +
+      "each other. We review this agreement " +
+      "together on [review date].");
+
+    var questions = [
+      "What guest and overnight limits does our " +
+        "housing or lease actually set?",
+      "Are there quiet-hours rules we must follow, " +
+        "and who enforces them?",
+      "Who is responsible on the lease if one " +
+        "person pays late or leaves early?",
+      "What is the occupancy limit, and can anyone " +
+        "else move in or sublet?",
+      "If we cannot solve a conflict ourselves, " +
+        "what mediation or housing-office help " +
+        "exists, and how do we ask for it?"
+    ];
+
+    var readiness = (conflict || unequal || zeroShare ||
+        quiet === "none" || guests === "unlimited")
+      ? "talk-first"
+      : (quiet === "undecided" ||
+         guests === "undecided" || !chores.length)
+        ? "fill-the-gaps" : "ready-to-discuss";
+    var readinessWhy = {
+      "talk-first": "Something here needs a real " +
+        "conversation before any agreement: work " +
+        "the talk-first flags below, in order, " +
+        "while everyone is calm.",
+      "fill-the-gaps": "The shape is fair, but some " +
+        "decisions are still open. Fill the gaps " +
+        "below together — undecided items become " +
+        "fights later.",
+      "ready-to-discuss": "Costs, chores, quiet " +
+        "hours, and guests all have a starting " +
+        "answer. Bring this sheet, adjust it " +
+        "together, and agree a review date."
+    }[readiness];
+
+    var scriptLines = conflict
+      ? ["Hey [names], can we talk for 20 minutes " +
+         "this week? Something already felt off " +
+         "between us, and I would rather fix it " +
+         "early than let it grow.",
+         "I want to hear your side fully first. " +
+         "Then can we agree small, clear rules for " +
+         "costs, chores, quiet hours, and guests, " +
+         "so neither of us has to guess?"]
+      : ["Hey [names], before we settle in, can we " +
+         "spend 20 minutes agreeing the boring " +
+         "stuff — costs, chores, quiet hours, and " +
+         "guests — so it never becomes a fight?",
+         "I drafted a starting sheet. Nothing is " +
+         "final; change anything that feels " +
+         "unfair."];
+    scriptLines.push(
+      "Costs: " + shareLine + ", due by [day of " +
+      "month]. " + roundingRemainder.note);
+    if (chores.length)
+      scriptLines.push("Chores rotate weekly: " +
+        choreRotation.map(function (r) {
+          return r.label + " (" + r.startsWith +
+            " first)";
+        }).join(", ") + ".");
+    scriptLines.push(
+      "Quiet hours and guests: " + clauses[2] + " " +
+      clauses[3]);
+    scriptLines.push(
+      "If something feels unfair later, can we " +
+      "raise it within a day or two, kindly? And " +
+      "review the whole agreement on [review " +
+      "date]. What would you change?");
+
+    var nextSteps = [];
+    if (conflict)
+      nextSteps.push("First, repair: have the calm " +
+        "conversation in the script before " +
+        "agreeing any rules — hear the other side " +
+        "fully.");
+    if (quiet === "undecided" || quiet === "none")
+      nextSteps.push("Decide quiet hours together, " +
+        "starting from the earliest sleeper's " +
+        "schedule.");
+    if (guests === "undecided" || guests === "unlimited")
+      nextSteps.push("Agree a guest heads-up rule " +
+        "and an overnight limit while everyone is " +
+        "friendly.");
+    if (!chores.length)
+      nextSteps.push("Pick the shared chores and " +
+        "give each a weekly rotation owner.");
+    if (unequal || zeroShare)
+      nextSteps.push("Say the reason for the unequal " +
+        "split out loud together, and agree when " +
+        "you will revisit it.");
+    nextSteps.push("Share this sheet yourselves — " +
+      "ClassCircle sends nothing — and fill the " +
+      "bracketed placeholders together.");
+    nextSteps.push("Verify the housing-rule " +
+      "questions below with your housing office " +
+      "or landlord before treating any clause as " +
+      "settled.");
+    nextSteps.push("Agree the due day and payment " +
+      "method between yourselves, and set a " +
+      "review date one month out.");
+
+    return {
+      ok: true,
+      people: people,
+      totalRentMonthly: rent,
+      otherSharedMonthly: other,
+      totalMonthly: totalCents / 100,
+      totalLabel: formatMoney(totalCents),
+      splitMethod: method,
+      shares: shares,
+      roundingRemainder: roundingRemainder,
+      unequalBurden: unequal,
+      zeroShare: zeroShare,
+      chores: chores,
+      choreRotation: choreRotation,
+      quietHours: quiet,
+      guestPolicy: guests,
+      concerns: concerns,
+      conflictAlready: conflict,
+      readiness: readiness,
+      readinessWhy: readinessWhy,
+      headline: people + " people, " +
+        formatMoney(totalCents) + " shared monthly" +
+        " — " + readiness.replace(/-/g, " ") +
+        ". A thinking aid, not a legal lease.",
+      flags: flags,
+      clauses: clauses,
+      questions: questions,
+      conversationScript: scriptLines.join("\n\n"),
+      nextSteps: nextSteps,
+      note: roommateAgreementNote()
+    };
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -14356,7 +14886,18 @@
     COURSE_DROP_CHECKS: COURSE_DROP_CHECKS,
     COURSE_DROP_VERDICTS: COURSE_DROP_VERDICTS,
     courseDropPlan: courseDropPlan,
-    validateCourseDropInput: validateCourseDropInput
+    validateCourseDropInput: validateCourseDropInput,
+    ROOMMATE_SPLIT_METHODS: ROOMMATE_SPLIT_METHODS,
+    ROOMMATE_CHORES: ROOMMATE_CHORES,
+    ROOMMATE_CHORE_LABELS: ROOMMATE_CHORE_LABELS,
+    ROOMMATE_QUIET_HOURS: ROOMMATE_QUIET_HOURS,
+    ROOMMATE_GUEST_POLICIES: ROOMMATE_GUEST_POLICIES,
+    ROOMMATE_CONCERNS: ROOMMATE_CONCERNS,
+    ROOMMATE_CONCERN_LABELS: ROOMMATE_CONCERN_LABELS,
+    ROOMMATE_READINESS: ROOMMATE_READINESS,
+    roommateAgreementPlan: roommateAgreementPlan,
+    validateRoommateAgreementInput:
+      validateRoommateAgreementInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

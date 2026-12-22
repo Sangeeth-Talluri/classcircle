@@ -1,4 +1,4 @@
-/* ClassCircle v1.41.0 — real product app.
+/* ClassCircle v1.42.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20513,6 +20513,7 @@
     "housing-safety": ["Housing & Lease Safety", "True monthly cost per person, move-in cash, and lease red flags before you sign — no listings, no matching, not legal advice."],
     "campus-offices": ["Campus Office Navigator", "Who owns my problem? The right office, what to bring, exact questions, and a polite email script — general guidance, not a directory, nothing sent for you."],
     "course-drop": ["Course Drop Decision Planner", "Before you drop or withdraw: credits after, checks that can change the answer, alternatives, and exact questions — a thinking aid, not a decision, nothing sent."],
+    "roommate-agreement": ["Roommate Agreement Planner", "Split costs exactly, rotate chores, and agree quiet hours and guests — a thinking aid, not a legal lease, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -22955,12 +22956,254 @@
     });
   }
 
+  /* v1.42 Roommate Agreement Planner: costs, chores,
+     quiet hours, and guests agreed calmly. Student-
+     typed facts only, exact split with the rounding
+     remainder named, clauses, talk-first flags, and a
+     copyable conversation script (ClassCircle sends
+     nothing and moves no money). Saved plans stay on
+     this device (bounded list). */
+  function vRoommateAgreement(params) {
+    params = params || {};
+    var saved = localGet("cc-roommate-agreement-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function list(items) {
+      return "<ul>" + items.map(function (i) {
+        return "<li>" + esc(i) + "</li>";
+      }).join("") + "</ul>";
+    }
+    function planHtml(plan) {
+      return '<section class="card"><h3>Roommate ' +
+        "Agreement — " + plan.people + " people, " +
+        esc(plan.totalLabel) + " shared monthly</h3>" +
+        "<p><strong>" + esc(plan.headline) +
+        "</strong></p><p>" + esc(plan.readinessWhy) +
+        "</p>" +
+        "<h4>Exact cost split</h4>" +
+        list(plan.shares.map(function (s) {
+          return s.person + ": " + s.amountLabel +
+            " a month (" + s.percent + "%)";
+        })) +
+        "<p>" + esc(plan.roundingRemainder.note) +
+        "</p>" +
+        (plan.choreRotation.length
+          ? "<h4>Chore rotation suggestion</h4>" +
+            list(plan.choreRotation.map(function (r) {
+              return r.label + ": " + r.rotation;
+            }))
+          : "") +
+        "<h4>Agreement clauses from your choices</h4>" +
+        list(plan.clauses) +
+        "<h4>Talk-first flags</h4>" +
+        plan.flags.map(function (f) {
+          return "<p><strong>" + esc(f.title) +
+            "</strong><br>" + esc(f.detail) + "</p>";
+        }).join("") +
+        "<h4>Questions to verify</h4><ol>" +
+        plan.questions.map(function (q) {
+          return "<li>" + esc(q) + "</li>";
+        }).join("") + "</ol>" +
+        "<h4>A roommate conversation — copy, edit, " +
+        "share it yourself</h4><p>ClassCircle sends " +
+        "nothing and moves no money. Fill the " +
+        "placeholders in brackets first.</p>" +
+        '<pre class="small" style="white-space:pre-wrap">' +
+        esc(plan.conversationScript) + "</pre>" +
+        '<button class="btn btn--ghost" data-ra-copy="1">' +
+        "Copy the script</button>" +
+        "<h4>Next steps, in order</h4><ol>" +
+        plan.nextSteps.map(function (s) {
+          return "<li>" + esc(s) + "</li>";
+        }).join("") + "</ol>" +
+        '<p class="small muted">' + esc(plan.note) +
+        "</p></section>";
+    }
+    function wireCopy(plan) {
+      $all("[data-ra-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (navigator.clipboard)
+            navigator.clipboard
+              .writeText(plan.conversationScript)
+              .then(function () {
+                toast("Script copied — edit the " +
+                  "placeholders before sharing.",
+                  "success");
+              });
+          else
+            toast("Copy is not available here — select " +
+              "the script text to copy it.", "info");
+        });
+      });
+    }
+    function options(items, labels) {
+      return items.map(function (v, i) {
+        return '<option value="' + esc(v) + '">' +
+          esc(labels[i]) + "</option>";
+      }).join("");
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Circle", "Roommate Agreement Planner",
+        "Split costs exactly, rotate chores, and agree " +
+        "quiet hours and guests before resentment " +
+        "builds. A thinking aid, not a legal lease — " +
+        "your housing rules decide, and nothing is sent " +
+        "anywhere.") +
+      '<section class="card"><form id="ra-form">' +
+      "<fieldset><legend>Costs</legend>" +
+      '<label>People sharing, including you' +
+      '<input id="ra-people" type="number" min="2" ' +
+      'max="8" step="1" required></label>' +
+      '<label>Total monthly rent for the whole home' +
+      '<input id="ra-rent" type="number" min="1" ' +
+      'step="0.01" required></label>' +
+      '<label>Other shared monthly costs — utilities, ' +
+      "internet, supplies (optional)" +
+      '<input id="ra-other" type="number" min="0" ' +
+      'step="0.01"></label>' +
+      '<label>How should costs split?' +
+      '<select id="ra-method">' +
+      options(L.ROOMMATE_SPLIT_METHODS,
+        ["Equal shares",
+         "Custom percents we agree together"]) +
+      "</select></label>" +
+      '<label>Custom percents, one per person, adding ' +
+      "to 100 (only for custom split)" +
+      '<input id="ra-percents" type="text" ' +
+      'placeholder="e.g. 50, 30, 20"></label>' +
+      "</fieldset>" +
+      "<fieldset><legend>Shared chores (tick any)</legend>" +
+      L.ROOMMATE_CHORES.map(function (c) {
+        return '<label><input type="checkbox" ' +
+          'class="ra-chore" value="' + esc(c) + '"> ' +
+          esc(L.ROOMMATE_CHORE_LABELS[c]) + "</label>";
+      }).join("") +
+      "</fieldset>" +
+      "<fieldset><legend>Living together</legend>" +
+      '<label>Quiet hours' +
+      '<select id="ra-quiet">' +
+      options(L.ROOMMATE_QUIET_HOURS,
+        ["Set quiet hours every night",
+         "Weeknights only",
+         "Exam weeks mainly",
+         "None agreed",
+         "Undecided"]) +
+      "</select></label>" +
+      '<label>Guest policy' +
+      '<select id="ra-guests">' +
+      options(L.ROOMMATE_GUEST_POLICIES,
+        ["Ask everyone first",
+         "Advance notice",
+         "Limited overnight nights",
+         "Unlimited",
+         "Undecided"]) +
+      "</select></label>" +
+      '<label>Has a roommate conflict already ' +
+      "happened?" +
+      '<select id="ra-conflict">' +
+      options(["no", "yes"],
+        ["No — planning ahead",
+         "Yes — we need a repair talk first"]) +
+      "</select></label>" +
+      "</fieldset>" +
+      "<fieldset><legend>Shared-space concerns " +
+      "(tick any)</legend>" +
+      L.ROOMMATE_CONCERNS.map(function (c) {
+        return '<label><input type="checkbox" ' +
+          'class="ra-concern" value="' + esc(c) +
+          '"> ' + esc(L.ROOMMATE_CONCERN_LABELS[c]) +
+          "</label>";
+      }).join("") +
+      "</fieldset>" +
+      '<p class="small" id="ra-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Show my agreement sheet</button></form></section>" +
+      '<div id="ra-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this ' +
+          "device</h3>" +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.headline) +
+              ' <button class="btn btn--ghost" ' +
+              'data-ra-open="' + i + '">Open</button> ' +
+              '<button class="btn btn--ghost" ' +
+              'data-ra-del="' + i +
+              '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("ra-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function num(id) {
+        var v = document.getElementById(id).value;
+        return v === "" ? null : Number(v);
+      }
+      var pctText =
+        document.getElementById("ra-percents").value;
+      var input = {
+        people: num("ra-people"),
+        totalRentMonthly: num("ra-rent"),
+        otherSharedMonthly: num("ra-other"),
+        splitMethod:
+          document.getElementById("ra-method").value,
+        customPercents: pctText.trim() === "" ? []
+          : pctText.split(",").map(function (p) {
+              return Number(p.trim());
+            }),
+        chores: $all(".ra-chore")
+          .filter(function (b) { return b.checked; })
+          .map(function (b) { return b.value; }),
+        quietHours:
+          document.getElementById("ra-quiet").value,
+        guestPolicy:
+          document.getElementById("ra-guests").value,
+        concerns: $all(".ra-concern")
+          .filter(function (b) { return b.checked; })
+          .map(function (b) { return b.value; }),
+        conflictAlready:
+          document.getElementById("ra-conflict")
+            .value === "yes"
+      };
+      var plan = L.roommateAgreementPlan(input);
+      if (!plan.ok) {
+        document.getElementById("ra-error").textContent =
+          plan.reason;
+        return;
+      }
+      document.getElementById("ra-result").innerHTML =
+        planHtml(plan);
+      wireCopy(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-roommate-agreement-plans", saved);
+      toast("Agreement sheet ready — saved on this " +
+        "device.", "success");
+    });
+    $all("[data-ra-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.raOpen)];
+        if (plan) {
+          document.getElementById("ra-result")
+            .innerHTML = planHtml(plan);
+          wireCopy(plan);
+        }
+      });
+    });
+    $all("[data-ra-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.raDel), 1);
+        localSet("cc-roommate-agreement-plans", saved);
+        vRoommateAgreement(params);
+      });
+    });
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

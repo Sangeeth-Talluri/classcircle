@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.42.0 — 2026-12-22
+
+Roommate Agreement Planner — "how do we split this
+fairly and not fight about it?" (belonging help for the
+home students actually live in; housing-lease safety
+checks a lease before signing and the marketplace helps
+adults find roommates, but neither helped people who
+already share a home agree the daily rules). Hand-built
+release; spec in `specs/roommate-agreement.md` (osf spec
+gate validated via `osf validate` + `osf add`, item
+registered; no model run). **One calm page**
+(`#/roommate-agreement`, Circle door behind the curated
+disclosure; Ask routes "roommate agreement / chores /
+quiet hours / roommate conflict / split rent with
+roommates" here, without stealing housing-safety
+lease/scam, marketplace finding-roommates,
+money-companion budget, or wellbeing/crisis questions):
+the student types people sharing (including them), total
+monthly rent, other shared monthly costs, split method
+(equal or custom percents adding to 100), chores chosen,
+quiet-hours choice, guest policy, shared-space concerns,
+and whether a conflict already happened. Pure
+deterministic logic returns an exact per-person split
+(integer cents, shares sum to the entered total, rounding
+remainder cents named with who carries them), a weekly
+chore rotation, agreement clauses generated from the
+choices, talk-first flags (conflict already happened,
+one person carrying much more, zero share, no quiet
+hours, unlimited guests, undecided items, no chores,
+many concerns), one readiness band labelled a thinking
+aid, questions to verify, a copyable conversation script
+(repair-first after a conflict), and ordered next steps.
+A thinking aid, not a legal lease: school housing rules
+vary, so guest limits, quiet-hours rules, and occupancy
+appear only as questions to verify. Nothing is sent, no
+money moves, no roommate matching, no new contact
+surface, minors safety untouched, safety and belonging
+never paywalled. Saved plans stay on the device only,
+bounded to 20, deletable. No backend — 100k test
+trivially passed. 565 tests (532 Node + 33 Python); new
+tests in `tests/test_v142_roommate_agreement.mjs`. See
+docs/ROOMMATE-AGREEMENT.md.
+
 ## 1.41.0 — 2026-12-21
 
 Course Drop Decision Planner — "should I drop this
