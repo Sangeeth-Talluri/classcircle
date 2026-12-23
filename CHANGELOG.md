@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.43.0 — 2026-12-23
+
+Textbook Cost Saver (roadmap #5: the textbook and
+access-code tax). Hand-built release; spec in
+`specs/textbook-cost-saver.md` (osf spec gate validated
+via `osf validate` + `osf add`, item registered; no model
+run). **One calm page** (`#/textbook-saver`, Learn door
+behind the curated disclosure; Ask routes "textbook cost /
+access code / cheaper textbook / rent or buy textbook"
+here, without stealing books ISBN search, marketplace
+buying, money-companion budget, or wellbeing/crisis
+questions): the student types course name (optional), how
+required the book is, whether graded work needs an access
+code, weeks left (optional), the prices they actually saw
+(new, used, rental, ebook, older edition — any subset),
+library reserve state, older-edition state, and checks
+done. Pure deterministic logic ranks the entered options
+by exact total, adds a $0 library-reserve option only when
+the student confirms one, computes savings versus the
+entered new price (unknown stays unknown) and cost per
+week, and returns one verdict band (free-first /
+cheapest-clear / verify-first / wait-and-see) labelled a
+thinking aid, cost-trap flags (access code required but
+cheapest copy may not include one, library unchecked,
+older edition not allowed, short time left,
+recommended-not-required), questions to verify, a copyable
+professor email script, and ordered next steps. Every
+price is student-entered — no invented store prices, no
+store links, never unauthorized textbook copies. Nothing
+is bought, ordered, or sent; no new contact surface,
+minors safety untouched, safety and belonging never
+paywalled. Saved plans stay on the device only, bounded
+to 20, deletable. No backend — 100k test trivially
+passed. 580 tests (547 Node + 33 Python); new tests in
+`tests/test_v143_textbook_saver.mjs`. See
+docs/TEXTBOOK-SAVER.md.
+
 ## 1.42.0 — 2026-12-22
 
 Roommate Agreement Planner — "how do we split this

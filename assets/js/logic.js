@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
       "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
@@ -4496,6 +4496,8 @@
       body: "Who owns my problem? The right office, what to bring, exact questions, and a polite email script — nothing is sent for you." },
     { door: "learn", route: "course-drop", icon: "clipboard-list", title: "Course Drop Decision",
       body: "Before you drop or withdraw: your credits after, the checks that can change the answer, and exact questions — a thinking aid, not a decision." },
+    { door: "learn", route: "textbook-saver", icon: "book", title: "Textbook Cost Saver",
+      body: "Cheapest legitimate copy from prices you saw, with the access-code trap flagged — nothing bought, no invented prices." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4608,6 +4610,16 @@
              "group member not", "team planner"]))
       return { route: "group-project", params: {},
                kind: "group-project" };
+    if (has(["textbook cost", "access code",
+             "cheaper textbook", "textbook too expensive",
+             "expensive textbook", "rent or buy textbook",
+             "textbook saver", "save on textbooks",
+             "save money on textbook",
+             "do i need the textbook",
+             "older edition textbook",
+             "library reserve textbook"]))
+      return { route: "textbook-saver", params: {},
+               kind: "textbook-saver" };
     if (has(["money companion", "budget", "meal plan",
              "meal-plan", "meal swipes", "student loan",
              "loan payoff", "pay off my loan", "loan payment",
@@ -14342,6 +14354,345 @@
     };
   }
 
+  /* v1.43 Textbook Cost Saver (roadmap #5): cheapest
+     legitimate copy without the access-code trap. Pure
+     deterministic logic over prices the student saw —
+     no invented store prices, no store links, never
+     unauthorized copies, nothing bought or sent.
+     Unknown stays unknown and forces verify-first.
+     Saved plans stay on the device (app.js, bounded 20). */
+  var TEXTBOOK_REQUIREMENTS = ["required", "recommended",
+    "optional", "unknown"];
+  var TEXTBOOK_ACCESS = ["required-for-grades",
+    "not-needed", "unknown"];
+  var TEXTBOOK_LIBRARY = ["reserve-available",
+    "not-available", "unknown"];
+  var TEXTBOOK_OLDER = ["allowed", "not-allowed",
+    "unknown"];
+  var TEXTBOOK_CHECKS = ["isbn-checked",
+    "edition-checked", "library-checked",
+    "professor-asked", "return-window-checked",
+    "code-checked"];
+  var TEXTBOOK_CHECK_LABELS = {
+    "isbn-checked": "ISBN matches the syllabus",
+    "edition-checked": "Edition matches (or older is OK)",
+    "library-checked": "Library reserve checked",
+    "professor-asked": "Professor asked",
+    "return-window-checked": "Return window checked",
+    "code-checked": "Access code inclusion checked"
+  };
+  var TEXTBOOK_VERDICTS = ["free-first",
+    "cheapest-clear", "verify-first", "wait-and-see"];
+  var TEXTBOOK_PRICE_FIELDS = [
+    ["newPrice", "new", "New copy"],
+    ["usedPrice", "used", "Used copy"],
+    ["rentalPrice", "rental", "Rental"],
+    ["ebookPrice", "ebook", "Ebook"],
+    ["olderEditionPrice", "older-edition",
+     "Older edition"]
+  ];
+  function textbookNum(v) {
+    if (v === undefined || v === null || v === "")
+      return null;
+    var n = Number(v);
+    return isFinite(n) ? n : NaN;
+  }
+  function validateTextbookSaverInput(input) {
+    input = input || {};
+    var errors = {};
+    if (input.courseName !== undefined &&
+        input.courseName !== null &&
+        (typeof input.courseName !== "string" ||
+         input.courseName.length > 80))
+      errors.courseName = "Course name is optional, " +
+        "up to 80 characters.";
+    if (TEXTBOOK_REQUIREMENTS.indexOf(
+        input.requirement) === -1)
+      errors.requirement = "Pick how required the " +
+        "book is — \"unknown\" is honest and changes " +
+        "the plan.";
+    if (TEXTBOOK_ACCESS.indexOf(input.accessCode) === -1)
+      errors.accessCode = "Pick whether graded work " +
+        "needs an access code — \"unknown\" is honest " +
+        "and changes the plan.";
+    if (TEXTBOOK_LIBRARY.indexOf(input.library) === -1)
+      errors.library = "Pick the library reserve " +
+        "state — \"unknown\" is honest and changes " +
+        "the plan.";
+    if (TEXTBOOK_OLDER.indexOf(input.olderEdition) === -1)
+      errors.olderEdition = "Pick whether an older " +
+        "edition is allowed — \"unknown\" is honest " +
+        "and changes the plan.";
+    var weeks = textbookNum(input.weeksLeft);
+    if (weeks !== null && (isNaN(weeks) ||
+        Math.floor(weeks) !== weeks ||
+        weeks < 1 || weeks > 52))
+      errors.weeksLeft = "Weeks left is a whole " +
+        "number from 1 to 52, or blank if unknown.";
+    TEXTBOOK_PRICE_FIELDS.forEach(function (f) {
+      var p = textbookNum(input[f[0]]);
+      if (p !== null && (isNaN(p) || p < 0 || p > 5000))
+        errors[f[0]] = f[2] + " price is a number " +
+          "from 0 up, as you saw it — or blank if " +
+          "you have not seen one.";
+    });
+    if (input.checks !== undefined &&
+        input.checks !== null) {
+      if (!Array.isArray(input.checks) ||
+          input.checks.some(function (c) {
+            return TEXTBOOK_CHECKS.indexOf(c) === -1;
+          }))
+        errors.checks = "Checks are only the listed " +
+          "verification steps.";
+    }
+    return errors;
+  }
+  function textbookSaverNote() {
+    return "This sheet is a thinking aid, not a " +
+      "purchase: every price here is one you typed " +
+      "from what you saw — ClassCircle invents no " +
+      "store prices, links to no store, and never " +
+      "links unauthorized textbook copies. Verify " +
+      "the ISBN, edition, access-code inclusion, " +
+      "and return window yourself before paying; " +
+      "nothing is bought, ordered, or sent. Saved " +
+      "plans stay on this device.";
+  }
+  function textbookSaverPlan(input) {
+    input = input || {};
+    var errors = validateTextbookSaverInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]] };
+    var course = String(input.courseName || "").trim();
+    var weeks = textbookNum(input.weeksLeft);
+    var checks = (input.checks || []).filter(
+      function (c, i, a) { return a.indexOf(c) === i; });
+    var options = [];
+    TEXTBOOK_PRICE_FIELDS.forEach(function (f) {
+      var p = textbookNum(input[f[0]]);
+      if (p === null) return;
+      var cents = Math.round(p * 100);
+      options.push({ id: f[1], label: f[2],
+        cents: cents, amount: cents / 100,
+        amountLabel: formatMoney(cents) });
+    });
+    var reserve = input.library === "reserve-available";
+    if (reserve)
+      options.push({ id: "library-reserve",
+        label: "Library reserve (borrow)",
+        cents: 0, amount: 0,
+        amountLabel: formatMoney(0) });
+    options.sort(function (a, b) {
+      return a.cents - b.cents ||
+        a.id.localeCompare(b.id);
+    });
+    var newOpt = options.filter(function (o) {
+      return o.id === "new"; })[0] || null;
+    options.forEach(function (o) {
+      o.savingsVsNewCents = newOpt
+        ? newOpt.cents - o.cents : null;
+      o.savingsVsNewLabel = newOpt
+        ? formatMoney(newOpt.cents - o.cents) : null;
+      o.perWeekCents = weeks
+        ? Math.round(o.cents / weeks) : null;
+      o.perWeekLabel = weeks
+        ? formatMoney(Math.round(o.cents / weeks))
+        : null;
+    });
+    var cheapest = options.length ? options[0] : null;
+    var unknowns = [];
+    if (input.requirement === "unknown")
+      unknowns.push("whether the book is required");
+    if (input.accessCode === "unknown")
+      unknowns.push("whether graded work needs an " +
+        "access code");
+    if (input.library === "unknown")
+      unknowns.push("whether the library holds a " +
+        "reserve copy");
+    if (input.olderEdition === "unknown" &&
+        options.some(function (o) {
+          return o.id === "older-edition"; }))
+      unknowns.push("whether an older edition is " +
+        "allowed");
+    var verdict, verdictWhy;
+    if (input.requirement === "optional") {
+      verdict = "wait-and-see";
+      verdictWhy = "The book is optional, so waiting " +
+        "costs nothing: use the library, open " +
+        "editions, or class notes first, and buy " +
+        "only if a graded need actually appears.";
+    } else if (!options.length) {
+      verdict = "verify-first";
+      verdictWhy = "No prices entered yet, so there " +
+        "is nothing honest to rank — check the " +
+        "library reserve and open editions first, " +
+        "then type the prices you actually see.";
+    } else if (unknowns.length) {
+      verdict = "verify-first";
+      verdictWhy = "Still unknown: " +
+        unknowns.join("; ") + ". Each one can " +
+        "change the cheapest legitimate option, " +
+        "so verify before paying.";
+    } else if (cheapest.id === "library-reserve") {
+      verdict = "free-first";
+      verdictWhy = "A library reserve copy is " +
+        "available: borrow first at $0, and buy " +
+        "only if the loan limits get in the way " +
+        "of graded work.";
+    } else {
+      verdict = "cheapest-clear";
+      verdictWhy = "With what you verified, the " +
+        cheapest.label.toLowerCase() + " at " +
+        cheapest.amountLabel + " is the cheapest " +
+        "legitimate option you entered" +
+        (newOpt && cheapest.id !== "new"
+          ? " — " + cheapest.savingsVsNewLabel +
+            " less than the new price you saw"
+          : "") + ".";
+    }
+    var flags = [];
+    if (input.accessCode === "required-for-grades" &&
+        cheapest &&
+        ["used", "rental", "older-edition",
+         "library-reserve"].indexOf(cheapest.id) !== -1)
+      flags.push({ id: "access-code-trap",
+        title: "Access-code trap",
+        detail: "Graded work needs an access code, " +
+          "and the cheapest option above may not " +
+          "include one. A cheap copy plus a separate " +
+          "code can cost more than the bundle — " +
+          "verify code inclusion and the separate " +
+          "code price before paying." });
+    if (input.accessCode === "required-for-grades")
+      flags.push({ id: "code-single-use",
+        title: "Check the code, not just the book",
+        detail: "Ask whether the code is included, " +
+          "unused, and for the right course section " +
+          "— a code already redeemed by someone " +
+          "else may not work for you." });
+    if (input.library === "unknown" &&
+        checks.indexOf("library-checked") === -1)
+      flags.push({ id: "library-unchecked",
+        title: "Library not checked yet",
+        detail: "A reserve copy or open edition can " +
+          "make the price $0. Check the library " +
+          "catalog and Books & Resources open " +
+          "editions before buying." });
+    if (input.olderEdition === "not-allowed" &&
+        options.some(function (o) {
+          return o.id === "older-edition"; }))
+      flags.push({ id: "older-not-allowed",
+        title: "Older edition is not allowed",
+        detail: "You marked the older edition as " +
+          "not allowed, so do not pick it even if " +
+          "it is cheapest — page and problem " +
+          "numbers can differ." });
+    if (weeks !== null && weeks <= 3 && cheapest &&
+        cheapest.cents > 0)
+      flags.push({ id: "short-time-left",
+        title: "Only " + weeks + " week(s) left",
+        detail: "Buying now spreads the cost over " +
+          "very few weeks (" +
+          cheapest.perWeekLabel + " a week for " +
+          "the cheapest option). Borrow, rent, or " +
+          "check the return window first." });
+    if (input.requirement === "recommended")
+      flags.push({ id: "recommended-not-required",
+        title: "Recommended, not required",
+        detail: "Recommended books are often " +
+          "reference only. Ask what graded work " +
+          "actually uses it before paying full " +
+          "price." });
+    if (!flags.length)
+      flags.push({ id: "no-flags",
+        title: "No cost traps flagged",
+        detail: "From what you entered, nothing " +
+          "blocks the cheapest option — still " +
+          "verify ISBN, edition, and return window " +
+          "at checkout." });
+    var questions = [
+      "Is the ISBN and edition exactly the one on " +
+        "the syllabus?",
+      "Does graded homework need an access code, " +
+        "and is an unused code included in this " +
+        "price?",
+      "Does the library hold a reserve copy, and " +
+        "what are its loan limits?",
+      "Is an older edition allowed, and do page " +
+        "or problem numbers differ?",
+      "What is the return window if the course " +
+        "changes or drops?"
+    ];
+    var scriptLines = [
+      "Subject: Textbook question" +
+        (course ? " — " + course : ""),
+      "Hello Professor [Name],",
+      "I am in [section] and want to get the " +
+        "course material in the most affordable " +
+        "legitimate way. Could you confirm: is " +
+        "the listed book required for graded work, " +
+        "does homework need an access code, and " +
+        "would an older edition or a library " +
+        "reserve copy be acceptable?",
+      "Thank you, [Your name]"
+    ];
+    var nextSteps = [];
+    if (verdict === "wait-and-see")
+      nextSteps.push("Wait: borrow, use open " +
+        "editions, or class notes first; revisit " +
+        "only if a graded need appears.");
+    if (unknowns.length)
+      nextSteps.push("Verify first: " +
+        unknowns.join("; ") + " — the script " +
+        "below asks the professor in one email.");
+    if (reserve)
+      nextSteps.push("Reserve the library copy " +
+        "now and note its loan limits against " +
+        "your assignment dates.");
+    if (cheapest && verdict === "cheapest-clear")
+      nextSteps.push("Go with the " +
+        cheapest.label.toLowerCase() + " at " +
+        cheapest.amountLabel + " after the " +
+        "checkout checks below.");
+    if (!options.length)
+      nextSteps.push("Type the prices you actually " +
+        "see (new, used, rental, ebook, older " +
+        "edition) and run this sheet again.");
+    nextSteps.push("Before paying, verify ISBN, " +
+      "edition, access-code inclusion, and the " +
+      "return window — in that order.");
+    nextSteps.push("Keep the receipt and the " +
+      "return deadline where you will see them.");
+    return {
+      ok: true,
+      courseName: course,
+      requirement: input.requirement,
+      accessCode: input.accessCode,
+      library: input.library,
+      olderEdition: input.olderEdition,
+      weeksLeft: weeks,
+      checks: checks,
+      options: options,
+      cheapest: cheapest,
+      unknowns: unknowns,
+      verdict: verdict,
+      verdictWhy: verdictWhy,
+      headline: (course ? course + ": " : "") +
+        verdict.replace(/-/g, " ") +
+        (cheapest ? " — cheapest entered is " +
+          cheapest.label.toLowerCase() + " at " +
+          cheapest.amountLabel : "") +
+        ". A thinking aid, not a purchase.",
+      flags: flags,
+      questions: questions,
+      professorScript: scriptLines.join("\n\n"),
+      nextSteps: nextSteps,
+      note: textbookSaverNote()
+    };
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -14897,7 +15248,17 @@
     ROOMMATE_READINESS: ROOMMATE_READINESS,
     roommateAgreementPlan: roommateAgreementPlan,
     validateRoommateAgreementInput:
-      validateRoommateAgreementInput
+      validateRoommateAgreementInput,
+    TEXTBOOK_REQUIREMENTS: TEXTBOOK_REQUIREMENTS,
+    TEXTBOOK_ACCESS: TEXTBOOK_ACCESS,
+    TEXTBOOK_LIBRARY: TEXTBOOK_LIBRARY,
+    TEXTBOOK_OLDER: TEXTBOOK_OLDER,
+    TEXTBOOK_CHECKS: TEXTBOOK_CHECKS,
+    TEXTBOOK_CHECK_LABELS: TEXTBOOK_CHECK_LABELS,
+    TEXTBOOK_VERDICTS: TEXTBOOK_VERDICTS,
+    textbookSaverPlan: textbookSaverPlan,
+    validateTextbookSaverInput:
+      validateTextbookSaverInput
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

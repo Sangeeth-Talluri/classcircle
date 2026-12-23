@@ -1,4 +1,4 @@
-/* ClassCircle v1.42.0 — real product app.
+/* ClassCircle v1.43.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20514,6 +20514,7 @@
     "campus-offices": ["Campus Office Navigator", "Who owns my problem? The right office, what to bring, exact questions, and a polite email script — general guidance, not a directory, nothing sent for you."],
     "course-drop": ["Course Drop Decision Planner", "Before you drop or withdraw: credits after, checks that can change the answer, alternatives, and exact questions — a thinking aid, not a decision, nothing sent."],
     "roommate-agreement": ["Roommate Agreement Planner", "Split costs exactly, rotate chores, and agree quiet hours and guests — a thinking aid, not a legal lease, nothing sent."],
+    "textbook-saver": ["Textbook Cost Saver", "Cheapest legitimate copy from prices you saw, access-code trap flagged — a thinking aid, not a purchase, nothing bought or sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -23198,12 +23199,243 @@
     });
   }
 
+  /* v1.43 Textbook Cost Saver: cheapest legitimate
+     copy from prices the student saw, access-code
+     trap flagged. Nothing bought or sent, no
+     invented prices. Saved plans stay on this
+     device (bounded list). */
+  function vTextbookSaver(params) {
+    params = params || {};
+    var saved = localGet("cc-textbook-saver-plans", []);
+    if (!Array.isArray(saved)) saved = [];
+    function list(items) {
+      return "<ul>" + items.map(function (i) {
+        return "<li>" + esc(i) + "</li>";
+      }).join("") + "</ul>";
+    }
+    function planHtml(plan) {
+      return '<section class="card"><h3>Textbook ' +
+        "Cost Saver" +
+        (plan.courseName
+          ? " — " + esc(plan.courseName) : "") +
+        "</h3><p><strong>" + esc(plan.headline) +
+        "</strong></p><p>" + esc(plan.verdictWhy) +
+        "</p>" +
+        (plan.options.length
+          ? "<h4>Your options, cheapest first</h4>" +
+            list(plan.options.map(function (o) {
+              return o.label + ": " + o.amountLabel +
+                (o.savingsVsNewCents > 0
+                  ? " (" + o.savingsVsNewLabel +
+                    " less than new)" : "") +
+                (o.perWeekLabel
+                  ? " — " + o.perWeekLabel +
+                    " a week" : "");
+            }))
+          : "") +
+        "<h4>Cost traps to check</h4>" +
+        plan.flags.map(function (f) {
+          return "<p><strong>" + esc(f.title) +
+            "</strong><br>" + esc(f.detail) + "</p>";
+        }).join("") +
+        "<h4>Questions to verify</h4><ol>" +
+        plan.questions.map(function (q) {
+          return "<li>" + esc(q) + "</li>";
+        }).join("") + "</ol>" +
+        "<h4>Ask the professor — copy, edit, send " +
+        "it yourself</h4><p>ClassCircle buys " +
+        "nothing and sends nothing. Fill the " +
+        "placeholders in brackets first.</p>" +
+        '<pre class="small" style="white-space:pre-wrap">' +
+        esc(plan.professorScript) + "</pre>" +
+        '<button class="btn btn--ghost" data-ts-copy="1">' +
+        "Copy the email script</button>" +
+        "<h4>Next steps, in order</h4><ol>" +
+        plan.nextSteps.map(function (s) {
+          return "<li>" + esc(s) + "</li>";
+        }).join("") + "</ol>" +
+        '<p class="small muted">' + esc(plan.note) +
+        '</p><p class="small"><a href="#/books">' +
+        "Books &amp; Resources — free open editions" +
+        "</a></p></section>";
+    }
+    function wireCopy(plan) {
+      $all("[data-ts-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (navigator.clipboard)
+            navigator.clipboard
+              .writeText(plan.professorScript)
+              .then(function () {
+                toast("Script copied — edit the " +
+                  "placeholders before sending.",
+                  "success");
+              });
+          else
+            toast("Copy is not available here — select " +
+              "the script text to copy it.", "info");
+        });
+      });
+    }
+    function options(items, labels) {
+      return items.map(function (v, i) {
+        return '<option value="' + esc(v) + '">' +
+          esc(labels[i]) + "</option>";
+      }).join("");
+    }
+    function priceField(id, label) {
+      return "<label>" + label +
+        ' <input id="' + id + '" type="number" ' +
+        'min="0" step="0.01"></label>';
+    }
+    view.innerHTML = '<div class="page">' +
+      pageHead("Learn", "Textbook Cost Saver",
+        "The cheapest legitimate copy, from prices " +
+        "you saw — with the access-code trap " +
+        "flagged before you pay. A thinking aid, " +
+        "not a purchase: no invented prices, " +
+        "nothing bought or sent.") +
+      '<section class="card"><form id="ts-form">' +
+      "<fieldset><legend>Your course</legend>" +
+      "<label>Course name (optional)" +
+      '<input id="ts-course" type="text" ' +
+      'maxlength="80"></label>' +
+      "<label>How required is the book?" +
+      '<select id="ts-requirement">' +
+      options(L.TEXTBOOK_REQUIREMENTS,
+        ["Required", "Recommended", "Optional",
+         "Unknown — not sure yet"]) +
+      "</select></label>" +
+      "<label>Does graded work need an access code?" +
+      '<select id="ts-access">' +
+      options(L.TEXTBOOK_ACCESS,
+        ["Yes — homework is graded in the code",
+         "No code needed",
+         "Unknown — not sure yet"]) +
+      "</select></label>" +
+      "<label>Weeks left in the course (optional)" +
+      '<input id="ts-weeks" type="number" min="1" ' +
+      'max="52" step="1"></label>' +
+      "</fieldset>" +
+      "<fieldset><legend>Prices you saw (any " +
+      "subset)</legend>" +
+      priceField("ts-new", "New copy") +
+      priceField("ts-used", "Used copy") +
+      priceField("ts-rental", "Rental") +
+      priceField("ts-ebook", "Ebook") +
+      priceField("ts-older", "Older edition") +
+      "</fieldset>" +
+      "<fieldset><legend>Free and older options" +
+      "</legend>" +
+      "<label>Library reserve copy?" +
+      '<select id="ts-library">' +
+      options(L.TEXTBOOK_LIBRARY,
+        ["Yes — reserve copy available",
+         "No reserve copy",
+         "Unknown — not checked yet"]) +
+      "</select></label>" +
+      "<label>Older edition allowed?" +
+      '<select id="ts-older-edition">' +
+      options(L.TEXTBOOK_OLDER,
+        ["Yes — professor allows it",
+         "No — current edition only",
+         "Unknown — not sure yet"]) +
+      "</select></label>" +
+      "</fieldset>" +
+      "<fieldset><legend>Already checked (tick " +
+      "any)</legend>" +
+      L.TEXTBOOK_CHECKS.map(function (c) {
+        return '<label><input type="checkbox" ' +
+          'class="ts-check" value="' + esc(c) + '"> ' +
+          esc(L.TEXTBOOK_CHECK_LABELS[c]) + "</label>";
+      }).join("") +
+      "</fieldset>" +
+      '<p class="small" id="ts-error" role="alert"></p>' +
+      '<button class="btn btn--primary" type="submit">' +
+      "Show my cheapest legitimate option</button>" +
+      "</form></section>" +
+      '<div id="ts-result"></div>' +
+      (saved.length
+        ? '<section class="card"><h3>Saved on this ' +
+          "device</h3>" +
+          saved.map(function (x, i) {
+            return '<p class="small">' +
+              esc(x.headline) +
+              ' <button class="btn btn--ghost" ' +
+              'data-ts-open="' + i + '">Open</button> ' +
+              '<button class="btn btn--ghost" ' +
+              'data-ts-del="' + i +
+              '">Delete</button></p>';
+          }).join("") + "</section>"
+        : "") +
+      "</div>";
+    var form = document.getElementById("ts-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      function num(id) {
+        var v = document.getElementById(id).value;
+        return v === "" ? null : Number(v);
+      }
+      var input = {
+        courseName:
+          document.getElementById("ts-course").value,
+        requirement:
+          document.getElementById("ts-requirement").value,
+        accessCode:
+          document.getElementById("ts-access").value,
+        weeksLeft: num("ts-weeks"),
+        newPrice: num("ts-new"),
+        usedPrice: num("ts-used"),
+        rentalPrice: num("ts-rental"),
+        ebookPrice: num("ts-ebook"),
+        olderEditionPrice: num("ts-older"),
+        library:
+          document.getElementById("ts-library").value,
+        olderEdition: document
+          .getElementById("ts-older-edition").value,
+        checks: $all(".ts-check")
+          .filter(function (b) { return b.checked; })
+          .map(function (b) { return b.value; })
+      };
+      var plan = L.textbookSaverPlan(input);
+      if (!plan.ok) {
+        document.getElementById("ts-error").textContent =
+          plan.reason;
+        return;
+      }
+      document.getElementById("ts-result").innerHTML =
+        planHtml(plan);
+      wireCopy(plan);
+      saved = [plan].concat(saved).slice(0, 20);
+      localSet("cc-textbook-saver-plans", saved);
+      toast("Saver sheet ready — saved on this " +
+        "device.", "success");
+    });
+    $all("[data-ts-open]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var plan = saved[Number(b.dataset.tsOpen)];
+        if (plan) {
+          document.getElementById("ts-result")
+            .innerHTML = planHtml(plan);
+          wireCopy(plan);
+        }
+      });
+    });
+    $all("[data-ts-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        saved.splice(Number(b.dataset.tsDel), 1);
+        localSet("cc-textbook-saver-plans", saved);
+        vTextbookSaver(params);
+      });
+    });
+  }
+
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

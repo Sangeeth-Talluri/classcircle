@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://classcircle-ten.vercel.app"><img src="https://img.shields.io/badge/live-classcircle--ten.vercel.app-4338ca.svg" alt="Live: classcircle-ten.vercel.app"></a>
-  <img src="https://img.shields.io/badge/tests-540%20passing-brightgreen.svg" alt="Tests: 540 passing">
+  <img src="https://img.shields.io/badge/tests-580%20passing-brightgreen.svg" alt="Tests: 580 passing">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
   <img src="https://img.shields.io/badge/build%20step-none-blue.svg" alt="No build step">
@@ -59,7 +59,7 @@ lives in [`docs/VISION.md`](docs/VISION.md).
 | 6 | College Discovery | `#/colleges`, `#/journey` | 154 US colleges (6 international behind a toggle), search/compare/save, eligibility assessment, journey-based recommendations with reasons, verified enrolled-student reviews |
 | 7 | Admissions & Scholarships | `#/admissions`, `#/apply` | Guided apply journey with checklists and deadlines, scholarship search and eligibility matching, net-price calculator, interview prep, resume builder, financial-aid offer comparison, Summer Bridge (`#/summer-bridge` — deposit-to-move-in checklist: aid verification, housing, orientation, holds, billing, no guarantee) |
 | 8 | Course & Career Discovery | `#/discover`, `#/courses`, `#/majors` | Interest/skills assessment with reasons, degree-to-career mapping, career roadmaps, BLS-sourced salary bands, certifications, prerequisite chains, Major Fit Validator (`#/major-fit` — switch-majors credit math and fit signals side by side, student-entered salary only, a thinking aid never a promise) |
-| 9 | Books & Resources | `#/books` | Textbook search (Open Library) with library, used-copy, and free open alternatives; reading lists, curated OER library, personal shelf, shared original notes, past questions |
+| 9 | Books & Resources | `#/books` | Textbook search (Open Library) with library, used-copy, and free open alternatives; reading lists, curated OER library, personal shelf, shared original notes, past questions, Textbook Cost Saver (`#/textbook-saver` — cheapest legitimate copy from prices you saw, access-code trap flagged; a thinking aid, not a purchase, nothing bought) |
 | 10 | Career & Future | `#/career` | Portfolio builder, internship program discovery and application tracker, mock interviews, LinkedIn guidance, alumni mentors, career progress dashboard |
 | 11 | Student Marketplace | `#/marketplace`, `#/marketplace-extras` | Learn / Services / Stuff / Wanted, pass-it-on, rentals, adults-only roommate and accommodation discovery, curated student deals, seller analytics, Housing & Lease Safety Planner (`#/housing-safety` — true monthly cost per person, move-in cash, and lease red flags before signing; no listings, no matching, not legal advice) |
 | 12 | Wellbeing & Support | `#/wellbeing` | Private mood check-in and journal, guided breathing, sleep log, counseling directory with crisis resources always visible, exam-stress toolkit, moderated peer-support circles, Money Companion (`#/money-companion` — your numbers in, one calm weekly safe-to-spend figure out, cushion progress and basic-needs guidance; no products recommended, nothing sent anywhere) |
@@ -140,12 +140,12 @@ Full runbook, free-tier limits, and account steps:
 
 ## Tests
 
-540 tests, no test framework to install — Python's `unittest` and
+580 tests, no test framework to install — Python's `unittest` and
 Node's built-in test runner:
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (33)
-node --test tests/*.mjs              # logic + backend + product + design (507)
+node --test tests/*.mjs              # logic + backend + product + design (547)
 ```
 
 ## Safety and renunciations
