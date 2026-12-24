@@ -274,11 +274,11 @@ test("page wired: route, local bounded state, guard UI",
     assert.ok(app.includes("data-sm-clear"));
   });
 
-test("version 1.44.0 in meta and asset refs", () => {
+test("version 1.45.0 in meta and asset refs", () => {
   assert.ok(index.includes(
-    '<meta name="version" content="1.44.0">'));
+    '<meta name="version" content="1.45.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
   assert.ok(refs.length >= 6 &&
-    refs.every((r) => r === "?v=1.44.0"),
+    refs.every((r) => r === "?v=1.45.0"),
     refs.join(","));
 });

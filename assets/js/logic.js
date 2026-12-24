@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
@@ -4500,6 +4500,8 @@
       body: "Cheapest legitimate copy from prices you saw, with the access-code trap flagged — nothing bought, no invented prices." },
     { door: "learn", route: "study-memory", icon: "layers", title: "Study Memory Inbox",
       body: "Capture quick notes in seconds, then a calm weekly review: promote what matters, archive what is done — on this device only." },
+    { door: "learn", route: "registration", icon: "calendar", title: "Registration Planner",
+      body: "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4604,6 +4606,17 @@
              "add/drop"]))
       return { route: "course-drop", params: {},
                kind: "course-drop" };
+    if (has(["registration planner", "registration",
+             "register for classes", "register for class",
+             "registering for classes", "add drop",
+             "waitlist", "wait list",
+             "class schedule conflict",
+             "schedule conflict", "classes conflict",
+             "will my classes fit",
+             "backup section", "section fills",
+             "section is full"]))
+      return { route: "registration", params: {},
+               kind: "registration" };
     if (has(["group project", "team project", "group work",
              "group assignment", "team assignment",
              "group presentation", "team contract",
@@ -15027,6 +15040,368 @@
     return lines.join("\n");
   }
 
+  /* v1.45 Registration Planner: will my classes fit,
+     and what is my backup if a section fills? Planned
+     courses with priority (must / want / backup),
+     meeting days and times, time-conflict detection
+     between must/want courses (backups excluded but
+     shown), total must+want credits with a plain load
+     label, and a before-you-register checklist. Pure
+     deterministic logic over the student's own entries;
+     no invented deadlines, seat counts, or school
+     rules. The secret/PII guard reuses the study-memory
+     pattern and never stores refused text. State stays
+     on the device (app.js, bounded 12 courses). */
+  var REGISTRATION_PRIORITIES = ["must", "want",
+    "backup"];
+  var REGISTRATION_PRIORITY_LABELS = {
+    must: "Must-have", want: "Want", backup: "Backup"
+  };
+  var REGISTRATION_DAYS = ["mon", "tue", "wed", "thu",
+    "fri", "sat", "sun"];
+  var REGISTRATION_DAY_LABELS = {
+    mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu",
+    fri: "Fri", sat: "Sat", sun: "Sun"
+  };
+  var REGISTRATION_CHECKS = ["holds", "advisor",
+    "cart", "backup-section", "window"];
+  var REGISTRATION_CHECK_LABELS = {
+    holds: "Holds cleared",
+    advisor: "Advisor PIN / meeting done",
+    cart: "Cart built",
+    "backup-section":
+      "Backup section noted for each must-have",
+    window: "Registration window time noted"
+  };
+  var REGISTRATION_MAX_COURSES = 12;
+  var REGISTRATION_MAX_NAME = 80;
+  var REGISTRATION_MAX_NOTE = 80;
+  function registrationSecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function registrationTimeMinutes(value) {
+    var m = /^([01]\d|2[0-3]):([0-5]\d)$/
+      .exec(String(value || ""));
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+  function registrationMinutesLabel(minutes) {
+    var h = Math.floor(minutes / 60), m = minutes % 60;
+    return (h < 10 ? "0" : "") + h + ":" +
+      (m < 10 ? "0" : "") + m;
+  }
+  function registrationCreditsValue(input) {
+    if (typeof input === "number") return input;
+    if (typeof input === "string" && input.trim() !== "")
+      return Number(input);
+    return NaN;
+  }
+  function validateRegistrationInput(input) {
+    input = input || {};
+    var errors = {};
+    var name = typeof input.name === "string"
+      ? input.name.trim() : "";
+    if (!name)
+      errors.name = "Add the course code or name " +
+        "first — for example, BIO 101.";
+    else if (name.length > REGISTRATION_MAX_NAME)
+      errors.name = "Keep the course code or name to " +
+        REGISTRATION_MAX_NAME + " characters or less.";
+    var credits = registrationCreditsValue(input.credits);
+    if (!isFinite(credits) || credits < 0 || credits > 6)
+      errors.credits = "Credits must be a number " +
+        "from 0 to 6 — use 0 for a no-credit lab or " +
+        "seminar.";
+    if (REGISTRATION_PRIORITIES.indexOf(
+        input.priority) === -1)
+      errors.priority = "Pick a priority: must-have, " +
+        "want, or backup.";
+    var days = input.days === undefined ? [] : input.days;
+    if (!Array.isArray(days) || days.some(function (d) {
+        return REGISTRATION_DAYS.indexOf(d) === -1; }))
+      errors.days = "Meeting days must be chosen from " +
+        "Mon to Sun.";
+    var start = typeof input.start === "string"
+      ? input.start.trim() : "";
+    var end = typeof input.end === "string"
+      ? input.end.trim() : "";
+    if ((start && !end) || (!start && end))
+      errors.time = "Add both a start and an end " +
+        "time, or leave both blank.";
+    else if (start && end) {
+      var sMin = registrationTimeMinutes(start);
+      var eMin = registrationTimeMinutes(end);
+      if (sMin === null || eMin === null)
+        errors.time = "Times must look like 09:30 " +
+          "(24-hour HH:MM).";
+      else if (eMin <= sMin)
+        errors.time = "The end time must be after " +
+          "the start time.";
+      else if (Array.isArray(days) && !days.length &&
+          !errors.days)
+        errors.days = "Pick the meeting days too, so " +
+          "time conflicts can be checked.";
+    }
+    if (input.sectionNote !== undefined &&
+        input.sectionNote !== null &&
+        (typeof input.sectionNote !== "string" ||
+         input.sectionNote.trim().length >
+           REGISTRATION_MAX_NOTE))
+      errors.sectionNote = "Section note is optional, " +
+        "up to " + REGISTRATION_MAX_NOTE +
+        " characters.";
+    if (!errors.name && !errors.sectionNote) {
+      var risk = registrationSecretRisk(name) ||
+        registrationSecretRisk(
+          String(input.sectionNote || ""));
+      if (risk) errors.name = risk.reason;
+    }
+    return errors;
+  }
+  function registrationCleanDays(days) {
+    var out = [];
+    REGISTRATION_DAYS.forEach(function (d) {
+      if (Array.isArray(days) &&
+          days.indexOf(d) !== -1) out.push(d);
+    });
+    return out;
+  }
+  function registrationCleanCourse(course) {
+    if (!course || typeof course !== "object")
+      return null;
+    var id = typeof course.id === "string"
+      ? course.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { name: course.name,
+      credits: course.credits, priority: course.priority,
+      days: course.days, start: course.start || "",
+      end: course.end || "",
+      sectionNote: course.sectionNote || "" };
+    if (Object.keys(validateRegistrationInput(input))
+        .length) return null;
+    return { id: id, name: course.name.trim(),
+      credits: registrationCreditsValue(course.credits),
+      priority: course.priority,
+      days: registrationCleanDays(course.days),
+      start: String(course.start || "").trim(),
+      end: String(course.end || "").trim(),
+      sectionNote:
+        String(course.sectionNote || "").trim() };
+  }
+  function registrationState(raw) {
+    var courses = [], checks = {};
+    REGISTRATION_CHECKS.forEach(function (c) {
+      checks[c] = !!(raw && raw.checks &&
+        raw.checks[c] === true);
+    });
+    if (raw && Array.isArray(raw.courses)) {
+      var seen = {};
+      raw.courses.forEach(function (course) {
+        var clean = registrationCleanCourse(course);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          courses.push(clean);
+        }
+      });
+      courses = courses.slice(0,
+        REGISTRATION_MAX_COURSES);
+    }
+    return { courses: courses, checks: checks };
+  }
+  function registrationCourseFromInput(id, input) {
+    return { id: id, name: input.name.trim(),
+      credits: registrationCreditsValue(input.credits),
+      priority: input.priority,
+      days: registrationCleanDays(input.days),
+      start: String(input.start || "").trim(),
+      end: String(input.end || "").trim(),
+      sectionNote:
+        String(input.sectionNote || "").trim() };
+  }
+  function registrationAdd(state, input, meta) {
+    var clean = registrationState(state);
+    meta = meta || {};
+    var errors = validateRegistrationInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.courses.length >=
+        REGISTRATION_MAX_COURSES)
+      return { ok: false, state: clean,
+        reason: "Your plan holds " +
+          REGISTRATION_MAX_COURSES + " courses, the " +
+          "on-device limit. Delete a course you no " +
+          "longer plan to take, then add again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id : "reg-" + (clean.courses.length + 1);
+    var baseId = id, n = 2;
+    while (clean.courses.some(function (c) {
+        return c.id === id; }))
+      id = baseId + "-" + (n++);
+    var course = registrationCourseFromInput(id, input);
+    clean.courses = clean.courses.concat([course]);
+    return { ok: true, state: clean, course: course };
+  }
+  function registrationEdit(state, id, input) {
+    var clean = registrationState(state);
+    var index = -1;
+    clean.courses.forEach(function (c, i) {
+      if (c.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That course is no longer here." };
+    var errors = validateRegistrationInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.courses[index] =
+      registrationCourseFromInput(id, input);
+    return { ok: true, state: clean,
+      course: clean.courses[index] };
+  }
+  function registrationDelete(state, id) {
+    var clean = registrationState(state);
+    var course = clean.courses.filter(function (c) {
+      return c.id === id; })[0] || null;
+    if (!course)
+      return { ok: false, state: clean,
+        reason: "That course is no longer here." };
+    clean.courses = clean.courses.filter(function (c) {
+      return c.id !== id; });
+    return { ok: true, state: clean, course: course };
+  }
+  function registrationToggleCheck(state, check) {
+    var clean = registrationState(state);
+    if (REGISTRATION_CHECKS.indexOf(check) === -1)
+      return { ok: false, state: clean,
+        reason: "That checklist item is not part of " +
+          "the before-you-register list." };
+    clean.checks[check] = !clean.checks[check];
+    return { ok: true, state: clean, check: check,
+      done: clean.checks[check] };
+  }
+  /* Conflicts: must/want courses sharing a day with
+     overlapping times. Touching times do not conflict;
+     backups are the fallback, so they never conflict. */
+  function registrationConflicts(state) {
+    var clean = registrationState(state);
+    var active = clean.courses.filter(function (c) {
+      return c.priority !== "backup" && c.start &&
+        c.end && c.days.length;
+    });
+    var conflicts = [];
+    for (var i = 0; i < active.length; i++) {
+      for (var j = i + 1; j < active.length; j++) {
+        var a = active[i], b = active[j];
+        var shared = a.days.filter(function (d) {
+          return b.days.indexOf(d) !== -1; });
+        if (!shared.length) continue;
+        var overlapStart = Math.max(
+          registrationTimeMinutes(a.start),
+          registrationTimeMinutes(b.start));
+        var overlapEnd = Math.min(
+          registrationTimeMinutes(a.end),
+          registrationTimeMinutes(b.end));
+        if (overlapStart < overlapEnd)
+          conflicts.push({ aId: a.id, bId: b.id,
+            aName: a.name, bName: b.name,
+            days: shared,
+            overlapStart:
+              registrationMinutesLabel(overlapStart),
+            overlapEnd:
+              registrationMinutesLabel(overlapEnd) });
+      }
+    }
+    return conflicts;
+  }
+  function registrationLoad(state) {
+    var clean = registrationState(state);
+    var totals = { must: 0, want: 0, backup: 0 };
+    clean.courses.forEach(function (c) {
+      totals[c.priority] += c.credits;
+    });
+    function round(x) {
+      return Math.round(x * 100) / 100;
+    }
+    var total = round(totals.must + totals.want);
+    var label = total < 12 ? "light"
+      : total <= 15 ? "typical" : "heavy";
+    return { mustCredits: round(totals.must),
+      wantCredits: round(totals.want),
+      backupCredits: round(totals.backup),
+      totalCredits: total, label: label,
+      note: "The light / typical / heavy label is a " +
+        "rough guide only — check your school's own " +
+        "credit limit and full-time rules, because " +
+        "ClassCircle does not know them." };
+  }
+  function registrationNote() {
+    return "Your plan stays on this device only — " +
+      "nothing is sent or synced, and every course is " +
+      "editable and deletable. ClassCircle does not " +
+      "know your school's deadlines, seat counts, or " +
+      "credit limit, and it never invents them. " +
+      "Never type an advisor PIN, password, or ID " +
+      "number here — the checklist records only that " +
+      "the step is done.";
+  }
+  function registrationSummary(state) {
+    var clean = registrationState(state);
+    var load = registrationLoad(clean);
+    var conflicts = registrationConflicts(clean);
+    function line(c) {
+      var when = c.days.length
+        ? c.days.map(function (d) {
+            return REGISTRATION_DAY_LABELS[d];
+          }).join("/") : "days not set";
+      if (c.start && c.end)
+        when += " " + c.start + "-" + c.end;
+      return "- " + c.name + " (" + c.credits +
+        " credits, " + when + ")" +
+        (c.sectionNote
+          ? " — " + c.sectionNote : "");
+    }
+    var lines = ["Registration plan"];
+    REGISTRATION_PRIORITIES.forEach(function (p) {
+      var group = clean.courses.filter(function (c) {
+        return c.priority === p; });
+      lines.push("",
+        REGISTRATION_PRIORITY_LABELS[p] + ":");
+      lines = lines.concat(group.length
+        ? group.map(line)
+        : ["- Nothing here yet."]);
+    });
+    lines.push("", "Credits (must-have + want): " +
+      load.totalCredits + " — " + load.label +
+      " load. " + load.note);
+    lines.push("", "Time conflicts:");
+    lines = lines.concat(conflicts.length
+      ? conflicts.map(function (c) {
+          return "- " + c.aName + " and " + c.bName +
+            " overlap " +
+            c.days.map(function (d) {
+              return REGISTRATION_DAY_LABELS[d];
+            }).join("/") + " " + c.overlapStart + "-" +
+            c.overlapEnd + ".";
+        })
+      : ["- No time conflicts among must-have and " +
+         "want courses with days and times entered. " +
+         "Courses without days or times were not " +
+         "checked."]);
+    lines.push("", "Before you register:");
+    REGISTRATION_CHECKS.forEach(function (check) {
+      lines.push("- [" +
+        (clean.checks[check] ? "x" : " ") + "] " +
+        REGISTRATION_CHECK_LABELS[check]);
+    });
+    lines.push("", registrationNote());
+    return lines.join("\n");
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -15611,7 +15986,30 @@
     studyMemoryClearArchived: studyMemoryClearArchived,
     studyMemoryCounts: studyMemoryCounts,
     studyMemoryWeeklySummary: studyMemoryWeeklySummary,
-    studyMemoryNote: studyMemoryNote
+    studyMemoryNote: studyMemoryNote,
+    REGISTRATION_PRIORITIES: REGISTRATION_PRIORITIES,
+    REGISTRATION_PRIORITY_LABELS:
+      REGISTRATION_PRIORITY_LABELS,
+    REGISTRATION_DAYS: REGISTRATION_DAYS,
+    REGISTRATION_DAY_LABELS: REGISTRATION_DAY_LABELS,
+    REGISTRATION_CHECKS: REGISTRATION_CHECKS,
+    REGISTRATION_CHECK_LABELS:
+      REGISTRATION_CHECK_LABELS,
+    REGISTRATION_MAX_COURSES: REGISTRATION_MAX_COURSES,
+    REGISTRATION_MAX_NAME: REGISTRATION_MAX_NAME,
+    REGISTRATION_MAX_NOTE: REGISTRATION_MAX_NOTE,
+    registrationSecretRisk: registrationSecretRisk,
+    validateRegistrationInput:
+      validateRegistrationInput,
+    registrationState: registrationState,
+    registrationAdd: registrationAdd,
+    registrationEdit: registrationEdit,
+    registrationDelete: registrationDelete,
+    registrationToggleCheck: registrationToggleCheck,
+    registrationConflicts: registrationConflicts,
+    registrationLoad: registrationLoad,
+    registrationSummary: registrationSummary,
+    registrationNote: registrationNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

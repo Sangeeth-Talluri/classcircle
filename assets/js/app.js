@@ -1,4 +1,4 @@
-/* ClassCircle v1.44.0 — real product app.
+/* ClassCircle v1.45.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20516,6 +20516,7 @@
     "roommate-agreement": ["Roommate Agreement Planner", "Split costs exactly, rotate chores, and agree quiet hours and guests — a thinking aid, not a legal lease, nothing sent."],
     "textbook-saver": ["Textbook Cost Saver", "Cheapest legitimate copy from prices you saw, access-code trap flagged — a thinking aid, not a purchase, nothing bought or sent."],
     "study-memory": ["Study Memory Inbox", "Capture quick notes in seconds, then a calm weekly review — promote what matters, archive what is done. On this device only, nothing sent."],
+    registration: ["Registration Planner", "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -23676,12 +23677,309 @@
     render();
   }
 
+  /* v1.45 Registration Planner: will my classes fit,
+     and what is my backup if a section fills? Planned
+     courses (must / want / backup) with days and times,
+     time conflicts, total credits, and a
+     before-you-register checklist. Plan stays on this
+     device (bounded list); add/edit refuse password /
+     API key / SSN shapes and never store them. No
+     invented deadlines or seat counts, nothing sent,
+     no contact surface. */
+  function vRegistration(params) {
+    params = params || {};
+    var plan = L.registrationState(
+      localGet("cc-registration-planner", null));
+    var editingId = null;
+    function save() {
+      localSet("cc-registration-planner", plan);
+    }
+    function courseHtml(course) {
+      var when = course.days.length
+        ? course.days.map(function (d) {
+            return L.REGISTRATION_DAY_LABELS[d];
+          }).join("/") : "days not set";
+      if (course.start && course.end)
+        when += " " + course.start + "-" + course.end;
+      return '<p class="small"><strong>' +
+        esc(course.name) + "</strong> · " +
+        course.credits + " credits · " + esc(when) +
+        (course.sectionNote
+          ? ' <span class="muted">' +
+            esc(course.sectionNote) + "</span>" : "") +
+        "<br>" +
+        '<button class="btn btn--ghost" ' +
+        'data-reg-action="edit" data-reg-id="' +
+        esc(course.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-reg-action="delete" data-reg-id="' +
+        esc(course.id) + '">Delete</button></p>';
+    }
+    function groupHtml(priority, emptyText) {
+      var group = plan.courses.filter(function (c) {
+        return c.priority === priority; });
+      return '<section class="card"><h3>' +
+        esc(L.REGISTRATION_PRIORITY_LABELS[priority]) +
+        " (" + group.length + ")</h3>" +
+        (group.length ? group.map(courseHtml).join("")
+          : '<p class="small muted">' + emptyText +
+            "</p>") + "</section>";
+    }
+    function render() {
+      var editing = editingId ? plan.courses.filter(
+        function (c) { return c.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var load = L.registrationLoad(plan);
+      var conflicts = L.registrationConflicts(plan);
+      var summary = L.registrationSummary(plan);
+      var checkedCount = L.REGISTRATION_CHECKS.filter(
+        function (c) { return plan.checks[c]; }).length;
+      view.innerHTML = '<div class="page">' +
+        pageHead("Learn", "Registration Planner",
+          "Will my classes fit, and what is my backup " +
+          "if a section fills? List the courses you " +
+          "plan to take — conflicts and total credits " +
+          "are checked here, on this device only. " +
+          "Nothing is sent, and no deadline or seat " +
+          "count is invented.") +
+        '<section class="card"><p><strong>' +
+        load.totalCredits + " credits (must-have + " +
+        "want) · " + esc(load.label) + " load</strong> " +
+        '<span class="muted">' + plan.courses.length +
+        " of " + L.REGISTRATION_MAX_COURSES +
+        " courses kept on this device</span></p>" +
+        '<p class="small muted">' + esc(load.note) +
+        "</p>" +
+        '<form id="reg-form">' +
+        "<label>Course code or name" +
+        '<input id="reg-name" type="text" maxlength="' +
+        L.REGISTRATION_MAX_NAME + '" value="' +
+        (editing ? esc(editing.name) : "") +
+        '" placeholder="BIO 101"></label>' +
+        "<label>Credits (0-6)" +
+        '<input id="reg-credits" type="number" ' +
+        'min="0" max="6" step="0.5" value="' +
+        (editing ? editing.credits : "3") +
+        '"></label>' +
+        "<label>Priority" +
+        '<select id="reg-priority">' +
+        L.REGISTRATION_PRIORITIES.map(function (p) {
+          return '<option value="' + esc(p) + '"' +
+            (editing && editing.priority === p
+              ? " selected" : "") + ">" +
+            esc(L.REGISTRATION_PRIORITY_LABELS[p]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<fieldset><legend>Meeting days</legend>" +
+        L.REGISTRATION_DAYS.map(function (d) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" data-reg-day="' +
+            esc(d) + '"' +
+            (editing && editing.days.indexOf(d) !== -1
+              ? " checked" : "") + "> " +
+            esc(L.REGISTRATION_DAY_LABELS[d]) +
+            "</label>";
+        }).join("") + "</fieldset>" +
+        "<label>Start time (optional)" +
+        '<input id="reg-start" type="time" value="' +
+        (editing ? esc(editing.start) : "") +
+        '"></label>' +
+        "<label>End time (optional)" +
+        '<input id="reg-end" type="time" value="' +
+        (editing ? esc(editing.end) : "") +
+        '"></label>' +
+        "<label>Section note (optional)" +
+        '<input id="reg-note" type="text" ' +
+        'maxlength="' + L.REGISTRATION_MAX_NOTE +
+        '" value="' +
+        (editing ? esc(editing.sectionNote) : "") +
+        '" placeholder="Section 2, or backup section ' +
+        '3"></label>' +
+        '<p class="small" id="reg-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes" : "Add course") +
+        "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-reg-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.registrationNote()) + "</p></section>" +
+        '<section class="card"><h3>Time conflicts' +
+        "</h3>" +
+        (conflicts.length
+          ? conflicts.map(function (c) {
+              return '<p class="small"><strong>' +
+                esc(c.aName) + "</strong> and " +
+                "<strong>" + esc(c.bName) +
+                "</strong> overlap " +
+                esc(c.days.map(function (d) {
+                  return L.REGISTRATION_DAY_LABELS[d];
+                }).join("/")) + " " +
+                esc(c.overlapStart) + "-" +
+                esc(c.overlapEnd) +
+                ". One of them needs a different " +
+                "section or a backup.</p>";
+            }).join("")
+          : '<p class="small muted">No time conflicts ' +
+            "among must-have and want courses with " +
+            "days and times entered. Backup courses " +
+            "never conflict — they are the fallback. " +
+            "Courses without days or times were not " +
+            "checked.</p>") +
+        "</section>" +
+        groupHtml("must",
+          "No must-have courses yet. Add the courses " +
+          "you cannot afford to miss first.") +
+        groupHtml("want",
+          "Nothing here yet. Add courses you would " +
+          "like if they fit.") +
+        groupHtml("backup",
+          "No backups yet. For each must-have, note " +
+          "the section or course you would take if it " +
+          "fills.") +
+        '<section class="card"><h3>Before you ' +
+        "register (" + checkedCount + " of " +
+        L.REGISTRATION_CHECKS.length + ")</h3>" +
+        L.REGISTRATION_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" data-reg-check="' +
+            esc(check) + '"' +
+            (plan.checks[check] ? " checked" : "") +
+            "> " +
+            esc(L.REGISTRATION_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") +
+        '<p class="small muted">Tick a step when it ' +
+        "is done. Never type an advisor PIN itself " +
+        "anywhere here.</p></section>" +
+        '<section class="card"><h3>Plan summary</h3>' +
+        '<p class="small muted">Built only from your ' +
+        "own entries. Copy it wherever you keep your " +
+        "plan.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-reg-copy="1">Copy plan summary' +
+        "</button></section>" +
+        "</div>";
+      var form = document.getElementById("reg-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var days = [];
+        $all("[data-reg-day]").forEach(function (box) {
+          if (box.checked) days.push(box.dataset.regDay);
+        });
+        var input = {
+          name: document.getElementById("reg-name").value,
+          credits: document
+            .getElementById("reg-credits").value,
+          priority: document
+            .getElementById("reg-priority").value,
+          days: days,
+          start: document.getElementById("reg-start").value,
+          end: document.getElementById("reg-end").value,
+          sectionNote: document
+            .getElementById("reg-note").value
+        };
+        var result = editingId
+          ? L.registrationEdit(plan, editingId, input)
+          : L.registrationAdd(plan, input, {
+              id: "reg-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36) });
+        if (!result.ok) {
+          document.getElementById("reg-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the fields, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1) {
+            document.getElementById("reg-name").value = "";
+            document.getElementById("reg-note").value = "";
+          }
+          return;
+        }
+        plan = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing ? "Course updated on this device."
+          : "Course added to your plan.", "success");
+      });
+      $all("[data-reg-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.regId;
+          if (b.dataset.regAction === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("reg-name");
+            if (field) field.focus();
+            return;
+          }
+          var result = L.registrationDelete(plan, id);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          plan = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+          toast("Course deleted from this device.",
+            "success");
+        });
+      });
+      $all("[data-reg-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      $all("[data-reg-check]").forEach(function (box) {
+        box.addEventListener("change", function () {
+          var result = L.registrationToggleCheck(
+            plan, box.dataset.regCheck);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            render();
+            return;
+          }
+          plan = result.state;
+          save();
+          render();
+        });
+      });
+      $all("[data-reg-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (navigator.clipboard)
+            navigator.clipboard.writeText(summary)
+              .then(function () {
+                toast("Plan summary copied.", "success");
+              });
+          else
+            toast("Copy is not available here — " +
+              "select the summary text to copy it.",
+              "info");
+        });
+      });
+    }
+    render();
+  }
+
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

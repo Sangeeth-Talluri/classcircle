@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.45.0 — 2026-12-24
+
+Registration Planner — will my classes fit, and what
+is my backup if a section fills? (Academic Hub tracks
+assignments once classes exist and Course Drop helps
+decide whether to leave a class, but nothing helped
+assemble next term's set before registration opens.)
+Hand-built release; spec in
+`specs/registration-planner.md` (osf spec gate
+validated via `osf validate` + `osf add`, item
+registered; no model run). **One calm page**
+(`#/registration`, Learn door behind the curated
+disclosure; Ask routes "registration / register for
+classes / add drop / waitlist / class schedule
+conflict" here, without stealing course-drop,
+academic, or focus questions): the student lists
+planned courses (code/name up to 80 characters,
+credits 0–6, priority must-have/want/backup, meeting
+days Mon–Sun, optional start/end time, optional
+section note) in a bounded local list of 12, every
+course editable and deletable. **Time conflicts**
+between must-have/want courses sharing a day with
+overlapping times are flagged by name, day, and
+window; touching times are not conflicts and backup
+courses are excluded but shown. **Total credits**
+count must-have plus want with a plain
+light/typical/heavy label and an honest note to check
+the school's own credit limit — no invented school
+rule. A **before-you-register checklist** (holds
+cleared, advisor PIN/meeting, cart built, backup
+section for each must-have, registration window time
+noted) is toggleable state, and a copyable summary is
+built only from the student's own entries. No invented
+deadlines or seat counts. **Secret/PII guard:** add
+and edit refuse text that looks like a password, API
+key, private key, bearer token, or SSN with a plain
+reason and never store it (the fields are cleared, not
+echoed; the checklist records only that the advisor
+PIN step is done, never the PIN); re-reading stored
+state re-runs the guard — labelled a safety net, not
+a promise. Nothing is sent or synced; no new contact
+surface, minors safety untouched, safety and
+belonging never paywalled. State stays on the device
+only, bounded to 12 courses. No backend — 100k test
+trivially passed. 611 tests (578 Node + 33 Python);
+new tests in `tests/test_v145_registration.mjs`. See
+docs/REGISTRATION.md.
+
 ## 1.44.0 — 2026-12-23
 
 Study Memory Inbox — capture quick notes in seconds,
