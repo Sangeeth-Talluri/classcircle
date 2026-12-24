@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://classcircle-ten.vercel.app"><img src="https://img.shields.io/badge/live-classcircle--ten.vercel.app-4338ca.svg" alt="Live: classcircle-ten.vercel.app"></a>
-  <img src="https://img.shields.io/badge/tests-580%20passing-brightgreen.svg" alt="Tests: 580 passing">
+  <img src="https://img.shields.io/badge/tests-596%20passing-brightgreen.svg" alt="Tests: 596 passing">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/dependencies-none-blue.svg" alt="No dependencies">
   <img src="https://img.shields.io/badge/build%20step-none-blue.svg" alt="No build step">
@@ -53,7 +53,7 @@ lives in [`docs/VISION.md`](docs/VISION.md).
 | --- | --- | --- | --- |
 | 1 | Academic Hub | `#/academic` | Assignment/homework tracker, Group-Project Team Planner (`#/group-project` — roles sized to your real team, milestones backwards from the due date, a fair team contract; plans your team, never matches strangers), timetable, grade/GPA tracker with a what-do-I-need forecast, Grade Rescue Plan (`#/grade-rescue` — honest math and a calm week-by-week plan when behind, never a promised grade), attendance, syllabus confidence, progress report, Campus Office Navigator (`#/campus-offices` — who owns my problem: the right office, what to bring, exact questions, and a polite email script; general guidance, not a directory, nothing sent), Course Drop Decision Planner (`#/course-drop` — before you drop or withdraw: credits after, checks that can change the answer, alternatives, exact questions; a thinking aid, not a decision, nothing sent) |
 | 2 | AI Study Buddy | `#/study`, `#/ai` | Circle AI advisor and coaches, quiz generator + manual builder, flashcards with spaced review, timed practice tests, document tutor, lecture summarizer, weak-topic detection, revision planner |
-| 3 | Focus & Productivity | `#/focus` | Habit tracker, smart in-app reminder center, daily/weekly planner, distraction journal, study challenges, accountability partners, focus analytics |
+| 3 | Focus & Productivity | `#/focus` | Habit tracker, smart in-app reminder center, daily/weekly planner, distraction journal, study challenges, accountability partners, focus analytics, Study Memory Inbox (`#/study-memory` — capture quick notes, weekly review promotes what matters and archives what is done, secret/PII guard on capture; on this device only, nothing sent) |
 | 4 | People & Community | `#/community`, `#/buddies`, `#/circles`, `#/rooms` | Circles and class feed, study-buddy matching with mutual-accept healthy chat, study rooms, help board, campus events, peer mentorship, studying-now presence, subject Q&A, Roommate Agreement Planner (`#/roommate-agreement` — exact cost split with the rounding remainder named, chore rotation, quiet hours and guests agreed calmly; a thinking aid, not a legal lease, nothing sent) |
 | 5 | Tutors & Mentors | `#/tutors`, `#/earn` | Tutor directory with owner-reviewed credential badges, real availability and slot booking, group tutoring, session history, bundle packages, honest commission ledger |
 | 6 | College Discovery | `#/colleges`, `#/journey` | 154 US colleges (6 international behind a toggle), search/compare/save, eligibility assessment, journey-based recommendations with reasons, verified enrolled-student reviews |
@@ -140,12 +140,12 @@ Full runbook, free-tier limits, and account steps:
 
 ## Tests
 
-580 tests, no test framework to install — Python's `unittest` and
+596 tests, no test framework to install — Python's `unittest` and
 Node's built-in test runner:
 
 ```bash
 python3 -m unittest discover tests   # datasets, honesty labels, deploy safety (33)
-node --test tests/*.mjs              # logic + backend + product + design (547)
+node --test tests/*.mjs              # logic + backend + product + design (563)
 ```
 
 ## Safety and renunciations

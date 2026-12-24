@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.44.0 — 2026-12-23
+
+Study Memory Inbox — capture quick notes in seconds,
+decide later (Academic Hub tracks assignments and
+Focus plans the week, but neither was a low-friction
+capture inbox with a weekly consolidation step).
+Hand-built release; spec in
+`specs/study-memory-inbox.md` (osf spec gate validated
+via `osf validate` + `osf add`, item registered; no
+model run). **One calm page** (`#/study-memory`, Learn
+door behind the curated disclosure; Ask routes "study
+memory / memory inbox / capture a note / weekly review
+/ organize my notes" here, without stealing wellbeing
+journal, focus weekly planner, books shared notes, or
+journey weekly summary questions): the student captures
+a note (category class/deadline/idea/question, text up
+to 280 characters, optional course) into an inbox, and
+the weekly review promotes durable items to an active
+list, archives done or superseded ones, restores,
+edits, or deletes any item, and clears the archive in
+one tap. Counts for inbox/active/archived, a simple
+bounded move log (action, category, date — never the
+note text), and a copyable weekly summary built only
+from the student's own notes. **Secret/PII guard:**
+capture and edit refuse text that looks like a
+password, API key, private key, bearer token, or SSN
+with a plain reason and never store it (the field is
+cleared, not echoed); re-reading stored state re-runs
+the guard so a hand-edited local store cannot smuggle
+a secret back in — labelled a safety net, not a
+promise. No invented or sample notes; nothing is sent
+or synced; no new contact surface, minors safety
+untouched, safety and belonging never paywalled.
+State stays on the device only, bounded to 50 notes
+and 50 log entries, every note editable and
+deletable. No backend — 100k test trivially passed.
+596 tests (563 Node + 33 Python); new tests in
+`tests/test_v144_study_memory.mjs`. See
+docs/STUDY-MEMORY.md.
+
 ## 1.43.0 — 2026-12-23
 
 Textbook Cost Saver (roadmap #5: the textbook and

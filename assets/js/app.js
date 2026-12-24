@@ -1,4 +1,4 @@
-/* ClassCircle v1.43.0 — real product app.
+/* ClassCircle v1.44.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20515,6 +20515,7 @@
     "course-drop": ["Course Drop Decision Planner", "Before you drop or withdraw: credits after, checks that can change the answer, alternatives, and exact questions — a thinking aid, not a decision, nothing sent."],
     "roommate-agreement": ["Roommate Agreement Planner", "Split costs exactly, rotate chores, and agree quiet hours and guests — a thinking aid, not a legal lease, nothing sent."],
     "textbook-saver": ["Textbook Cost Saver", "Cheapest legitimate copy from prices you saw, access-code trap flagged — a thinking aid, not a purchase, nothing bought or sent."],
+    "study-memory": ["Study Memory Inbox", "Capture quick notes in seconds, then a calm weekly review — promote what matters, archive what is done. On this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
   var PUBLIC_ROUTES = { "": 1, home: 1, pilot: 1, pricing: 1, tour: 1, signup: 1,
@@ -23430,12 +23431,257 @@
   }
 
 
+
+  /* v1.44 Study Memory Inbox: capture quick notes,
+     decide later. Inbox -> active -> archive with a
+     simple move log and a copyable weekly summary.
+     Notes stay on this device (bounded list); capture
+     refuses password / API key / SSN shapes and never
+     stores them. Nothing sent, no contact surface. */
+  function vStudyMemory(params) {
+    params = params || {};
+    var mem = L.studyMemoryState(
+      localGet("cc-study-memory", null));
+    var editingId = null;
+    function nowIso() { return new Date().toISOString(); }
+    function save() { localSet("cc-study-memory", mem); }
+    function itemHtml(item) {
+      var buttons = "";
+      if (item.status === "inbox")
+        buttons += '<button class="btn btn--ghost" ' +
+          'data-sm-action="promote" data-sm-id="' +
+          esc(item.id) + '">Promote</button> ';
+      if (item.status !== "archived")
+        buttons += '<button class="btn btn--ghost" ' +
+          'data-sm-action="archive" data-sm-id="' +
+          esc(item.id) + '">Archive</button> ';
+      if (item.status === "archived")
+        buttons += '<button class="btn btn--ghost" ' +
+          'data-sm-action="restore" data-sm-id="' +
+          esc(item.id) + '">Restore</button> ';
+      buttons += '<button class="btn btn--ghost" ' +
+        'data-sm-action="edit" data-sm-id="' +
+        esc(item.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-sm-action="delete" data-sm-id="' +
+        esc(item.id) + '">Delete</button>';
+      return '<p class="small"><strong>' +
+        esc(L.STUDY_MEMORY_CATEGORY_LABELS[
+          item.category]) + "</strong> · " +
+        esc(item.text) +
+        (item.course ? ' <span class="muted">(' +
+          esc(item.course) + ")</span>" : "") +
+        (item.createdAt ? ' <span class="muted">' +
+          esc(item.createdAt.slice(0, 10)) +
+          "</span>" : "") + "<br>" + buttons + "</p>";
+    }
+    function sectionHtml(title, status, emptyText) {
+      var items = mem.items.filter(function (i) {
+        return i.status === status; });
+      return '<section class="card"><h3>' + title +
+        " (" + items.length + ")</h3>" +
+        (items.length ? items.map(itemHtml).join("")
+          : '<p class="small muted">' + emptyText +
+            "</p>") +
+        (status === "archived" && items.length
+          ? '<button class="btn btn--ghost" ' +
+            'data-sm-clear="1">Delete all archived' +
+            "</button>" : "") +
+        "</section>";
+    }
+    function render() {
+      var counts = L.studyMemoryCounts(mem);
+      var editing = editingId ? mem.items.filter(
+        function (i) { return i.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var summary = L.studyMemoryWeeklySummary(mem);
+      var verbs = { capture: "Captured",
+        promote: "Promoted", archive: "Archived",
+        restore: "Restored", delete: "Deleted",
+        edit: "Edited",
+        "clear-archived": "Cleared the archive" };
+      view.innerHTML = '<div class="page">' +
+        pageHead("Learn", "Study Memory Inbox",
+          "Capture quick notes in seconds, decide " +
+          "later. Once a week, promote what still " +
+          "matters and archive what is done. Notes " +
+          "stay on this device only — nothing is " +
+          "sent or synced.") +
+        '<section class="card"><p><strong>Inbox ' +
+        counts.inbox + " · Active " + counts.active +
+        " · Archived " + counts.archived +
+        '</strong> <span class="muted">of ' +
+        L.STUDY_MEMORY_MAX_ITEMS +
+        " notes kept on this device</span></p>" +
+        '<form id="sm-form">' +
+        "<label>Category" +
+        '<select id="sm-category">' +
+        L.STUDY_MEMORY_CATEGORIES.map(function (c) {
+          return '<option value="' + esc(c) + '"' +
+            (editing && editing.category === c
+              ? " selected" : "") + ">" +
+            esc(L.STUDY_MEMORY_CATEGORY_LABELS[c]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Note" +
+        '<input id="sm-text" type="text" maxlength="' +
+        L.STUDY_MEMORY_MAX_TEXT + '" value="' +
+        (editing ? esc(editing.text) : "") +
+        '" placeholder="Quiz moved to Friday; ' +
+        'ask about chapter 4"></label>' +
+        "<label>Course (optional)" +
+        '<input id="sm-course" type="text" ' +
+        'maxlength="80" value="' +
+        (editing ? esc(editing.course) : "") +
+        '"></label>' +
+        '<p class="small" id="sm-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes"
+          : "Capture to inbox") + "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-sm-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.studyMemoryNote()) + "</p></section>" +
+        sectionHtml("Inbox — weekly review", "inbox",
+          "Inbox clear. Capture the next loose end " +
+          "above, in seconds.") +
+        sectionHtml("Active — still matters", "active",
+          "Nothing active yet. Promote durable notes " +
+          "from the inbox at review.") +
+        sectionHtml("Archived — done or superseded",
+          "archived", "Nothing archived yet.") +
+        '<section class="card"><h3>Weekly summary' +
+        "</h3><p class=\"small muted\">Built only " +
+        "from your own notes and moves. Copy it " +
+        "wherever you keep your week.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-sm-copy="1">Copy weekly summary' +
+        "</button></section>" +
+        (mem.log.length
+          ? '<section class="card"><h3>Review log' +
+            "</h3>" + mem.log.slice(-10).reverse()
+              .map(function (e) {
+                return '<p class="small">' +
+                  esc(verbs[e.action] || e.action) +
+                  (e.category ? " a " +
+                    esc(e.category) + " note" : "") +
+                  (e.at ? ' <span class="muted">' +
+                    esc(e.at.slice(0, 10)) +
+                    "</span>" : "") + "</p>";
+              }).join("") + "</section>"
+          : "") +
+        "</div>";
+      var form = document.getElementById("sm-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var input = {
+          category: document
+            .getElementById("sm-category").value,
+          text: document.getElementById("sm-text").value,
+          course: document
+            .getElementById("sm-course").value
+        };
+        var result = editingId
+          ? L.studyMemoryEdit(mem, editingId, input,
+              { at: nowIso() })
+          : L.studyMemoryCapture(mem, input, {
+              id: "sm-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36),
+              at: nowIso() });
+        if (!result.ok) {
+          document.getElementById("sm-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the field, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1)
+            document.getElementById("sm-text")
+              .value = "";
+          return;
+        }
+        mem = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing ? "Note updated on this device."
+          : "Captured — decide at weekly review.",
+          "success");
+      });
+      $all("[data-sm-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.smId;
+          var action = b.dataset.smAction;
+          if (action === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("sm-text");
+            if (field) field.focus();
+            return;
+          }
+          var result = L.studyMemoryReview(mem, id,
+            action, { at: nowIso() });
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          mem = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+        });
+      });
+      $all("[data-sm-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      $all("[data-sm-clear]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var result = L.studyMemoryClearArchived(
+            mem, { at: nowIso() });
+          mem = result.state;
+          save();
+          render();
+          toast("Archived notes deleted from this " +
+            "device.", "success");
+        });
+      });
+      $all("[data-sm-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (navigator.clipboard)
+            navigator.clipboard.writeText(summary)
+              .then(function () {
+                toast("Weekly summary copied.",
+                  "success");
+              });
+          else
+            toast("Copy is not available here — " +
+              "select the summary text to copy it.",
+              "info");
+        });
+      });
+    }
+    render();
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

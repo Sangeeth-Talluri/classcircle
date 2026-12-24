@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
@@ -4498,6 +4498,8 @@
       body: "Before you drop or withdraw: your credits after, the checks that can change the answer, and exact questions — a thinking aid, not a decision." },
     { door: "learn", route: "textbook-saver", icon: "book", title: "Textbook Cost Saver",
       body: "Cheapest legitimate copy from prices you saw, with the access-code trap flagged — nothing bought, no invented prices." },
+    { door: "learn", route: "study-memory", icon: "layers", title: "Study Memory Inbox",
+      body: "Capture quick notes in seconds, then a calm weekly review: promote what matters, archive what is done — on this device only." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4610,6 +4612,14 @@
              "group member not", "team planner"]))
       return { route: "group-project", params: {},
                kind: "group-project" };
+    if (has(["study memory", "memory inbox",
+             "capture a note", "capture inbox",
+             "note inbox", "notes inbox",
+             "weekly review", "review my notes",
+             "organize my notes", "organise my notes",
+             "quick note inbox"]))
+      return { route: "study-memory", params: {},
+               kind: "study-memory" };
     if (has(["textbook cost", "access code",
              "cheaper textbook", "textbook too expensive",
              "expensive textbook", "rent or buy textbook",
@@ -14693,6 +14703,330 @@
   }
 
 
+
+  /* v1.44 Study Memory Inbox: capture quick notes,
+     decide later. Two tiers — an inbox for raw notes
+     and an active list for what still matters — plus
+     an archive for done or superseded items, a simple
+     move log, and a copyable weekly summary. Pure
+     deterministic transitions over the student's own
+     notes; nothing invented, nothing sent. A secret/
+     PII guard refuses password, API key, private key,
+     bearer token, and SSN shapes at capture and edit
+     and never stores them. State stays on the device
+     (app.js, bounded 50 items / 50 log entries). */
+  var STUDY_MEMORY_CATEGORIES = ["class", "deadline",
+    "idea", "question"];
+  var STUDY_MEMORY_CATEGORY_LABELS = {
+    "class": "Class", "deadline": "Deadline",
+    "idea": "Idea", "question": "Question"
+  };
+  var STUDY_MEMORY_STATUSES = ["inbox", "active",
+    "archived"];
+  var STUDY_MEMORY_ACTIONS = ["capture", "promote",
+    "archive", "restore", "delete", "edit",
+    "clear-archived"];
+  var STUDY_MEMORY_MAX_ITEMS = 50;
+  var STUDY_MEMORY_MAX_LOG = 50;
+  var STUDY_MEMORY_MAX_TEXT = 280;
+  function studyMemorySecretRisk(text) {
+    var t = String(text || "");
+    function hit(kind, what) {
+      return { kind: kind, reason: "That looks like " +
+        what + " — ClassCircle will not store it. " +
+        "Keep passwords, keys, and ID numbers in a " +
+        "password manager, never in notes." };
+    }
+    if (/-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}/.test(t))
+      return hit("private-key", "a private key");
+    if (/\b\d{3}-\d{2}-\d{4}\b/.test(t) ||
+        /\b(ssn|social security)\b[^0-9]{0,12}\d{3}/i
+          .test(t))
+      return hit("ssn", "an SSN");
+    if (/\bsk-[A-Za-z0-9_-]{16,}\b/.test(t) ||
+        /\bghp_[A-Za-z0-9]{20,}\b/.test(t) ||
+        /github_pat_[A-Za-z0-9_]{20,}/.test(t) ||
+        /\bAKIA[0-9A-Z]{16}\b/.test(t) ||
+        /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/.test(t) ||
+        /\bAIza[0-9A-Za-z_-]{20,}\b/.test(t) ||
+        /\bglpat-[A-Za-z0-9_-]{16,}\b/.test(t))
+      return hit("api-key", "an API key");
+    if (/\bbearer\s+[A-Za-z0-9._-]{16,}/i.test(t))
+      return hit("bearer-token", "a bearer token");
+    var keyAssign = t.match(new RegExp(
+      "\\b(api[_ -]?key|access[_ -]?token|" +
+      "auth[_ -]?token|secret[_ -]?key|" +
+      "client[_ -]?secret)\\s*(is|:|=)\\s*\\S+", "i"));
+    if (keyAssign)
+      return hit("api-key", "an API key or token");
+    var pw = t.match(new RegExp(
+      "\\b(password|passwd|pwd|passcode)\\s*" +
+      "(is|:|=)\\s*(\\S+)", "i"));
+    if (pw) {
+      var value = pw[3].toLowerCase()
+        .replace(/[^a-z]/g, "");
+      var plainWords = ["expiring", "expired", "due",
+        "reset", "changed", "forgotten", "wrong",
+        "not", "the", "required", "policy"];
+      if (plainWords.indexOf(value) === -1)
+        return hit("password", "a password");
+    }
+    return null;
+  }
+  function validateStudyMemoryInput(input) {
+    input = input || {};
+    var errors = {};
+    if (STUDY_MEMORY_CATEGORIES.indexOf(
+        input.category) === -1)
+      errors.category = "Pick a category: class, " +
+        "deadline, idea, or question.";
+    var text = typeof input.text === "string"
+      ? input.text.trim() : "";
+    if (!text)
+      errors.text = "Write the note first — even " +
+        "five words beats losing it.";
+    else if (text.length > STUDY_MEMORY_MAX_TEXT)
+      errors.text = "Keep it to " +
+        STUDY_MEMORY_MAX_TEXT + " characters or " +
+        "less; capture the short version now and " +
+        "expand it at review.";
+    if (input.course !== undefined &&
+        input.course !== null &&
+        (typeof input.course !== "string" ||
+         input.course.trim().length > 80))
+      errors.course = "Course is optional, up to " +
+        "80 characters.";
+    if (!errors.text) {
+      var risk = studyMemorySecretRisk(text) ||
+        studyMemorySecretRisk(
+          String(input.course || ""));
+      if (risk) errors.text = risk.reason;
+    }
+    return errors;
+  }
+  function studyMemoryCleanItem(item) {
+    if (!item || typeof item !== "object") return null;
+    var id = typeof item.id === "string"
+      ? item.id.trim() : "";
+    var text = typeof item.text === "string"
+      ? item.text.trim() : "";
+    var course = typeof item.course === "string"
+      ? item.course.trim() : "";
+    if (!id || id.length > 80) return null;
+    if (STUDY_MEMORY_CATEGORIES.indexOf(
+        item.category) === -1) return null;
+    if (STUDY_MEMORY_STATUSES.indexOf(
+        item.status) === -1) return null;
+    if (!text || text.length > STUDY_MEMORY_MAX_TEXT)
+      return null;
+    if (course.length > 80) return null;
+    /* Re-reading stored state re-runs the guard, so a
+       hand-edited local store cannot smuggle a secret
+       back in. */
+    if (studyMemorySecretRisk(text) ||
+        studyMemorySecretRisk(course)) return null;
+    return { id: id, category: item.category,
+      text: text, course: course, status: item.status,
+      createdAt: typeof item.createdAt === "string"
+        ? item.createdAt : "",
+      updatedAt: typeof item.updatedAt === "string"
+        ? item.updatedAt : "" };
+  }
+  function studyMemoryState(raw) {
+    var items = [], log = [];
+    if (raw && Array.isArray(raw.items)) {
+      var seen = {};
+      raw.items.forEach(function (item) {
+        var clean = studyMemoryCleanItem(item);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          items.push(clean);
+        }
+      });
+      items = items.slice(0, STUDY_MEMORY_MAX_ITEMS);
+    }
+    if (raw && Array.isArray(raw.log)) {
+      raw.log.forEach(function (entry) {
+        if (!entry || typeof entry !== "object") return;
+        if (STUDY_MEMORY_ACTIONS.indexOf(
+            entry.action) === -1) return;
+        log.push({ action: entry.action,
+          category: STUDY_MEMORY_CATEGORIES.indexOf(
+            entry.category) !== -1
+            ? entry.category : "",
+          at: typeof entry.at === "string"
+            ? entry.at : "" });
+      });
+      log = log.slice(-STUDY_MEMORY_MAX_LOG);
+    }
+    return { items: items, log: log };
+  }
+  function studyMemoryLog(state, action, category, at) {
+    state.log = state.log.concat([{ action: action,
+      category: category || "", at: at || "" }])
+      .slice(-STUDY_MEMORY_MAX_LOG);
+  }
+  function studyMemoryCapture(state, input, meta) {
+    var clean = studyMemoryState(state);
+    meta = meta || {};
+    var errors = validateStudyMemoryInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.items.length >= STUDY_MEMORY_MAX_ITEMS)
+      return { ok: false, state: clean,
+        reason: "Your inbox holds " +
+          STUDY_MEMORY_MAX_ITEMS + " notes, the " +
+          "on-device limit. Archive and delete done " +
+          "notes at review, then capture again." };
+    var at = typeof meta.at === "string" ? meta.at : "";
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id : "sm-" + (clean.items.length + 1) +
+        (at ? "-" + at.replace(/[^0-9]/g, "") : "");
+    var baseId = id, n = 2;
+    while (clean.items.some(function (i) {
+        return i.id === id; }))
+      id = baseId + "-" + (n++);
+    var item = { id: id, category: input.category,
+      text: input.text.trim(),
+      course: String(input.course || "").trim(),
+      status: "inbox", createdAt: at, updatedAt: at };
+    clean.items = clean.items.concat([item]);
+    studyMemoryLog(clean, "capture", item.category, at);
+    return { ok: true, state: clean, item: item };
+  }
+  function studyMemoryReview(state, id, action, meta) {
+    var clean = studyMemoryState(state);
+    meta = meta || {};
+    var at = typeof meta.at === "string" ? meta.at : "";
+    var moves = { promote: ["inbox", "active"],
+      archive: [null, "archived"],
+      restore: ["archived", "inbox"] };
+    if (["promote", "archive", "restore", "delete"]
+        .indexOf(action) === -1)
+      return { ok: false, state: clean,
+        reason: "Review moves are promote, archive, " +
+          "restore, or delete." };
+    var item = clean.items.filter(function (i) {
+      return i.id === id; })[0] || null;
+    if (!item)
+      return { ok: false, state: clean,
+        reason: "That note is no longer here." };
+    if (action === "delete") {
+      clean.items = clean.items.filter(function (i) {
+        return i.id !== id; });
+      studyMemoryLog(clean, "delete", item.category, at);
+      return { ok: true, state: clean, item: item };
+    }
+    var move = moves[action];
+    var fromOk = action === "archive"
+      ? item.status !== "archived"
+      : item.status === move[0];
+    if (!fromOk)
+      return { ok: false, state: clean,
+        reason: "A note in " + item.status +
+          " cannot be " + action + "d from here." };
+    item.status = move[1];
+    item.updatedAt = at;
+    studyMemoryLog(clean, action, item.category, at);
+    return { ok: true, state: clean, item: item };
+  }
+  function studyMemoryEdit(state, id, input, meta) {
+    var clean = studyMemoryState(state);
+    meta = meta || {};
+    var at = typeof meta.at === "string" ? meta.at : "";
+    var item = clean.items.filter(function (i) {
+      return i.id === id; })[0] || null;
+    if (!item)
+      return { ok: false, state: clean,
+        reason: "That note is no longer here." };
+    var errors = validateStudyMemoryInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    item.category = input.category;
+    item.text = input.text.trim();
+    item.course = String(input.course || "").trim();
+    item.updatedAt = at;
+    studyMemoryLog(clean, "edit", item.category, at);
+    return { ok: true, state: clean, item: item };
+  }
+  function studyMemoryClearArchived(state, meta) {
+    var clean = studyMemoryState(state);
+    meta = meta || {};
+    var at = typeof meta.at === "string" ? meta.at : "";
+    var removed = clean.items.filter(function (i) {
+      return i.status === "archived"; }).length;
+    clean.items = clean.items.filter(function (i) {
+      return i.status !== "archived"; });
+    if (removed)
+      studyMemoryLog(clean, "clear-archived", "", at);
+    return { ok: true, state: clean, removed: removed };
+  }
+  function studyMemoryCounts(state) {
+    var clean = studyMemoryState(state);
+    var counts = { inbox: 0, active: 0, archived: 0,
+      total: clean.items.length, byCategory: {} };
+    STUDY_MEMORY_CATEGORIES.forEach(function (c) {
+      counts.byCategory[c] = 0; });
+    clean.items.forEach(function (i) {
+      counts[i.status]++;
+      counts.byCategory[i.category]++;
+    });
+    return counts;
+  }
+  function studyMemoryNote() {
+    return "Your notes stay on this device only — " +
+      "nothing is sent or synced, and every note is " +
+      "editable and deletable. Capture refuses text " +
+      "that looks like a password, API key, or SSN, " +
+      "but that guard is a safety net, not a promise: " +
+      "never put passwords or ID numbers in notes.";
+  }
+  function studyMemoryWeeklySummary(state) {
+    var clean = studyMemoryState(state);
+    var counts = studyMemoryCounts(clean);
+    function line(item) {
+      return "- [" +
+        STUDY_MEMORY_CATEGORY_LABELS[item.category] +
+        "] " + item.text +
+        (item.course ? " (" + item.course + ")" : "");
+    }
+    var active = clean.items.filter(function (i) {
+      return i.status === "active"; });
+    var inbox = clean.items.filter(function (i) {
+      return i.status === "inbox"; });
+    var verbs = { capture: "captured",
+      promote: "promoted", archive: "archived",
+      restore: "restored", delete: "deleted",
+      edit: "edited",
+      "clear-archived": "cleared the archive" };
+    var lines = ["Study Memory — weekly review",
+      "Inbox: " + counts.inbox + " · Active: " +
+        counts.active + " · Archived: " +
+        counts.archived, "", "Active now:"];
+    lines = lines.concat(active.length
+      ? active.map(line) : ["- Nothing active yet."]);
+    lines.push("", "Still in inbox:");
+    lines = lines.concat(inbox.length
+      ? inbox.map(line) : ["- Inbox clear."]);
+    lines.push("", "Recent moves:");
+    var recent = clean.log.slice(-7);
+    lines = lines.concat(recent.length
+      ? recent.map(function (e) {
+          return "- " + verbs[e.action] +
+            (e.category ? " a " + e.category +
+              " note" : "") +
+            (e.at ? " (" + e.at.slice(0, 10) + ")"
+              : "");
+        })
+      : ["- No moves logged yet."]);
+    lines.push("", studyMemoryNote());
+    return lines.join("\n");
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -15258,7 +15592,26 @@
     TEXTBOOK_VERDICTS: TEXTBOOK_VERDICTS,
     textbookSaverPlan: textbookSaverPlan,
     validateTextbookSaverInput:
-      validateTextbookSaverInput
+      validateTextbookSaverInput,
+    STUDY_MEMORY_CATEGORIES: STUDY_MEMORY_CATEGORIES,
+    STUDY_MEMORY_CATEGORY_LABELS:
+      STUDY_MEMORY_CATEGORY_LABELS,
+    STUDY_MEMORY_STATUSES: STUDY_MEMORY_STATUSES,
+    STUDY_MEMORY_ACTIONS: STUDY_MEMORY_ACTIONS,
+    STUDY_MEMORY_MAX_ITEMS: STUDY_MEMORY_MAX_ITEMS,
+    STUDY_MEMORY_MAX_LOG: STUDY_MEMORY_MAX_LOG,
+    STUDY_MEMORY_MAX_TEXT: STUDY_MEMORY_MAX_TEXT,
+    studyMemorySecretRisk: studyMemorySecretRisk,
+    validateStudyMemoryInput:
+      validateStudyMemoryInput,
+    studyMemoryState: studyMemoryState,
+    studyMemoryCapture: studyMemoryCapture,
+    studyMemoryReview: studyMemoryReview,
+    studyMemoryEdit: studyMemoryEdit,
+    studyMemoryClearArchived: studyMemoryClearArchived,
+    studyMemoryCounts: studyMemoryCounts,
+    studyMemoryWeeklySummary: studyMemoryWeeklySummary,
+    studyMemoryNote: studyMemoryNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
