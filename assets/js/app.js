@@ -1,4 +1,4 @@
-/* ClassCircle v1.45.0 — real product app.
+/* ClassCircle v1.46.0 — real product app.
    Hash routing, Supabase auth + data, guest exploration, pilot cohort. */
 (function () {
   "use strict";
@@ -20516,6 +20516,7 @@
     "roommate-agreement": ["Roommate Agreement Planner", "Split costs exactly, rotate chores, and agree quiet hours and guests — a thinking aid, not a legal lease, nothing sent."],
     "textbook-saver": ["Textbook Cost Saver", "Cheapest legitimate copy from prices you saw, access-code trap flagged — a thinking aid, not a purchase, nothing bought or sent."],
     "study-memory": ["Study Memory Inbox", "Capture quick notes in seconds, then a calm weekly review — promote what matters, archive what is done. On this device only, nothing sent."],
+    "aid-appeal": ["Financial Aid Appeal Planner", "Ask a college to look again, with your own facts in order: remaining gap, document checklist, and a letter script from your own entries — a thinking aid, the college decides, nothing sent."],
     registration: ["Registration Planner", "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
@@ -23974,12 +23975,346 @@
   }
 
 
+  /* v1.46 Financial Aid Appeal Planner: ask a college
+     to look again, with your own facts in order. Up to
+     6 appeals on this device (cc-aid-appeal); document
+     checklist is names only, no uploads; add/edit
+     refuse password / API key / SSN shapes and never
+     store them. A thinking aid — the college decides,
+     no outcome promised, nothing sent. */
+  function vAidAppeal(params) {
+    params = params || {};
+    var plan = L.aidAppealState(
+      localGet("cc-aid-appeal", null));
+    var editingId = null;
+    function save() {
+      localSet("cc-aid-appeal", plan);
+    }
+    function appealHtml(appeal) {
+      var gap = L.aidAppealGap(appeal);
+      var readiness = L.aidAppealReadiness(appeal);
+      var days = L.aidAppealDaysToDeadline(appeal);
+      var flags = L.aidAppealFlags(appeal);
+      var steps = L.aidAppealNextSteps(appeal);
+      var script = L.aidAppealScript(appeal);
+      return '<section class="card"><h3>' +
+        esc(appeal.college) + "</h3>" +
+        '<p class="small"><strong>' +
+        esc(L.AID_APPEAL_TYPE_LABELS[appeal.type]) +
+        "</strong> · " +
+        esc(L.AID_APPEAL_STATUS_LABELS[appeal.status]) +
+        (appeal.deadline
+          ? " · deadline you entered: " +
+            esc(appeal.deadline) + (days === null ? ""
+              : days < 0
+                ? " (passed " + (-days) + " days ago)"
+                : " (" + days + " days away)")
+          : " · no deadline entered") + "</p>" +
+        (appeal.note
+          ? '<p class="small">' + esc(appeal.note) +
+            "</p>" : "") +
+        '<p class="small">' + esc(gap.label) + "</p>" +
+        '<p class="small"><strong>Documents marked ' +
+        "ready: " + readiness.readyCount + " of " +
+        readiness.total + "</strong> — " +
+        esc(readiness.label) + ". " +
+        '<span class="muted">' + esc(readiness.note) +
+        "</span></p>" +
+        L.AID_APPEAL_DOCS.map(function (doc) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" data-aid-doc="' +
+            esc(doc) + '" data-aid-id="' +
+            esc(appeal.id) + '"' +
+            (appeal.docs[doc] ? " checked" : "") +
+            "> " + esc(L.AID_APPEAL_DOC_LABELS[doc]) +
+            "</label>";
+        }).join("") +
+        (flags.length
+          ? flags.map(function (flag) {
+              return '<p class="small"><strong>' +
+                "Check:</strong> " + esc(flag.label) +
+                "</p>";
+            }).join("")
+          : "") +
+        "<h4>Next steps</h4><ol>" +
+        steps.map(function (step) {
+          return '<li class="small">' + esc(step) +
+            "</li>";
+        }).join("") + "</ol>" +
+        "<h4>Appeal-letter script</h4>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries, with bracketed placeholders for " +
+        "anything not entered. Copy it, make it " +
+        "yours, and send it through the college's own " +
+        "channel — ClassCircle does not send " +
+        "anything.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(script) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-aid-copy="' + esc(appeal.id) +
+        '">Copy appeal-letter script</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-aid-action="edit" data-aid-id="' +
+        esc(appeal.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-aid-action="delete" data-aid-id="' +
+        esc(appeal.id) + '">Delete</button>' +
+        "</section>";
+    }
+    function render() {
+      var editing = editingId ? plan.appeals.filter(
+        function (a) { return a.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var summary = L.aidAppealSummary(plan);
+      view.innerHTML = '<div class="page">' +
+        pageHead("Explore",
+          "Financial Aid Appeal Planner",
+          "Ask a college to look again, with your " +
+          "own facts in order: what changed, what it " +
+          "costs now, what you are asking for, and " +
+          "which documents you have. A thinking aid " +
+          "on this device only — the college decides, " +
+          "no outcome is promised, and nothing is " +
+          "sent.") +
+        '<section class="card"><p><strong>' +
+        plan.appeals.length + " of " +
+        L.AID_APPEAL_MAX_APPEALS +
+        " appeals kept on this device</strong></p>" +
+        '<form id="aid-form">' +
+        "<label>College name" +
+        '<input id="aid-college" type="text" ' +
+        'maxlength="' + L.AID_APPEAL_MAX_COLLEGE +
+        '" value="' +
+        (editing ? esc(editing.college) : "") +
+        '" placeholder="College name"></label>' +
+        "<label>Appeal type" +
+        '<select id="aid-type">' +
+        L.AID_APPEAL_TYPES.map(function (t) {
+          return '<option value="' + esc(t) + '"' +
+            (editing && editing.type === t
+              ? " selected" : "") + ">" +
+            esc(L.AID_APPEAL_TYPE_LABELS[t]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Current net cost per year ($) " +
+        "(optional)" +
+        '<input id="aid-net-cost" type="number" ' +
+        'min="0" step="any" value="' +
+        (editing && editing.netCost !== null
+          ? editing.netCost : "") +
+        '" placeholder="Leave blank if unknown">' +
+        "</label>" +
+        "<label>Additional aid requested per year " +
+        "($) (optional)" +
+        '<input id="aid-requested" type="number" ' +
+        'min="0" step="any" value="' +
+        (editing && editing.requestedAid !== null
+          ? editing.requestedAid : "") +
+        '" placeholder="Leave blank if unknown">' +
+        "</label>" +
+        "<label>Deadline (optional, only the date " +
+        "your college gave you)" +
+        '<input id="aid-deadline" type="date" ' +
+        'value="' +
+        (editing ? esc(editing.deadline) : "") +
+        '"></label>' +
+        "<label>Status" +
+        '<select id="aid-status">' +
+        L.AID_APPEAL_STATUSES.map(function (st) {
+          return '<option value="' + esc(st) + '"' +
+            (editing && editing.status === st
+              ? " selected" : "") + ">" +
+            esc(L.AID_APPEAL_STATUS_LABELS[st]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<fieldset><legend>Documents you have " +
+        "ready (names only — no uploads)</legend>" +
+        L.AID_APPEAL_DOCS.map(function (doc) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" ' +
+            'data-aid-form-doc="' + esc(doc) + '"' +
+            (editing && editing.docs[doc]
+              ? " checked" : "") + "> " +
+            esc(L.AID_APPEAL_DOC_LABELS[doc]) +
+            "</label>";
+        }).join("") + "</fieldset>" +
+        "<label>Circumstance note (optional)" +
+        '<textarea id="aid-note" maxlength="' +
+        L.AID_APPEAL_MAX_NOTE + '" rows="3" ' +
+        'placeholder="What changed, in your own ' +
+        'words. Never a password, SSN, or ID ' +
+        'number.">' +
+        (editing ? esc(editing.note) : "") +
+        "</textarea></label>" +
+        '<p class="small" id="aid-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes" : "Add appeal") +
+        "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-aid-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.aidAppealNote()) + "</p></section>" +
+        (plan.appeals.length
+          ? plan.appeals.map(appealHtml).join("")
+          : '<section class="card"><p class="small ' +
+            'muted">Nothing here yet. Add a college ' +
+            "when you are ready to ask it to look " +
+            "again — no deadline, policy, or amount " +
+            "will be invented for you.</p></section>") +
+        '<section class="card"><h3>Appeals ' +
+        "summary</h3>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries. Copy it wherever you keep your " +
+        "plan.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-aid-copy-summary="1">Copy summary' +
+        "</button></section>" +
+        "</div>";
+      var form = document.getElementById("aid-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var docs = {};
+        $all("[data-aid-form-doc]").forEach(
+          function (box) {
+            docs[box.dataset.aidFormDoc] = box.checked;
+          });
+        var input = {
+          college: document
+            .getElementById("aid-college").value,
+          type: document
+            .getElementById("aid-type").value,
+          netCost: document
+            .getElementById("aid-net-cost").value,
+          requestedAid: document
+            .getElementById("aid-requested").value,
+          deadline: document
+            .getElementById("aid-deadline").value,
+          status: document
+            .getElementById("aid-status").value,
+          docs: docs,
+          note: document
+            .getElementById("aid-note").value
+        };
+        var result = editingId
+          ? L.aidAppealEdit(plan, editingId, input)
+          : L.aidAppealAdd(plan, input, {
+              id: "aid-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36) });
+        if (!result.ok) {
+          document.getElementById("aid-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the fields, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1) {
+            document.getElementById("aid-college")
+              .value = "";
+            document.getElementById("aid-note")
+              .value = "";
+          }
+          return;
+        }
+        plan = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing
+          ? "Appeal updated on this device."
+          : "Appeal added to your planner.",
+          "success");
+      });
+      $all("[data-aid-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.aidId;
+          if (b.dataset.aidAction === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("aid-college");
+            if (field) field.focus();
+            return;
+          }
+          var result = L.aidAppealDelete(plan, id);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          plan = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+          toast("Appeal deleted from this device.",
+            "success");
+        });
+      });
+      $all("[data-aid-doc]").forEach(function (box) {
+        box.addEventListener("change", function () {
+          var result = L.aidAppealToggleDoc(plan,
+            box.dataset.aidId, box.dataset.aidDoc);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            render();
+            return;
+          }
+          plan = result.state;
+          save();
+          render();
+        });
+      });
+      $all("[data-aid-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      function copyText(text, done) {
+        if (navigator.clipboard)
+          navigator.clipboard.writeText(text)
+            .then(function () { toast(done, "success"); });
+        else
+          toast("Copy is not available here — " +
+            "select the text to copy it.", "info");
+      }
+      $all("[data-aid-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var appeal = plan.appeals.filter(
+            function (a) {
+              return a.id === b.dataset.aidCopy;
+            })[0];
+          if (appeal)
+            copyText(L.aidAppealScript(appeal),
+              "Appeal-letter script copied. Nothing " +
+              "was sent — send it through the " +
+              "college's own channel yourself.");
+        });
+      });
+      $all("[data-aid-copy-summary]").forEach(
+        function (b) {
+          b.addEventListener("click", function () {
+            copyText(summary, "Summary copied.");
+          });
+        });
+    }
+    render();
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

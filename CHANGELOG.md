@@ -1,5 +1,61 @@
 # Changelog
 
+## 1.46.0 — 2026-12-25
+
+Financial Aid Appeal Planner — ask a college to look
+again, with your own facts in order (Admissions
+compares aid offers and Money Companion plans weekly
+spending, but nothing helped a student ask one college
+to reconsider with what changed, what it costs now,
+what they are asking for, and which documents they
+have). Hand-built release; spec in
+`specs/aid-appeal-planner.md` (osf spec gate validated
+via `osf validate` + `osf add`, item registered; no
+model run). **One calm page** (`#/aid-appeal`, Explore
+door behind the curated disclosure; Ask routes "aid
+appeal / appeal my financial aid / reconsider my aid /
+competing offer" here, without stealing scholarship,
+money-companion, or admissions questions): the student
+keeps up to 6 college appeals (college name up to 80
+characters, type changed-circumstances/competing-offer/
+error-correction/special-circumstance, optional current
+net cost and additional aid requested per year as
+non-negative amounts, optional student-entered deadline
+date, status drafting/gathering-documents/submitted/
+waiting/decision-received, document checklist toggles
+by name only with no uploads, circumstance note up to
+280 characters), every appeal editable and deletable.
+**Remaining gap** is net cost minus requested aid, and
+unknown stays unknown when either amount is not
+entered. **Readiness** is only the document checklist
+count (tax return, recent pay stubs, medical bills,
+job-loss proof, other college's offer letter, household
+change proof), **days-to-deadline** only from the
+student's own entered date, and plain **flags** cover a
+competing-offer appeal without the other-offer document
+marked, a passed entered deadline, and a submitted
+appeal with no documents marked. **Ordered next steps**
+and a copyable **appeal-letter script** are built only
+from the student's own entries with bracketed
+placeholders; the page is labelled a thinking aid, the
+college decides, and no outcome is promised. No
+invented deadlines, policies, amounts, or success
+rates. **Secret/PII guard:** add and edit refuse a
+college name or circumstance note that looks like a
+password, API key, private key, bearer token, or SSN
+(reusing the study-memory guard) with a plain reason
+and never store it (the fields are cleared, not
+echoed); re-reading stored state re-runs the guard and
+drops risky items — labelled a safety net, not a
+promise. Nothing is sent or synced; no new contact
+surface, minors safety untouched, safety and belonging
+never paywalled. State stays on the device only
+(`cc-aid-appeal`), bounded to 6 appeals. No backend —
+100k test trivially passed. 627 tests (594 Node + 33
+Python); new tests in
+`tests/test_v146_aid_appeal.mjs`. See
+docs/AID-APPEAL.md.
+
 ## 1.45.0 — 2026-12-24
 
 Registration Planner — will my classes fit, and what

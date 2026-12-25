@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4545,6 +4545,8 @@
       body: "Deposited? One calm checklist from deposit to move-in — aid, housing, orientation, holds, billing." },
     { door: "explore", route: "major-fit", icon: "compass", title: "Major Fit Validator",
       body: "Thinking of switching majors? Honest credit math and fit signals, side by side — a thinking aid, never a promise." },
+    { door: "explore", route: "aid-appeal", icon: "wallet", title: "Financial Aid Appeal Planner",
+      body: "Ask a college to look again: your facts, documents, and remaining gap in order, plus a letter script from your own entries — the college decides, nothing sent." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4643,6 +4645,17 @@
              "library reserve textbook"]))
       return { route: "textbook-saver", params: {},
                kind: "textbook-saver" };
+    if (has(["aid appeal", "financial aid appeal",
+             "appeal my financial aid", "appeal my aid",
+             "appeal aid", "aid reconsideration",
+             "financial aid reconsideration",
+             "reconsider my aid", "reconsideration request",
+             "competing offer", "other college offered",
+             "negotiate financial aid", "negotiate my aid",
+             "ask for more aid", "appeal letter",
+             "more aid from"]))
+      return { route: "aid-appeal", params: {},
+               kind: "aid-appeal" };
     if (has(["money companion", "budget", "meal plan",
              "meal-plan", "meal swipes", "student loan",
              "loan payoff", "pay off my loan", "loan payment",
@@ -15402,6 +15415,575 @@
   }
 
 
+
+  /* v1.46 Financial Aid Appeal Planner: ask a college
+     to look again, with your own facts in order. Up to
+     6 college appeals with type, optional net cost and
+     requested aid, an optional student-entered
+     deadline, status, a document checklist by name
+     only (no uploads), and a circumstance note.
+     Remaining gap, readiness, flags, ordered next
+     steps, and an appeal-letter script are pure logic
+     over the student's own entries; unknown stays
+     unknown and no deadline, policy, amount, or
+     success rate is invented. The college decides; no
+     outcome is promised. The secret/PII guard reuses
+     the study-memory guard and never stores refused
+     text. State stays on the device (app.js). */
+  var AID_APPEAL_TYPES = ["changed-circumstances",
+    "competing-offer", "error-correction",
+    "special-circumstance"];
+  var AID_APPEAL_TYPE_LABELS = {
+    "changed-circumstances": "Changed circumstances",
+    "competing-offer": "Competing offer",
+    "error-correction": "Error correction",
+    "special-circumstance": "Special circumstance"
+  };
+  var AID_APPEAL_STATUSES = ["drafting",
+    "gathering-documents", "submitted", "waiting",
+    "decision-received"];
+  var AID_APPEAL_STATUS_LABELS = {
+    drafting: "Drafting",
+    "gathering-documents": "Gathering documents",
+    submitted: "Submitted",
+    waiting: "Waiting",
+    "decision-received": "Decision received"
+  };
+  var AID_APPEAL_DOCS = ["tax-return", "pay-stubs",
+    "medical-bills", "job-loss-proof",
+    "other-offer-letter", "household-change-proof"];
+  var AID_APPEAL_DOC_LABELS = {
+    "tax-return": "Tax return",
+    "pay-stubs": "Recent pay stubs",
+    "medical-bills": "Medical bills",
+    "job-loss-proof": "Job-loss proof",
+    "other-offer-letter":
+      "Other college's offer letter",
+    "household-change-proof":
+      "Household change proof"
+  };
+  var AID_APPEAL_MAX_APPEALS = 6;
+  var AID_APPEAL_MAX_COLLEGE = 80;
+  var AID_APPEAL_MAX_NOTE = 280;
+  function aidAppealSecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function aidAppealAmountValue(input) {
+    if (input === undefined || input === null ||
+        (typeof input === "string" &&
+         input.trim() === ""))
+      return null;
+    if (typeof input === "number") return input;
+    if (typeof input === "string")
+      return Number(input.replace(/[$,]/g, "").trim());
+    return NaN;
+  }
+  function aidAppealDateValue(value) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/
+      .exec(String(value || "").trim());
+    if (!m) return null;
+    var y = Number(m[1]), mo = Number(m[2]),
+      d = Number(m[3]);
+    var ms = Date.UTC(y, mo - 1, d);
+    var dt = new Date(ms);
+    if (dt.getUTCFullYear() !== y ||
+        dt.getUTCMonth() !== mo - 1 ||
+        dt.getUTCDate() !== d) return null;
+    return ms;
+  }
+  function aidAppealCleanDocs(docs) {
+    var out = {};
+    AID_APPEAL_DOCS.forEach(function (doc) {
+      out[doc] = Array.isArray(docs)
+        ? docs.indexOf(doc) !== -1
+        : !!(docs && docs[doc] === true);
+    });
+    return out;
+  }
+  function validateAidAppealInput(input) {
+    input = input || {};
+    var errors = {};
+    var college = typeof input.college === "string"
+      ? input.college.trim() : "";
+    if (!college)
+      errors.college = "Add the college name first.";
+    else if (college.length > AID_APPEAL_MAX_COLLEGE)
+      errors.college = "Keep the college name to " +
+        AID_APPEAL_MAX_COLLEGE + " characters or less.";
+    if (AID_APPEAL_TYPES.indexOf(input.type) === -1)
+      errors.type = "Pick an appeal type: changed " +
+        "circumstances, competing offer, error " +
+        "correction, or special circumstance.";
+    var netCost = aidAppealAmountValue(input.netCost);
+    if (netCost !== null &&
+        (!isFinite(netCost) || netCost < 0))
+      errors.netCost = "Current net cost is optional; " +
+        "if you add it, use a dollar amount of 0 or " +
+        "more, or leave it blank for unknown.";
+    var requested =
+      aidAppealAmountValue(input.requestedAid);
+    if (requested !== null &&
+        (!isFinite(requested) || requested < 0))
+      errors.requestedAid = "Additional aid requested " +
+        "is optional; if you add it, use a dollar " +
+        "amount of 0 or more, or leave it blank for " +
+        "unknown.";
+    var deadline = typeof input.deadline === "string"
+      ? input.deadline.trim() : "";
+    if (input.deadline !== undefined &&
+        input.deadline !== null &&
+        typeof input.deadline !== "string")
+      errors.deadline = "Deadline is optional; use " +
+        "the date your college gave you, or leave it " +
+        "blank.";
+    else if (deadline &&
+        aidAppealDateValue(deadline) === null)
+      errors.deadline = "Deadline must be a real date " +
+        "like 2027-04-15, or left blank. ClassCircle " +
+        "does not know your college's deadline.";
+    if (AID_APPEAL_STATUSES.indexOf(input.status) === -1)
+      errors.status = "Pick a status: drafting, " +
+        "gathering documents, submitted, waiting, or " +
+        "decision received.";
+    if (input.docs !== undefined && input.docs !== null) {
+      var docsOk = Array.isArray(input.docs)
+        ? input.docs.every(function (doc) {
+            return AID_APPEAL_DOCS.indexOf(doc) !== -1;
+          })
+        : typeof input.docs === "object" &&
+          Object.keys(input.docs).every(function (doc) {
+            return AID_APPEAL_DOCS.indexOf(doc) !== -1;
+          });
+      if (!docsOk)
+        errors.docs = "Documents are checklist names " +
+          "only — pick from the listed documents. " +
+          "Nothing is uploaded.";
+    }
+    if (input.note !== undefined && input.note !== null &&
+        (typeof input.note !== "string" ||
+         input.note.trim().length > AID_APPEAL_MAX_NOTE))
+      errors.note = "Circumstance note is optional, " +
+        "up to " + AID_APPEAL_MAX_NOTE + " characters.";
+    if (!errors.college && !errors.note) {
+      var risk = aidAppealSecretRisk(college) ||
+        aidAppealSecretRisk(String(input.note || ""));
+      if (risk) errors.college = risk.reason;
+    }
+    return errors;
+  }
+  function aidAppealCleanAppeal(appeal) {
+    if (!appeal || typeof appeal !== "object")
+      return null;
+    var id = typeof appeal.id === "string"
+      ? appeal.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { college: appeal.college,
+      type: appeal.type, netCost: appeal.netCost,
+      requestedAid: appeal.requestedAid,
+      deadline: appeal.deadline || "",
+      status: appeal.status, docs: appeal.docs,
+      note: appeal.note || "" };
+    if (Object.keys(validateAidAppealInput(input))
+        .length) return null;
+    return aidAppealFromInput(id, input);
+  }
+  function aidAppealState(raw) {
+    var appeals = [];
+    if (raw && Array.isArray(raw.appeals)) {
+      var seen = {};
+      raw.appeals.forEach(function (appeal) {
+        var clean = aidAppealCleanAppeal(appeal);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          appeals.push(clean);
+        }
+      });
+      appeals = appeals.slice(0, AID_APPEAL_MAX_APPEALS);
+    }
+    return { appeals: appeals };
+  }
+  function aidAppealFromInput(id, input) {
+    return { id: id, college: input.college.trim(),
+      type: input.type,
+      netCost: aidAppealAmountValue(input.netCost),
+      requestedAid:
+        aidAppealAmountValue(input.requestedAid),
+      deadline: String(input.deadline || "").trim(),
+      status: input.status,
+      docs: aidAppealCleanDocs(input.docs),
+      note: String(input.note || "").trim() };
+  }
+  function aidAppealAdd(state, input, meta) {
+    var clean = aidAppealState(state);
+    meta = meta || {};
+    var errors = validateAidAppealInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.appeals.length >= AID_APPEAL_MAX_APPEALS)
+      return { ok: false, state: clean,
+        reason: "Your planner holds " +
+          AID_APPEAL_MAX_APPEALS + " appeals, the " +
+          "on-device limit. Delete an appeal you no " +
+          "longer need, then add again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id : "aid-" + (clean.appeals.length + 1);
+    var baseId = id, n = 2;
+    while (clean.appeals.some(function (a) {
+        return a.id === id; }))
+      id = baseId + "-" + (n++);
+    var appeal = aidAppealFromInput(id, input);
+    clean.appeals = clean.appeals.concat([appeal]);
+    return { ok: true, state: clean, appeal: appeal };
+  }
+  function aidAppealEdit(state, id, input) {
+    var clean = aidAppealState(state);
+    var index = -1;
+    clean.appeals.forEach(function (a, i) {
+      if (a.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That appeal is no longer here." };
+    var errors = validateAidAppealInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.appeals[index] = aidAppealFromInput(id, input);
+    return { ok: true, state: clean,
+      appeal: clean.appeals[index] };
+  }
+  function aidAppealDelete(state, id) {
+    var clean = aidAppealState(state);
+    var appeal = clean.appeals.filter(function (a) {
+      return a.id === id; })[0] || null;
+    if (!appeal)
+      return { ok: false, state: clean,
+        reason: "That appeal is no longer here." };
+    clean.appeals = clean.appeals.filter(function (a) {
+      return a.id !== id; });
+    return { ok: true, state: clean, appeal: appeal };
+  }
+  function aidAppealToggleDoc(state, id, doc) {
+    var clean = aidAppealState(state);
+    if (AID_APPEAL_DOCS.indexOf(doc) === -1)
+      return { ok: false, state: clean,
+        reason: "That document is not part of the " +
+          "checklist. Documents are names only — " +
+          "nothing is uploaded." };
+    var appeal = clean.appeals.filter(function (a) {
+      return a.id === id; })[0] || null;
+    if (!appeal)
+      return { ok: false, state: clean,
+        reason: "That appeal is no longer here." };
+    appeal.docs[doc] = !appeal.docs[doc];
+    return { ok: true, state: clean, appeal: appeal,
+      doc: doc, done: appeal.docs[doc] };
+  }
+  function aidAppealMoneyLabel(amount) {
+    if (amount === null || amount === undefined ||
+        !isFinite(amount)) return "unknown";
+    var rounded = Math.round(amount * 100) / 100;
+    var sign = rounded < 0 ? "-" : "";
+    var abs = Math.abs(rounded);
+    var whole = Math.floor(abs);
+    var cents = Math.round((abs - whole) * 100);
+    var wholeText = String(whole).replace(
+      /\B(?=(\d{3})+(?!\d))/g, ",");
+    return sign + "$" + wholeText +
+      (cents ? "." + (cents < 10 ? "0" : "") + cents
+        : "");
+  }
+  /* Remaining gap: net cost minus requested aid. If
+     either amount was not entered, the gap is unknown
+     and stays unknown — never estimated. */
+  function aidAppealGap(appeal) {
+    appeal = appeal || {};
+    var netCost = aidAppealAmountValue(appeal.netCost);
+    var requested =
+      aidAppealAmountValue(appeal.requestedAid);
+    if (netCost === null || requested === null ||
+        !isFinite(netCost) || !isFinite(requested))
+      return { known: false, remainingGap: null,
+        netCost: netCost, requestedAid: requested,
+        label: "Remaining gap unknown — add both " +
+          "your current net cost and the additional " +
+          "aid you are requesting to see it. Unknown " +
+          "stays unknown; nothing is estimated." };
+    var gap = Math.round((netCost - requested) * 100) /
+      100;
+    return { known: true, remainingGap: gap,
+      netCost: netCost, requestedAid: requested,
+      label: "Remaining gap if the full request were " +
+        "granted: " + aidAppealMoneyLabel(gap) +
+        " per year (" + aidAppealMoneyLabel(netCost) +
+        " net cost minus " +
+        aidAppealMoneyLabel(requested) +
+        " requested). The college decides; no outcome " +
+        "is promised." };
+  }
+  function aidAppealReadiness(appeal) {
+    var docs = aidAppealCleanDocs(
+      appeal && appeal.docs);
+    var ready = AID_APPEAL_DOCS.filter(function (doc) {
+      return docs[doc]; });
+    var missing = AID_APPEAL_DOCS.filter(function (doc) {
+      return !docs[doc]; });
+    var label = ready.length === 0
+      ? "No documents marked ready yet"
+      : ready.length === AID_APPEAL_DOCS.length
+        ? "All listed documents marked ready"
+        : "Some documents marked ready";
+    return { readyCount: ready.length,
+      total: AID_APPEAL_DOCS.length, ready: ready,
+      missing: missing, label: label,
+      note: "Readiness is only your checklist count. " +
+        "It does not mean a college requires every " +
+        "listed document — check the college's own " +
+        "instructions for what it asks for." };
+  }
+  function aidAppealDaysToDeadline(appeal, today) {
+    var deadline = appeal && appeal.deadline;
+    if (!deadline) return null;
+    var target = aidAppealDateValue(deadline);
+    if (target === null) return null;
+    var base;
+    if (today instanceof Date)
+      base = Date.UTC(today.getFullYear(),
+        today.getMonth(), today.getDate());
+    else if (typeof today === "string" && today)
+      base = aidAppealDateValue(today);
+    else {
+      var now = new Date();
+      base = Date.UTC(now.getFullYear(), now.getMonth(),
+        now.getDate());
+    }
+    if (base === null || base === undefined)
+      return null;
+    return Math.round((target - base) / 86400000);
+  }
+  function aidAppealFlags(appeal, today) {
+    appeal = appeal || {};
+    var flags = [];
+    var docs = aidAppealCleanDocs(appeal.docs);
+    var readiness = aidAppealReadiness(appeal);
+    var days = aidAppealDaysToDeadline(appeal, today);
+    if (appeal.type === "competing-offer" &&
+        !docs["other-offer-letter"])
+      flags.push({ id: "competing-offer-missing-letter",
+        label: "Competing-offer appeal, but the other " +
+          "college's offer letter is not marked ready. " +
+          "That letter is the fact this appeal rests " +
+          "on — mark it when you have it." });
+    if (days !== null && days < 0 &&
+        appeal.status !== "decision-received")
+      flags.push({ id: "deadline-passed",
+        label: "The deadline you entered (" +
+          appeal.deadline + ") has passed. " +
+          "ClassCircle does not know the college's " +
+          "policy — ask the college whether it can " +
+          "still look at your appeal." });
+    if (appeal.status === "submitted" &&
+        readiness.readyCount === 0)
+      flags.push({ id: "submitted-no-documents",
+        label: "Marked submitted with no documents " +
+          "marked ready. If you sent documents, mark " +
+          "them here so your record matches what the " +
+          "college has." });
+    var gap = aidAppealGap(appeal);
+    if (gap.known && gap.remainingGap < 0)
+      flags.push({ id: "requested-exceeds-net-cost",
+        label: "The additional aid requested is more " +
+          "than the net cost you entered. Check both " +
+          "numbers before you send anything." });
+    return flags;
+  }
+  function aidAppealNextSteps(appeal, today) {
+    appeal = appeal || {};
+    var steps = [];
+    var docs = aidAppealCleanDocs(appeal.docs);
+    var readiness = aidAppealReadiness(appeal);
+    var days = aidAppealDaysToDeadline(appeal, today);
+    var college = appeal.college || "the college";
+    if (appeal.status === "decision-received") {
+      steps.push("Record what " + college +
+        " decided in your own notes, and compare the " +
+        "new net cost with the numbers you entered " +
+        "here before you accept anything.");
+      steps.push("If the decision still leaves a gap, " +
+        "ask the college what your options are — " +
+        "ClassCircle does not know its policy.");
+      return steps;
+    }
+    if (days !== null && days < 0 &&
+        appeal.status !== "submitted" &&
+        appeal.status !== "waiting")
+      steps.push("The deadline you entered has " +
+        "passed. Ask " + college + " whether it can " +
+        "still look at your appeal before spending " +
+        "more time on it.");
+    else if (days !== null && days >= 0 &&
+        appeal.status !== "submitted" &&
+        appeal.status !== "waiting")
+      steps.push("Work backwards from the deadline " +
+        "you entered (" + appeal.deadline + ", " +
+        days + (days === 1 ? " day" : " days") +
+        " away) and aim to submit before it.");
+    if (appeal.type === "competing-offer" &&
+        !docs["other-offer-letter"])
+      steps.push("Get the other college's offer " +
+        "letter ready and mark it in the checklist — " +
+        "a competing-offer appeal rests on that " +
+        "letter.");
+    if (appeal.status === "submitted" ||
+        appeal.status === "waiting") {
+      if (readiness.readyCount === 0)
+        steps.push("Mark which documents you " +
+          "actually sent, so this record matches " +
+          "what the college has.");
+      steps.push("Wait for the college's reply, and " +
+        "check the channel the college told you to " +
+        "watch. ClassCircle cannot check it for you " +
+        "and nothing here was sent by ClassCircle.");
+      return steps;
+    }
+    if (readiness.readyCount === 0)
+      steps.push("Gather the documents you already " +
+        "have and mark each one ready by name. " +
+        "Nothing is uploaded here.");
+    else if (readiness.missing.length)
+      steps.push("Decide which of the unmarked " +
+        "documents actually apply to your situation " +
+        "(" + readiness.missing.map(function (doc) {
+          return AID_APPEAL_DOC_LABELS[doc];
+        }).join(", ") + "), gather those, and mark " +
+        "them ready. Not every document applies to " +
+        "every appeal.");
+    if (aidAppealAmountValue(appeal.netCost) === null ||
+        aidAppealAmountValue(appeal.requestedAid) ===
+          null)
+      steps.push("Add your current net cost and the " +
+        "additional aid you are requesting if you " +
+        "know them, so the remaining gap is a real " +
+        "number instead of unknown.");
+    if (!appeal.deadline)
+      steps.push("Ask " + college + " for its appeal " +
+        "deadline and enter the date it gives you — " +
+        "ClassCircle does not know it and will not " +
+        "invent one.");
+    steps.push("Read the appeal-letter script below, " +
+      "fill every bracketed placeholder with your own " +
+      "facts, and check the college's own " +
+      "instructions for how it wants appeals sent.");
+    steps.push("Submit through the college's own " +
+      "channel yourself, then mark this appeal " +
+      "submitted here. The college decides; no " +
+      "outcome is promised.");
+    return steps;
+  }
+  /* Copyable script from the student's own entries
+     only. Anything not entered is a bracketed
+     placeholder, never an invented fact. */
+  function aidAppealScript(appeal) {
+    appeal = appeal || {};
+    var college = appeal.college || "[college name]";
+    var typeLabel = AID_APPEAL_TYPE_LABELS[appeal.type];
+    var netCost = aidAppealAmountValue(appeal.netCost);
+    var requested =
+      aidAppealAmountValue(appeal.requestedAid);
+    var readiness = aidAppealReadiness(appeal);
+    var lines = [
+      "Dear Financial Aid Office at " + college + ",",
+      "",
+      "I am writing to ask you to review my financial " +
+        "aid" + (typeLabel
+          ? " (" + typeLabel.toLowerCase() + ")"
+          : "") + ". " +
+        (appeal.note
+          ? appeal.note
+          : "[Describe what changed or what needs " +
+            "correcting, in your own words.]"),
+      "",
+      (netCost !== null && isFinite(netCost)
+        ? "My current net cost is " +
+          aidAppealMoneyLabel(netCost) + " per year. "
+        : "[Add your current net cost per year if " +
+          "you know it.] ") +
+      (requested !== null && isFinite(requested)
+        ? "I am asking whether additional aid of " +
+          aidAppealMoneyLabel(requested) +
+          " per year is possible."
+        : "I am asking whether additional aid of " +
+          "[amount] per year is possible."),
+      "",
+      readiness.ready.length
+        ? "I can provide: " +
+          readiness.ready.map(function (doc) {
+            return AID_APPEAL_DOC_LABELS[doc]
+              .toLowerCase();
+          }).join(", ") + "."
+        : "I can provide: [list the documents you " +
+          "can send].",
+      "",
+      "Please tell me the next steps and anything " +
+        "else you need from me. Thank you for looking " +
+        "again.",
+      "",
+      "[Your full name]",
+      "[Student ID, only if the college asks for it]"
+    ];
+    return lines.join("\n");
+  }
+  function aidAppealNote() {
+    return "This is a thinking aid on this device " +
+      "only — nothing is sent or synced, documents " +
+      "are checklist names only with no uploads, and " +
+      "every appeal is editable and deletable. The " +
+      "college decides every appeal and no outcome " +
+      "is promised. ClassCircle does not know any " +
+      "college's deadline, policy, or success rate, " +
+      "and it never invents them; a deadline here is " +
+      "only the date you entered. Never type a " +
+      "password, SSN, or ID number here. Safety and " +
+      "belonging are never paywalled.";
+  }
+  function aidAppealSummary(state, today) {
+    var clean = aidAppealState(state);
+    var lines = ["Financial aid appeals"];
+    if (!clean.appeals.length)
+      lines.push("", "- Nothing here yet. Add a " +
+        "college when you are ready to ask it to " +
+        "look again.");
+    clean.appeals.forEach(function (appeal) {
+      var gap = aidAppealGap(appeal);
+      var readiness = aidAppealReadiness(appeal);
+      var days = aidAppealDaysToDeadline(appeal, today);
+      lines.push("", appeal.college + " — " +
+        AID_APPEAL_TYPE_LABELS[appeal.type] + " (" +
+        AID_APPEAL_STATUS_LABELS[appeal.status] + ")");
+      lines.push("- " + gap.label);
+      lines.push("- Documents marked ready: " +
+        readiness.readyCount + " of " +
+        readiness.total + ".");
+      lines.push(appeal.deadline
+        ? "- Deadline you entered: " +
+          appeal.deadline + (days === null ? ""
+            : days < 0
+              ? " (passed " + (-days) + " days ago)"
+              : " (" + days + " days away)") + "."
+        : "- No deadline entered. ClassCircle does " +
+          "not know the college's deadline.");
+      aidAppealFlags(appeal, today).forEach(
+        function (flag) {
+          lines.push("- Flag: " + flag.label);
+        });
+    });
+    lines.push("", aidAppealNote());
+    return lines.join("\n");
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -16009,7 +16591,31 @@
     registrationConflicts: registrationConflicts,
     registrationLoad: registrationLoad,
     registrationSummary: registrationSummary,
-    registrationNote: registrationNote
+    registrationNote: registrationNote,
+    AID_APPEAL_TYPES: AID_APPEAL_TYPES,
+    AID_APPEAL_TYPE_LABELS: AID_APPEAL_TYPE_LABELS,
+    AID_APPEAL_STATUSES: AID_APPEAL_STATUSES,
+    AID_APPEAL_STATUS_LABELS: AID_APPEAL_STATUS_LABELS,
+    AID_APPEAL_DOCS: AID_APPEAL_DOCS,
+    AID_APPEAL_DOC_LABELS: AID_APPEAL_DOC_LABELS,
+    AID_APPEAL_MAX_APPEALS: AID_APPEAL_MAX_APPEALS,
+    AID_APPEAL_MAX_COLLEGE: AID_APPEAL_MAX_COLLEGE,
+    AID_APPEAL_MAX_NOTE: AID_APPEAL_MAX_NOTE,
+    aidAppealSecretRisk: aidAppealSecretRisk,
+    validateAidAppealInput: validateAidAppealInput,
+    aidAppealState: aidAppealState,
+    aidAppealAdd: aidAppealAdd,
+    aidAppealEdit: aidAppealEdit,
+    aidAppealDelete: aidAppealDelete,
+    aidAppealToggleDoc: aidAppealToggleDoc,
+    aidAppealGap: aidAppealGap,
+    aidAppealReadiness: aidAppealReadiness,
+    aidAppealDaysToDeadline: aidAppealDaysToDeadline,
+    aidAppealFlags: aidAppealFlags,
+    aidAppealNextSteps: aidAppealNextSteps,
+    aidAppealScript: aidAppealScript,
+    aidAppealSummary: aidAppealSummary,
+    aidAppealNote: aidAppealNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
