@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4547,6 +4547,8 @@
       body: "Thinking of switching majors? Honest credit math and fit signals, side by side — a thinking aid, never a promise." },
     { door: "explore", route: "aid-appeal", icon: "wallet", title: "Financial Aid Appeal Planner",
       body: "Ask a college to look again: your facts, documents, and remaining gap in order, plus a letter script from your own entries — the college decides, nothing sent." },
+    { door: "explore", route: "transfer-credit", icon: "clipboard-list", title: "Transfer Credit Planner",
+      body: "Track courses you hope will transfer: credits by status, document checklist by name only, and a registrar script from your own entries — the receiving college decides, nothing sent." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4645,6 +4647,16 @@
              "library reserve textbook"]))
       return { route: "textbook-saver", params: {},
                kind: "textbook-saver" };
+    if (has(["transfer credit", "will my credits transfer",
+             "will my credit transfer",
+             "will this course transfer",
+             "will these courses transfer",
+             "transfer my credits", "transfer courses",
+             "transfer course", "credit evaluation",
+             "transfer evaluation", "credits transfer",
+             "course transfer"]))
+      return { route: "transfer-credit", params: {},
+               kind: "transfer-credit" };
     if (has(["aid appeal", "financial aid appeal",
              "appeal my financial aid", "appeal my aid",
              "appeal aid", "aid reconsideration",
@@ -15984,6 +15996,611 @@
     return lines.join("\n");
   }
 
+  /* v1.47 Transfer Credit Planner: track courses you
+     hope will transfer, with your own facts in order.
+     Up to 20 courses with where taken, credits, grade
+     earned, an optional target requirement, status, a
+     document checklist by name only (no uploads), and
+     a note. Credit totals by status, readiness, flags,
+     ordered next steps, and a registrar/advisor script
+     are pure logic over the student's own entries;
+     unknown stays unknown and no transfer policy,
+     deadline, minimum grade, or guarantee is invented.
+     The receiving college decides; no outcome is
+     promised. The secret/PII guard reuses the
+     study-memory guard and never stores refused text.
+     State stays on the device (app.js). */
+  var TRANSFER_CREDIT_GRADES = ["A", "B", "C", "D", "F",
+    "pass-fail", "in-progress", "not-yet"];
+  var TRANSFER_CREDIT_GRADE_LABELS = {
+    A: "A", B: "B", C: "C", D: "D", F: "F",
+    "pass-fail": "Pass/fail",
+    "in-progress": "In progress",
+    "not-yet": "Not yet taken"
+  };
+  var TRANSFER_CREDIT_STATUSES = ["planned", "taken",
+    "transcript-sent", "under-review",
+    "accepted-as-elective",
+    "accepted-for-requirement", "not-accepted"];
+  var TRANSFER_CREDIT_STATUS_LABELS = {
+    planned: "Planned",
+    taken: "Taken",
+    "transcript-sent": "Transcript sent",
+    "under-review": "Under review",
+    "accepted-as-elective": "Accepted as elective",
+    "accepted-for-requirement":
+      "Accepted for a requirement",
+    "not-accepted": "Not accepted"
+  };
+  var TRANSFER_CREDIT_DOCS = ["official-transcript",
+    "course-syllabus", "course-description",
+    "catalog-page"];
+  var TRANSFER_CREDIT_DOC_LABELS = {
+    "official-transcript": "Official transcript",
+    "course-syllabus": "Course syllabus",
+    "course-description": "Course description",
+    "catalog-page": "Catalog page"
+  };
+  var TRANSFER_CREDIT_MAX_COURSES = 20;
+  var TRANSFER_CREDIT_MAX_COURSE = 80;
+  var TRANSFER_CREDIT_MAX_WHERE = 80;
+  var TRANSFER_CREDIT_MAX_TARGET = 80;
+  var TRANSFER_CREDIT_MAX_NOTE = 280;
+  var TRANSFER_CREDIT_MAX_CREDITS = 6;
+  function transferCreditSecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function transferCreditCreditsValue(input) {
+    if (input === undefined || input === null ||
+        (typeof input === "string" &&
+         input.trim() === ""))
+      return null;
+    if (typeof input === "number") return input;
+    if (typeof input === "string")
+      return Number(input.trim());
+    return NaN;
+  }
+  function transferCreditCleanDocs(docs) {
+    var out = {};
+    TRANSFER_CREDIT_DOCS.forEach(function (doc) {
+      out[doc] = Array.isArray(docs)
+        ? docs.indexOf(doc) !== -1
+        : !!(docs && docs[doc] === true);
+    });
+    return out;
+  }
+  function transferCreditText(input, key) {
+    return typeof input[key] === "string"
+      ? input[key].trim() : "";
+  }
+  function validateTransferCreditInput(input) {
+    input = input || {};
+    var errors = {};
+    var course = transferCreditText(input, "course");
+    if (!course)
+      errors.course = "Add the course name or code " +
+        "first.";
+    else if (course.length >
+        TRANSFER_CREDIT_MAX_COURSE)
+      errors.course = "Keep the course name or code " +
+        "to " + TRANSFER_CREDIT_MAX_COURSE +
+        " characters or less.";
+    var whereTaken =
+      transferCreditText(input, "whereTaken");
+    if (input.whereTaken !== undefined &&
+        input.whereTaken !== null &&
+        typeof input.whereTaken !== "string")
+      errors.whereTaken = "Where taken is up to " +
+        TRANSFER_CREDIT_MAX_WHERE + " characters.";
+    else if (!whereTaken)
+      errors.whereTaken = "Add where you took (or " +
+        "plan to take) this course.";
+    else if (whereTaken.length >
+        TRANSFER_CREDIT_MAX_WHERE)
+      errors.whereTaken = "Keep where taken to " +
+        TRANSFER_CREDIT_MAX_WHERE +
+        " characters or less.";
+    var credits =
+      transferCreditCreditsValue(input.credits);
+    if (credits === null || !isFinite(credits) ||
+        credits < 0 ||
+        credits > TRANSFER_CREDIT_MAX_CREDITS)
+      errors.credits = "Credits must be a number " +
+        "from 0 to " + TRANSFER_CREDIT_MAX_CREDITS +
+        " — the credits the course carries where you " +
+        "took it.";
+    if (TRANSFER_CREDIT_GRADES.indexOf(input.grade) ===
+        -1)
+      errors.grade = "Pick the grade earned: A, B, " +
+        "C, D, F, pass/fail, in progress, or not yet " +
+        "taken.";
+    var target =
+      transferCreditText(input, "targetRequirement");
+    if (input.targetRequirement !== undefined &&
+        input.targetRequirement !== null &&
+        (typeof input.targetRequirement !== "string" ||
+         target.length > TRANSFER_CREDIT_MAX_TARGET))
+      errors.targetRequirement = "Target requirement " +
+        "is optional, up to " +
+        TRANSFER_CREDIT_MAX_TARGET + " characters.";
+    if (TRANSFER_CREDIT_STATUSES.indexOf(input.status)
+        === -1)
+      errors.status = "Pick a status: planned, " +
+        "taken, transcript sent, under review, " +
+        "accepted as elective, accepted for a " +
+        "requirement, or not accepted.";
+    if (input.docs !== undefined && input.docs !== null) {
+      var docsOk = Array.isArray(input.docs)
+        ? input.docs.every(function (doc) {
+            return TRANSFER_CREDIT_DOCS
+              .indexOf(doc) !== -1;
+          })
+        : typeof input.docs === "object" &&
+          Object.keys(input.docs).every(function (doc) {
+            return TRANSFER_CREDIT_DOCS
+              .indexOf(doc) !== -1;
+          });
+      if (!docsOk)
+        errors.docs = "Documents are checklist names " +
+          "only — pick from the listed documents. " +
+          "Nothing is uploaded.";
+    }
+    if (input.note !== undefined && input.note !== null &&
+        (typeof input.note !== "string" ||
+         input.note.trim().length >
+           TRANSFER_CREDIT_MAX_NOTE))
+      errors.note = "Note is optional, up to " +
+        TRANSFER_CREDIT_MAX_NOTE + " characters.";
+    if (!errors.course && !errors.whereTaken &&
+        !errors.targetRequirement && !errors.note) {
+      var risk = transferCreditSecretRisk(course) ||
+        transferCreditSecretRisk(whereTaken) ||
+        transferCreditSecretRisk(target) ||
+        transferCreditSecretRisk(
+          String(input.note || ""));
+      if (risk) errors.course = risk.reason;
+    }
+    return errors;
+  }
+  function transferCreditCleanCourse(entry) {
+    if (!entry || typeof entry !== "object")
+      return null;
+    var id = typeof entry.id === "string"
+      ? entry.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { course: entry.course,
+      whereTaken: entry.whereTaken,
+      credits: entry.credits, grade: entry.grade,
+      targetRequirement: entry.targetRequirement || "",
+      status: entry.status, docs: entry.docs,
+      note: entry.note || "" };
+    if (Object.keys(validateTransferCreditInput(input))
+        .length) return null;
+    return transferCreditFromInput(id, input);
+  }
+  function transferCreditState(raw) {
+    var courses = [];
+    if (raw && Array.isArray(raw.courses)) {
+      var seen = {};
+      raw.courses.forEach(function (entry) {
+        var clean = transferCreditCleanCourse(entry);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          courses.push(clean);
+        }
+      });
+      courses = courses.slice(
+        0, TRANSFER_CREDIT_MAX_COURSES);
+    }
+    return { courses: courses };
+  }
+  function transferCreditFromInput(id, input) {
+    return { id: id,
+      course: input.course.trim(),
+      whereTaken: String(input.whereTaken || "").trim(),
+      credits: Math.round(
+        transferCreditCreditsValue(input.credits) *
+          100) / 100,
+      grade: input.grade,
+      targetRequirement:
+        String(input.targetRequirement || "").trim(),
+      status: input.status,
+      docs: transferCreditCleanDocs(input.docs),
+      note: String(input.note || "").trim() };
+  }
+  function transferCreditAdd(state, input, meta) {
+    var clean = transferCreditState(state);
+    meta = meta || {};
+    var errors = validateTransferCreditInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.courses.length >=
+        TRANSFER_CREDIT_MAX_COURSES)
+      return { ok: false, state: clean,
+        reason: "Your planner holds " +
+          TRANSFER_CREDIT_MAX_COURSES + " courses, " +
+          "the on-device limit. Delete a course you " +
+          "no longer need, then add again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id : "tc-" + (clean.courses.length + 1);
+    var baseId = id, n = 2;
+    while (clean.courses.some(function (c) {
+        return c.id === id; }))
+      id = baseId + "-" + (n++);
+    var entry = transferCreditFromInput(id, input);
+    clean.courses = clean.courses.concat([entry]);
+    return { ok: true, state: clean, course: entry };
+  }
+  function transferCreditEdit(state, id, input) {
+    var clean = transferCreditState(state);
+    var index = -1;
+    clean.courses.forEach(function (c, i) {
+      if (c.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That course is no longer here." };
+    var errors = validateTransferCreditInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.courses[index] =
+      transferCreditFromInput(id, input);
+    return { ok: true, state: clean,
+      course: clean.courses[index] };
+  }
+  function transferCreditDelete(state, id) {
+    var clean = transferCreditState(state);
+    var entry = clean.courses.filter(function (c) {
+      return c.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That course is no longer here." };
+    clean.courses = clean.courses.filter(function (c) {
+      return c.id !== id; });
+    return { ok: true, state: clean, course: entry };
+  }
+  function transferCreditToggleDoc(state, id, doc) {
+    var clean = transferCreditState(state);
+    if (TRANSFER_CREDIT_DOCS.indexOf(doc) === -1)
+      return { ok: false, state: clean,
+        reason: "That document is not part of the " +
+          "checklist. Documents are names only — " +
+          "nothing is uploaded." };
+    var entry = clean.courses.filter(function (c) {
+      return c.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That course is no longer here." };
+    entry.docs[doc] = !entry.docs[doc];
+    return { ok: true, state: clean, course: entry,
+      doc: doc, done: entry.docs[doc] };
+  }
+  function transferCreditIsAccepted(entry) {
+    return !!entry &&
+      (entry.status === "accepted-as-elective" ||
+       entry.status === "accepted-for-requirement");
+  }
+  /* Credit totals by the status the student recorded.
+     Sums of entered credits only — not a prediction.
+     The receiving college decides what counts. */
+  function transferCreditTotals(state) {
+    var clean = transferCreditState(state);
+    var byStatus = {};
+    var counts = {};
+    TRANSFER_CREDIT_STATUSES.forEach(function (st) {
+      byStatus[st] = 0;
+      counts[st] = 0;
+    });
+    var total = 0;
+    clean.courses.forEach(function (entry) {
+      byStatus[entry.status] = Math.round(
+        (byStatus[entry.status] + entry.credits) *
+          100) / 100;
+      counts[entry.status]++;
+      total = Math.round(
+        (total + entry.credits) * 100) / 100;
+    });
+    var accepted = Math.round(
+      (byStatus["accepted-as-elective"] +
+       byStatus["accepted-for-requirement"]) * 100) /
+      100;
+    return { byStatus: byStatus, counts: counts,
+      acceptedCredits: accepted,
+      acceptedElectiveCredits:
+        byStatus["accepted-as-elective"],
+      acceptedRequirementCredits:
+        byStatus["accepted-for-requirement"],
+      underReviewCredits: byStatus["under-review"],
+      notAcceptedCredits: byStatus["not-accepted"],
+      totalCredits: total,
+      courseCount: clean.courses.length,
+      label: "Accepted so far (as you recorded it): " +
+        accepted + " credits. Under review: " +
+        byStatus["under-review"] + " credits. Not " +
+        "accepted: " + byStatus["not-accepted"] +
+        " credits. These are sums of your own " +
+        "entries, not a prediction — the receiving " +
+        "college decides what counts." };
+  }
+  function transferCreditReadiness(entry) {
+    var docs = transferCreditCleanDocs(
+      entry && entry.docs);
+    var ready = TRANSFER_CREDIT_DOCS.filter(
+      function (doc) { return docs[doc]; });
+    var missing = TRANSFER_CREDIT_DOCS.filter(
+      function (doc) { return !docs[doc]; });
+    var label = ready.length === 0
+      ? "No documents marked ready yet"
+      : ready.length === TRANSFER_CREDIT_DOCS.length
+        ? "All listed documents marked ready"
+        : "Some documents marked ready";
+    return { readyCount: ready.length,
+      total: TRANSFER_CREDIT_DOCS.length, ready: ready,
+      missing: missing, label: label,
+      note: "Readiness is only your checklist count. " +
+        "It does not mean a college requires every " +
+        "listed document — check the receiving " +
+        "college's own instructions for what it asks " +
+        "for." };
+  }
+  function transferCreditFlags(entry) {
+    entry = entry || {};
+    var flags = [];
+    var docs = transferCreditCleanDocs(entry.docs);
+    if (transferCreditIsAccepted(entry) &&
+        !docs["official-transcript"])
+      flags.push({ id: "accepted-no-transcript",
+        label: "Marked accepted, but no official " +
+          "transcript is marked ready. If a " +
+          "transcript was sent, mark it here so your " +
+          "record matches what the receiving college " +
+          "has; if not, ask the college what it " +
+          "needs to record the decision." });
+    if (entry.grade === "in-progress" &&
+        transferCreditIsAccepted(entry))
+      flags.push({ id: "in-progress-accepted",
+        label: "Grade is in progress, but the status " +
+          "says accepted. A course still in progress " +
+          "usually has no final grade to decide on " +
+          "yet — check which of the two is right and " +
+          "fix the record." });
+    if (entry.status === "not-accepted" &&
+        !String(entry.note || "").trim())
+      flags.push({ id: "not-accepted-no-note",
+        label: "Marked not accepted with no note. " +
+          "Write down what the receiving college " +
+          "actually decided and who told you, so " +
+          "you do not have to guess later." });
+    return flags;
+  }
+  function transferCreditNextSteps(entry) {
+    entry = entry || {};
+    var steps = [];
+    var docs = transferCreditCleanDocs(entry.docs);
+    var readiness = transferCreditReadiness(entry);
+    var course = entry.course || "this course";
+    transferCreditFlags(entry).forEach(
+      function (flag) {
+        if (flag.id === "in-progress-accepted")
+          steps.push("Fix the record first: " + course +
+            " cannot be both in progress and " +
+            "accepted. Update the grade or the " +
+            "status to match what is true.");
+        else if (flag.id === "not-accepted-no-note")
+          steps.push("Record what the receiving " +
+            "college decided about " + course + " in " +
+            "the note, in your own words.");
+      });
+    if (entry.status === "not-accepted") {
+      steps.push("Ask your advisor what " + course +
+        " not counting means for your plan — a " +
+        "different course, a different term, or an " +
+        "elective you still need. ClassCircle does " +
+        "not know the college's policy.");
+      steps.push("Keep the documents you gathered; " +
+        "they may still help for another course or " +
+        "a later review if the college offers one.");
+      return steps;
+    }
+    if (transferCreditIsAccepted(entry)) {
+      if (!docs["official-transcript"])
+        steps.push("Make sure an official transcript " +
+          "for " + course + " reaches the receiving " +
+          "college through its own channel, and " +
+          "mark it here when it has.");
+      steps.push("Check where the accepted credit " +
+        "landed in your degree record" +
+        (entry.targetRequirement
+          ? " — you hoped it would fill " +
+            entry.targetRequirement + "."
+          : ".") +
+        " If it landed somewhere else, ask your " +
+        "advisor whether that is final.");
+      return steps;
+    }
+    if (entry.status === "under-review" ||
+        entry.status === "transcript-sent") {
+      if (readiness.missing.length)
+        steps.push("Be ready to send what is still " +
+          "unmarked (" + readiness.missing.map(
+            function (doc) {
+              return TRANSFER_CREDIT_DOC_LABELS[doc];
+            }).join(", ") + ") if the college asks — " +
+          "mark each one here when you have it. " +
+          "Nothing is uploaded here.");
+      steps.push("Wait for the receiving college's " +
+        "decision, and check the channel it told " +
+        "you to watch. ClassCircle cannot check it " +
+        "for you and nothing here was sent by " +
+        "ClassCircle.");
+      return steps;
+    }
+    if (entry.grade === "not-yet" ||
+        entry.status === "planned")
+      steps.push("Before you rely on " + course +
+        " counting, ask the receiving college " +
+        "whether it would accept it" +
+        (entry.targetRequirement
+          ? " for " + entry.targetRequirement
+          : "") +
+        " — get the answer in writing if you can. " +
+        "ClassCircle does not know its policy and " +
+        "will not invent one.");
+    if (!docs["official-transcript"] &&
+        entry.grade !== "not-yet" &&
+        entry.grade !== "in-progress")
+      steps.push("Order an official transcript from " +
+        (entry.whereTaken || "where you took it") +
+        " through that college's own channel, and " +
+        "mark it here when it is sent.");
+    if (readiness.missing.length)
+      steps.push("Gather the documents that apply " +
+        "(" + readiness.missing.map(function (doc) {
+          return TRANSFER_CREDIT_DOC_LABELS[doc];
+        }).join(", ") + ") and mark each one ready " +
+        "by name. Not every document applies to " +
+        "every course, and nothing is uploaded " +
+        "here.");
+    if (!entry.targetRequirement)
+      steps.push("Write down which requirement you " +
+        "hope " + course + " fills, or leave it " +
+        "blank if you do not know yet — unknown " +
+        "stays unknown.");
+    steps.push("Use the registrar/advisor script " +
+      "below, fill every bracketed placeholder with " +
+      "your own facts, and ask through the " +
+      "receiving college's own channel. The " +
+      "receiving college decides; no outcome is " +
+      "promised.");
+    return steps;
+  }
+  /* Copyable script from the student's own entries
+     only. Anything not entered is a bracketed
+     placeholder, never an invented fact. */
+  function transferCreditScript(entry) {
+    entry = entry || {};
+    var course = entry.course || "[course name/code]";
+    var readiness = transferCreditReadiness(entry);
+    var gradeLabel =
+      TRANSFER_CREDIT_GRADE_LABELS[entry.grade];
+    var credits =
+      transferCreditCreditsValue(entry.credits);
+    var lines = [
+      "Hello,",
+      "",
+      "I am asking how one course I " +
+        (entry.grade === "not-yet" ||
+         entry.status === "planned"
+          ? "plan to take" : "took") +
+        " would be evaluated for transfer credit: " +
+        course +
+        (entry.whereTaken
+          ? " at " + entry.whereTaken : " at " +
+            "[where you took it]") +
+        (credits !== null && isFinite(credits)
+          ? ", " + credits + " credits"
+          : ", [number] credits") +
+        (gradeLabel
+          ? ", grade: " + (gradeLabel.length === 1
+              ? gradeLabel
+              : gradeLabel.toLowerCase())
+          : ", grade: [grade earned]") + ".",
+      "",
+      entry.targetRequirement
+        ? "I am hoping it might fill: " +
+          entry.targetRequirement + ". Could you " +
+          "tell me whether it can count for that, " +
+          "count as an elective, or not count?"
+        : "Could you tell me whether it can count " +
+          "toward a requirement, count as an " +
+          "elective, or not count? [Add the " +
+          "requirement you hope it fills, if you " +
+          "know it.]",
+      "",
+      readiness.ready.length
+        ? "I can provide: " +
+          readiness.ready.map(function (doc) {
+            return TRANSFER_CREDIT_DOC_LABELS[doc]
+              .toLowerCase();
+          }).join(", ") + "."
+        : "I can provide: [list the documents you " +
+          "can send].",
+      "",
+      "Please tell me the next steps and anything " +
+        "else you need from me. Thank you for " +
+        "checking.",
+      "",
+      "[Your full name]",
+      "[Student ID, only if the college asks for it]"
+    ];
+    return lines.join("\n");
+  }
+  function transferCreditNote() {
+    return "This is a thinking aid on this device " +
+      "only — nothing is sent or synced, documents " +
+      "are checklist names only with no uploads, and " +
+      "every course is editable and deletable. The " +
+      "receiving college decides what counts and no " +
+      "outcome is promised. ClassCircle does not " +
+      "know any college's transfer policy, deadline, " +
+      "or minimum grade, and it never invents them; " +
+      "what is not entered stays unknown. Never " +
+      "type a password, SSN, or ID number here. " +
+      "Safety and belonging are never paywalled.";
+  }
+  function transferCreditSummary(state) {
+    var clean = transferCreditState(state);
+    var totals = transferCreditTotals(clean);
+    var lines = ["Transfer credit plan"];
+    if (!clean.courses.length)
+      lines.push("", "- Nothing here yet. Add a " +
+        "course you hope will transfer when you are " +
+        "ready.");
+    else {
+      lines.push("", totals.label);
+      TRANSFER_CREDIT_STATUSES.forEach(
+        function (st) {
+          if (totals.counts[st])
+            lines.push("- " +
+              TRANSFER_CREDIT_STATUS_LABELS[st] +
+              ": " + totals.byStatus[st] +
+              " credits (" + totals.counts[st] +
+              (totals.counts[st] === 1
+                ? " course" : " courses") + ").");
+        });
+    }
+    clean.courses.forEach(function (entry) {
+      var readiness = transferCreditReadiness(entry);
+      lines.push("", entry.course + " — " +
+        entry.credits + " credits at " +
+        entry.whereTaken + " (" +
+        TRANSFER_CREDIT_STATUS_LABELS[entry.status] +
+        ", grade " +
+        TRANSFER_CREDIT_GRADE_LABELS[entry.grade] +
+        ")");
+      lines.push(entry.targetRequirement
+        ? "- Hoping it fills: " +
+          entry.targetRequirement + "."
+        : "- Target requirement not entered — " +
+          "unknown stays unknown.");
+      lines.push("- Documents marked ready: " +
+        readiness.readyCount + " of " +
+        readiness.total + ".");
+      if (entry.note)
+        lines.push("- Note: " + entry.note);
+      transferCreditFlags(entry).forEach(
+        function (flag) {
+          lines.push("- Flag: " + flag.label);
+        });
+    });
+    lines.push("", transferCreditNote());
+    return lines.join("\n");
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -16615,7 +17232,43 @@
     aidAppealNextSteps: aidAppealNextSteps,
     aidAppealScript: aidAppealScript,
     aidAppealSummary: aidAppealSummary,
-    aidAppealNote: aidAppealNote
+    aidAppealNote: aidAppealNote,
+    TRANSFER_CREDIT_GRADES: TRANSFER_CREDIT_GRADES,
+    TRANSFER_CREDIT_GRADE_LABELS:
+      TRANSFER_CREDIT_GRADE_LABELS,
+    TRANSFER_CREDIT_STATUSES: TRANSFER_CREDIT_STATUSES,
+    TRANSFER_CREDIT_STATUS_LABELS:
+      TRANSFER_CREDIT_STATUS_LABELS,
+    TRANSFER_CREDIT_DOCS: TRANSFER_CREDIT_DOCS,
+    TRANSFER_CREDIT_DOC_LABELS:
+      TRANSFER_CREDIT_DOC_LABELS,
+    TRANSFER_CREDIT_MAX_COURSES:
+      TRANSFER_CREDIT_MAX_COURSES,
+    TRANSFER_CREDIT_MAX_COURSE:
+      TRANSFER_CREDIT_MAX_COURSE,
+    TRANSFER_CREDIT_MAX_WHERE:
+      TRANSFER_CREDIT_MAX_WHERE,
+    TRANSFER_CREDIT_MAX_TARGET:
+      TRANSFER_CREDIT_MAX_TARGET,
+    TRANSFER_CREDIT_MAX_NOTE: TRANSFER_CREDIT_MAX_NOTE,
+    TRANSFER_CREDIT_MAX_CREDITS:
+      TRANSFER_CREDIT_MAX_CREDITS,
+    transferCreditSecretRisk:
+      transferCreditSecretRisk,
+    validateTransferCreditInput:
+      validateTransferCreditInput,
+    transferCreditState: transferCreditState,
+    transferCreditAdd: transferCreditAdd,
+    transferCreditEdit: transferCreditEdit,
+    transferCreditDelete: transferCreditDelete,
+    transferCreditToggleDoc: transferCreditToggleDoc,
+    transferCreditTotals: transferCreditTotals,
+    transferCreditReadiness: transferCreditReadiness,
+    transferCreditFlags: transferCreditFlags,
+    transferCreditNextSteps: transferCreditNextSteps,
+    transferCreditScript: transferCreditScript,
+    transferCreditSummary: transferCreditSummary,
+    transferCreditNote: transferCreditNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

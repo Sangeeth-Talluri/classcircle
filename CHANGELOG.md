@@ -1,5 +1,64 @@
 # Changelog
 
+## 1.47.0 — 2026-12-26
+
+Transfer Credit Planner — track courses you hope will
+transfer, with your own facts in order (Admissions
+compares offers, Registration assembles next term's
+classes, and Aid Appeal asks a college to look again
+at money, but nothing helped a student track what
+might count from courses taken elsewhere: what was
+taken where, what it might fill, which documents they
+have, and what has actually been decided). Hand-built
+release; spec in `specs/transfer-credit-planner.md`
+(osf spec gate validated via `osf validate` + `osf
+add`, item registered; no model run). **One calm
+page** (`#/transfer-credit`, Explore door behind the
+curated disclosure; Ask routes "transfer credit /
+will my credits transfer / transfer courses / credit
+evaluation" here, without stealing registration,
+admissions, or aid-appeal questions): the student
+keeps up to 20 courses (course name/code up to 80
+characters, where taken up to 80 characters, credits
+0–6, grade A/B/C/D/F/pass-fail/in-progress/not-yet,
+optional target requirement up to 80 characters,
+status planned/taken/transcript-sent/under-review/
+accepted-as-elective/accepted-for-requirement/
+not-accepted, document checklist toggles by name only
+with no uploads, note up to 280 characters), every
+course editable and deletable. **Credit totals** are
+sums of the student's own entries grouped by status —
+accepted total (elective plus requirement),
+under-review total, and not-accepted total — not a
+prediction. **Readiness** is only the document
+checklist count (official transcript, course
+syllabus, course description, catalog page), and
+plain **flags** cover an accepted claim with no
+official transcript marked, an in-progress grade with
+an accepted status, and a not-accepted course with
+no note. **Ordered next steps** and a copyable
+**summary plus registrar/advisor script** are built
+only from the student's own entries with bracketed
+placeholders; the page is labelled a thinking aid,
+the receiving college decides, and no outcome is
+promised. No invented transfer policies, deadlines,
+minimum grades, or guarantees; unknown stays
+unknown. **Secret/PII guard:** add and edit refuse
+course, where-taken, target-requirement, or note text
+that looks like a password, API key, private key,
+bearer token, or SSN (reusing the study-memory guard)
+with a plain reason and never store it (the fields
+are cleared, not echoed); re-reading stored state
+re-runs the guard and drops risky items — labelled a
+safety net, not a promise. Nothing is sent or synced;
+no new contact surface, minors safety untouched,
+safety and belonging never paywalled. State stays on
+the device only (`cc-transfer-credit`), bounded to 20
+courses. No backend — 100k test trivially passed.
+642 tests (609 Node + 33 Python); new tests in
+`tests/test_v147_transfer_credit.mjs`. See
+docs/TRANSFER-CREDIT.md.
+
 ## 1.46.0 — 2026-12-25
 
 Financial Aid Appeal Planner — ask a college to look
