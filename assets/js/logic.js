@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4444,7 +4444,7 @@
   var DOOR_ROUTES = {
     home: ["home", "dashboard", "tour", "pilot"],
     learn: ["learn", "ai", "academic", "study", "focus", "semester", "exams", "questions", "books", "courses",
-            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration"],
+            "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration", "degree-progress"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
               "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit"],
@@ -4502,6 +4502,8 @@
       body: "Capture quick notes in seconds, then a calm weekly review: promote what matters, archive what is done — on this device only." },
     { door: "learn", route: "registration", icon: "calendar", title: "Registration Planner",
       body: "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only." },
+    { door: "learn", route: "degree-progress", icon: "flag", title: "Degree Progress Planner",
+      body: "Am I on track? Requirement categories from your own degree audit: credits required, done, in progress, and what remains — a thinking aid, nothing sent." },
     { door: "circle", route: "circles", icon: "rings", title: "Circles",
       body: "College, major, course and class-year circles. Grow together." },
     { door: "circle", route: "rooms", icon: "book-open", title: "Study With Me",
@@ -4647,6 +4649,17 @@
              "library reserve textbook"]))
       return { route: "textbook-saver", params: {},
                kind: "textbook-saver" };
+    if (has(["degree progress", "am i on track to graduate",
+             "on track to graduate", "credits remaining",
+             "how many credits do i have left",
+             "credits left to graduate",
+             "graduation requirements",
+             "degree requirements",
+             "remaining requirements",
+             "requirements remaining",
+             "am i on track"]))
+      return { route: "degree-progress", params: {},
+               kind: "degree-progress" };
     if (has(["transfer credit", "will my credits transfer",
              "will my credit transfer",
              "will this course transfer",
@@ -16601,6 +16614,442 @@
     return lines.join("\n");
   }
 
+  /* v1.48.0 Degree Progress Planner: am I on track,
+     from my own degree-audit numbers. Up to 16
+     requirement categories copied by the student from
+     their own degree audit or catalog: kind, credits
+     required, done, and in progress, and a note.
+     Remaining credits, percent done, flags, ordered
+     next steps, and an advisor script are pure logic
+     over the student's own entries; no requirement,
+     catalog rule, graduation date, or guarantee is
+     invented. The college degree audit and advisor
+     are the source of truth. The secret/PII guard
+     reuses the study-memory guard and never stores
+     refused text. State stays on the device (app.js). */
+  var DEGREE_PROGRESS_KINDS = ["general-education",
+    "major", "minor", "elective", "other"];
+  var DEGREE_PROGRESS_KIND_LABELS = {
+    "general-education": "General education",
+    major: "Major", minor: "Minor",
+    elective: "Elective", other: "Other"
+  };
+  var DEGREE_PROGRESS_MAX_CATEGORIES = 16;
+  var DEGREE_PROGRESS_MAX_NAME = 80;
+  var DEGREE_PROGRESS_MAX_NOTE = 280;
+  var DEGREE_PROGRESS_MAX_CREDITS = 200;
+  function degreeProgressSecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function degreeProgressNumber(input) {
+    if (input === undefined || input === null ||
+        (typeof input === "string" &&
+         input.trim() === ""))
+      return null;
+    if (typeof input === "number") return input;
+    if (typeof input === "string")
+      return Number(input.trim());
+    return NaN;
+  }
+  function degreeProgressRound(n) {
+    return Math.round(n * 100) / 100;
+  }
+  function validateDegreeProgressInput(input) {
+    input = input || {};
+    var errors = {};
+    var name = typeof input.name === "string"
+      ? input.name.trim() : "";
+    if (!name)
+      errors.name = "Add the requirement category " +
+        "name first — copy it from your degree " +
+        "audit or catalog.";
+    else if (name.length > DEGREE_PROGRESS_MAX_NAME)
+      errors.name = "Keep the category name to " +
+        DEGREE_PROGRESS_MAX_NAME +
+        " characters or less.";
+    if (DEGREE_PROGRESS_KINDS.indexOf(input.kind) === -1)
+      errors.kind = "Pick a kind: general " +
+        "education, major, minor, elective, or other.";
+    [["creditsRequired", "Credits required"],
+     ["creditsDone", "Credits done"],
+     ["creditsInProgress", "Credits in progress"]]
+      .forEach(function (pair) {
+        var value = degreeProgressNumber(input[pair[0]]);
+        if (value === null || !isFinite(value) ||
+            value < 0 ||
+            value > DEGREE_PROGRESS_MAX_CREDITS)
+          errors[pair[0]] = pair[1] + " must be a " +
+            "number from 0 to " +
+            DEGREE_PROGRESS_MAX_CREDITS +
+            " — the number from your own degree " +
+            "audit, not a guess.";
+      });
+    if (input.note !== undefined && input.note !== null &&
+        (typeof input.note !== "string" ||
+         input.note.trim().length >
+           DEGREE_PROGRESS_MAX_NOTE))
+      errors.note = "Note is optional, up to " +
+        DEGREE_PROGRESS_MAX_NOTE + " characters.";
+    if (!errors.name && !errors.note) {
+      var risk = degreeProgressSecretRisk(name) ||
+        degreeProgressSecretRisk(
+          String(input.note || ""));
+      if (risk) errors.name = risk.reason;
+    }
+    return errors;
+  }
+  function degreeProgressFromInput(id, input) {
+    return { id: id, name: input.name.trim(),
+      kind: input.kind,
+      creditsRequired: degreeProgressRound(
+        degreeProgressNumber(input.creditsRequired)),
+      creditsDone: degreeProgressRound(
+        degreeProgressNumber(input.creditsDone)),
+      creditsInProgress: degreeProgressRound(
+        degreeProgressNumber(input.creditsInProgress)),
+      note: String(input.note || "").trim() };
+  }
+  function degreeProgressCleanCategory(entry) {
+    if (!entry || typeof entry !== "object")
+      return null;
+    var id = typeof entry.id === "string"
+      ? entry.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { name: entry.name, kind: entry.kind,
+      creditsRequired: entry.creditsRequired,
+      creditsDone: entry.creditsDone,
+      creditsInProgress: entry.creditsInProgress,
+      note: entry.note || "" };
+    if (Object.keys(validateDegreeProgressInput(input))
+        .length) return null;
+    return degreeProgressFromInput(id, input);
+  }
+  function degreeProgressState(raw) {
+    var categories = [];
+    if (raw && Array.isArray(raw.categories)) {
+      var seen = {};
+      raw.categories.forEach(function (entry) {
+        var clean = degreeProgressCleanCategory(entry);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          categories.push(clean);
+        }
+      });
+      categories = categories.slice(
+        0, DEGREE_PROGRESS_MAX_CATEGORIES);
+    }
+    return { categories: categories };
+  }
+  function degreeProgressAdd(state, input, meta) {
+    var clean = degreeProgressState(state);
+    meta = meta || {};
+    var errors = validateDegreeProgressInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.categories.length >=
+        DEGREE_PROGRESS_MAX_CATEGORIES)
+      return { ok: false, state: clean,
+        reason: "Your planner holds " +
+          DEGREE_PROGRESS_MAX_CATEGORIES +
+          " categories, the on-device limit. " +
+          "Delete a category you no longer need, " +
+          "then add again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id : "dp-" + (clean.categories.length + 1);
+    var baseId = id, n = 2;
+    while (clean.categories.some(function (c) {
+        return c.id === id; }))
+      id = baseId + "-" + (n++);
+    var entry = degreeProgressFromInput(id, input);
+    clean.categories = clean.categories.concat([entry]);
+    return { ok: true, state: clean, category: entry };
+  }
+  function degreeProgressEdit(state, id, input) {
+    var clean = degreeProgressState(state);
+    var index = -1;
+    clean.categories.forEach(function (c, i) {
+      if (c.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That category is no longer here." };
+    var errors = validateDegreeProgressInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.categories[index] =
+      degreeProgressFromInput(id, input);
+    return { ok: true, state: clean,
+      category: clean.categories[index] };
+  }
+  function degreeProgressDelete(state, id) {
+    var clean = degreeProgressState(state);
+    var entry = clean.categories.filter(function (c) {
+      return c.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That category is no longer here." };
+    clean.categories = clean.categories.filter(
+      function (c) { return c.id !== id; });
+    return { ok: true, state: clean, category: entry };
+  }
+  /* Remaining and percent from entered numbers only.
+     Arithmetic, not an official audit and not a
+     graduation prediction. */
+  function degreeProgressCategory(entry) {
+    entry = entry || {};
+    var required = degreeProgressNumber(
+      entry.creditsRequired) || 0;
+    var done = degreeProgressNumber(
+      entry.creditsDone) || 0;
+    var inProgress = degreeProgressNumber(
+      entry.creditsInProgress) || 0;
+    var remaining = degreeProgressRound(
+      Math.max(0, required - done));
+    var remainingAfterInProgress =
+      degreeProgressRound(Math.max(0,
+        required - done - inProgress));
+    var percentDone = required > 0
+      ? Math.round(done / required * 100) : null;
+    var status = required === 0
+      ? "no-requirement-entered"
+      : done >= required ? "complete"
+      : remainingAfterInProgress === 0
+        ? "covered-by-in-progress"
+        : "remaining";
+    var label = status === "complete"
+      ? "Complete as entered: " + done + " of " +
+        required + " credits done."
+      : status === "covered-by-in-progress"
+        ? remaining + " credits still to finish, " +
+          "covered by the " + inProgress +
+          " in progress as entered — finishing " +
+          "them is what counts."
+        : status === "remaining"
+          ? remainingAfterInProgress +
+            " credits remaining after in-progress " +
+            "credits, as entered."
+          : "No credits required entered for this " +
+            "category — unknown stays unknown.";
+    return { creditsRequired: required,
+      creditsDone: done,
+      creditsInProgress: inProgress,
+      remainingCredits: remaining,
+      remainingAfterInProgress:
+        remainingAfterInProgress,
+      percentDone: percentDone, status: status,
+      label: label };
+  }
+  function degreeProgressTotals(state) {
+    var clean = degreeProgressState(state);
+    var required = 0, done = 0, inProgress = 0;
+    clean.categories.forEach(function (entry) {
+      required = degreeProgressRound(
+        required + entry.creditsRequired);
+      done = degreeProgressRound(
+        done + entry.creditsDone);
+      inProgress = degreeProgressRound(
+        inProgress + entry.creditsInProgress);
+    });
+    var remaining = degreeProgressRound(
+      Math.max(0, required - done));
+    var remainingAfterInProgress =
+      degreeProgressRound(Math.max(0,
+        required - done - inProgress));
+    var percentDone = required > 0
+      ? Math.round(done / required * 100) : null;
+    return { categoryCount: clean.categories.length,
+      creditsRequired: required, creditsDone: done,
+      creditsInProgress: inProgress,
+      remainingCredits: remaining,
+      remainingAfterInProgress:
+        remainingAfterInProgress,
+      percentDone: percentDone,
+      label: clean.categories.length
+        ? "As you entered it: " + done + " of " +
+          required + " credits done" +
+          (percentDone === null ? ""
+            : " (" + percentDone + "%)") + ", " +
+          inProgress + " in progress, " +
+          remainingAfterInProgress +
+          " remaining after in-progress credits. " +
+          "Arithmetic on your own entries, not an " +
+          "official audit — your degree audit and " +
+          "advisor are the source of truth."
+        : "Nothing here yet. Copy a requirement " +
+          "category from your own degree audit or " +
+          "catalog to start." };
+  }
+  function degreeProgressFlags(entry) {
+    entry = entry || {};
+    var flags = [];
+    var calc = degreeProgressCategory(entry);
+    if (calc.creditsRequired > 0 &&
+        calc.creditsDone > calc.creditsRequired)
+      flags.push({ id: "done-above-required",
+        label: "Credits done (" + calc.creditsDone +
+          ") are above credits required (" +
+          calc.creditsRequired + "). Extra credits " +
+          "may count elsewhere or not at all — " +
+          "check your degree audit, and fix the " +
+          "numbers here if one is wrong." });
+    else if (calc.creditsRequired > 0 &&
+        calc.creditsDone + calc.creditsInProgress >
+          calc.creditsRequired)
+      flags.push({ id: "done-plus-in-progress-above",
+        label: "Done plus in-progress credits (" +
+          degreeProgressRound(calc.creditsDone +
+            calc.creditsInProgress) +
+          ") are above credits required (" +
+          calc.creditsRequired + "). One of these " +
+          "courses may not be needed for this " +
+          "category — ask your advisor before you " +
+          "rely on it." });
+    if (calc.status === "remaining" &&
+        !String(entry.note || "").trim())
+      flags.push({ id: "remaining-no-note",
+        label: calc.remainingAfterInProgress +
+          " credits are still remaining with no " +
+          "note. Write down which courses you plan " +
+          "to use, so the plan is not only in your " +
+          "head." });
+    return flags;
+  }
+  function degreeProgressNextSteps(entry) {
+    entry = entry || {};
+    var calc = degreeProgressCategory(entry);
+    var name = entry.name || "this category";
+    var steps = [];
+    degreeProgressFlags(entry).forEach(
+      function (flag) {
+        if (flag.id === "remaining-no-note")
+          steps.push("Write the plan for " + name +
+            " in the note: which courses, which " +
+            "term, in your own words.");
+        else
+          steps.push("Check " + name + " against " +
+            "your degree audit: " + flag.label);
+      });
+    if (calc.status === "complete") {
+      steps.push("Confirm " + name + " shows as " +
+        "complete in your official degree audit, " +
+        "not only here.");
+      return steps;
+    }
+    if (calc.status === "covered-by-in-progress") {
+      steps.push("Finish the in-progress credits " +
+        "for " + name + " — they only count when " +
+        "the courses are completed and recorded.");
+      steps.push("After grades post, update the " +
+        "done credits here and check the official " +
+        "degree audit matches.");
+      return steps;
+    }
+    if (calc.status === "no-requirement-entered") {
+      steps.push("Look up how many credits " + name +
+        " requires in your catalog or degree " +
+        "audit and enter that number — " +
+        "ClassCircle will not invent it.");
+      return steps;
+    }
+    steps.push("Pick courses for the remaining " +
+      calc.remainingAfterInProgress + " credits " +
+      "in " + name + " from your catalog, and " +
+      "note them here before registration.");
+    steps.push("Use the advisor script below, fill " +
+      "every bracketed placeholder with your own " +
+      "facts, and ask through your college's own " +
+      "channel. Your advisor and degree audit " +
+      "decide what counts; no outcome is promised.");
+    return steps;
+  }
+  /* Copyable script from the student's own entries
+     only. Anything not entered is a bracketed
+     placeholder, never an invented fact. */
+  function degreeProgressScript(state) {
+    var clean = degreeProgressState(state);
+    var totals = degreeProgressTotals(clean);
+    var lines = [
+      "Hello,",
+      "",
+      "I am checking my degree progress against " +
+        "my own degree audit and would like to " +
+        "confirm I am reading it right.",
+      ""
+    ];
+    if (!clean.categories.length)
+      lines.push("My requirement categories: " +
+        "[copy each category from your degree " +
+        "audit — name, credits required, done, " +
+        "and in progress].");
+    clean.categories.forEach(function (entry) {
+      var calc = degreeProgressCategory(entry);
+      lines.push("- " + entry.name + " (" +
+        DEGREE_PROGRESS_KIND_LABELS[entry.kind]
+          .toLowerCase() + "): " +
+        calc.creditsDone + " of " +
+        calc.creditsRequired + " credits done, " +
+        calc.creditsInProgress + " in progress, " +
+        calc.remainingAfterInProgress +
+        " remaining after in-progress credits.");
+    });
+    if (clean.categories.length)
+      lines.push("", "In total I read " +
+        totals.creditsDone + " of " +
+        totals.creditsRequired + " credits done, " +
+        totals.remainingAfterInProgress +
+        " remaining after in-progress credits.");
+    lines.push("",
+      "Could you tell me whether this matches my " +
+        "official degree audit, and which courses " +
+        "you recommend for what remains? [Add " +
+        "your major and expected graduation term " +
+        "if you know them.]",
+      "",
+      "Thank you for checking.",
+      "",
+      "[Your full name]",
+      "[Student ID, only if the college asks " +
+        "for it]");
+    return lines.join("\n");
+  }
+  function degreeProgressNote() {
+    return "This is a thinking aid on this device " +
+      "only — nothing is sent or synced, and every " +
+      "category is editable and deletable. The " +
+      "numbers are the ones you copied from your " +
+      "own degree audit or catalog; ClassCircle " +
+      "does not know your college's requirements " +
+      "and never invents them. Your degree audit " +
+      "and advisor are the source of truth, and " +
+      "no graduation outcome is promised. Never " +
+      "type a password, SSN, or ID number here. " +
+      "Safety and belonging are never paywalled.";
+  }
+  function degreeProgressSummary(state) {
+    var clean = degreeProgressState(state);
+    var totals = degreeProgressTotals(clean);
+    var lines = ["Degree progress plan", "",
+      totals.label];
+    clean.categories.forEach(function (entry) {
+      var calc = degreeProgressCategory(entry);
+      lines.push("", entry.name + " — " +
+        DEGREE_PROGRESS_KIND_LABELS[entry.kind]);
+      lines.push("- " + calc.label);
+      if (entry.note)
+        lines.push("- Note: " + entry.note);
+      degreeProgressFlags(entry).forEach(
+        function (flag) {
+          lines.push("- Flag: " + flag.label);
+        });
+    });
+    lines.push("", degreeProgressNote());
+    return lines.join("\n");
+  }
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -17268,7 +17717,31 @@
     transferCreditNextSteps: transferCreditNextSteps,
     transferCreditScript: transferCreditScript,
     transferCreditSummary: transferCreditSummary,
-    transferCreditNote: transferCreditNote
+    transferCreditNote: transferCreditNote,
+    DEGREE_PROGRESS_KINDS: DEGREE_PROGRESS_KINDS,
+    DEGREE_PROGRESS_KIND_LABELS:
+      DEGREE_PROGRESS_KIND_LABELS,
+    DEGREE_PROGRESS_MAX_CATEGORIES:
+      DEGREE_PROGRESS_MAX_CATEGORIES,
+    DEGREE_PROGRESS_MAX_NAME: DEGREE_PROGRESS_MAX_NAME,
+    DEGREE_PROGRESS_MAX_NOTE: DEGREE_PROGRESS_MAX_NOTE,
+    DEGREE_PROGRESS_MAX_CREDITS:
+      DEGREE_PROGRESS_MAX_CREDITS,
+    degreeProgressSecretRisk:
+      degreeProgressSecretRisk,
+    validateDegreeProgressInput:
+      validateDegreeProgressInput,
+    degreeProgressState: degreeProgressState,
+    degreeProgressAdd: degreeProgressAdd,
+    degreeProgressEdit: degreeProgressEdit,
+    degreeProgressDelete: degreeProgressDelete,
+    degreeProgressCategory: degreeProgressCategory,
+    degreeProgressTotals: degreeProgressTotals,
+    degreeProgressFlags: degreeProgressFlags,
+    degreeProgressNextSteps: degreeProgressNextSteps,
+    degreeProgressScript: degreeProgressScript,
+    degreeProgressSummary: degreeProgressSummary,
+    degreeProgressNote: degreeProgressNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

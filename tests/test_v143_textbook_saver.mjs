@@ -167,11 +167,11 @@ test("page wired: route, local bounded saved list", () => {
   assert.ok(app.includes("Textbook Cost Saver"));
 });
 
-test("version 1.47.0 in meta and asset refs", () => {
+test("version 1.48.0 in meta and asset refs", () => {
   assert.ok(index.includes(
-    '<meta name="version" content="1.47.0">'));
+    '<meta name="version" content="1.48.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
   assert.ok(refs.length >= 6 &&
-    refs.every((r) => r === "?v=1.47.0"),
+    refs.every((r) => r === "?v=1.48.0"),
     refs.join(","));
 });

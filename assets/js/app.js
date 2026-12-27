@@ -20518,6 +20518,7 @@
     "study-memory": ["Study Memory Inbox", "Capture quick notes in seconds, then a calm weekly review — promote what matters, archive what is done. On this device only, nothing sent."],
     "aid-appeal": ["Financial Aid Appeal Planner", "Ask a college to look again, with your own facts in order: remaining gap, document checklist, and a letter script from your own entries — a thinking aid, the college decides, nothing sent."],
     "transfer-credit": ["Transfer Credit Planner", "Track courses you hope will transfer: credits by status, document checklist by name only, and a registrar script from your own entries — a thinking aid, the receiving college decides, nothing sent."],
+    "degree-progress": ["Degree Progress Planner", "Am I on track? Requirement categories from your own degree audit: credits required, done, in progress, and what remains — a thinking aid, the degree audit and advisor are the source of truth, nothing sent."],
     registration: ["Registration Planner", "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
@@ -24656,12 +24657,284 @@
     render();
   }
 
+  /* v1.48.0 Degree Progress Planner: am I on track,
+     from my own degree-audit numbers. Up to 16
+     requirement categories on this device
+     (cc-degree-progress); add/edit refuse password /
+     API key / SSN shapes and never store them. A
+     thinking aid — the degree audit and advisor are
+     the source of truth, nothing sent. */
+  function vDegreeProgress(params) {
+    params = params || {};
+    var plan = L.degreeProgressState(
+      localGet("cc-degree-progress", null));
+    var editingId = null;
+    function save() {
+      localSet("cc-degree-progress", plan);
+    }
+    function categoryHtml(entry) {
+      var calc = L.degreeProgressCategory(entry);
+      var flags = L.degreeProgressFlags(entry);
+      var steps = L.degreeProgressNextSteps(entry);
+      return '<section class="card"><h3>' +
+        esc(entry.name) + "</h3>" +
+        '<p class="small"><strong>' +
+        esc(L.DEGREE_PROGRESS_KIND_LABELS[entry.kind]) +
+        "</strong> · " + calc.creditsDone + " of " +
+        calc.creditsRequired + " credits done · " +
+        calc.creditsInProgress + " in progress" +
+        (calc.percentDone === null ? ""
+          : " · " + calc.percentDone + "% done") +
+        "</p>" +
+        '<p class="small">' + esc(calc.label) + "</p>" +
+        (entry.note
+          ? '<p class="small">' + esc(entry.note) +
+            "</p>" : "") +
+        (flags.length
+          ? flags.map(function (flag) {
+              return '<p class="small"><strong>' +
+                "Check:</strong> " + esc(flag.label) +
+                "</p>";
+            }).join("")
+          : "") +
+        "<h4>Next steps</h4><ol>" +
+        steps.map(function (step) {
+          return '<li class="small">' + esc(step) +
+            "</li>";
+        }).join("") + "</ol>" +
+        '<button class="btn btn--ghost" ' +
+        'data-dp-action="edit" data-dp-id="' +
+        esc(entry.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-dp-action="delete" data-dp-id="' +
+        esc(entry.id) + '">Delete</button>' +
+        "</section>";
+    }
+    function numberField(id, label, value) {
+      return "<label>" + label +
+        '<input id="' + id + '" type="number" ' +
+        'min="0" max="' +
+        L.DEGREE_PROGRESS_MAX_CREDITS +
+        '" step="any" value="' + value +
+        '" placeholder="From your degree audit">' +
+        "</label>";
+    }
+    function render() {
+      var editing = editingId ? plan.categories.filter(
+        function (c) { return c.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var totals = L.degreeProgressTotals(plan);
+      var summary = L.degreeProgressSummary(plan);
+      var script = L.degreeProgressScript(plan);
+      view.innerHTML = '<div class="page">' +
+        pageHead("Learn",
+          "Degree Progress Planner",
+          "Am I on track? Copy each requirement " +
+          "category from your own degree audit — " +
+          "credits required, done, and in progress " +
+          "— and see what remains. A thinking aid " +
+          "on this device only; your degree audit " +
+          "and advisor are the source of truth, " +
+          "and nothing is sent.") +
+        '<section class="card"><p><strong>' +
+        plan.categories.length + " of " +
+        L.DEGREE_PROGRESS_MAX_CATEGORIES +
+        " categories kept on this device</strong></p>" +
+        '<p class="small">' + esc(totals.label) +
+        "</p>" +
+        '<form id="dp-form">' +
+        "<label>Requirement category name" +
+        '<input id="dp-name" type="text" ' +
+        'maxlength="' + L.DEGREE_PROGRESS_MAX_NAME +
+        '" value="' +
+        (editing ? esc(editing.name) : "") +
+        '" placeholder="As named in your degree ' +
+        'audit"></label>' +
+        "<label>Kind" +
+        '<select id="dp-kind">' +
+        L.DEGREE_PROGRESS_KINDS.map(function (k) {
+          return '<option value="' + esc(k) + '"' +
+            (editing && editing.kind === k
+              ? " selected" : "") + ">" +
+            esc(L.DEGREE_PROGRESS_KIND_LABELS[k]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        numberField("dp-required",
+          "Credits required (0–" +
+          L.DEGREE_PROGRESS_MAX_CREDITS + ")",
+          editing ? editing.creditsRequired : "") +
+        numberField("dp-done",
+          "Credits done (0–" +
+          L.DEGREE_PROGRESS_MAX_CREDITS + ")",
+          editing ? editing.creditsDone : "") +
+        numberField("dp-in-progress",
+          "Credits in progress (0–" +
+          L.DEGREE_PROGRESS_MAX_CREDITS + ")",
+          editing ? editing.creditsInProgress : "") +
+        "<label>Note (optional)" +
+        '<textarea id="dp-note" maxlength="' +
+        L.DEGREE_PROGRESS_MAX_NOTE + '" rows="3" ' +
+        'placeholder="Which courses you plan to ' +
+        'use. Never a password, SSN, or ID ' +
+        'number.">' +
+        (editing ? esc(editing.note) : "") +
+        "</textarea></label>" +
+        '<p class="small" id="dp-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes" : "Add category") +
+        "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-dp-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.degreeProgressNote()) + "</p></section>" +
+        (plan.categories.length
+          ? plan.categories.map(categoryHtml).join("")
+          : '<section class="card"><p class="small ' +
+            'muted">Nothing here yet. Copy a ' +
+            "requirement category from your own " +
+            "degree audit or catalog — no " +
+            "requirement will be invented for " +
+            "you.</p></section>") +
+        '<section class="card"><h3>Advisor script</h3>' +
+        '<p class="small muted">Built only from your ' +
+        "own entries, with bracketed placeholders " +
+        "for anything not entered. Copy it, make " +
+        "it yours, and ask through your college's " +
+        "own channel — ClassCircle does not send " +
+        "anything.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(script) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-dp-copy-script="1">Copy advisor ' +
+        "script</button></section>" +
+        '<section class="card"><h3>Degree progress ' +
+        "summary</h3>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries. Copy it wherever you keep " +
+        "your plan.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-dp-copy-summary="1">Copy summary' +
+        "</button></section>" +
+        "</div>";
+      var form = document.getElementById("dp-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var input = {
+          name: document
+            .getElementById("dp-name").value,
+          kind: document
+            .getElementById("dp-kind").value,
+          creditsRequired: document
+            .getElementById("dp-required").value,
+          creditsDone: document
+            .getElementById("dp-done").value,
+          creditsInProgress: document
+            .getElementById("dp-in-progress").value,
+          note: document
+            .getElementById("dp-note").value
+        };
+        var result = editingId
+          ? L.degreeProgressEdit(plan, editingId, input)
+          : L.degreeProgressAdd(plan, input, {
+              id: "dp-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36) });
+        if (!result.ok) {
+          document.getElementById("dp-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the fields, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1) {
+            document.getElementById("dp-name")
+              .value = "";
+            document.getElementById("dp-note")
+              .value = "";
+          }
+          return;
+        }
+        plan = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing
+          ? "Category updated on this device."
+          : "Category added to your planner.",
+          "success");
+      });
+      $all("[data-dp-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.dpId;
+          if (b.dataset.dpAction === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("dp-name");
+            if (field) field.focus();
+            return;
+          }
+          var result = L.degreeProgressDelete(plan, id);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          plan = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+          toast("Category deleted from this device.",
+            "success");
+        });
+      });
+      $all("[data-dp-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      function copyText(text, done) {
+        if (navigator.clipboard)
+          navigator.clipboard.writeText(text)
+            .then(function () { toast(done, "success"); });
+        else
+          toast("Copy is not available here — " +
+            "select the text to copy it.", "info");
+      }
+      $all("[data-dp-copy-script]").forEach(
+        function (b) {
+          b.addEventListener("click", function () {
+            copyText(script,
+              "Advisor script copied. Nothing was " +
+              "sent — ask through your college's " +
+              "own channel yourself.");
+          });
+        });
+      $all("[data-dp-copy-summary]").forEach(
+        function (b) {
+          b.addEventListener("click", function () {
+            copyText(summary, "Summary copied.");
+          });
+        });
+    }
+    render();
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

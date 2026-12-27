@@ -1,5 +1,58 @@
 # Changelog
 
+## 1.48.0 — 2026-12-27
+
+Degree Progress Planner — am I on track, from my own
+degree-audit numbers (Semester planner covers this
+term, Major Fit covers switching, and Transfer Credit
+covers courses taken elsewhere, but nothing held the
+whole-degree picture: each requirement category, how
+many credits it needs, how many are done, and how
+many are in progress). Hand-built release; spec in
+`specs/degree-progress-planner.md` (osf spec gate
+validated via `osf validate` + `osf add`, item
+registered; no model run). **One calm page**
+(`#/degree-progress`, Learn door behind the curated
+disclosure; Ask routes "degree progress / am I on
+track to graduate / credits remaining / graduation
+requirements" here, without stealing major-fit,
+registration, or transfer-credit questions): the
+student copies up to 16 requirement categories from
+their own degree audit or catalog (name up to 80
+characters, kind general-education/major/minor/
+elective/other, credits required, done, and in
+progress each 0–200, note up to 280 characters),
+every category editable and deletable. **Remaining
+credits** (required minus done, and after
+in-progress credits, never below zero) and **percent
+done** are arithmetic on the student's own entries,
+per category and in total — not an official audit
+and not a graduation prediction. Plain **flags**
+cover credits done above required, done plus
+in-progress above required, and a category still
+remaining with no note. **Ordered next steps** and a
+copyable **summary plus advisor script** are built
+only from the student's own entries with bracketed
+placeholders; the page is labelled a thinking aid,
+the degree audit and advisor are the source of
+truth, and no graduation outcome is promised. No
+invented requirements, catalog rules, or deadlines;
+unknown stays unknown. **Secret/PII guard:** add and
+edit refuse name or note text that looks like a
+password, API key, private key, bearer token, or
+SSN (reusing the study-memory guard) with a plain
+reason and never store it (the fields are cleared,
+not echoed); re-reading stored state re-runs the
+guard and drops risky items — labelled a safety net,
+not a promise. Nothing is sent or synced; no new
+contact surface, minors safety untouched, safety and
+belonging never paywalled. State stays on the device
+only (`cc-degree-progress`), bounded to 16
+categories. No backend — 100k test trivially passed.
+657 tests (624 Node + 33 Python); new tests in
+`tests/test_v148_degree_progress.mjs`. See
+docs/DEGREE-PROGRESS.md.
+
 ## 1.47.0 — 2026-12-26
 
 Transfer Credit Planner — track courses you hope will
