@@ -1,5 +1,67 @@
 # Changelog
 
+## 1.49.0 — 2026-12-28
+
+Study Abroad Planner — compare programs from my own
+entered facts (Admissions extras cover applying to
+colleges, Transfer Credit covers courses taken
+elsewhere, and Degree Progress covers the whole
+degree, but nothing held a small set of possible
+study-abroad programs: place, term, deadline, cost,
+aid, credits hoped for, and checks done). Hand-built
+release; spec in `specs/study-abroad-planner.md`
+(osf spec gate validated via `osf validate` + `osf
+add`, item registered; no model run). **One calm
+page** (`#/study-abroad`, Explore door behind the
+curated disclosure; Ask routes "study abroad /
+semester abroad / summer abroad / exchange program"
+here, without stealing transfer-credit,
+degree-progress, registration, or aid-appeal
+questions): the student keeps up to 6 programs
+(program name up to 80 characters, optional place up
+to 80 characters, optional term up to 40 characters,
+kind semester/summer/year/short-term/other, status
+exploring/advisor-meeting/application-started/
+submitted/accepted/not-going, optional
+student-entered deadline date, optional estimated
+total cost and aid or scholarship amounts, optional
+credits hoped for 0–30, checklist toggles by name
+only with no uploads, note up to 280 characters),
+every program editable and deletable. **Remaining
+cost** is estimated total cost minus entered aid or
+scholarship only when both amounts are entered, and
+unknown stays unknown. **Readiness** is only the
+checklist count (advisor meeting, course approval,
+budget reviewed, aid checked, passport validity
+checked by the student, housing plan noted),
+**days-to-deadline** only from the student's own
+entered date, and plain **flags** cover an entered
+deadline passed before submission, submitted or
+accepted without course approval marked, aid above
+estimated cost, and accepted without budget and aid
+checks marked. **Ordered next steps** and a copyable
+**summary plus advisor script** are built only from
+the student's own entries with bracketed
+placeholders; the page is labelled a thinking aid,
+the college and program decide, and no outcome is
+promised. No invented programs, deadlines, costs,
+credit rules, eligibility rules, or travel advice.
+**Secret/PII guard:** add and edit refuse program,
+place, term, or note text that looks like a
+password, API key, private key, bearer token, or SSN
+(reusing the study-memory guard) with a plain reason
+and never store it (the fields are cleared, not
+echoed); re-reading stored state re-runs the guard
+and drops risky items — labelled a safety net, not a
+promise. Nothing is sent or synced; no new contact
+surface, minors safety untouched, safety and
+belonging never paywalled. State stays on the device
+only (`cc-study-abroad`), bounded to 6 programs. No
+backend — 100k test trivially passed. 673 tests
+(640 Node + 33 Python); new tests in
+`tests/test_v149_study_abroad.mjs`. See
+docs/STUDY-ABROAD.md.
+
 ## 1.48.0 — 2026-12-27
 
 Degree Progress Planner — am I on track, from my own

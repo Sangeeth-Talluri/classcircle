@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration", "degree-progress"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4551,6 +4551,8 @@
       body: "Ask a college to look again: your facts, documents, and remaining gap in order, plus a letter script from your own entries — the college decides, nothing sent." },
     { door: "explore", route: "transfer-credit", icon: "clipboard-list", title: "Transfer Credit Planner",
       body: "Track courses you hope will transfer: credits by status, document checklist by name only, and a registrar script from your own entries — the receiving college decides, nothing sent." },
+    { door: "explore", route: "study-abroad", icon: "compass", title: "Study Abroad Planner",
+      body: "Compare programs from your own entered facts: deadline, estimated cost minus aid, course-approval checks, and an advisor script — your college and program decide, nothing sent." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4649,6 +4651,12 @@
              "library reserve textbook"]))
       return { route: "textbook-saver", params: {},
                kind: "textbook-saver" };
+    if (has(["study abroad", "semester abroad",
+             "summer abroad", "year abroad",
+             "exchange program", "exchange semester",
+             "study overseas", "program abroad"]))
+      return { route: "study-abroad", params: {},
+               kind: "study-abroad" };
     if (has(["degree progress", "am i on track to graduate",
              "on track to graduate", "credits remaining",
              "how many credits do i have left",
@@ -17050,6 +17058,616 @@
     return lines.join("\n");
   }
 
+  /* v1.49.0 Study Abroad Planner: compare programs
+     from my own entered facts. Up to 6 programs with
+     place, term, kind, status, an optional entered
+     deadline, optional estimated cost and aid amounts,
+     optional credits hoped for, checklist toggles by
+     name only, and a note. Remaining cost, readiness,
+     flags, ordered next steps, and an advisor script
+     are pure logic over the student's own entries;
+     unknown stays unknown and no program, deadline,
+     cost, credit rule, eligibility rule, travel
+     advice, or acceptance outcome is invented. The
+     student's college and program decide. The
+     secret/PII guard reuses the study-memory guard
+     and never stores refused text. State stays on
+     the device (app.js). */
+  var STUDY_ABROAD_KINDS = ["semester", "summer",
+    "year", "short-term", "other"];
+  var STUDY_ABROAD_KIND_LABELS = {
+    semester: "Semester", summer: "Summer",
+    year: "Year", "short-term": "Short-term",
+    other: "Other"
+  };
+  var STUDY_ABROAD_STATUSES = ["exploring",
+    "advisor-meeting", "application-started",
+    "submitted", "accepted", "not-going"];
+  var STUDY_ABROAD_STATUS_LABELS = {
+    exploring: "Exploring",
+    "advisor-meeting": "Advisor meeting",
+    "application-started": "Application started",
+    submitted: "Submitted", accepted: "Accepted",
+    "not-going": "Not going"
+  };
+  var STUDY_ABROAD_CHECKS = ["advisor-meeting",
+    "course-approval", "budget-reviewed",
+    "aid-checked", "passport-validity-checked",
+    "housing-plan-noted"];
+  var STUDY_ABROAD_CHECK_LABELS = {
+    "advisor-meeting": "Advisor meeting done",
+    "course-approval": "Course approval checked",
+    "budget-reviewed": "Budget reviewed",
+    "aid-checked": "Aid or scholarship checked",
+    "passport-validity-checked":
+      "Passport validity checked by me",
+    "housing-plan-noted": "Housing plan noted"
+  };
+  var STUDY_ABROAD_MAX_PROGRAMS = 6;
+  var STUDY_ABROAD_MAX_PROGRAM = 80;
+  var STUDY_ABROAD_MAX_PLACE = 80;
+  var STUDY_ABROAD_MAX_TERM = 40;
+  var STUDY_ABROAD_MAX_NOTE = 280;
+  var STUDY_ABROAD_MAX_CREDITS = 30;
+  function studyAbroadSecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function studyAbroadCleanChecks(checks) {
+    var out = {};
+    STUDY_ABROAD_CHECKS.forEach(function (check) {
+      out[check] = Array.isArray(checks)
+        ? checks.indexOf(check) !== -1
+        : !!(checks && checks[check] === true);
+    });
+    return out;
+  }
+  function studyAbroadText(input, key) {
+    return typeof input[key] === "string"
+      ? input[key].trim() : "";
+  }
+  function validateStudyAbroadInput(input) {
+    input = input || {};
+    var errors = {};
+    var program = studyAbroadText(input, "program");
+    if (!program)
+      errors.program = "Add the program name first — " +
+        "the name as your college or program lists it.";
+    else if (program.length > STUDY_ABROAD_MAX_PROGRAM)
+      errors.program = "Keep the program name to " +
+        STUDY_ABROAD_MAX_PROGRAM +
+        " characters or less.";
+    [["place", STUDY_ABROAD_MAX_PLACE, "Place"],
+     ["term", STUDY_ABROAD_MAX_TERM, "Term"]]
+      .forEach(function (pair) {
+        var value = studyAbroadText(input, pair[0]);
+        if (input[pair[0]] !== undefined &&
+            input[pair[0]] !== null &&
+            (typeof input[pair[0]] !== "string" ||
+             value.length > pair[1]))
+          errors[pair[0]] = pair[2] +
+            " is optional, up to " + pair[1] +
+            " characters.";
+      });
+    if (STUDY_ABROAD_KINDS.indexOf(input.kind) === -1)
+      errors.kind = "Pick a kind: semester, summer, " +
+        "year, short-term, or other.";
+    if (STUDY_ABROAD_STATUSES.indexOf(input.status) ===
+        -1)
+      errors.status = "Pick a status: exploring, " +
+        "advisor meeting, application started, " +
+        "submitted, accepted, or not going.";
+    var deadline = typeof input.deadline === "string"
+      ? input.deadline.trim() : "";
+    if (input.deadline !== undefined &&
+        input.deadline !== null &&
+        typeof input.deadline !== "string")
+      errors.deadline = "Deadline is optional; use " +
+        "the date your college or program gave you, " +
+        "or leave it blank.";
+    else if (deadline &&
+        aidAppealDateValue(deadline) === null)
+      errors.deadline = "Deadline must be a real date " +
+        "like 2027-03-01, or left blank. ClassCircle " +
+        "does not know your program's deadline.";
+    [["estimatedCost", "Estimated total cost"],
+     ["aidAmount", "Aid or scholarship amount"]]
+      .forEach(function (pair) {
+        var value = aidAppealAmountValue(input[pair[0]]);
+        if (value !== null &&
+            (!isFinite(value) || value < 0))
+          errors[pair[0]] = pair[1] +
+            " is optional; if you add it, use a " +
+            "dollar amount of 0 or more, or leave it " +
+            "blank for unknown.";
+      });
+    var credits = aidAppealAmountValue(input.credits);
+    if (credits !== null &&
+        (!isFinite(credits) || credits < 0 ||
+         credits > STUDY_ABROAD_MAX_CREDITS))
+      errors.credits = "Credits hoped for is optional; " +
+        "if you add it, use a number from 0 to " +
+        STUDY_ABROAD_MAX_CREDITS + ".";
+    if (input.checks !== undefined &&
+        input.checks !== null) {
+      var checksOk = Array.isArray(input.checks)
+        ? input.checks.every(function (check) {
+            return STUDY_ABROAD_CHECKS
+              .indexOf(check) !== -1;
+          })
+        : typeof input.checks === "object" &&
+          Object.keys(input.checks).every(
+            function (check) {
+              return STUDY_ABROAD_CHECKS
+                .indexOf(check) !== -1;
+            });
+      if (!checksOk)
+        errors.checks = "Checklist items are names " +
+          "only — pick from the listed checks. " +
+          "Nothing is uploaded.";
+    }
+    if (input.note !== undefined && input.note !== null &&
+        (typeof input.note !== "string" ||
+         input.note.trim().length >
+           STUDY_ABROAD_MAX_NOTE))
+      errors.note = "Note is optional, up to " +
+        STUDY_ABROAD_MAX_NOTE + " characters.";
+    if (!errors.program && !errors.place &&
+        !errors.term && !errors.note) {
+      var risk = studyAbroadSecretRisk(program) ||
+        studyAbroadSecretRisk(
+          studyAbroadText(input, "place")) ||
+        studyAbroadSecretRisk(
+          studyAbroadText(input, "term")) ||
+        studyAbroadSecretRisk(
+          String(input.note || ""));
+      if (risk) errors.program = risk.reason;
+    }
+    return errors;
+  }
+  function studyAbroadFromInput(id, input) {
+    return { id: id,
+      program: studyAbroadText(input, "program"),
+      place: studyAbroadText(input, "place"),
+      term: studyAbroadText(input, "term"),
+      kind: input.kind, status: input.status,
+      deadline: String(input.deadline || "").trim(),
+      estimatedCost:
+        aidAppealAmountValue(input.estimatedCost),
+      aidAmount: aidAppealAmountValue(input.aidAmount),
+      credits: aidAppealAmountValue(input.credits),
+      checks: studyAbroadCleanChecks(input.checks),
+      note: String(input.note || "").trim() };
+  }
+  function studyAbroadCleanProgram(entry) {
+    if (!entry || typeof entry !== "object")
+      return null;
+    var id = typeof entry.id === "string"
+      ? entry.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { program: entry.program,
+      place: entry.place || "", term: entry.term || "",
+      kind: entry.kind, status: entry.status,
+      deadline: entry.deadline || "",
+      estimatedCost: entry.estimatedCost,
+      aidAmount: entry.aidAmount,
+      credits: entry.credits, checks: entry.checks,
+      note: entry.note || "" };
+    if (Object.keys(validateStudyAbroadInput(input))
+        .length) return null;
+    return studyAbroadFromInput(id, input);
+  }
+  function studyAbroadState(raw) {
+    var programs = [];
+    if (raw && Array.isArray(raw.programs)) {
+      var seen = {};
+      raw.programs.forEach(function (entry) {
+        var clean = studyAbroadCleanProgram(entry);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          programs.push(clean);
+        }
+      });
+      programs = programs.slice(
+        0, STUDY_ABROAD_MAX_PROGRAMS);
+    }
+    return { programs: programs };
+  }
+  function studyAbroadAdd(state, input, meta) {
+    var clean = studyAbroadState(state);
+    meta = meta || {};
+    var errors = validateStudyAbroadInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.programs.length >=
+        STUDY_ABROAD_MAX_PROGRAMS)
+      return { ok: false, state: clean,
+        reason: "Your planner holds " +
+          STUDY_ABROAD_MAX_PROGRAMS + " programs, " +
+          "the on-device limit. Delete a program " +
+          "you no longer need, then add again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id : "sa-" + (clean.programs.length + 1);
+    var baseId = id, n = 2;
+    while (clean.programs.some(function (p) {
+        return p.id === id; }))
+      id = baseId + "-" + (n++);
+    var entry = studyAbroadFromInput(id, input);
+    clean.programs = clean.programs.concat([entry]);
+    return { ok: true, state: clean, program: entry };
+  }
+  function studyAbroadEdit(state, id, input) {
+    var clean = studyAbroadState(state);
+    var index = -1;
+    clean.programs.forEach(function (p, i) {
+      if (p.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That program is no longer here." };
+    var errors = validateStudyAbroadInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.programs[index] =
+      studyAbroadFromInput(id, input);
+    return { ok: true, state: clean,
+      program: clean.programs[index] };
+  }
+  function studyAbroadDelete(state, id) {
+    var clean = studyAbroadState(state);
+    var entry = clean.programs.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That program is no longer here." };
+    clean.programs = clean.programs.filter(
+      function (p) { return p.id !== id; });
+    return { ok: true, state: clean, program: entry };
+  }
+  function studyAbroadToggleCheck(state, id, check) {
+    var clean = studyAbroadState(state);
+    if (STUDY_ABROAD_CHECKS.indexOf(check) === -1)
+      return { ok: false, state: clean,
+        reason: "That check is not part of the " +
+          "checklist. Checks are names only — " +
+          "nothing is uploaded." };
+    var entry = clean.programs.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That program is no longer here." };
+    entry.checks[check] = !entry.checks[check];
+    return { ok: true, state: clean, program: entry,
+      check: check, done: entry.checks[check] };
+  }
+  /* Remaining cost from entered amounts only. If
+     either amount was not entered, it stays unknown. */
+  function studyAbroadRemainingCost(entry) {
+    entry = entry || {};
+    var cost = aidAppealAmountValue(entry.estimatedCost);
+    var aid = aidAppealAmountValue(entry.aidAmount);
+    if (cost === null || aid === null ||
+        !isFinite(cost) || !isFinite(aid))
+      return { known: false, remainingCost: null,
+        estimatedCost: cost, aidAmount: aid,
+        label: "Remaining cost unknown — add both " +
+          "the estimated total cost and the aid or " +
+          "scholarship amount you entered to see it. " +
+          "Unknown stays unknown; nothing is " +
+          "estimated." };
+    var remaining = Math.round((cost - aid) * 100) / 100;
+    return { known: true, remainingCost: remaining,
+      estimatedCost: cost, aidAmount: aid,
+      label: "Remaining cost from your entered " +
+        "amounts: " + aidAppealMoneyLabel(remaining) +
+        " (" + aidAppealMoneyLabel(cost) +
+        " estimated total cost minus " +
+        aidAppealMoneyLabel(aid) +
+        " aid or scholarship). Your college and " +
+        "program decide the real cost; no outcome " +
+        "is promised." };
+  }
+  function studyAbroadReadiness(entry) {
+    var checks = studyAbroadCleanChecks(
+      entry && entry.checks);
+    var ready = STUDY_ABROAD_CHECKS.filter(
+      function (check) { return checks[check]; });
+    var missing = STUDY_ABROAD_CHECKS.filter(
+      function (check) { return !checks[check]; });
+    var label = ready.length === 0
+      ? "No checks marked done yet"
+      : ready.length === STUDY_ABROAD_CHECKS.length
+        ? "All listed checks marked done"
+        : "Some checks marked done";
+    return { readyCount: ready.length,
+      total: STUDY_ABROAD_CHECKS.length, ready: ready,
+      missing: missing, label: label,
+      note: "Readiness is only your checklist count. " +
+        "It does not mean a program requires every " +
+        "listed check — check your college's own " +
+        "instructions for what it asks for." };
+  }
+  function studyAbroadDaysToDeadline(entry, today) {
+    var deadline = entry && entry.deadline;
+    if (!deadline) return null;
+    var target = aidAppealDateValue(deadline);
+    if (target === null) return null;
+    var base;
+    if (today instanceof Date)
+      base = Date.UTC(today.getFullYear(),
+        today.getMonth(), today.getDate());
+    else if (typeof today === "string" && today)
+      base = aidAppealDateValue(today);
+    else {
+      var now = new Date();
+      base = Date.UTC(now.getFullYear(), now.getMonth(),
+        now.getDate());
+    }
+    if (base === null || base === undefined)
+      return null;
+    return Math.round((target - base) / 86400000);
+  }
+  function studyAbroadFlags(entry, today) {
+    entry = entry || {};
+    var flags = [];
+    var checks = studyAbroadCleanChecks(entry.checks);
+    var days = studyAbroadDaysToDeadline(entry, today);
+    var beforeSubmission = ["exploring",
+      "advisor-meeting", "application-started"]
+      .indexOf(entry.status) !== -1;
+    if (days !== null && days < 0 && beforeSubmission)
+      flags.push({ id: "deadline-passed",
+        label: "The deadline you entered (" +
+          entry.deadline + ") has passed and this " +
+          "is not marked submitted. ClassCircle " +
+          "does not know the program's policy — ask " +
+          "your college whether it can still be " +
+          "considered." });
+    if ((entry.status === "submitted" ||
+         entry.status === "accepted") &&
+        !checks["course-approval"])
+      flags.push({ id: "no-course-approval",
+        label: "Marked " +
+          STUDY_ABROAD_STATUS_LABELS[entry.status]
+            .toLowerCase() +
+          " without course approval checked. " +
+          "Confirm how the courses would count " +
+          "before you rely on the credits." });
+    var remaining = studyAbroadRemainingCost(entry);
+    if (remaining.known && remaining.remainingCost < 0)
+      flags.push({ id: "aid-above-cost",
+        label: "The aid or scholarship amount is " +
+          "more than the estimated total cost you " +
+          "entered. Check both numbers before you " +
+          "rely on them." });
+    if (entry.status === "accepted" &&
+        (!checks["budget-reviewed"] ||
+         !checks["aid-checked"]))
+      flags.push({ id: "accepted-money-unchecked",
+        label: "Marked accepted without budget and " +
+          "aid checks both marked. Review the real " +
+          "cost and aid with your college before " +
+          "you commit." });
+    return flags;
+  }
+  function studyAbroadNextSteps(entry, today) {
+    entry = entry || {};
+    var steps = [];
+    var checks = studyAbroadCleanChecks(entry.checks);
+    var readiness = studyAbroadReadiness(entry);
+    var days = studyAbroadDaysToDeadline(entry, today);
+    var program = entry.program || "this program";
+    if (entry.status === "not-going") {
+      steps.push("Keep the reason in your own notes " +
+        "if it helps later, or delete " + program +
+        " when you no longer need it here.");
+      return steps;
+    }
+    if (days !== null && days < 0 &&
+        ["exploring", "advisor-meeting",
+         "application-started"]
+          .indexOf(entry.status) !== -1)
+      steps.push("The deadline you entered has " +
+        "passed. Ask your college whether " + program +
+        " can still be considered before spending " +
+        "more time on it.");
+    else if (days !== null && days >= 0 &&
+        entry.status !== "submitted" &&
+        entry.status !== "accepted")
+      steps.push("Work backwards from the deadline " +
+        "you entered (" + entry.deadline + ", " +
+        days + (days === 1 ? " day" : " days") +
+        " away) and aim to finish before it.");
+    if ((entry.status === "submitted" ||
+         entry.status === "accepted") &&
+        !checks["course-approval"])
+      steps.push("Confirm course approval for " +
+        program + " with your advisor, so the " +
+        "credits question is answered by your " +
+        "college, not guessed here.");
+    if (entry.status === "accepted") {
+      if (!checks["budget-reviewed"] ||
+          !checks["aid-checked"])
+        steps.push("Review the budget and aid or " +
+          "scholarship amount with your college and " +
+          "mark those checks only when they are done.");
+      steps.push("Ask your college for its own next " +
+        "steps and dates, and enter only the dates " +
+        "it gives you. ClassCircle does not know " +
+        "them and will not invent them.");
+      steps.push("Thank anyone who helped you get " +
+        "here, in your own words, through your own " +
+        "channel.");
+      return steps;
+    }
+    if (entry.status === "submitted") {
+      steps.push("Wait for the reply through the " +
+        "channel your college or program told you " +
+        "to watch. ClassCircle cannot check it for " +
+        "you and nothing here was sent by " +
+        "ClassCircle.");
+      return steps;
+    }
+    if (readiness.readyCount === 0)
+      steps.push("Start with an advisor meeting and " +
+        "mark checks only as you actually do them. " +
+        "Nothing is uploaded here.");
+    else if (readiness.missing.length)
+      steps.push("Decide which unmarked checks apply " +
+        "to " + program + " (" +
+        readiness.missing.map(function (check) {
+          return STUDY_ABROAD_CHECK_LABELS[check]
+            .toLowerCase();
+        }).join(", ") + ") and do those next. Not " +
+        "every check applies to every program.");
+    if (aidAppealAmountValue(entry.estimatedCost) ===
+          null ||
+        aidAppealAmountValue(entry.aidAmount) === null)
+      steps.push("Add the estimated total cost and " +
+        "aid or scholarship amount if you know them, " +
+        "so the remaining cost is a real number " +
+        "instead of unknown.");
+    if (aidAppealAmountValue(entry.credits) === null)
+      steps.push("Ask how many credits " + program +
+        " could carry and enter that number only " +
+        "when your college confirms it.");
+    if (!entry.deadline)
+      steps.push("Ask your college for the deadline " +
+        "and enter the date it gives you — " +
+        "ClassCircle does not know it and will not " +
+        "invent one.");
+    steps.push("Use the advisor script below, fill " +
+      "every bracketed placeholder with your own " +
+      "facts, and ask through your college's own " +
+      "channel. Your college and program decide; " +
+      "no outcome is promised.");
+    return steps;
+  }
+  /* Copyable script from the student's own entries
+     only. Anything not entered is a bracketed
+     placeholder, never an invented fact. */
+  function studyAbroadScript(entry) {
+    entry = entry || {};
+    var program = entry.program || "[program name]";
+    var kind = STUDY_ABROAD_KIND_LABELS[entry.kind];
+    var status = STUDY_ABROAD_STATUS_LABELS[entry.status];
+    var remaining = studyAbroadRemainingCost(entry);
+    var readiness = studyAbroadReadiness(entry);
+    var credits = aidAppealAmountValue(entry.credits);
+    var lines = [
+      "Hello,",
+      "",
+      "I am considering " + program +
+        (entry.place ? " in " + entry.place : "") +
+        (entry.term ? " for " + entry.term : "") +
+        (kind ? " (" + kind.toLowerCase() + ")" : "") +
+        (status ? ". My current status is " +
+          status.toLowerCase() : "") + ".",
+      "",
+      entry.deadline
+        ? "The deadline I have entered is " +
+          entry.deadline + "."
+        : "Could you tell me the deadline I should " +
+          "work to? [Add the date only when your " +
+          "college gives it.]",
+      remaining.known
+        ? "From the amounts I entered, the estimated " +
+          "total cost is " +
+          aidAppealMoneyLabel(remaining.estimatedCost) +
+          ", aid or scholarship is " +
+          aidAppealMoneyLabel(remaining.aidAmount) +
+          ", and the remaining cost is " +
+          aidAppealMoneyLabel(remaining.remainingCost) +
+          "."
+        : "I do not yet know the full cost and aid " +
+          "picture. [Add the estimated total cost " +
+          "and aid or scholarship amount if you " +
+          "know them.]",
+      credits !== null && isFinite(credits)
+        ? "I am hoping for " + credits +
+          " credits, if they are approved."
+        : "I do not yet know how many credits this " +
+          "could carry. [Add the number only when " +
+          "your college confirms it.]",
+      readiness.ready.length
+        ? "So far I have marked done: " +
+          readiness.ready.map(function (check) {
+            return STUDY_ABROAD_CHECK_LABELS[check]
+              .toLowerCase();
+          }).join(", ") + "."
+        : "So far I have marked done: [list the " +
+          "checks you have actually done].",
+      "",
+      "Could you tell me whether the courses would " +
+        "count toward my degree, what the real cost " +
+        "and aid picture is, and what my next steps " +
+        "should be?",
+      "",
+      "Thank you for helping me plan.",
+      "",
+      "[Your full name]",
+      "[Student ID, only if the college asks for it]"
+    ];
+    return lines.join("\n");
+  }
+  function studyAbroadNote() {
+    return "This is a thinking aid on this device " +
+      "only — nothing is sent or synced, checks are " +
+      "names only with no uploads, and every program " +
+      "is editable and deletable. ClassCircle does " +
+      "not know any program, deadline, cost, credit " +
+      "rule, or eligibility rule, and it never " +
+      "invents them; amounts and dates here are only " +
+      "the ones you entered. Your college and " +
+      "program decide, and no outcome is promised. " +
+      "Never type a password, SSN, passport number, " +
+      "or ID number here. Safety and belonging are " +
+      "never paywalled.";
+  }
+  function studyAbroadSummary(state, today) {
+    var clean = studyAbroadState(state);
+    var lines = ["Study abroad plan"];
+    if (!clean.programs.length)
+      lines.push("", "- Nothing here yet. Add a " +
+        "program you are considering to start.");
+    clean.programs.forEach(function (entry) {
+      var remaining = studyAbroadRemainingCost(entry);
+      var readiness = studyAbroadReadiness(entry);
+      var days = studyAbroadDaysToDeadline(entry, today);
+      lines.push("", entry.program +
+        (entry.place ? " — " + entry.place : "") +
+        " (" + STUDY_ABROAD_KIND_LABELS[entry.kind] +
+        ", " + STUDY_ABROAD_STATUS_LABELS[entry.status] +
+        ")");
+      if (entry.term)
+        lines.push("- Term you entered: " + entry.term);
+      lines.push("- " + remaining.label);
+      lines.push("- Checks marked done: " +
+        readiness.readyCount + " of " +
+        readiness.total + ".");
+      lines.push(entry.deadline
+        ? "- Deadline you entered: " + entry.deadline +
+          (days === null ? ""
+            : days < 0
+              ? " (passed " + (-days) + " days ago)"
+              : " (" + days + " days away)") + "."
+        : "- No deadline entered. ClassCircle does " +
+          "not know the program's deadline.");
+      if (entry.note)
+        lines.push("- Note: " + entry.note);
+      studyAbroadFlags(entry, today).forEach(
+        function (flag) {
+          lines.push("- Flag: " + flag.label);
+        });
+    });
+    lines.push("", studyAbroadNote());
+    return lines.join("\n");
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -17741,7 +18359,38 @@
     degreeProgressNextSteps: degreeProgressNextSteps,
     degreeProgressScript: degreeProgressScript,
     degreeProgressSummary: degreeProgressSummary,
-    degreeProgressNote: degreeProgressNote
+    degreeProgressNote: degreeProgressNote,
+    STUDY_ABROAD_KINDS: STUDY_ABROAD_KINDS,
+    STUDY_ABROAD_KIND_LABELS: STUDY_ABROAD_KIND_LABELS,
+    STUDY_ABROAD_STATUSES: STUDY_ABROAD_STATUSES,
+    STUDY_ABROAD_STATUS_LABELS:
+      STUDY_ABROAD_STATUS_LABELS,
+    STUDY_ABROAD_CHECKS: STUDY_ABROAD_CHECKS,
+    STUDY_ABROAD_CHECK_LABELS:
+      STUDY_ABROAD_CHECK_LABELS,
+    STUDY_ABROAD_MAX_PROGRAMS:
+      STUDY_ABROAD_MAX_PROGRAMS,
+    STUDY_ABROAD_MAX_PROGRAM: STUDY_ABROAD_MAX_PROGRAM,
+    STUDY_ABROAD_MAX_PLACE: STUDY_ABROAD_MAX_PLACE,
+    STUDY_ABROAD_MAX_TERM: STUDY_ABROAD_MAX_TERM,
+    STUDY_ABROAD_MAX_NOTE: STUDY_ABROAD_MAX_NOTE,
+    STUDY_ABROAD_MAX_CREDITS: STUDY_ABROAD_MAX_CREDITS,
+    studyAbroadSecretRisk: studyAbroadSecretRisk,
+    validateStudyAbroadInput: validateStudyAbroadInput,
+    studyAbroadState: studyAbroadState,
+    studyAbroadAdd: studyAbroadAdd,
+    studyAbroadEdit: studyAbroadEdit,
+    studyAbroadDelete: studyAbroadDelete,
+    studyAbroadToggleCheck: studyAbroadToggleCheck,
+    studyAbroadRemainingCost: studyAbroadRemainingCost,
+    studyAbroadReadiness: studyAbroadReadiness,
+    studyAbroadDaysToDeadline:
+      studyAbroadDaysToDeadline,
+    studyAbroadFlags: studyAbroadFlags,
+    studyAbroadNextSteps: studyAbroadNextSteps,
+    studyAbroadScript: studyAbroadScript,
+    studyAbroadSummary: studyAbroadSummary,
+    studyAbroadNote: studyAbroadNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

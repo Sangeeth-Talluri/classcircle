@@ -20519,6 +20519,7 @@
     "aid-appeal": ["Financial Aid Appeal Planner", "Ask a college to look again, with your own facts in order: remaining gap, document checklist, and a letter script from your own entries — a thinking aid, the college decides, nothing sent."],
     "transfer-credit": ["Transfer Credit Planner", "Track courses you hope will transfer: credits by status, document checklist by name only, and a registrar script from your own entries — a thinking aid, the receiving college decides, nothing sent."],
     "degree-progress": ["Degree Progress Planner", "Am I on track? Requirement categories from your own degree audit: credits required, done, in progress, and what remains — a thinking aid, the degree audit and advisor are the source of truth, nothing sent."],
+    "study-abroad": ["Study Abroad Planner", "Compare programs from your own entered facts: deadline, estimated cost minus aid, course-approval checks, and an advisor script — a thinking aid, your college and program decide, nothing sent."],
     registration: ["Registration Planner", "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
@@ -24929,12 +24930,389 @@
     render();
   }
 
+
+  /* v1.49.0 Study Abroad Planner: compare programs
+     from my own entered facts. Up to 6 programs on
+     this device (cc-study-abroad); checklist is names
+     only, no uploads; add/edit refuse password / API
+     key / SSN shapes and never store them. A thinking
+     aid — your college and program decide, no outcome
+     promised, nothing sent. */
+  function vStudyAbroad(params) {
+    params = params || {};
+    var plan = L.studyAbroadState(
+      localGet("cc-study-abroad", null));
+    var editingId = null;
+    function save() {
+      localSet("cc-study-abroad", plan);
+    }
+    function programHtml(entry) {
+      var remaining = L.studyAbroadRemainingCost(entry);
+      var readiness = L.studyAbroadReadiness(entry);
+      var days = L.studyAbroadDaysToDeadline(entry);
+      var flags = L.studyAbroadFlags(entry);
+      var steps = L.studyAbroadNextSteps(entry);
+      var script = L.studyAbroadScript(entry);
+      return '<section class="card"><h3>' +
+        esc(entry.program) + "</h3>" +
+        '<p class="small"><strong>' +
+        esc(L.STUDY_ABROAD_KIND_LABELS[entry.kind]) +
+        "</strong> · " +
+        esc(L.STUDY_ABROAD_STATUS_LABELS[entry.status]) +
+        (entry.place ? " · " + esc(entry.place) : "") +
+        (entry.term ? " · " + esc(entry.term) : "") +
+        (entry.deadline
+          ? " · deadline you entered: " +
+            esc(entry.deadline) + (days === null ? ""
+              : days < 0
+                ? " (passed " + (-days) + " days ago)"
+                : " (" + days + " days away)")
+          : " · no deadline entered") + "</p>" +
+        (entry.credits !== null
+          ? '<p class="small">Credits hoped for: ' +
+            entry.credits + " (only if approved)</p>"
+          : "") +
+        (entry.note
+          ? '<p class="small">' + esc(entry.note) +
+            "</p>" : "") +
+        '<p class="small">' + esc(remaining.label) +
+        "</p>" +
+        '<p class="small"><strong>Checks marked ' +
+        "done: " + readiness.readyCount + " of " +
+        readiness.total + "</strong> — " +
+        esc(readiness.label) + ". " +
+        '<span class="muted">' + esc(readiness.note) +
+        "</span></p>" +
+        L.STUDY_ABROAD_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" data-sa-check="' +
+            esc(check) + '" data-sa-id="' +
+            esc(entry.id) + '"' +
+            (entry.checks[check] ? " checked" : "") +
+            "> " +
+            esc(L.STUDY_ABROAD_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") +
+        (flags.length
+          ? flags.map(function (flag) {
+              return '<p class="small"><strong>' +
+                "Check:</strong> " + esc(flag.label) +
+                "</p>";
+            }).join("")
+          : "") +
+        "<h4>Next steps</h4><ol>" +
+        steps.map(function (step) {
+          return '<li class="small">' + esc(step) +
+            "</li>";
+        }).join("") + "</ol>" +
+        "<h4>Advisor script</h4>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries, with bracketed placeholders for " +
+        "anything not entered. Copy it, make it " +
+        "yours, and ask through your college's own " +
+        "channel — ClassCircle does not send " +
+        "anything.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(script) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-sa-copy="' + esc(entry.id) +
+        '">Copy advisor script</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-sa-action="edit" data-sa-id="' +
+        esc(entry.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-sa-action="delete" data-sa-id="' +
+        esc(entry.id) + '">Delete</button>' +
+        "</section>";
+    }
+    function render() {
+      var editing = editingId ? plan.programs.filter(
+        function (p) { return p.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var summary = L.studyAbroadSummary(plan);
+      view.innerHTML = '<div class="page">' +
+        pageHead("Explore",
+          "Study Abroad Planner",
+          "Compare programs from your own entered " +
+          "facts: place, term, deadline, estimated " +
+          "cost minus aid, credits hoped for, and " +
+          "checks done. A thinking aid on this " +
+          "device only — your college and program " +
+          "decide, no outcome is promised, and " +
+          "nothing is sent.") +
+        '<section class="card"><p><strong>' +
+        plan.programs.length + " of " +
+        L.STUDY_ABROAD_MAX_PROGRAMS +
+        " programs kept on this device</strong></p>" +
+        '<form id="sa-form">' +
+        "<label>Program name" +
+        '<input id="sa-program" type="text" ' +
+        'maxlength="' + L.STUDY_ABROAD_MAX_PROGRAM +
+        '" value="' +
+        (editing ? esc(editing.program) : "") +
+        '" placeholder="As your college lists it">' +
+        "</label>" +
+        "<label>Place (optional)" +
+        '<input id="sa-place" type="text" ' +
+        'maxlength="' + L.STUDY_ABROAD_MAX_PLACE +
+        '" value="' +
+        (editing ? esc(editing.place) : "") +
+        '" placeholder="City or country, if known">' +
+        "</label>" +
+        "<label>Term (optional)" +
+        '<input id="sa-term" type="text" ' +
+        'maxlength="' + L.STUDY_ABROAD_MAX_TERM +
+        '" value="' +
+        (editing ? esc(editing.term) : "") +
+        '" placeholder="Term you are considering">' +
+        "</label>" +
+        "<label>Kind" +
+        '<select id="sa-kind">' +
+        L.STUDY_ABROAD_KINDS.map(function (k) {
+          return '<option value="' + esc(k) + '"' +
+            (editing && editing.kind === k
+              ? " selected" : "") + ">" +
+            esc(L.STUDY_ABROAD_KIND_LABELS[k]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Status" +
+        '<select id="sa-status">' +
+        L.STUDY_ABROAD_STATUSES.map(function (st) {
+          return '<option value="' + esc(st) + '"' +
+            (editing && editing.status === st
+              ? " selected" : "") + ">" +
+            esc(L.STUDY_ABROAD_STATUS_LABELS[st]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Deadline (optional, only the date " +
+        "your college or program gave you)" +
+        '<input id="sa-deadline" type="date" ' +
+        'value="' +
+        (editing ? esc(editing.deadline) : "") +
+        '"></label>' +
+        "<label>Estimated total cost ($) (optional)" +
+        '<input id="sa-cost" type="number" ' +
+        'min="0" step="any" value="' +
+        (editing && editing.estimatedCost !== null
+          ? editing.estimatedCost : "") +
+        '" placeholder="Leave blank if unknown">' +
+        "</label>" +
+        "<label>Aid or scholarship amount ($) " +
+        "(optional)" +
+        '<input id="sa-aid" type="number" ' +
+        'min="0" step="any" value="' +
+        (editing && editing.aidAmount !== null
+          ? editing.aidAmount : "") +
+        '" placeholder="Leave blank if unknown">' +
+        "</label>" +
+        "<label>Credits hoped for (optional, 0–" +
+        L.STUDY_ABROAD_MAX_CREDITS + ")" +
+        '<input id="sa-credits" type="number" ' +
+        'min="0" max="' + L.STUDY_ABROAD_MAX_CREDITS +
+        '" step="any" value="' +
+        (editing && editing.credits !== null
+          ? editing.credits : "") +
+        '" placeholder="Only if your college ' +
+        'confirms"></label>' +
+        "<fieldset><legend>Checks done (names only " +
+        "— no uploads)</legend>" +
+        L.STUDY_ABROAD_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" ' +
+            'data-sa-form-check="' + esc(check) + '"' +
+            (editing && editing.checks[check]
+              ? " checked" : "") + "> " +
+            esc(L.STUDY_ABROAD_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") + "</fieldset>" +
+        "<label>Note (optional)" +
+        '<textarea id="sa-note" maxlength="' +
+        L.STUDY_ABROAD_MAX_NOTE + '" rows="3" ' +
+        'placeholder="Why this program, questions ' +
+        'to ask. Never a password, SSN, passport ' +
+        'number, or ID number.">' +
+        (editing ? esc(editing.note) : "") +
+        "</textarea></label>" +
+        '<p class="small" id="sa-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes" : "Add program") +
+        "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-sa-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.studyAbroadNote()) + "</p></section>" +
+        (plan.programs.length
+          ? plan.programs.map(programHtml).join("")
+          : '<section class="card"><p class="small ' +
+            'muted">Nothing here yet. Add a program ' +
+            "you are considering — no program, " +
+            "deadline, cost, or credit rule will be " +
+            "invented for you.</p></section>") +
+        '<section class="card"><h3>Study abroad ' +
+        "summary</h3>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries. Copy it wherever you keep your " +
+        "plan.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-sa-copy-summary="1">Copy summary' +
+        "</button></section>" +
+        "</div>";
+      var form = document.getElementById("sa-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var checks = {};
+        $all("[data-sa-form-check]").forEach(
+          function (box) {
+            checks[box.dataset.saFormCheck] =
+              box.checked;
+          });
+        var input = {
+          program: document
+            .getElementById("sa-program").value,
+          place: document
+            .getElementById("sa-place").value,
+          term: document
+            .getElementById("sa-term").value,
+          kind: document
+            .getElementById("sa-kind").value,
+          status: document
+            .getElementById("sa-status").value,
+          deadline: document
+            .getElementById("sa-deadline").value,
+          estimatedCost: document
+            .getElementById("sa-cost").value,
+          aidAmount: document
+            .getElementById("sa-aid").value,
+          credits: document
+            .getElementById("sa-credits").value,
+          checks: checks,
+          note: document
+            .getElementById("sa-note").value
+        };
+        var result = editingId
+          ? L.studyAbroadEdit(plan, editingId, input)
+          : L.studyAbroadAdd(plan, input, {
+              id: "sa-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36) });
+        if (!result.ok) {
+          document.getElementById("sa-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the fields, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1) {
+            document.getElementById("sa-program")
+              .value = "";
+            document.getElementById("sa-place")
+              .value = "";
+            document.getElementById("sa-term")
+              .value = "";
+            document.getElementById("sa-note")
+              .value = "";
+          }
+          return;
+        }
+        plan = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing
+          ? "Program updated on this device."
+          : "Program added to your planner.",
+          "success");
+      });
+      $all("[data-sa-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.saId;
+          if (b.dataset.saAction === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("sa-program");
+            if (field) field.focus();
+            return;
+          }
+          var result = L.studyAbroadDelete(plan, id);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          plan = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+          toast("Program deleted from this device.",
+            "success");
+        });
+      });
+      $all("[data-sa-check]").forEach(function (box) {
+        box.addEventListener("change", function () {
+          var result = L.studyAbroadToggleCheck(plan,
+            box.dataset.saId, box.dataset.saCheck);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            render();
+            return;
+          }
+          plan = result.state;
+          save();
+          render();
+        });
+      });
+      $all("[data-sa-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      function copyText(text, done) {
+        if (navigator.clipboard)
+          navigator.clipboard.writeText(text)
+            .then(function () { toast(done, "success"); });
+        else
+          toast("Copy is not available here — " +
+            "select the text to copy it.", "info");
+      }
+      $all("[data-sa-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var entry = plan.programs.filter(
+            function (p) {
+              return p.id === b.dataset.saCopy;
+            })[0];
+          if (entry)
+            copyText(L.studyAbroadScript(entry),
+              "Advisor script copied. Nothing was " +
+              "sent — ask through your college's own " +
+              "channel yourself.");
+        });
+      });
+      $all("[data-sa-copy-summary]").forEach(
+        function (b) {
+          b.addEventListener("click", function () {
+            copyText(summary, "Summary copied.");
+          });
+        });
+    }
+    render();
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
