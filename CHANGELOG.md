@@ -1,5 +1,71 @@
 # Changelog
 
+## 1.50.0 — 2026-12-29
+
+Research Opportunity Planner — track labs and
+programs from my own entered facts (Career covers
+internships and jobs, and Office-Hours Prep covers
+talking with a professor, but nothing held a small
+set of possible research opportunities: lab or
+program, term, deadline, hours per week,
+compensation, and checks done). Hand-built release;
+spec in `specs/research-opportunity-planner.md`
+(osf spec gate validated via `osf validate` + `osf
+add`, item registered; no model run). **One calm
+page** (`#/research-opportunities`, Explore door
+behind the curated disclosure; Ask routes "research
+opportunity / undergraduate research / research lab /
+join a lab" here, without stealing internship,
+office-hours, study-abroad, or career questions):
+the student keeps up to 8 opportunities (title up to
+80 characters, optional lab, department, or program
+up to 80 characters, optional term up to 40
+characters, kind faculty-lab/summer-program/
+course-based/independent/other, status exploring/
+reading/reaching-out/application-started/submitted/
+accepted/not-going, optional student-entered
+deadline date, optional hours per week 0–40,
+compensation unknown/paid/stipend/course-credit/
+unpaid/other as entered, checklist toggles by name
+only with no uploads, note up to 280 characters),
+every opportunity editable and deletable. **Weekly
+load** is only the sum of entered hours per week for
+accepted opportunities, with unknown hours counted
+as unknown and never estimated. **Readiness** is
+only the checklist count (read the posting or lab
+page, eligibility checked by the student, CV or
+resume ready by name only, draft message ready,
+mentor or advisor asked, schedule checked),
+**days-to-deadline** only from the student's own
+entered date, and plain **flags** cover an entered
+deadline passed before submission, reaching out or
+applying without reading the posting or page
+marked, submitted or accepted without eligibility
+checked marked, and accepted with hours or
+compensation still unknown. **Ordered next steps**
+and a copyable **summary plus introduction script**
+are built only from the student's own entries with
+bracketed placeholders; the page is labelled a
+thinking aid, the lab, program, and college decide,
+and no outcome is promised. No invented labs,
+deadlines, eligibility rules, or pay terms.
+**Secret/PII guard:** add and edit refuse title,
+lab, term, or note text that looks like a password,
+API key, private key, bearer token, or SSN
+(reusing the study-memory guard) with a plain
+reason and never store it (the fields are cleared,
+not echoed); re-reading stored state re-runs the
+guard and drops risky items — labelled a safety
+net, not a promise. Nothing is sent or synced; no
+new contact surface, minors safety untouched,
+safety and belonging never paywalled. State stays
+on the device only (`cc-research-opportunities`),
+bounded to 8 opportunities. No backend — 100k test
+trivially passed. 689 tests
+(656 Node + 33 Python); new tests in
+`tests/test_v150_research_opportunities.mjs`. See
+docs/RESEARCH-OPPORTUNITIES.md.
+
 ## 1.49.0 — 2026-12-28
 
 Study Abroad Planner — compare programs from my own

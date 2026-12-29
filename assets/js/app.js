@@ -20520,6 +20520,7 @@
     "transfer-credit": ["Transfer Credit Planner", "Track courses you hope will transfer: credits by status, document checklist by name only, and a registrar script from your own entries — a thinking aid, the receiving college decides, nothing sent."],
     "degree-progress": ["Degree Progress Planner", "Am I on track? Requirement categories from your own degree audit: credits required, done, in progress, and what remains — a thinking aid, the degree audit and advisor are the source of truth, nothing sent."],
     "study-abroad": ["Study Abroad Planner", "Compare programs from your own entered facts: deadline, estimated cost minus aid, course-approval checks, and an advisor script — a thinking aid, your college and program decide, nothing sent."],
+    "research-opportunities": ["Research Opportunity Planner", "Track labs and programs from your own entered facts: deadline, hours per week, eligibility checks, and an introduction script — a thinking aid, the lab, program, and college decide, nothing sent."],
     registration: ["Registration Planner", "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
@@ -25307,12 +25308,392 @@
     render();
   }
 
+
+  /* v1.50.0 Research Opportunity Planner: track labs
+     and programs from my own entered facts. Up to 8
+     opportunities on this device
+     (cc-research-opportunities); checklist is names
+     only, no uploads; add/edit refuse password / API
+     key / SSN shapes and never store them. A thinking
+     aid — the lab, program, and college decide, no
+     outcome promised, nothing sent. */
+  function vResearchOpportunities(params) {
+    params = params || {};
+    var plan = L.researchOpportunityState(
+      localGet("cc-research-opportunities", null));
+    var editingId = null;
+    function save() {
+      localSet("cc-research-opportunities", plan);
+    }
+    function opportunityHtml(entry) {
+      var readiness =
+        L.researchOpportunityReadiness(entry);
+      var days =
+        L.researchOpportunityDaysToDeadline(entry);
+      var flags = L.researchOpportunityFlags(entry);
+      var steps = L.researchOpportunityNextSteps(entry);
+      var script = L.researchOpportunityScript(entry);
+      return '<section class="card"><h3>' +
+        esc(entry.title) + "</h3>" +
+        '<p class="small"><strong>' +
+        esc(L.RESEARCH_OPP_KIND_LABELS[entry.kind]) +
+        "</strong> · " +
+        esc(L.RESEARCH_OPP_STATUS_LABELS[entry.status]) +
+        (entry.lab ? " · " + esc(entry.lab) : "") +
+        (entry.term ? " · " + esc(entry.term) : "") +
+        (entry.deadline
+          ? " · deadline you entered: " +
+            esc(entry.deadline) + (days === null ? ""
+              : days < 0
+                ? " (passed " + (-days) + " days ago)"
+                : " (" + days + " days away)")
+          : " · no deadline entered") + "</p>" +
+        '<p class="small">Compensation you entered: ' +
+        esc(L.RESEARCH_OPP_COMPENSATION_LABELS[
+          entry.compensation]) +
+        (entry.hoursPerWeek !== null
+          ? " · " + entry.hoursPerWeek +
+            " hours per week you entered"
+          : " · hours per week unknown") + "</p>" +
+        (entry.note
+          ? '<p class="small">' + esc(entry.note) +
+            "</p>" : "") +
+        '<p class="small"><strong>Checks marked ' +
+        "done: " + readiness.readyCount + " of " +
+        readiness.total + "</strong> — " +
+        esc(readiness.label) + ". " +
+        '<span class="muted">' + esc(readiness.note) +
+        "</span></p>" +
+        L.RESEARCH_OPP_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" data-ro-check="' +
+            esc(check) + '" data-ro-id="' +
+            esc(entry.id) + '"' +
+            (entry.checks[check] ? " checked" : "") +
+            "> " +
+            esc(L.RESEARCH_OPP_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") +
+        (flags.length
+          ? flags.map(function (flag) {
+              return '<p class="small"><strong>' +
+                "Check:</strong> " + esc(flag.label) +
+                "</p>";
+            }).join("")
+          : "") +
+        "<h4>Next steps</h4><ol>" +
+        steps.map(function (step) {
+          return '<li class="small">' + esc(step) +
+            "</li>";
+        }).join("") + "</ol>" +
+        "<h4>Introduction script</h4>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries, with bracketed placeholders for " +
+        "anything not entered. Copy it, make it " +
+        "yours, and ask through your college's own " +
+        "channel — ClassCircle does not send " +
+        "anything and does not contact anyone.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(script) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-ro-copy="' + esc(entry.id) +
+        '">Copy introduction script</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-ro-action="edit" data-ro-id="' +
+        esc(entry.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-ro-action="delete" data-ro-id="' +
+        esc(entry.id) + '">Delete</button>' +
+        "</section>";
+    }
+    function render() {
+      var editing = editingId ? plan.opportunities
+        .filter(function (p) {
+          return p.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var summary = L.researchOpportunitySummary(plan);
+      var load = L.researchOpportunityWeeklyLoad(plan);
+      view.innerHTML = '<div class="page">' +
+        pageHead("Explore",
+          "Research Opportunity Planner",
+          "Track labs and programs from your own " +
+          "entered facts: term, deadline, hours per " +
+          "week, compensation, and checks done. A " +
+          "thinking aid on this device only — the " +
+          "lab, program, and college decide, no " +
+          "outcome is promised, and nothing is sent.") +
+        '<section class="card"><p><strong>' +
+        plan.opportunities.length + " of " +
+        L.RESEARCH_OPP_MAX_OPPORTUNITIES +
+        " opportunities kept on this device</strong>" +
+        "</p>" +
+        '<p class="small">' + esc(load.label) + "</p>" +
+        '<form id="ro-form">' +
+        "<label>Opportunity title" +
+        '<input id="ro-title" type="text" ' +
+        'maxlength="' + L.RESEARCH_OPP_MAX_TITLE +
+        '" value="' +
+        (editing ? esc(editing.title) : "") +
+        '" placeholder="As the lab or program lists ' +
+        'it">' +
+        "</label>" +
+        "<label>Lab, department, or program " +
+        "(optional)" +
+        '<input id="ro-lab" type="text" ' +
+        'maxlength="' + L.RESEARCH_OPP_MAX_LAB +
+        '" value="' +
+        (editing ? esc(editing.lab) : "") +
+        '" placeholder="Name only, if known">' +
+        "</label>" +
+        "<label>Term (optional)" +
+        '<input id="ro-term" type="text" ' +
+        'maxlength="' + L.RESEARCH_OPP_MAX_TERM +
+        '" value="' +
+        (editing ? esc(editing.term) : "") +
+        '" placeholder="Term you are considering">' +
+        "</label>" +
+        "<label>Kind" +
+        '<select id="ro-kind">' +
+        L.RESEARCH_OPP_KINDS.map(function (k) {
+          return '<option value="' + esc(k) + '"' +
+            (editing && editing.kind === k
+              ? " selected" : "") + ">" +
+            esc(L.RESEARCH_OPP_KIND_LABELS[k]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Status" +
+        '<select id="ro-status">' +
+        L.RESEARCH_OPP_STATUSES.map(function (st) {
+          return '<option value="' + esc(st) + '"' +
+            (editing && editing.status === st
+              ? " selected" : "") + ">" +
+            esc(L.RESEARCH_OPP_STATUS_LABELS[st]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Compensation, as you know it" +
+        '<select id="ro-compensation">' +
+        L.RESEARCH_OPP_COMPENSATION.map(function (c) {
+          return '<option value="' + esc(c) + '"' +
+            (editing && editing.compensation === c
+              ? " selected" : "") + ">" +
+            esc(L.RESEARCH_OPP_COMPENSATION_LABELS[c]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Deadline (optional, only the date " +
+        "the lab or program gave you)" +
+        '<input id="ro-deadline" type="date" ' +
+        'value="' +
+        (editing ? esc(editing.deadline) : "") +
+        '"></label>' +
+        "<label>Hours per week (optional, 0–" +
+        L.RESEARCH_OPP_MAX_HOURS + ")" +
+        '<input id="ro-hours" type="number" ' +
+        'min="0" max="' + L.RESEARCH_OPP_MAX_HOURS +
+        '" step="any" value="' +
+        (editing && editing.hoursPerWeek !== null
+          ? editing.hoursPerWeek : "") +
+        '" placeholder="Only if confirmed"></label>' +
+        "<fieldset><legend>Checks done (names only " +
+        "— no uploads)</legend>" +
+        L.RESEARCH_OPP_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" ' +
+            'data-ro-form-check="' + esc(check) + '"' +
+            (editing && editing.checks[check]
+              ? " checked" : "") + "> " +
+            esc(L.RESEARCH_OPP_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") + "</fieldset>" +
+        "<label>Note (optional)" +
+        '<textarea id="ro-note" maxlength="' +
+        L.RESEARCH_OPP_MAX_NOTE + '" rows="3" ' +
+        'placeholder="Why this lab, questions to ' +
+        'ask. Never a password, SSN, or ID number.">' +
+        (editing ? esc(editing.note) : "") +
+        "</textarea></label>" +
+        '<p class="small" id="ro-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes" : "Add opportunity") +
+        "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-ro-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.researchOpportunityNote()) +
+        "</p></section>" +
+        (plan.opportunities.length
+          ? plan.opportunities.map(opportunityHtml)
+              .join("")
+          : '<section class="card"><p class="small ' +
+            'muted">Nothing here yet. Add a lab or ' +
+            "program you are considering — no lab, " +
+            "deadline, eligibility rule, or pay term " +
+            "will be invented for you.</p></section>") +
+        '<section class="card"><h3>Research ' +
+        "opportunity summary</h3>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries. Copy it wherever you keep your " +
+        "plan.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-ro-copy-summary="1">Copy summary' +
+        "</button></section>" +
+        "</div>";
+      var form = document.getElementById("ro-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var checks = {};
+        $all("[data-ro-form-check]").forEach(
+          function (box) {
+            checks[box.dataset.roFormCheck] =
+              box.checked;
+          });
+        var input = {
+          title: document
+            .getElementById("ro-title").value,
+          lab: document
+            .getElementById("ro-lab").value,
+          term: document
+            .getElementById("ro-term").value,
+          kind: document
+            .getElementById("ro-kind").value,
+          status: document
+            .getElementById("ro-status").value,
+          compensation: document
+            .getElementById("ro-compensation").value,
+          deadline: document
+            .getElementById("ro-deadline").value,
+          hoursPerWeek: document
+            .getElementById("ro-hours").value,
+          checks: checks,
+          note: document
+            .getElementById("ro-note").value
+        };
+        var result = editingId
+          ? L.researchOpportunityEdit(
+              plan, editingId, input)
+          : L.researchOpportunityAdd(plan, input, {
+              id: "ro-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36) });
+        if (!result.ok) {
+          document.getElementById("ro-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the fields, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1) {
+            document.getElementById("ro-title")
+              .value = "";
+            document.getElementById("ro-lab")
+              .value = "";
+            document.getElementById("ro-term")
+              .value = "";
+            document.getElementById("ro-note")
+              .value = "";
+          }
+          return;
+        }
+        plan = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing
+          ? "Opportunity updated on this device."
+          : "Opportunity added to your planner.",
+          "success");
+      });
+      $all("[data-ro-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.roId;
+          if (b.dataset.roAction === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("ro-title");
+            if (field) field.focus();
+            return;
+          }
+          var result =
+            L.researchOpportunityDelete(plan, id);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          plan = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+          toast("Opportunity deleted from this device.",
+            "success");
+        });
+      });
+      $all("[data-ro-check]").forEach(function (box) {
+        box.addEventListener("change", function () {
+          var result = L.researchOpportunityToggleCheck(
+            plan, box.dataset.roId, box.dataset.roCheck);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            render();
+            return;
+          }
+          plan = result.state;
+          save();
+          render();
+        });
+      });
+      $all("[data-ro-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      function copyText(text, done) {
+        if (navigator.clipboard)
+          navigator.clipboard.writeText(text)
+            .then(function () { toast(done, "success"); });
+        else
+          toast("Copy is not available here — " +
+            "select the text to copy it.", "info");
+      }
+      $all("[data-ro-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var entry = plan.opportunities.filter(
+            function (p) {
+              return p.id === b.dataset.roCopy;
+            })[0];
+          if (entry)
+            copyText(
+              L.researchOpportunityScript(entry),
+              "Introduction script copied. Nothing " +
+              "was sent — ask through your college's " +
+              "own channel yourself.");
+        });
+      });
+      $all("[data-ro-copy-summary]").forEach(
+        function (b) {
+          b.addEventListener("click", function () {
+            copyText(summary, "Summary copied.");
+          });
+        });
+    }
+    render();
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, "research-opportunities": vResearchOpportunities, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

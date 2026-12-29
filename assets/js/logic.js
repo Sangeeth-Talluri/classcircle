@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration", "degree-progress"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad", "research-opportunities"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4553,6 +4553,8 @@
       body: "Track courses you hope will transfer: credits by status, document checklist by name only, and a registrar script from your own entries — the receiving college decides, nothing sent." },
     { door: "explore", route: "study-abroad", icon: "compass", title: "Study Abroad Planner",
       body: "Compare programs from your own entered facts: deadline, estimated cost minus aid, course-approval checks, and an advisor script — your college and program decide, nothing sent." },
+    { door: "explore", route: "research-opportunities", icon: "flask", title: "Research Opportunity Planner",
+      body: "Track labs and programs from your own entered facts: deadline, hours per week, eligibility checks, and an introduction script — the lab and college decide, nothing sent." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4651,6 +4653,16 @@
              "library reserve textbook"]))
       return { route: "textbook-saver", params: {},
                kind: "textbook-saver" };
+    if (has(["research opportunity",
+             "research opportunities",
+             "undergraduate research", "research lab",
+             "join a lab", "joining a lab",
+             "research position", "research program",
+             "reu program", "faculty research",
+             "research experience for undergraduates"]))
+      return { route: "research-opportunities",
+               params: {},
+               kind: "research-opportunities" };
     if (has(["study abroad", "semester abroad",
              "summer abroad", "year abroad",
              "exchange program", "exchange semester",
@@ -17668,6 +17680,646 @@
   }
 
 
+  /* v1.50.0 Research Opportunity Planner: track labs
+     and programs from my own entered facts. Up to 8
+     opportunities with lab, term, kind, status, an
+     optional entered deadline, optional hours per
+     week, compensation as entered, checklist toggles
+     by name only, and a note. Weekly load, readiness,
+     flags, ordered next steps, and an introduction
+     script are pure logic over the student's own
+     entries; unknown stays unknown and no lab,
+     deadline, eligibility rule, pay term, or
+     acceptance outcome is invented. The lab, program,
+     and college decide. The secret/PII guard reuses
+     the study-memory guard and never stores refused
+     text. State stays on the device (app.js). */
+  var RESEARCH_OPP_KINDS = ["faculty-lab",
+    "summer-program", "course-based", "independent",
+    "other"];
+  var RESEARCH_OPP_KIND_LABELS = {
+    "faculty-lab": "Faculty lab",
+    "summer-program": "Summer program",
+    "course-based": "Course-based",
+    independent: "Independent", other: "Other"
+  };
+  var RESEARCH_OPP_STATUSES = ["exploring", "reading",
+    "reaching-out", "application-started", "submitted",
+    "accepted", "not-going"];
+  var RESEARCH_OPP_STATUS_LABELS = {
+    exploring: "Exploring", reading: "Reading",
+    "reaching-out": "Reaching out",
+    "application-started": "Application started",
+    submitted: "Submitted", accepted: "Accepted",
+    "not-going": "Not going"
+  };
+  var RESEARCH_OPP_COMPENSATION = ["unknown", "paid",
+    "stipend", "course-credit", "unpaid", "other"];
+  var RESEARCH_OPP_COMPENSATION_LABELS = {
+    unknown: "Not known yet", paid: "Paid",
+    stipend: "Stipend", "course-credit": "Course credit",
+    unpaid: "Unpaid", other: "Other"
+  };
+  var RESEARCH_OPP_CHECKS = ["read-posting",
+    "eligibility-checked", "cv-ready", "draft-ready",
+    "mentor-asked", "schedule-checked"];
+  var RESEARCH_OPP_CHECK_LABELS = {
+    "read-posting": "Read the posting or lab page",
+    "eligibility-checked":
+      "Eligibility checked by me",
+    "cv-ready": "CV or resume ready (name only)",
+    "draft-ready": "Draft message ready",
+    "mentor-asked": "Mentor or advisor asked",
+    "schedule-checked": "Schedule checked"
+  };
+  var RESEARCH_OPP_MAX_OPPORTUNITIES = 8;
+  var RESEARCH_OPP_MAX_TITLE = 80;
+  var RESEARCH_OPP_MAX_LAB = 80;
+  var RESEARCH_OPP_MAX_TERM = 40;
+  var RESEARCH_OPP_MAX_NOTE = 280;
+  var RESEARCH_OPP_MAX_HOURS = 40;
+  function researchOpportunitySecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function researchOpportunityCleanChecks(checks) {
+    var out = {};
+    RESEARCH_OPP_CHECKS.forEach(function (check) {
+      out[check] = Array.isArray(checks)
+        ? checks.indexOf(check) !== -1
+        : !!(checks && checks[check] === true);
+    });
+    return out;
+  }
+  function researchOpportunityText(input, key) {
+    return typeof input[key] === "string"
+      ? input[key].trim() : "";
+  }
+  function validateResearchOpportunityInput(input) {
+    input = input || {};
+    var errors = {};
+    var title = researchOpportunityText(input, "title");
+    if (!title)
+      errors.title = "Add the opportunity title first — " +
+        "the name as the lab or program lists it.";
+    else if (title.length > RESEARCH_OPP_MAX_TITLE)
+      errors.title = "Keep the title to " +
+        RESEARCH_OPP_MAX_TITLE +
+        " characters or less.";
+    [["lab", RESEARCH_OPP_MAX_LAB,
+      "Lab, department, or program"],
+     ["term", RESEARCH_OPP_MAX_TERM, "Term"]]
+      .forEach(function (pair) {
+        var value =
+          researchOpportunityText(input, pair[0]);
+        if (input[pair[0]] !== undefined &&
+            input[pair[0]] !== null &&
+            (typeof input[pair[0]] !== "string" ||
+             value.length > pair[1]))
+          errors[pair[0]] = pair[2] +
+            " is optional, up to " + pair[1] +
+            " characters.";
+      });
+    if (RESEARCH_OPP_KINDS.indexOf(input.kind) === -1)
+      errors.kind = "Pick a kind: faculty lab, summer " +
+        "program, course-based, independent, or other.";
+    if (RESEARCH_OPP_STATUSES.indexOf(input.status) ===
+        -1)
+      errors.status = "Pick a status: exploring, " +
+        "reading, reaching out, application started, " +
+        "submitted, accepted, or not going.";
+    if (RESEARCH_OPP_COMPENSATION
+          .indexOf(input.compensation) === -1)
+      errors.compensation = "Pick what you know: not " +
+        "known yet, paid, stipend, course credit, " +
+        "unpaid, or other. Unknown is an honest answer.";
+    var deadline = typeof input.deadline === "string"
+      ? input.deadline.trim() : "";
+    if (input.deadline !== undefined &&
+        input.deadline !== null &&
+        typeof input.deadline !== "string")
+      errors.deadline = "Deadline is optional; use " +
+        "the date the lab or program gave you, " +
+        "or leave it blank.";
+    else if (deadline &&
+        aidAppealDateValue(deadline) === null)
+      errors.deadline = "Deadline must be a real date " +
+        "like 2027-03-01, or left blank. ClassCircle " +
+        "does not know the lab's deadline.";
+    var hours = aidAppealAmountValue(input.hoursPerWeek);
+    if (hours !== null &&
+        (!isFinite(hours) || hours < 0 ||
+         hours > RESEARCH_OPP_MAX_HOURS))
+      errors.hoursPerWeek = "Hours per week is " +
+        "optional; if you add it, use a number from " +
+        "0 to " + RESEARCH_OPP_MAX_HOURS + ".";
+    if (input.checks !== undefined &&
+        input.checks !== null) {
+      var checksOk = Array.isArray(input.checks)
+        ? input.checks.every(function (check) {
+            return RESEARCH_OPP_CHECKS
+              .indexOf(check) !== -1;
+          })
+        : typeof input.checks === "object" &&
+          Object.keys(input.checks).every(
+            function (check) {
+              return RESEARCH_OPP_CHECKS
+                .indexOf(check) !== -1;
+            });
+      if (!checksOk)
+        errors.checks = "Checklist items are names " +
+          "only — pick from the listed checks. " +
+          "Nothing is uploaded.";
+    }
+    if (input.note !== undefined && input.note !== null &&
+        (typeof input.note !== "string" ||
+         input.note.trim().length >
+           RESEARCH_OPP_MAX_NOTE))
+      errors.note = "Note is optional, up to " +
+        RESEARCH_OPP_MAX_NOTE + " characters.";
+    if (!errors.title && !errors.lab &&
+        !errors.term && !errors.note) {
+      var risk = researchOpportunitySecretRisk(title) ||
+        researchOpportunitySecretRisk(
+          researchOpportunityText(input, "lab")) ||
+        researchOpportunitySecretRisk(
+          researchOpportunityText(input, "term")) ||
+        researchOpportunitySecretRisk(
+          String(input.note || ""));
+      if (risk) errors.title = risk.reason;
+    }
+    return errors;
+  }
+  function researchOpportunityFromInput(id, input) {
+    return { id: id,
+      title: researchOpportunityText(input, "title"),
+      lab: researchOpportunityText(input, "lab"),
+      term: researchOpportunityText(input, "term"),
+      kind: input.kind, status: input.status,
+      compensation: input.compensation,
+      deadline: String(input.deadline || "").trim(),
+      hoursPerWeek:
+        aidAppealAmountValue(input.hoursPerWeek),
+      checks: researchOpportunityCleanChecks(
+        input.checks),
+      note: String(input.note || "").trim() };
+  }
+  function researchOpportunityCleanEntry(entry) {
+    if (!entry || typeof entry !== "object")
+      return null;
+    var id = typeof entry.id === "string"
+      ? entry.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { title: entry.title,
+      lab: entry.lab || "", term: entry.term || "",
+      kind: entry.kind, status: entry.status,
+      compensation: entry.compensation,
+      deadline: entry.deadline || "",
+      hoursPerWeek: entry.hoursPerWeek,
+      checks: entry.checks,
+      note: entry.note || "" };
+    if (Object.keys(
+        validateResearchOpportunityInput(input))
+        .length) return null;
+    return researchOpportunityFromInput(id, input);
+  }
+  function researchOpportunityState(raw) {
+    var opportunities = [];
+    if (raw && Array.isArray(raw.opportunities)) {
+      var seen = {};
+      raw.opportunities.forEach(function (entry) {
+        var clean =
+          researchOpportunityCleanEntry(entry);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          opportunities.push(clean);
+        }
+      });
+      opportunities = opportunities.slice(
+        0, RESEARCH_OPP_MAX_OPPORTUNITIES);
+    }
+    return { opportunities: opportunities };
+  }
+  function researchOpportunityAdd(state, input, meta) {
+    var clean = researchOpportunityState(state);
+    meta = meta || {};
+    var errors =
+      validateResearchOpportunityInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.opportunities.length >=
+        RESEARCH_OPP_MAX_OPPORTUNITIES)
+      return { ok: false, state: clean,
+        reason: "Your planner holds " +
+          RESEARCH_OPP_MAX_OPPORTUNITIES +
+          " opportunities, the on-device limit. " +
+          "Delete one you no longer need, then add " +
+          "again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id
+      : "ro-" + (clean.opportunities.length + 1);
+    var baseId = id, n = 2;
+    while (clean.opportunities.some(function (p) {
+        return p.id === id; }))
+      id = baseId + "-" + (n++);
+    var entry = researchOpportunityFromInput(id, input);
+    clean.opportunities =
+      clean.opportunities.concat([entry]);
+    return { ok: true, state: clean, opportunity: entry };
+  }
+  function researchOpportunityEdit(state, id, input) {
+    var clean = researchOpportunityState(state);
+    var index = -1;
+    clean.opportunities.forEach(function (p, i) {
+      if (p.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That opportunity is no longer here." };
+    var errors =
+      validateResearchOpportunityInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.opportunities[index] =
+      researchOpportunityFromInput(id, input);
+    return { ok: true, state: clean,
+      opportunity: clean.opportunities[index] };
+  }
+  function researchOpportunityDelete(state, id) {
+    var clean = researchOpportunityState(state);
+    var entry = clean.opportunities.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That opportunity is no longer here." };
+    clean.opportunities = clean.opportunities.filter(
+      function (p) { return p.id !== id; });
+    return { ok: true, state: clean, opportunity: entry };
+  }
+  function researchOpportunityToggleCheck(
+      state, id, check) {
+    var clean = researchOpportunityState(state);
+    if (RESEARCH_OPP_CHECKS.indexOf(check) === -1)
+      return { ok: false, state: clean,
+        reason: "That check is not part of the " +
+          "checklist. Checks are names only — " +
+          "nothing is uploaded." };
+    var entry = clean.opportunities.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That opportunity is no longer here." };
+    entry.checks[check] = !entry.checks[check];
+    return { ok: true, state: clean, opportunity: entry,
+      check: check, done: entry.checks[check] };
+  }
+  /* Weekly load from entered hours only, accepted
+     opportunities only. Missing hours stay unknown. */
+  function researchOpportunityWeeklyLoad(state) {
+    var clean = researchOpportunityState(state);
+    var accepted = clean.opportunities.filter(
+      function (p) { return p.status === "accepted"; });
+    var knownHours = 0, unknownCount = 0;
+    accepted.forEach(function (p) {
+      var hours = aidAppealAmountValue(p.hoursPerWeek);
+      if (hours === null || !isFinite(hours))
+        unknownCount++;
+      else knownHours += hours;
+    });
+    knownHours = Math.round(knownHours * 100) / 100;
+    var label;
+    if (!accepted.length)
+      label = "No accepted research opportunity yet, " +
+        "so there is no weekly research load to add " +
+        "up. Nothing is estimated.";
+    else if (unknownCount)
+      label = "Accepted research load from your " +
+        "entered hours: " + knownHours + " hours per " +
+        "week known, plus " + unknownCount +
+        (unknownCount === 1
+          ? " accepted opportunity" :
+            " accepted opportunities") +
+        " with hours not entered. Unknown stays " +
+        "unknown; nothing is estimated.";
+    else
+      label = "Accepted research load from your " +
+        "entered hours: " + knownHours + " hours per " +
+        "week. Your lab or program decides the real " +
+        "schedule; no outcome is promised.";
+    return { acceptedCount: accepted.length,
+      knownHours: knownHours,
+      unknownCount: unknownCount, label: label };
+  }
+  function researchOpportunityReadiness(entry) {
+    var checks = researchOpportunityCleanChecks(
+      entry && entry.checks);
+    var ready = RESEARCH_OPP_CHECKS.filter(
+      function (check) { return checks[check]; });
+    var missing = RESEARCH_OPP_CHECKS.filter(
+      function (check) { return !checks[check]; });
+    var label = ready.length === 0
+      ? "No checks marked done yet"
+      : ready.length === RESEARCH_OPP_CHECKS.length
+        ? "All listed checks marked done"
+        : "Some checks marked done";
+    return { readyCount: ready.length,
+      total: RESEARCH_OPP_CHECKS.length, ready: ready,
+      missing: missing, label: label,
+      note: "Readiness is only your checklist count. " +
+        "It does not mean a lab requires every " +
+        "listed check — check the posting's own " +
+        "instructions for what it asks for." };
+  }
+  function researchOpportunityDaysToDeadline(
+      entry, today) {
+    var deadline = entry && entry.deadline;
+    if (!deadline) return null;
+    var target = aidAppealDateValue(deadline);
+    if (target === null) return null;
+    var base;
+    if (today instanceof Date)
+      base = Date.UTC(today.getFullYear(),
+        today.getMonth(), today.getDate());
+    else if (typeof today === "string" && today)
+      base = aidAppealDateValue(today);
+    else {
+      var now = new Date();
+      base = Date.UTC(now.getFullYear(), now.getMonth(),
+        now.getDate());
+    }
+    if (base === null || base === undefined)
+      return null;
+    return Math.round((target - base) / 86400000);
+  }
+  function researchOpportunityFlags(entry, today) {
+    entry = entry || {};
+    var flags = [];
+    var checks = researchOpportunityCleanChecks(
+      entry.checks);
+    var days = researchOpportunityDaysToDeadline(
+      entry, today);
+    var beforeSubmission = ["exploring", "reading",
+      "reaching-out", "application-started"]
+      .indexOf(entry.status) !== -1;
+    if (days !== null && days < 0 && beforeSubmission)
+      flags.push({ id: "deadline-passed",
+        label: "The deadline you entered (" +
+          entry.deadline + ") has passed and this " +
+          "is not marked submitted. ClassCircle " +
+          "does not know the lab's policy — ask " +
+          "whether it can still be considered." });
+    if (["reaching-out", "application-started",
+         "submitted"].indexOf(entry.status) !== -1 &&
+        !checks["read-posting"])
+      flags.push({ id: "not-read-posting",
+        label: "Marked " +
+          RESEARCH_OPP_STATUS_LABELS[entry.status]
+            .toLowerCase() +
+          " without reading the posting or lab page " +
+          "marked. Read what they actually ask for " +
+          "before you rely on your draft." });
+    if ((entry.status === "submitted" ||
+         entry.status === "accepted") &&
+        !checks["eligibility-checked"])
+      flags.push({ id: "no-eligibility-check",
+        label: "Marked " +
+          RESEARCH_OPP_STATUS_LABELS[entry.status]
+            .toLowerCase() +
+          " without eligibility checked by you. " +
+          "Confirm the posting's own requirements " +
+          "before you rely on this." });
+    if (entry.status === "accepted" &&
+        (aidAppealAmountValue(entry.hoursPerWeek) ===
+           null ||
+         entry.compensation === "unknown" ||
+         !entry.compensation))
+      flags.push({ id: "accepted-terms-unknown",
+        label: "Marked accepted while hours per week " +
+          "or compensation are still unknown here. " +
+          "Confirm the real terms with the lab or " +
+          "program before you commit your week." });
+    return flags;
+  }
+  function researchOpportunityNextSteps(entry, today) {
+    entry = entry || {};
+    var steps = [];
+    var checks = researchOpportunityCleanChecks(
+      entry.checks);
+    var readiness = researchOpportunityReadiness(entry);
+    var days = researchOpportunityDaysToDeadline(
+      entry, today);
+    var title = entry.title || "this opportunity";
+    if (entry.status === "not-going") {
+      steps.push("Keep the reason in your own notes " +
+        "if it helps later, or delete " + title +
+        " when you no longer need it here.");
+      return steps;
+    }
+    if (days !== null && days < 0 &&
+        ["exploring", "reading", "reaching-out",
+         "application-started"]
+          .indexOf(entry.status) !== -1)
+      steps.push("The deadline you entered has " +
+        "passed. Ask whether " + title +
+        " can still be considered before spending " +
+        "more time on it.");
+    else if (days !== null && days >= 0 &&
+        entry.status !== "submitted" &&
+        entry.status !== "accepted")
+      steps.push("Work backwards from the deadline " +
+        "you entered (" + entry.deadline + ", " +
+        days + (days === 1 ? " day" : " days") +
+        " away) and aim to finish before it.");
+    if (["reaching-out", "application-started",
+         "submitted"].indexOf(entry.status) !== -1 &&
+        !checks["read-posting"])
+      steps.push("Read the posting or lab page for " +
+        title + " and note what it actually asks " +
+        "for, in your own words.");
+    if ((entry.status === "submitted" ||
+         entry.status === "accepted") &&
+        !checks["eligibility-checked"])
+      steps.push("Check the posting's own " +
+        "requirements yourself and mark eligibility " +
+        "only when you have actually checked them.");
+    if (entry.status === "accepted") {
+      if (aidAppealAmountValue(entry.hoursPerWeek) ===
+            null ||
+          entry.compensation === "unknown" ||
+          !entry.compensation)
+        steps.push("Confirm hours per week and " +
+          "compensation with the lab or program and " +
+          "enter only what they tell you.");
+      steps.push("Ask the lab or program for its own " +
+        "next steps and dates, and enter only the " +
+        "dates it gives you. ClassCircle does not " +
+        "know them and will not invent them.");
+      steps.push("Thank anyone who helped you get " +
+        "here, in your own words, through your own " +
+        "channel.");
+      return steps;
+    }
+    if (entry.status === "submitted") {
+      steps.push("Wait for the reply through the " +
+        "channel the lab or program told you to " +
+        "watch. ClassCircle cannot check it for " +
+        "you and nothing here was sent by " +
+        "ClassCircle.");
+      return steps;
+    }
+    if (readiness.readyCount === 0)
+      steps.push("Start by reading the posting or lab " +
+        "page and mark checks only as you actually " +
+        "do them. Nothing is uploaded here.");
+    else if (readiness.missing.length)
+      steps.push("Decide which unmarked checks apply " +
+        "to " + title + " (" +
+        readiness.missing.map(function (check) {
+          return RESEARCH_OPP_CHECK_LABELS[check]
+            .toLowerCase();
+        }).join(", ") + ") and do those next. Not " +
+        "every check applies to every opportunity.");
+    if (aidAppealAmountValue(entry.hoursPerWeek) ===
+          null)
+      steps.push("Ask how many hours per week " +
+        title + " would take and enter that number " +
+        "only when the lab or program confirms it.");
+    if (!entry.deadline)
+      steps.push("Ask for the deadline and enter the " +
+        "date you are given — ClassCircle does not " +
+        "know it and will not invent one.");
+    steps.push("Use the introduction script below, " +
+      "fill every bracketed placeholder with your " +
+      "own facts, and ask through your college's " +
+      "own channel. The lab, program, and college " +
+      "decide; no outcome is promised.");
+    return steps;
+  }
+  /* Copyable script from the student's own entries
+     only. Anything not entered is a bracketed
+     placeholder, never an invented fact. */
+  function researchOpportunityScript(entry) {
+    entry = entry || {};
+    var title = entry.title || "[opportunity title]";
+    var kind = RESEARCH_OPP_KIND_LABELS[entry.kind];
+    var status =
+      RESEARCH_OPP_STATUS_LABELS[entry.status];
+    var readiness = researchOpportunityReadiness(entry);
+    var hours = aidAppealAmountValue(entry.hoursPerWeek);
+    var lines = [
+      "Hello [Professor or mentor name],",
+      "",
+      "I am interested in " + title +
+        (entry.lab ? " with " + entry.lab : "") +
+        (entry.term ? " for " + entry.term : "") +
+        (kind ? " (" + kind.toLowerCase() + ")" : "") +
+        (status ? ". My current status is " +
+          status.toLowerCase() : "") + ".",
+      "",
+      "[One or two sentences, in your own words, on " +
+        "what you read on the posting or lab page " +
+        "and why it interests you.]",
+      entry.deadline
+        ? "The deadline I have entered is " +
+          entry.deadline + "."
+        : "Could you tell me the deadline I should " +
+          "work to? [Add the date only when you are " +
+          "given it.]",
+      hours !== null && isFinite(hours)
+        ? "I could offer about " + hours +
+          " hours per week, if that fits the role."
+        : "I do not yet know the weekly hours this " +
+          "would take. [Add the number only when " +
+          "it is confirmed.]",
+      readiness.ready.length
+        ? "So far I have marked done: " +
+          readiness.ready.map(function (check) {
+            return RESEARCH_OPP_CHECK_LABELS[check]
+              .toLowerCase();
+          }).join(", ") + "."
+        : "So far I have marked done: [list the " +
+          "checks you have actually done].",
+      "",
+      "Could you tell me whether I am eligible, " +
+        "what you would like to see from me, and " +
+        "what my next steps should be?",
+      "",
+      "Thank you for your time.",
+      "",
+      "[Your full name]",
+      "[Student ID, only if the college asks for it]"
+    ];
+    return lines.join("\n");
+  }
+  function researchOpportunityNote() {
+    return "This is a thinking aid on this device " +
+      "only — nothing is sent or synced, checks are " +
+      "names only with no uploads, and every " +
+      "opportunity is editable and deletable. " +
+      "ClassCircle does not know any lab, deadline, " +
+      "eligibility rule, or pay term, and it never " +
+      "invents them; hours and dates here are only " +
+      "the ones you entered. The lab, program, and " +
+      "college decide, and no outcome is promised. " +
+      "Never type a password, SSN, or ID number " +
+      "here. Safety and belonging are never " +
+      "paywalled.";
+  }
+  function researchOpportunitySummary(state, today) {
+    var clean = researchOpportunityState(state);
+    var load = researchOpportunityWeeklyLoad(clean);
+    var lines = ["Research opportunity plan"];
+    if (!clean.opportunities.length)
+      lines.push("", "- Nothing here yet. Add a lab " +
+        "or program you are considering to start.");
+    clean.opportunities.forEach(function (entry) {
+      var readiness =
+        researchOpportunityReadiness(entry);
+      var days = researchOpportunityDaysToDeadline(
+        entry, today);
+      lines.push("", entry.title +
+        (entry.lab ? " — " + entry.lab : "") +
+        " (" + RESEARCH_OPP_KIND_LABELS[entry.kind] +
+        ", " + RESEARCH_OPP_STATUS_LABELS[entry.status] +
+        ")");
+      if (entry.term)
+        lines.push("- Term you entered: " + entry.term);
+      lines.push("- Compensation you entered: " +
+        RESEARCH_OPP_COMPENSATION_LABELS[
+          entry.compensation] + ".");
+      lines.push(entry.hoursPerWeek !== null &&
+          entry.hoursPerWeek !== undefined
+        ? "- Hours per week you entered: " +
+          entry.hoursPerWeek + "."
+        : "- Hours per week unknown. Nothing is " +
+          "estimated.");
+      lines.push("- Checks marked done: " +
+        readiness.readyCount + " of " +
+        readiness.total + ".");
+      lines.push(entry.deadline
+        ? "- Deadline you entered: " + entry.deadline +
+          (days === null ? ""
+            : days < 0
+              ? " (passed " + (-days) + " days ago)"
+              : " (" + days + " days away)") + "."
+        : "- No deadline entered. ClassCircle does " +
+          "not know the lab's deadline.");
+      if (entry.note)
+        lines.push("- Note: " + entry.note);
+      researchOpportunityFlags(entry, today).forEach(
+        function (flag) {
+          lines.push("- Flag: " + flag.label);
+        });
+    });
+    lines.push("", load.label);
+    lines.push("", researchOpportunityNote());
+    return lines.join("\n");
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -18390,7 +19042,54 @@
     studyAbroadNextSteps: studyAbroadNextSteps,
     studyAbroadScript: studyAbroadScript,
     studyAbroadSummary: studyAbroadSummary,
-    studyAbroadNote: studyAbroadNote
+    studyAbroadNote: studyAbroadNote,
+    RESEARCH_OPP_KINDS: RESEARCH_OPP_KINDS,
+    RESEARCH_OPP_KIND_LABELS:
+      RESEARCH_OPP_KIND_LABELS,
+    RESEARCH_OPP_STATUSES: RESEARCH_OPP_STATUSES,
+    RESEARCH_OPP_STATUS_LABELS:
+      RESEARCH_OPP_STATUS_LABELS,
+    RESEARCH_OPP_COMPENSATION:
+      RESEARCH_OPP_COMPENSATION,
+    RESEARCH_OPP_COMPENSATION_LABELS:
+      RESEARCH_OPP_COMPENSATION_LABELS,
+    RESEARCH_OPP_CHECKS: RESEARCH_OPP_CHECKS,
+    RESEARCH_OPP_CHECK_LABELS:
+      RESEARCH_OPP_CHECK_LABELS,
+    RESEARCH_OPP_MAX_OPPORTUNITIES:
+      RESEARCH_OPP_MAX_OPPORTUNITIES,
+    RESEARCH_OPP_MAX_TITLE: RESEARCH_OPP_MAX_TITLE,
+    RESEARCH_OPP_MAX_LAB: RESEARCH_OPP_MAX_LAB,
+    RESEARCH_OPP_MAX_TERM: RESEARCH_OPP_MAX_TERM,
+    RESEARCH_OPP_MAX_NOTE: RESEARCH_OPP_MAX_NOTE,
+    RESEARCH_OPP_MAX_HOURS: RESEARCH_OPP_MAX_HOURS,
+    researchOpportunitySecretRisk:
+      researchOpportunitySecretRisk,
+    validateResearchOpportunityInput:
+      validateResearchOpportunityInput,
+    researchOpportunityState:
+      researchOpportunityState,
+    researchOpportunityAdd: researchOpportunityAdd,
+    researchOpportunityEdit: researchOpportunityEdit,
+    researchOpportunityDelete:
+      researchOpportunityDelete,
+    researchOpportunityToggleCheck:
+      researchOpportunityToggleCheck,
+    researchOpportunityWeeklyLoad:
+      researchOpportunityWeeklyLoad,
+    researchOpportunityReadiness:
+      researchOpportunityReadiness,
+    researchOpportunityDaysToDeadline:
+      researchOpportunityDaysToDeadline,
+    researchOpportunityFlags:
+      researchOpportunityFlags,
+    researchOpportunityNextSteps:
+      researchOpportunityNextSteps,
+    researchOpportunityScript:
+      researchOpportunityScript,
+    researchOpportunitySummary:
+      researchOpportunitySummary,
+    researchOpportunityNote: researchOpportunityNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

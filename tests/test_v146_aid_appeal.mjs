@@ -427,12 +427,12 @@ test("page wired: route, local state, guard, no sending",
     assert.ok(!app.includes("cc-aid-appeal-send"));
   });
 
-test("version 1.49.0 in meta and asset refs", () => {
+test("version 1.50.0 in meta and asset refs", () => {
   assert.ok(index.includes(
-    '<meta name="version" content="1.49.0">'));
+    '<meta name="version" content="1.50.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
   assert.ok(refs.length >= 6 &&
-    refs.every((r) => r === "?v=1.49.0"),
+    refs.every((r) => r === "?v=1.50.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.49.0"));
+  assert.ok(app.includes("v1.50.0"));
 });
