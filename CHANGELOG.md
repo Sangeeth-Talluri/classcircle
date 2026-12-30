@@ -1,5 +1,74 @@
 # Changelog
 
+## 1.51.0 — 2026-12-30
+
+Graduate School Application Planner — track
+graduate programs from my own entered facts
+(Admissions extras cover applying to college, the
+Research Opportunity Planner covers labs, and the
+Career page covers jobs, but nothing held the
+second admissions journey: program, school or
+department, term, deadline, yearly cost, funding,
+and checks done). Hand-built release; spec in
+`specs/grad-school-planner.md` (osf spec gate
+validated via `osf validate` + `osf add`, item
+registered; no model run). **One calm page**
+(`#/grad-school`, Explore door behind the curated
+disclosure, guest and college persona nav only —
+not high school; Ask routes "grad school /
+graduate school / graduate program / phd program /
+masters program" here, without stealing
+high-school admissions, scholarship, career, or
+research questions): the student keeps up to 8
+programs (name up to 80 characters and required,
+optional school or department up to 80 characters,
+optional term up to 40 characters, kind
+masters/phd/professional/certificate/other, status
+exploring/application-started/submitted/interview/
+accepted/waitlisted/declined/not-going, optional
+student-entered deadline date, optional estimated
+yearly cost and funding amount, funding type
+unknown/fellowship/assistantship/employer/
+self-funded/other as entered, checklist toggles by
+name only with no uploads, note up to 280
+characters), every program editable and deletable.
+**Remaining yearly cost** is only the entered
+estimated yearly cost minus the entered funding
+amount when both are entered, with unknown staying
+unknown and never estimated. **Readiness** is only
+the checklist count (read the program page,
+eligibility checked by the student, transcripts
+ready by name only, letters requested, statement
+draft ready, funding checked), **days-to-deadline**
+only from the student's own entered date, and
+plain **flags** cover an entered deadline passed
+before submission, a submitted program without
+reading the program page or eligibility checked
+marked, an accepted program whose funding is still
+unknown, and entered funding above entered cost.
+**Ordered next steps** and a copyable **summary
+plus advisor or recommender script** are built
+only from the student's own entries with bracketed
+placeholders; the page is labelled a thinking
+aid, the program decides, and no outcome is
+promised. No invented programs, deadlines,
+requirements, or funding terms. **Secret/PII
+guard:** add and edit refuse name, school, term,
+or note text that looks like a password, API key,
+private key, bearer token, or SSN (reusing the
+study-memory guard) with a plain reason and never
+store it (the fields are cleared, not echoed);
+re-reading stored state re-runs the guard and
+drops risky items — labelled a safety net, not a
+promise. Nothing is sent or synced; no new
+contact surface, minors safety untouched, safety
+and belonging never paywalled. State stays on the
+device only (`cc-grad-school`), bounded to 8
+programs. No backend — 100k test trivially
+passed. 705 tests (672 Node + 33 Python); new
+tests in `tests/test_v151_grad_school.mjs`. See
+docs/GRAD-SCHOOL.md.
+
 ## 1.50.0 — 2026-12-29
 
 Research Opportunity Planner — track labs and

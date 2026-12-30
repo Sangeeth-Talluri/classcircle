@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
       "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration", "degree-progress"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad", "research-opportunities"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad", "research-opportunities", "grad-school"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4555,6 +4555,8 @@
       body: "Compare programs from your own entered facts: deadline, estimated cost minus aid, course-approval checks, and an advisor script — your college and program decide, nothing sent." },
     { door: "explore", route: "research-opportunities", icon: "flask", title: "Research Opportunity Planner",
       body: "Track labs and programs from your own entered facts: deadline, hours per week, eligibility checks, and an introduction script — the lab and college decide, nothing sent." },
+    { door: "explore", route: "grad-school", icon: "graduation-cap", title: "Graduate School Application Planner",
+      body: "Track graduate programs from your own entered facts: deadline, yearly cost minus funding, checks, and an advisor script — the program decides, nothing sent." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4653,6 +4655,15 @@
              "library reserve textbook"]))
       return { route: "textbook-saver", params: {},
                kind: "textbook-saver" };
+    if (has(["grad school", "graduate school",
+             "grad-school", "graduate program",
+             "grad program", "phd program",
+             "ph.d program", "masters program",
+             "master's program", "graduate application",
+             "grad application", "apply to grad",
+             "applying to grad"]))
+      return { route: "grad-school", params: {},
+               kind: "grad-school" };
     if (has(["research opportunity",
              "research opportunities",
              "undergraduate research", "research lab",
@@ -18320,6 +18331,649 @@
   }
 
 
+
+  /* v1.51.0 Graduate School Application Planner:
+     track programs from my own entered facts. Up to
+     8 programs with school or department, term, kind,
+     status, an optional entered deadline, optional
+     estimated yearly cost and funding amount, funding
+     type as entered, checklist toggles by name only,
+     and a note. Remaining yearly cost, readiness,
+     flags, ordered next steps, and an advisor or
+     recommender script are pure logic over the
+     student's own entries; unknown stays unknown and
+     no program, deadline, requirement, funding term,
+     or admission outcome is invented. The program
+     decides. The secret/PII guard reuses the
+     study-memory guard and never stores refused text.
+     State stays on the device (app.js). */
+  var GRAD_SCHOOL_KINDS = ["masters", "phd",
+    "professional", "certificate", "other"];
+  var GRAD_SCHOOL_KIND_LABELS = {
+    masters: "Master's", phd: "PhD",
+    professional: "Professional",
+    certificate: "Certificate", other: "Other"
+  };
+  var GRAD_SCHOOL_STATUSES = ["exploring",
+    "application-started", "submitted", "interview",
+    "accepted", "waitlisted", "declined", "not-going"];
+  var GRAD_SCHOOL_STATUS_LABELS = {
+    exploring: "Exploring",
+    "application-started": "Application started",
+    submitted: "Submitted", interview: "Interview",
+    accepted: "Accepted", waitlisted: "Waitlisted",
+    declined: "Declined", "not-going": "Not going"
+  };
+  var GRAD_SCHOOL_FUNDING_TYPES = ["unknown",
+    "fellowship", "assistantship", "employer",
+    "self-funded", "other"];
+  var GRAD_SCHOOL_FUNDING_LABELS = {
+    unknown: "Not known yet", fellowship: "Fellowship",
+    assistantship: "Assistantship", employer: "Employer",
+    "self-funded": "Self-funded", other: "Other"
+  };
+  var GRAD_SCHOOL_CHECKS = ["read-program-page",
+    "eligibility-checked", "transcripts-ready",
+    "letters-requested", "statement-draft-ready",
+    "funding-checked"];
+  var GRAD_SCHOOL_CHECK_LABELS = {
+    "read-program-page": "Read the program page",
+    "eligibility-checked":
+      "Eligibility checked by me",
+    "transcripts-ready":
+      "Transcripts ready (name only)",
+    "letters-requested": "Letters requested",
+    "statement-draft-ready": "Statement draft ready",
+    "funding-checked": "Funding checked"
+  };
+  var GRAD_SCHOOL_MAX_PROGRAMS = 8;
+  var GRAD_SCHOOL_MAX_NAME = 80;
+  var GRAD_SCHOOL_MAX_SCHOOL = 80;
+  var GRAD_SCHOOL_MAX_TERM = 40;
+  var GRAD_SCHOOL_MAX_NOTE = 280;
+  function gradSchoolSecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function gradSchoolCleanChecks(checks) {
+    var out = {};
+    GRAD_SCHOOL_CHECKS.forEach(function (check) {
+      out[check] = Array.isArray(checks)
+        ? checks.indexOf(check) !== -1
+        : !!(checks && checks[check] === true);
+    });
+    return out;
+  }
+  function gradSchoolText(input, key) {
+    return typeof input[key] === "string"
+      ? input[key].trim() : "";
+  }
+  function validateGradSchoolInput(input) {
+    input = input || {};
+    var errors = {};
+    var name = gradSchoolText(input, "name");
+    if (!name)
+      errors.name = "Add the program name first — " +
+        "the name as the program lists it.";
+    else if (name.length > GRAD_SCHOOL_MAX_NAME)
+      errors.name = "Keep the name to " +
+        GRAD_SCHOOL_MAX_NAME +
+        " characters or less.";
+    [["school", GRAD_SCHOOL_MAX_SCHOOL,
+      "School or department"],
+     ["term", GRAD_SCHOOL_MAX_TERM, "Term"]]
+      .forEach(function (pair) {
+        var value = gradSchoolText(input, pair[0]);
+        if (input[pair[0]] !== undefined &&
+            input[pair[0]] !== null &&
+            (typeof input[pair[0]] !== "string" ||
+             value.length > pair[1]))
+          errors[pair[0]] = pair[2] +
+            " is optional, up to " + pair[1] +
+            " characters.";
+      });
+    if (GRAD_SCHOOL_KINDS.indexOf(input.kind) === -1)
+      errors.kind = "Pick a kind: master's, PhD, " +
+        "professional, certificate, or other.";
+    if (GRAD_SCHOOL_STATUSES.indexOf(input.status) ===
+        -1)
+      errors.status = "Pick a status: exploring, " +
+        "application started, submitted, interview, " +
+        "accepted, waitlisted, declined, or not going.";
+    if (GRAD_SCHOOL_FUNDING_TYPES
+          .indexOf(input.fundingType) === -1)
+      errors.fundingType = "Pick what you know: not " +
+        "known yet, fellowship, assistantship, " +
+        "employer, self-funded, or other. Unknown " +
+        "is an honest answer.";
+    var deadline = typeof input.deadline === "string"
+      ? input.deadline.trim() : "";
+    if (input.deadline !== undefined &&
+        input.deadline !== null &&
+        typeof input.deadline !== "string")
+      errors.deadline = "Deadline is optional; use " +
+        "the date the program gave you, " +
+        "or leave it blank.";
+    else if (deadline &&
+        aidAppealDateValue(deadline) === null)
+      errors.deadline = "Deadline must be a real date " +
+        "like 2027-03-01, or left blank. ClassCircle " +
+        "does not know the program's deadline.";
+    [["estimatedYearlyCost",
+      "Estimated yearly cost"],
+     ["fundingAmount", "Funding amount"]]
+      .forEach(function (pair) {
+        var value = aidAppealAmountValue(input[pair[0]]);
+        if (value !== null &&
+            (!isFinite(value) || value < 0))
+          errors[pair[0]] = pair[1] +
+            " is optional; if you add it, use a " +
+            "dollar amount of 0 or more, or leave it " +
+            "blank for unknown.";
+      });
+    if (input.checks !== undefined &&
+        input.checks !== null) {
+      var checksOk = Array.isArray(input.checks)
+        ? input.checks.every(function (check) {
+            return GRAD_SCHOOL_CHECKS
+              .indexOf(check) !== -1;
+          })
+        : typeof input.checks === "object" &&
+          Object.keys(input.checks).every(
+            function (check) {
+              return GRAD_SCHOOL_CHECKS
+                .indexOf(check) !== -1;
+            });
+      if (!checksOk)
+        errors.checks = "Checklist items are names " +
+          "only — pick from the listed checks. " +
+          "Nothing is uploaded.";
+    }
+    if (input.note !== undefined && input.note !== null &&
+        (typeof input.note !== "string" ||
+         input.note.trim().length >
+           GRAD_SCHOOL_MAX_NOTE))
+      errors.note = "Note is optional, up to " +
+        GRAD_SCHOOL_MAX_NOTE + " characters.";
+    if (!errors.name && !errors.school &&
+        !errors.term && !errors.note) {
+      var risk = gradSchoolSecretRisk(name) ||
+        gradSchoolSecretRisk(
+          gradSchoolText(input, "school")) ||
+        gradSchoolSecretRisk(
+          gradSchoolText(input, "term")) ||
+        gradSchoolSecretRisk(
+          String(input.note || ""));
+      if (risk) errors.name = risk.reason;
+    }
+    return errors;
+  }
+  function gradSchoolFromInput(id, input) {
+    return { id: id,
+      name: gradSchoolText(input, "name"),
+      school: gradSchoolText(input, "school"),
+      term: gradSchoolText(input, "term"),
+      kind: input.kind, status: input.status,
+      fundingType: input.fundingType,
+      deadline: String(input.deadline || "").trim(),
+      estimatedYearlyCost:
+        aidAppealAmountValue(input.estimatedYearlyCost),
+      fundingAmount:
+        aidAppealAmountValue(input.fundingAmount),
+      checks: gradSchoolCleanChecks(input.checks),
+      note: String(input.note || "").trim() };
+  }
+  function gradSchoolCleanProgram(entry) {
+    if (!entry || typeof entry !== "object")
+      return null;
+    var id = typeof entry.id === "string"
+      ? entry.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { name: entry.name,
+      school: entry.school || "", term: entry.term || "",
+      kind: entry.kind, status: entry.status,
+      fundingType: entry.fundingType,
+      deadline: entry.deadline || "",
+      estimatedYearlyCost: entry.estimatedYearlyCost,
+      fundingAmount: entry.fundingAmount,
+      checks: entry.checks,
+      note: entry.note || "" };
+    if (Object.keys(
+        validateGradSchoolInput(input))
+        .length) return null;
+    return gradSchoolFromInput(id, input);
+  }
+  function gradSchoolState(raw) {
+    var programs = [];
+    if (raw && Array.isArray(raw.programs)) {
+      var seen = {};
+      raw.programs.forEach(function (entry) {
+        var clean = gradSchoolCleanProgram(entry);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          programs.push(clean);
+        }
+      });
+      programs = programs.slice(
+        0, GRAD_SCHOOL_MAX_PROGRAMS);
+    }
+    return { programs: programs };
+  }
+  function gradSchoolAdd(state, input, meta) {
+    var clean = gradSchoolState(state);
+    meta = meta || {};
+    var errors = validateGradSchoolInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.programs.length >=
+        GRAD_SCHOOL_MAX_PROGRAMS)
+      return { ok: false, state: clean,
+        reason: "Your planner holds " +
+          GRAD_SCHOOL_MAX_PROGRAMS +
+          " programs, the on-device limit. " +
+          "Delete one you no longer need, then add " +
+          "again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id
+      : "gs-" + (clean.programs.length + 1);
+    var baseId = id, n = 2;
+    while (clean.programs.some(function (p) {
+        return p.id === id; }))
+      id = baseId + "-" + (n++);
+    var entry = gradSchoolFromInput(id, input);
+    clean.programs = clean.programs.concat([entry]);
+    return { ok: true, state: clean, program: entry };
+  }
+  function gradSchoolEdit(state, id, input) {
+    var clean = gradSchoolState(state);
+    var index = -1;
+    clean.programs.forEach(function (p, i) {
+      if (p.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That program is no longer here." };
+    var errors = validateGradSchoolInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.programs[index] =
+      gradSchoolFromInput(id, input);
+    return { ok: true, state: clean,
+      program: clean.programs[index] };
+  }
+  function gradSchoolDelete(state, id) {
+    var clean = gradSchoolState(state);
+    var entry = clean.programs.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That program is no longer here." };
+    clean.programs = clean.programs.filter(
+      function (p) { return p.id !== id; });
+    return { ok: true, state: clean, program: entry };
+  }
+  function gradSchoolToggleCheck(state, id, check) {
+    var clean = gradSchoolState(state);
+    if (GRAD_SCHOOL_CHECKS.indexOf(check) === -1)
+      return { ok: false, state: clean,
+        reason: "That check is not part of the " +
+          "checklist. Checks are names only — " +
+          "nothing is uploaded." };
+    var entry = clean.programs.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That program is no longer here." };
+    entry.checks[check] = !entry.checks[check];
+    return { ok: true, state: clean, program: entry,
+      check: check, done: entry.checks[check] };
+  }
+  /* Remaining yearly cost from entered amounts only.
+     If either amount was not entered, it stays
+     unknown. */
+  function gradSchoolRemainingCost(entry) {
+    entry = entry || {};
+    var cost =
+      aidAppealAmountValue(entry.estimatedYearlyCost);
+    var funding =
+      aidAppealAmountValue(entry.fundingAmount);
+    if (cost === null || funding === null ||
+        !isFinite(cost) || !isFinite(funding))
+      return { known: false, remainingCost: null,
+        estimatedYearlyCost: cost,
+        fundingAmount: funding,
+        label: "Remaining yearly cost unknown — add " +
+          "both the estimated yearly cost and the " +
+          "funding amount you entered to see it. " +
+          "Unknown stays unknown; nothing is " +
+          "estimated." };
+    var remaining =
+      Math.round((cost - funding) * 100) / 100;
+    return { known: true, remainingCost: remaining,
+      estimatedYearlyCost: cost,
+      fundingAmount: funding,
+      label: "Remaining yearly cost from your " +
+        "entered amounts: " +
+        aidAppealMoneyLabel(remaining) + " (" +
+        aidAppealMoneyLabel(cost) +
+        " estimated yearly cost minus " +
+        aidAppealMoneyLabel(funding) +
+        " funding). The program decides the real " +
+        "cost and funding; no outcome is promised." };
+  }
+  function gradSchoolReadiness(entry) {
+    var checks = gradSchoolCleanChecks(
+      entry && entry.checks);
+    var ready = GRAD_SCHOOL_CHECKS.filter(
+      function (check) { return checks[check]; });
+    var missing = GRAD_SCHOOL_CHECKS.filter(
+      function (check) { return !checks[check]; });
+    var label = ready.length === 0
+      ? "No checks marked done yet"
+      : ready.length === GRAD_SCHOOL_CHECKS.length
+        ? "All listed checks marked done"
+        : "Some checks marked done";
+    return { readyCount: ready.length,
+      total: GRAD_SCHOOL_CHECKS.length, ready: ready,
+      missing: missing, label: label,
+      note: "Readiness is only your checklist count. " +
+        "It does not mean a program requires every " +
+        "listed check — check the program's own " +
+        "instructions for what it asks for." };
+  }
+  function gradSchoolDaysToDeadline(entry, today) {
+    var deadline = entry && entry.deadline;
+    if (!deadline) return null;
+    var target = aidAppealDateValue(deadline);
+    if (target === null) return null;
+    var base;
+    if (today instanceof Date)
+      base = Date.UTC(today.getFullYear(),
+        today.getMonth(), today.getDate());
+    else if (typeof today === "string" && today)
+      base = aidAppealDateValue(today);
+    else {
+      var now = new Date();
+      base = Date.UTC(now.getFullYear(), now.getMonth(),
+        now.getDate());
+    }
+    if (base === null || base === undefined)
+      return null;
+    return Math.round((target - base) / 86400000);
+  }
+  function gradSchoolFlags(entry, today) {
+    entry = entry || {};
+    var flags = [];
+    var checks = gradSchoolCleanChecks(entry.checks);
+    var days = gradSchoolDaysToDeadline(entry, today);
+    var beforeSubmission = ["exploring",
+      "application-started"]
+      .indexOf(entry.status) !== -1;
+    if (days !== null && days < 0 && beforeSubmission)
+      flags.push({ id: "deadline-passed",
+        label: "The deadline you entered (" +
+          entry.deadline + ") has passed and this " +
+          "is not marked submitted. ClassCircle " +
+          "does not know the program's policy — ask " +
+          "whether it can still be considered." });
+    if (entry.status === "submitted" &&
+        !checks["read-program-page"])
+      flags.push({ id: "not-read-program-page",
+        label: "Marked submitted without reading " +
+          "the program page marked. Read what the " +
+          "program actually asks for before you " +
+          "rely on this." });
+    if (entry.status === "submitted" &&
+        !checks["eligibility-checked"])
+      flags.push({ id: "no-eligibility-check",
+        label: "Marked submitted without " +
+          "eligibility checked by you. Confirm the " +
+          "program's own requirements before you " +
+          "rely on this." });
+    if (entry.status === "accepted" &&
+        (entry.fundingType === "unknown" ||
+         !entry.fundingType ||
+         aidAppealAmountValue(entry.fundingAmount) ===
+           null))
+      flags.push({ id: "accepted-funding-unknown",
+        label: "Marked accepted while funding is " +
+          "still unknown here. Confirm the real " +
+          "funding with the program before you " +
+          "commit." });
+    var remaining = gradSchoolRemainingCost(entry);
+    if (remaining.known && remaining.remainingCost < 0)
+      flags.push({ id: "funding-above-cost",
+        label: "The funding amount is more than " +
+          "the estimated yearly cost you entered. " +
+          "Check both numbers before you rely on " +
+          "them." });
+    return flags;
+  }
+  function gradSchoolNextSteps(entry, today) {
+    entry = entry || {};
+    var steps = [];
+    var checks = gradSchoolCleanChecks(entry.checks);
+    var readiness = gradSchoolReadiness(entry);
+    var days = gradSchoolDaysToDeadline(entry, today);
+    var name = entry.name || "this program";
+    if (entry.status === "not-going" ||
+        entry.status === "declined") {
+      steps.push("Keep the reason in your own notes " +
+        "if it helps later, or delete " + name +
+        " when you no longer need it here.");
+      return steps;
+    }
+    if (days !== null && days < 0 &&
+        ["exploring", "application-started"]
+          .indexOf(entry.status) !== -1)
+      steps.push("The deadline you entered has " +
+        "passed. Ask whether " + name +
+        " can still be considered before spending " +
+        "more time on it.");
+    else if (days !== null && days >= 0 &&
+        ["exploring", "application-started"]
+          .indexOf(entry.status) !== -1)
+      steps.push("Work backwards from the deadline " +
+        "you entered (" + entry.deadline + ", " +
+        days + (days === 1 ? " day" : " days") +
+        " away) and aim to finish before it.");
+    if (entry.status === "submitted" &&
+        !checks["read-program-page"])
+      steps.push("Read the program page for " + name +
+        " and note what it actually asks for, in " +
+        "your own words.");
+    if (entry.status === "submitted" &&
+        !checks["eligibility-checked"])
+      steps.push("Check the program's own " +
+        "requirements yourself and mark eligibility " +
+        "only when you have actually checked them.");
+    if (entry.status === "accepted") {
+      if (entry.fundingType === "unknown" ||
+          !entry.fundingType ||
+          aidAppealAmountValue(entry.fundingAmount) ===
+            null)
+        steps.push("Confirm the funding type and " +
+          "amount with the program and enter only " +
+          "what it tells you.");
+      steps.push("Ask the program for its own next " +
+        "steps and dates, and enter only the dates " +
+        "it gives you. ClassCircle does not know " +
+        "them and will not invent them.");
+      steps.push("Thank anyone who helped you get " +
+        "here, in your own words, through your own " +
+        "channel.");
+      return steps;
+    }
+    if (entry.status === "interview") {
+      steps.push("Prepare from the program page you " +
+        "read and your own entered facts, and ask " +
+        "the program what to expect. ClassCircle " +
+        "does not know its interview format and " +
+        "will not invent one.");
+      steps.push("Thank the people you meet, in your " +
+        "own words, through your own channel.");
+      return steps;
+    }
+    if (entry.status === "waitlisted") {
+      steps.push("Ask the program what, if anything, " +
+        "it wants from waitlisted students and by " +
+        "when, and enter only the dates it gives " +
+        "you. Nothing here was sent by ClassCircle.");
+      return steps;
+    }
+    if (entry.status === "submitted") {
+      steps.push("Wait for the reply through the " +
+        "channel the program told you to watch. " +
+        "ClassCircle cannot check it for you and " +
+        "nothing here was sent by ClassCircle.");
+      return steps;
+    }
+    if (readiness.readyCount === 0)
+      steps.push("Start by reading the program page " +
+        "and mark checks only as you actually do " +
+        "them. Nothing is uploaded here.");
+    else if (readiness.missing.length)
+      steps.push("Decide which unmarked checks apply " +
+        "to " + name + " (" +
+        readiness.missing.map(function (check) {
+          return GRAD_SCHOOL_CHECK_LABELS[check]
+            .toLowerCase();
+        }).join(", ") + ") and do those next. Not " +
+        "every check applies to every program.");
+    if (!checks["funding-checked"])
+      steps.push("Check what funding " + name +
+        " describes on its own page and enter only " +
+        "the type and amount it confirms.");
+    if (!entry.deadline)
+      steps.push("Ask for the deadline and enter the " +
+        "date you are given — ClassCircle does not " +
+        "know it and will not invent one.");
+    steps.push("Use the advisor or recommender " +
+      "script below, fill every bracketed " +
+      "placeholder with your own facts, and ask " +
+      "through your own channel. The program " +
+      "decides; no outcome is promised.");
+    return steps;
+  }
+  /* Copyable script from the student's own entries
+     only. Anything not entered is a bracketed
+     placeholder, never an invented fact. */
+  function gradSchoolScript(entry) {
+    entry = entry || {};
+    var name = entry.name || "[program name]";
+    var kind = GRAD_SCHOOL_KIND_LABELS[entry.kind];
+    var status = GRAD_SCHOOL_STATUS_LABELS[entry.status];
+    var readiness = gradSchoolReadiness(entry);
+    var remaining = gradSchoolRemainingCost(entry);
+    var lines = [
+      "Hello [Advisor or recommender name],",
+      "",
+      "I am considering " + name +
+        (entry.school ? " at " + entry.school : "") +
+        (entry.term ? " for " + entry.term : "") +
+        (kind ? " (" + kind.toLowerCase() + ")" : "") +
+        (status ? ". My current status is " +
+          status.toLowerCase() : "") + ".",
+      "",
+      "[One or two sentences, in your own words, on " +
+        "what you read on the program page and why " +
+        "it interests you.]",
+      entry.deadline
+        ? "The deadline I have entered is " +
+          entry.deadline + "."
+        : "I do not yet know the deadline I should " +
+          "work to. [Add the date only when you are " +
+          "given it.]",
+      remaining.known
+        ? "From the amounts I entered, the remaining " +
+          "yearly cost would be " +
+          aidAppealMoneyLabel(remaining.remainingCost) +
+          "."
+        : "I do not yet know the remaining yearly " +
+          "cost. [Add the amounts only when they " +
+          "are confirmed.]",
+      readiness.ready.length
+        ? "So far I have marked done: " +
+          readiness.ready.map(function (check) {
+            return GRAD_SCHOOL_CHECK_LABELS[check]
+              .toLowerCase();
+          }).join(", ") + "."
+        : "So far I have marked done: [list the " +
+          "checks you have actually done].",
+      "",
+      "Could you advise me on whether this program " +
+        "fits my goals, what I should strengthen, " +
+        "and whether you would be willing to write " +
+        "a letter if the program asks for one?",
+      "",
+      "Thank you for your time.",
+      "",
+      "[Your full name]",
+      "[Student ID, only if the program asks for it]"
+    ];
+    return lines.join("\n");
+  }
+  function gradSchoolNote() {
+    return "This is a thinking aid on this device " +
+      "only — nothing is sent or synced, checks are " +
+      "names only with no uploads, and every " +
+      "program is editable and deletable. " +
+      "ClassCircle does not know any program, " +
+      "deadline, requirement, or funding term, and " +
+      "it never invents them; costs, funding, and " +
+      "dates here are only the ones you entered. " +
+      "The program decides, and no outcome is " +
+      "promised. Never type a password, SSN, or ID " +
+      "number here. Safety and belonging are never " +
+      "paywalled.";
+  }
+  function gradSchoolSummary(state, today) {
+    var clean = gradSchoolState(state);
+    var lines = ["Graduate school plan"];
+    if (!clean.programs.length)
+      lines.push("", "- Nothing here yet. Add a " +
+        "program you are considering to start.");
+    clean.programs.forEach(function (entry) {
+      var readiness = gradSchoolReadiness(entry);
+      var days = gradSchoolDaysToDeadline(entry, today);
+      var remaining = gradSchoolRemainingCost(entry);
+      lines.push("", entry.name +
+        (entry.school ? " — " + entry.school : "") +
+        " (" + GRAD_SCHOOL_KIND_LABELS[entry.kind] +
+        ", " + GRAD_SCHOOL_STATUS_LABELS[entry.status] +
+        ")");
+      if (entry.term)
+        lines.push("- Term you entered: " + entry.term);
+      lines.push("- Funding you entered: " +
+        GRAD_SCHOOL_FUNDING_LABELS[entry.fundingType] +
+        ".");
+      lines.push("- " + remaining.label);
+      lines.push("- Checks marked done: " +
+        readiness.readyCount + " of " +
+        readiness.total + ".");
+      lines.push(entry.deadline
+        ? "- Deadline you entered: " + entry.deadline +
+          (days === null ? ""
+            : days < 0
+              ? " (passed " + (-days) + " days ago)"
+              : " (" + days + " days away)") + "."
+        : "- No deadline entered. ClassCircle does " +
+          "not know the program's deadline.");
+      if (entry.note)
+        lines.push("- Note: " + entry.note);
+      gradSchoolFlags(entry, today).forEach(
+        function (flag) {
+          lines.push("- Flag: " + flag.label);
+        });
+    });
+    lines.push("", gradSchoolNote());
+    return lines.join("\n");
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -19089,7 +19743,44 @@
       researchOpportunityScript,
     researchOpportunitySummary:
       researchOpportunitySummary,
-    researchOpportunityNote: researchOpportunityNote
+    researchOpportunityNote: researchOpportunityNote,
+    GRAD_SCHOOL_KINDS: GRAD_SCHOOL_KINDS,
+    GRAD_SCHOOL_KIND_LABELS:
+      GRAD_SCHOOL_KIND_LABELS,
+    GRAD_SCHOOL_STATUSES: GRAD_SCHOOL_STATUSES,
+    GRAD_SCHOOL_STATUS_LABELS:
+      GRAD_SCHOOL_STATUS_LABELS,
+    GRAD_SCHOOL_FUNDING_TYPES:
+      GRAD_SCHOOL_FUNDING_TYPES,
+    GRAD_SCHOOL_FUNDING_LABELS:
+      GRAD_SCHOOL_FUNDING_LABELS,
+    GRAD_SCHOOL_CHECKS: GRAD_SCHOOL_CHECKS,
+    GRAD_SCHOOL_CHECK_LABELS:
+      GRAD_SCHOOL_CHECK_LABELS,
+    GRAD_SCHOOL_MAX_PROGRAMS:
+      GRAD_SCHOOL_MAX_PROGRAMS,
+    GRAD_SCHOOL_MAX_NAME: GRAD_SCHOOL_MAX_NAME,
+    GRAD_SCHOOL_MAX_SCHOOL: GRAD_SCHOOL_MAX_SCHOOL,
+    GRAD_SCHOOL_MAX_TERM: GRAD_SCHOOL_MAX_TERM,
+    GRAD_SCHOOL_MAX_NOTE: GRAD_SCHOOL_MAX_NOTE,
+    gradSchoolSecretRisk: gradSchoolSecretRisk,
+    validateGradSchoolInput:
+      validateGradSchoolInput,
+    gradSchoolState: gradSchoolState,
+    gradSchoolAdd: gradSchoolAdd,
+    gradSchoolEdit: gradSchoolEdit,
+    gradSchoolDelete: gradSchoolDelete,
+    gradSchoolToggleCheck: gradSchoolToggleCheck,
+    gradSchoolRemainingCost:
+      gradSchoolRemainingCost,
+    gradSchoolReadiness: gradSchoolReadiness,
+    gradSchoolDaysToDeadline:
+      gradSchoolDaysToDeadline,
+    gradSchoolFlags: gradSchoolFlags,
+    gradSchoolNextSteps: gradSchoolNextSteps,
+    gradSchoolScript: gradSchoolScript,
+    gradSchoolSummary: gradSchoolSummary,
+    gradSchoolNote: gradSchoolNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

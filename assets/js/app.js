@@ -20521,6 +20521,7 @@
     "degree-progress": ["Degree Progress Planner", "Am I on track? Requirement categories from your own degree audit: credits required, done, in progress, and what remains — a thinking aid, the degree audit and advisor are the source of truth, nothing sent."],
     "study-abroad": ["Study Abroad Planner", "Compare programs from your own entered facts: deadline, estimated cost minus aid, course-approval checks, and an advisor script — a thinking aid, your college and program decide, nothing sent."],
     "research-opportunities": ["Research Opportunity Planner", "Track labs and programs from your own entered facts: deadline, hours per week, eligibility checks, and an introduction script — a thinking aid, the lab, program, and college decide, nothing sent."],
+    "grad-school": ["Graduate School Application Planner", "Track graduate programs from your own entered facts: deadline, yearly cost minus funding, checks, and an advisor script — a thinking aid, the program decides, nothing sent."],
     registration: ["Registration Planner", "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
@@ -25688,12 +25689,388 @@
     render();
   }
 
+
+  /* v1.51.0 Graduate School Application Planner:
+     track programs from my own entered facts. Up to
+     8 programs on this device (cc-grad-school);
+     checklist is names only, no uploads; add/edit
+     refuse password / API key / SSN shapes and never
+     store them. A thinking aid — the program
+     decides, no outcome promised, nothing sent. */
+  function vGradSchool(params) {
+    params = params || {};
+    var plan = L.gradSchoolState(
+      localGet("cc-grad-school", null));
+    var editingId = null;
+    function save() {
+      localSet("cc-grad-school", plan);
+    }
+    function programHtml(entry) {
+      var readiness = L.gradSchoolReadiness(entry);
+      var days = L.gradSchoolDaysToDeadline(entry);
+      var remaining = L.gradSchoolRemainingCost(entry);
+      var flags = L.gradSchoolFlags(entry);
+      var steps = L.gradSchoolNextSteps(entry);
+      var script = L.gradSchoolScript(entry);
+      return '<section class="card"><h3>' +
+        esc(entry.name) + "</h3>" +
+        '<p class="small"><strong>' +
+        esc(L.GRAD_SCHOOL_KIND_LABELS[entry.kind]) +
+        "</strong> · " +
+        esc(L.GRAD_SCHOOL_STATUS_LABELS[entry.status]) +
+        (entry.school ? " · " + esc(entry.school) : "") +
+        (entry.term ? " · " + esc(entry.term) : "") +
+        (entry.deadline
+          ? " · deadline you entered: " +
+            esc(entry.deadline) + (days === null ? ""
+              : days < 0
+                ? " (passed " + (-days) + " days ago)"
+                : " (" + days + " days away)")
+          : " · no deadline entered") + "</p>" +
+        '<p class="small">Funding you entered: ' +
+        esc(L.GRAD_SCHOOL_FUNDING_LABELS[
+          entry.fundingType]) + "</p>" +
+        '<p class="small">' + esc(remaining.label) +
+        "</p>" +
+        (entry.note
+          ? '<p class="small">' + esc(entry.note) +
+            "</p>" : "") +
+        '<p class="small"><strong>Checks marked ' +
+        "done: " + readiness.readyCount + " of " +
+        readiness.total + "</strong> — " +
+        esc(readiness.label) + ". " +
+        '<span class="muted">' + esc(readiness.note) +
+        "</span></p>" +
+        L.GRAD_SCHOOL_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" data-gs-check="' +
+            esc(check) + '" data-gs-id="' +
+            esc(entry.id) + '"' +
+            (entry.checks[check] ? " checked" : "") +
+            "> " +
+            esc(L.GRAD_SCHOOL_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") +
+        (flags.length
+          ? flags.map(function (flag) {
+              return '<p class="small"><strong>' +
+                "Check:</strong> " + esc(flag.label) +
+                "</p>";
+            }).join("")
+          : "") +
+        "<h4>Next steps</h4><ol>" +
+        steps.map(function (step) {
+          return '<li class="small">' + esc(step) +
+            "</li>";
+        }).join("") + "</ol>" +
+        "<h4>Advisor or recommender script</h4>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries, with bracketed placeholders for " +
+        "anything not entered. Copy it, make it " +
+        "yours, and ask through your own channel — " +
+        "ClassCircle does not send anything and does " +
+        "not contact anyone.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(script) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-gs-copy="' + esc(entry.id) +
+        '">Copy advisor script</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-gs-action="edit" data-gs-id="' +
+        esc(entry.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-gs-action="delete" data-gs-id="' +
+        esc(entry.id) + '">Delete</button>' +
+        "</section>";
+    }
+    function render() {
+      var editing = editingId ? plan.programs
+        .filter(function (p) {
+          return p.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var summary = L.gradSchoolSummary(plan);
+      view.innerHTML = '<div class="page">' +
+        pageHead("Explore",
+          "Graduate School Application Planner",
+          "Track graduate programs from your own " +
+          "entered facts: term, deadline, yearly " +
+          "cost minus funding, and checks done. A " +
+          "thinking aid on this device only — the " +
+          "program decides, no outcome is promised, " +
+          "and nothing is sent.") +
+        '<section class="card"><p><strong>' +
+        plan.programs.length + " of " +
+        L.GRAD_SCHOOL_MAX_PROGRAMS +
+        " programs kept on this device</strong>" +
+        "</p>" +
+        '<form id="gs-form">' +
+        "<label>Program name" +
+        '<input id="gs-name" type="text" ' +
+        'maxlength="' + L.GRAD_SCHOOL_MAX_NAME +
+        '" value="' +
+        (editing ? esc(editing.name) : "") +
+        '" placeholder="As the program lists it">' +
+        "</label>" +
+        "<label>School or department (optional)" +
+        '<input id="gs-school" type="text" ' +
+        'maxlength="' + L.GRAD_SCHOOL_MAX_SCHOOL +
+        '" value="' +
+        (editing ? esc(editing.school) : "") +
+        '" placeholder="Name only, if known">' +
+        "</label>" +
+        "<label>Term (optional)" +
+        '<input id="gs-term" type="text" ' +
+        'maxlength="' + L.GRAD_SCHOOL_MAX_TERM +
+        '" value="' +
+        (editing ? esc(editing.term) : "") +
+        '" placeholder="Term you are considering">' +
+        "</label>" +
+        "<label>Kind" +
+        '<select id="gs-kind">' +
+        L.GRAD_SCHOOL_KINDS.map(function (k) {
+          return '<option value="' + esc(k) + '"' +
+            (editing && editing.kind === k
+              ? " selected" : "") + ">" +
+            esc(L.GRAD_SCHOOL_KIND_LABELS[k]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Status" +
+        '<select id="gs-status">' +
+        L.GRAD_SCHOOL_STATUSES.map(function (st) {
+          return '<option value="' + esc(st) + '"' +
+            (editing && editing.status === st
+              ? " selected" : "") + ">" +
+            esc(L.GRAD_SCHOOL_STATUS_LABELS[st]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Funding, as you know it" +
+        '<select id="gs-funding-type">' +
+        L.GRAD_SCHOOL_FUNDING_TYPES.map(function (c) {
+          return '<option value="' + esc(c) + '"' +
+            (editing && editing.fundingType === c
+              ? " selected" : "") + ">" +
+            esc(L.GRAD_SCHOOL_FUNDING_LABELS[c]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Deadline (optional, only the date " +
+        "the program gave you)" +
+        '<input id="gs-deadline" type="date" ' +
+        'value="' +
+        (editing ? esc(editing.deadline) : "") +
+        '"></label>' +
+        "<label>Estimated yearly cost (optional)" +
+        '<input id="gs-cost" type="number" ' +
+        'min="0" step="any" value="' +
+        (editing && editing.estimatedYearlyCost !== null
+          ? editing.estimatedYearlyCost : "") +
+        '" placeholder="Only if you have a figure">' +
+        "</label>" +
+        "<label>Funding amount per year (optional)" +
+        '<input id="gs-funding" type="number" ' +
+        'min="0" step="any" value="' +
+        (editing && editing.fundingAmount !== null
+          ? editing.fundingAmount : "") +
+        '" placeholder="Only if confirmed"></label>' +
+        "<fieldset><legend>Checks done (names only " +
+        "— no uploads)</legend>" +
+        L.GRAD_SCHOOL_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" ' +
+            'data-gs-form-check="' + esc(check) + '"' +
+            (editing && editing.checks[check]
+              ? " checked" : "") + "> " +
+            esc(L.GRAD_SCHOOL_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") + "</fieldset>" +
+        "<label>Note (optional)" +
+        '<textarea id="gs-note" maxlength="' +
+        L.GRAD_SCHOOL_MAX_NOTE + '" rows="3" ' +
+        'placeholder="Why this program, questions ' +
+        'to ask. Never a password, SSN, or ID ' +
+        'number.">' +
+        (editing ? esc(editing.note) : "") +
+        "</textarea></label>" +
+        '<p class="small" id="gs-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes" : "Add program") +
+        "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-gs-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.gradSchoolNote()) +
+        "</p></section>" +
+        (plan.programs.length
+          ? plan.programs.map(programHtml).join("")
+          : '<section class="card"><p class="small ' +
+            'muted">Nothing here yet. Add a program ' +
+            "you are considering — no program, " +
+            "deadline, requirement, or funding term " +
+            "will be invented for you.</p></section>") +
+        '<section class="card"><h3>Graduate school ' +
+        "summary</h3>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries. Copy it wherever you keep your " +
+        "plan.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-gs-copy-summary="1">Copy summary' +
+        "</button></section>" +
+        "</div>";
+      var form = document.getElementById("gs-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var checks = {};
+        $all("[data-gs-form-check]").forEach(
+          function (box) {
+            checks[box.dataset.gsFormCheck] =
+              box.checked;
+          });
+        var input = {
+          name: document
+            .getElementById("gs-name").value,
+          school: document
+            .getElementById("gs-school").value,
+          term: document
+            .getElementById("gs-term").value,
+          kind: document
+            .getElementById("gs-kind").value,
+          status: document
+            .getElementById("gs-status").value,
+          fundingType: document
+            .getElementById("gs-funding-type").value,
+          deadline: document
+            .getElementById("gs-deadline").value,
+          estimatedYearlyCost: document
+            .getElementById("gs-cost").value,
+          fundingAmount: document
+            .getElementById("gs-funding").value,
+          checks: checks,
+          note: document
+            .getElementById("gs-note").value
+        };
+        var result = editingId
+          ? L.gradSchoolEdit(plan, editingId, input)
+          : L.gradSchoolAdd(plan, input, {
+              id: "gs-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36) });
+        if (!result.ok) {
+          document.getElementById("gs-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the fields, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1) {
+            document.getElementById("gs-name")
+              .value = "";
+            document.getElementById("gs-school")
+              .value = "";
+            document.getElementById("gs-term")
+              .value = "";
+            document.getElementById("gs-note")
+              .value = "";
+          }
+          return;
+        }
+        plan = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing
+          ? "Program updated on this device."
+          : "Program added to your planner.",
+          "success");
+      });
+      $all("[data-gs-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.gsId;
+          if (b.dataset.gsAction === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("gs-name");
+            if (field) field.focus();
+            return;
+          }
+          var result = L.gradSchoolDelete(plan, id);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          plan = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+          toast("Program deleted from this device.",
+            "success");
+        });
+      });
+      $all("[data-gs-check]").forEach(function (box) {
+        box.addEventListener("change", function () {
+          var result = L.gradSchoolToggleCheck(
+            plan, box.dataset.gsId, box.dataset.gsCheck);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            render();
+            return;
+          }
+          plan = result.state;
+          save();
+          render();
+        });
+      });
+      $all("[data-gs-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      function copyText(text, done) {
+        if (navigator.clipboard)
+          navigator.clipboard.writeText(text)
+            .then(function () { toast(done, "success"); });
+        else
+          toast("Copy is not available here — " +
+            "select the text to copy it.", "info");
+      }
+      $all("[data-gs-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var entry = plan.programs.filter(
+            function (p) {
+              return p.id === b.dataset.gsCopy;
+            })[0];
+          if (entry)
+            copyText(L.gradSchoolScript(entry),
+              "Advisor script copied. Nothing was " +
+              "sent — ask through your own channel " +
+              "yourself.");
+        });
+      });
+      $all("[data-gs-copy-summary]").forEach(
+        function (b) {
+          b.addEventListener("click", function () {
+            copyText(summary, "Summary copied.");
+          });
+        });
+    }
+    render();
+  }
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, "research-opportunities": vResearchOpportunities, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, "research-opportunities": vResearchOpportunities, "grad-school": vGradSchool, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
