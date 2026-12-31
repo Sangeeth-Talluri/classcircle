@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.52.0 — 2026-12-31
+
+Accessibility Support Planner — plan support
+requests from my own entered facts (Wellbeing
+lists accessibility services as a resource, and
+Campus Offices can point to the office, but
+nothing helped a student plan the actual steps:
+what support they need, for which course or
+setting, what they have checked, and when it must
+be renewed). Hand-built release; spec in
+`specs/accessibility-support-planner.md` (osf
+spec gate validated via `osf validate` + `osf
+add`, item registered; no model run). **One calm
+page** (`#/access-plan`, Explore door behind the
+curated disclosure, guest, high-school, and
+college persona nav — support is for every
+student; Ask routes "accessibility / disability
+support / accommodation letter / exam
+accommodation" here, without stealing housing
+accommodation, campus-offices, wellbeing-crisis,
+or course-drop questions): the student keeps up
+to 8 plans (support needed up to 80 characters
+and required, optional course or setting up to
+80 characters, optional term up to 40 characters,
+kind exam/classroom/materials/technology/
+housing/transport/other, status exploring/
+asking/approved-in-place/needs-renewal/
+not-needed, optional student-entered review or
+expiry date, checklist toggles by name only with
+no uploads, note up to 280 characters), every
+plan editable and deletable. **No diagnosis or
+medical detail is ever asked for, stored, or
+needed:** the page says plainly to enter only
+the support needed, never a diagnosis, medical
+record, or document contents. **Readiness** is
+only the checklist count (read the accessibility
+office page, checked what the office asks for,
+documents ready by name only, asked the office,
+told the instructor, checked it works in the
+room), **days-to-review** only from the
+student's own entered date, and plain **flags**
+cover an entered review or expiry date passed
+while support is still marked in place or being
+asked for, asking without reading the office
+page or checking what it asks for marked, and
+in place without telling the instructor or
+checking it works in the room marked. **Ordered
+next steps** and a copyable **summary plus
+accessibility-office or instructor script** are
+built only from the student's own entries with
+bracketed placeholders; the page is labelled a
+thinking aid, the accessibility office decides,
+and no outcome is promised. No invented office
+rules, deadlines, or requirements.
+**Secret/PII guard:** add and edit refuse
+support, course, term, or note text that looks
+like a password, API key, private key, bearer
+token, or SSN (reusing the study-memory guard)
+with a plain reason and never store it (the
+fields are cleared, not echoed); re-reading
+stored state re-runs the guard and drops risky
+items — labelled a safety net, not a promise.
+Nothing is sent or synced; no new contact
+surface, minors safety untouched, safety and
+belonging never paywalled. State stays on the
+device only (`cc-access-plan`), bounded to 8
+plans. No backend — 100k test trivially passed.
+720 tests (687 Node + 33 Python); new tests in
+`tests/test_v152_access_plan.mjs`. See
+docs/ACCESS-PLAN.md.
+
 ## 1.51.0 — 2026-12-30
 
 Graduate School Application Planner — track

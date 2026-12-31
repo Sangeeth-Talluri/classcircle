@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school", "access-plan",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "access-plan"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school", "access-plan",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration", "degree-progress"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad", "research-opportunities", "grad-school"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad", "research-opportunities", "grad-school", "access-plan"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4557,6 +4557,8 @@
       body: "Track labs and programs from your own entered facts: deadline, hours per week, eligibility checks, and an introduction script — the lab and college decide, nothing sent." },
     { door: "explore", route: "grad-school", icon: "graduation-cap", title: "Graduate School Application Planner",
       body: "Track graduate programs from your own entered facts: deadline, yearly cost minus funding, checks, and an advisor script — the program decides, nothing sent." },
+    { door: "explore", route: "access-plan", icon: "shield", title: "Accessibility Support Planner",
+      body: "Plan support requests from your own entered facts: support needed, checks, and a review date — never a diagnosis, the accessibility office decides, nothing sent." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4754,6 +4756,14 @@
              "who do i contact about", "who is responsible for my"]))
       return { route: "campus-offices", params: {},
                kind: "campus-offices" };
+    if (has(["accessibility", "access-plan",
+             "disability support", "disability services",
+             "accommodation letter",
+             "exam accommodation",
+             "classroom accommodation",
+             "testing accommodation"]))
+      return { route: "access-plan", params: {},
+               kind: "access-plan" };
     if (has(["roommate agreement", "roommate conflict",
              "roommate chores", "chores", "quiet hours",
              "split rent with roommates",
@@ -18974,6 +18984,564 @@
   }
 
 
+  /* v1.52.0 Accessibility Support Planner: plan
+     support requests from my own entered facts. Up
+     to 8 plans with the support needed, course or
+     setting, term, kind, status, an optional entered
+     review or expiry date, checklist toggles by name
+     only, and a note. No diagnosis or medical detail
+     is ever asked for, stored, or needed — enter
+     only the support needed, never a diagnosis,
+     medical record, or document contents. Readiness,
+     flags, ordered next steps, and an accessibility-
+     office or instructor script are pure logic over
+     the student's own entries; unknown stays unknown
+     and no office rule, deadline, or outcome is
+     invented. The accessibility office decides. The
+     secret/PII guard reuses the study-memory guard
+     and never stores refused text. State stays on
+     the device (app.js). */
+  var ACCESS_PLAN_KINDS = ["exam", "classroom",
+    "materials", "technology", "housing",
+    "transport", "other"];
+  var ACCESS_PLAN_KIND_LABELS = {
+    exam: "Exam", classroom: "Classroom",
+    materials: "Materials", technology: "Technology",
+    housing: "Housing", transport: "Transport",
+    other: "Other"
+  };
+  var ACCESS_PLAN_STATUSES = ["exploring", "asking",
+    "approved-in-place", "needs-renewal",
+    "not-needed"];
+  var ACCESS_PLAN_STATUS_LABELS = {
+    exploring: "Exploring", asking: "Asking",
+    "approved-in-place": "Approved and in place",
+    "needs-renewal": "Needs renewal",
+    "not-needed": "Not needed"
+  };
+  var ACCESS_PLAN_CHECKS = ["read-office-page",
+    "checked-office-asks", "documents-ready",
+    "asked-office", "told-instructor",
+    "checked-works"];
+  var ACCESS_PLAN_CHECK_LABELS = {
+    "read-office-page":
+      "Read the accessibility office page",
+    "checked-office-asks":
+      "Checked what the office asks for",
+    "documents-ready":
+      "Documents ready (name only)",
+    "asked-office": "Asked the accessibility office",
+    "told-instructor": "Told the instructor",
+    "checked-works": "Checked it works in the room"
+  };
+  var ACCESS_PLAN_MAX_PLANS = 8;
+  var ACCESS_PLAN_MAX_SUPPORT = 80;
+  var ACCESS_PLAN_MAX_COURSE = 80;
+  var ACCESS_PLAN_MAX_TERM = 40;
+  var ACCESS_PLAN_MAX_NOTE = 280;
+  function accessPlanSecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function accessPlanCleanChecks(checks) {
+    var out = {};
+    ACCESS_PLAN_CHECKS.forEach(function (check) {
+      out[check] = Array.isArray(checks)
+        ? checks.indexOf(check) !== -1
+        : !!(checks && checks[check] === true);
+    });
+    return out;
+  }
+  function accessPlanText(input, key) {
+    return typeof input[key] === "string"
+      ? input[key].trim() : "";
+  }
+  function validateAccessPlanInput(input) {
+    input = input || {};
+    var errors = {};
+    var support = accessPlanText(input, "support");
+    if (!support)
+      errors.support = "Add the support you need " +
+        "first — only the support, never a " +
+        "diagnosis or medical detail.";
+    else if (support.length > ACCESS_PLAN_MAX_SUPPORT)
+      errors.support = "Keep the support needed to " +
+        ACCESS_PLAN_MAX_SUPPORT +
+        " characters or less.";
+    [["course", ACCESS_PLAN_MAX_COURSE,
+      "Course or setting"],
+     ["term", ACCESS_PLAN_MAX_TERM, "Term"]]
+      .forEach(function (pair) {
+        var value = accessPlanText(input, pair[0]);
+        if (input[pair[0]] !== undefined &&
+            input[pair[0]] !== null &&
+            (typeof input[pair[0]] !== "string" ||
+             value.length > pair[1]))
+          errors[pair[0]] = pair[2] +
+            " is optional, up to " + pair[1] +
+            " characters.";
+      });
+    if (ACCESS_PLAN_KINDS.indexOf(input.kind) === -1)
+      errors.kind = "Pick a kind: exam, classroom, " +
+        "materials, technology, housing, transport, " +
+        "or other.";
+    if (ACCESS_PLAN_STATUSES.indexOf(input.status) ===
+        -1)
+      errors.status = "Pick a status: exploring, " +
+        "asking, approved and in place, needs " +
+        "renewal, or not needed.";
+    var reviewDate =
+      typeof input.reviewDate === "string"
+        ? input.reviewDate.trim() : "";
+    if (input.reviewDate !== undefined &&
+        input.reviewDate !== null &&
+        typeof input.reviewDate !== "string")
+      errors.reviewDate = "Review or expiry date is " +
+        "optional; use the date you were given, " +
+        "or leave it blank.";
+    else if (reviewDate &&
+        aidAppealDateValue(reviewDate) === null)
+      errors.reviewDate = "Review or expiry date " +
+        "must be a real date like 2027-03-01, or " +
+        "left blank. ClassCircle does not know " +
+        "your review date.";
+    if (input.checks !== undefined &&
+        input.checks !== null) {
+      var checksOk = Array.isArray(input.checks)
+        ? input.checks.every(function (check) {
+            return ACCESS_PLAN_CHECKS
+              .indexOf(check) !== -1;
+          })
+        : typeof input.checks === "object" &&
+          Object.keys(input.checks).every(
+            function (check) {
+              return ACCESS_PLAN_CHECKS
+                .indexOf(check) !== -1;
+            });
+      if (!checksOk)
+        errors.checks = "Checklist items are names " +
+          "only — pick from the listed checks. " +
+          "Nothing is uploaded.";
+    }
+    if (input.note !== undefined && input.note !== null &&
+        (typeof input.note !== "string" ||
+         input.note.trim().length >
+           ACCESS_PLAN_MAX_NOTE))
+      errors.note = "Note is optional, up to " +
+        ACCESS_PLAN_MAX_NOTE + " characters.";
+    if (!errors.support && !errors.course &&
+        !errors.term && !errors.note) {
+      var risk = accessPlanSecretRisk(support) ||
+        accessPlanSecretRisk(
+          accessPlanText(input, "course")) ||
+        accessPlanSecretRisk(
+          accessPlanText(input, "term")) ||
+        accessPlanSecretRisk(
+          String(input.note || ""));
+      if (risk) errors.support = risk.reason;
+    }
+    return errors;
+  }
+  function accessPlanFromInput(id, input) {
+    return { id: id,
+      support: accessPlanText(input, "support"),
+      course: accessPlanText(input, "course"),
+      term: accessPlanText(input, "term"),
+      kind: input.kind, status: input.status,
+      reviewDate: String(input.reviewDate || "").trim(),
+      checks: accessPlanCleanChecks(input.checks),
+      note: String(input.note || "").trim() };
+  }
+  function accessPlanCleanPlan(entry) {
+    if (!entry || typeof entry !== "object")
+      return null;
+    var id = typeof entry.id === "string"
+      ? entry.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { support: entry.support,
+      course: entry.course || "",
+      term: entry.term || "",
+      kind: entry.kind, status: entry.status,
+      reviewDate: entry.reviewDate || "",
+      checks: entry.checks,
+      note: entry.note || "" };
+    if (Object.keys(
+        validateAccessPlanInput(input))
+        .length) return null;
+    return accessPlanFromInput(id, input);
+  }
+  function accessPlanState(raw) {
+    var plans = [];
+    if (raw && Array.isArray(raw.plans)) {
+      var seen = {};
+      raw.plans.forEach(function (entry) {
+        var clean = accessPlanCleanPlan(entry);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          plans.push(clean);
+        }
+      });
+      plans = plans.slice(0, ACCESS_PLAN_MAX_PLANS);
+    }
+    return { plans: plans };
+  }
+  function accessPlanAdd(state, input, meta) {
+    var clean = accessPlanState(state);
+    meta = meta || {};
+    var errors = validateAccessPlanInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.plans.length >= ACCESS_PLAN_MAX_PLANS)
+      return { ok: false, state: clean,
+        reason: "Your planner holds " +
+          ACCESS_PLAN_MAX_PLANS +
+          " plans, the on-device limit. " +
+          "Delete one you no longer need, then add " +
+          "again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id
+      : "ap-" + (clean.plans.length + 1);
+    var baseId = id, n = 2;
+    while (clean.plans.some(function (p) {
+        return p.id === id; }))
+      id = baseId + "-" + (n++);
+    var entry = accessPlanFromInput(id, input);
+    clean.plans = clean.plans.concat([entry]);
+    return { ok: true, state: clean, plan: entry };
+  }
+  function accessPlanEdit(state, id, input) {
+    var clean = accessPlanState(state);
+    var index = -1;
+    clean.plans.forEach(function (p, i) {
+      if (p.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That plan is no longer here." };
+    var errors = validateAccessPlanInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.plans[index] =
+      accessPlanFromInput(id, input);
+    return { ok: true, state: clean,
+      plan: clean.plans[index] };
+  }
+  function accessPlanDelete(state, id) {
+    var clean = accessPlanState(state);
+    var entry = clean.plans.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That plan is no longer here." };
+    clean.plans = clean.plans.filter(
+      function (p) { return p.id !== id; });
+    return { ok: true, state: clean, plan: entry };
+  }
+  function accessPlanToggleCheck(state, id, check) {
+    var clean = accessPlanState(state);
+    if (ACCESS_PLAN_CHECKS.indexOf(check) === -1)
+      return { ok: false, state: clean,
+        reason: "That check is not part of the " +
+          "checklist. Checks are names only — " +
+          "nothing is uploaded." };
+    var entry = clean.plans.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That plan is no longer here." };
+    entry.checks[check] = !entry.checks[check];
+    return { ok: true, state: clean, plan: entry,
+      check: check, done: entry.checks[check] };
+  }
+  function accessPlanReadiness(entry) {
+    var checks = accessPlanCleanChecks(
+      entry && entry.checks);
+    var ready = ACCESS_PLAN_CHECKS.filter(
+      function (check) { return checks[check]; });
+    var missing = ACCESS_PLAN_CHECKS.filter(
+      function (check) { return !checks[check]; });
+    var label = ready.length === 0
+      ? "No checks marked done yet"
+      : ready.length === ACCESS_PLAN_CHECKS.length
+        ? "All listed checks marked done"
+        : "Some checks marked done";
+    return { readyCount: ready.length,
+      total: ACCESS_PLAN_CHECKS.length, ready: ready,
+      missing: missing, label: label,
+      note: "Readiness is only your checklist count. " +
+        "It does not mean the accessibility office " +
+        "requires every listed check — check the " +
+        "office's own page for what it asks for." };
+  }
+  function accessPlanDaysToReview(entry, today) {
+    var reviewDate = entry && entry.reviewDate;
+    if (!reviewDate) return null;
+    var target = aidAppealDateValue(reviewDate);
+    if (target === null) return null;
+    var base;
+    if (today instanceof Date)
+      base = Date.UTC(today.getFullYear(),
+        today.getMonth(), today.getDate());
+    else if (typeof today === "string" && today)
+      base = aidAppealDateValue(today);
+    else {
+      var now = new Date();
+      base = Date.UTC(now.getFullYear(), now.getMonth(),
+        now.getDate());
+    }
+    if (base === null || base === undefined)
+      return null;
+    return Math.round((target - base) / 86400000);
+  }
+  function accessPlanFlags(entry, today) {
+    entry = entry || {};
+    var flags = [];
+    var checks = accessPlanCleanChecks(entry.checks);
+    var days = accessPlanDaysToReview(entry, today);
+    if (days !== null && days < 0 &&
+        ["asking", "approved-in-place"]
+          .indexOf(entry.status) !== -1)
+      flags.push({ id: "review-date-passed",
+        label: "The review or expiry date you " +
+          "entered (" + entry.reviewDate + ") has " +
+          "passed and this support is still marked " +
+          (entry.status === "asking"
+            ? "asking" : "in place") +
+          ". ClassCircle does not know the office's " +
+          "policy — ask whether it needs renewal." });
+    if (entry.status === "asking" &&
+        !checks["read-office-page"])
+      flags.push({ id: "asking-not-read-office-page",
+        label: "Marked asking without reading the " +
+          "accessibility office page marked. Read " +
+          "what the office actually asks for before " +
+          "you rely on this." });
+    if (entry.status === "asking" &&
+        !checks["checked-office-asks"])
+      flags.push({
+        id: "asking-not-checked-office-asks",
+        label: "Marked asking without checking " +
+          "what the office asks for marked. Confirm " +
+          "the office's own process before you rely " +
+          "on this." });
+    if (entry.status === "approved-in-place" &&
+        !checks["told-instructor"])
+      flags.push({
+        id: "in-place-not-told-instructor",
+        label: "Marked in place without telling " +
+          "the instructor marked. The instructor " +
+          "may not know to set it up — tell them " +
+          "through your own channel." });
+    if (entry.status === "approved-in-place" &&
+        !checks["checked-works"])
+      flags.push({ id: "in-place-not-checked-works",
+        label: "Marked in place without checking " +
+          "it works in the room marked. Check it " +
+          "in the real room or setting before you " +
+          "rely on it." });
+    return flags;
+  }
+  function accessPlanNextSteps(entry, today) {
+    entry = entry || {};
+    var steps = [];
+    var checks = accessPlanCleanChecks(entry.checks);
+    var readiness = accessPlanReadiness(entry);
+    var days = accessPlanDaysToReview(entry, today);
+    var support = entry.support || "this support";
+    if (entry.status === "not-needed") {
+      steps.push("Keep the reason in your own notes " +
+        "if it helps later, or delete " + support +
+        " when you no longer need it here.");
+      return steps;
+    }
+    if (days !== null && days < 0 &&
+        ["asking", "approved-in-place",
+         "needs-renewal"].indexOf(entry.status) !== -1)
+      steps.push("The review or expiry date you " +
+        "entered has passed. Ask the accessibility " +
+        "office whether " + support +
+        " needs renewal before you rely on it.");
+    else if (days !== null && days >= 0)
+      steps.push("Work backwards from the review " +
+        "or expiry date you entered (" +
+        entry.reviewDate + ", " + days +
+        (days === 1 ? " day" : " days") +
+        " away) and ask about renewal before it " +
+        "if you will still need this support.");
+    if (entry.status === "asking" &&
+        !checks["read-office-page"])
+      steps.push("Read the accessibility office " +
+        "page and note what it actually asks for, " +
+        "in your own words.");
+    if (entry.status === "asking" &&
+        !checks["checked-office-asks"])
+      steps.push("Check what the office asks for " +
+        "yourself and mark it only when you have " +
+        "actually checked. Documents are names " +
+        "only here — nothing is uploaded.");
+    if (entry.status === "approved-in-place" &&
+        !checks["told-instructor"])
+      steps.push("Tell the instructor about " +
+        support + " through your own channel, so " +
+        "they can set it up.");
+    if (entry.status === "approved-in-place" &&
+        !checks["checked-works"])
+      steps.push("Check that " + support +
+        " works in the real room or setting, and " +
+        "tell the office or instructor if it does " +
+        "not.");
+    if (entry.status === "exploring" ||
+        entry.status === "needs-renewal") {
+      if (readiness.readyCount === 0)
+        steps.push("Start by reading the " +
+          "accessibility office page and mark " +
+          "checks only as you actually do them. " +
+          "Nothing is uploaded here.");
+      else if (readiness.missing.length)
+        steps.push("Decide which unmarked checks " +
+          "apply to " + support + " (" +
+          readiness.missing.map(function (check) {
+            return ACCESS_PLAN_CHECK_LABELS[check]
+              .toLowerCase();
+          }).join(", ") + ") and do those next. " +
+          "Not every check applies to every plan.");
+    }
+    if (!entry.reviewDate)
+      steps.push("Ask the office whether this " +
+        "support has a review or expiry date and " +
+        "enter only the date you are given — " +
+        "ClassCircle does not know it and will " +
+        "not invent one.");
+    steps.push("Use the accessibility-office or " +
+      "instructor script below, fill every " +
+      "bracketed placeholder with your own facts, " +
+      "and ask through your own channel. Enter " +
+      "only the support you need — never a " +
+      "diagnosis or medical detail. The " +
+      "accessibility office decides; no outcome " +
+      "is promised.");
+    return steps;
+  }
+  /* Copyable script from the student's own entries
+     only. Anything not entered is a bracketed
+     placeholder, never an invented fact, and no
+     diagnosis or medical detail is included. */
+  function accessPlanScript(entry) {
+    entry = entry || {};
+    var support = entry.support ||
+      "[support you need]";
+    var kind = ACCESS_PLAN_KIND_LABELS[entry.kind];
+    var status =
+      ACCESS_PLAN_STATUS_LABELS[entry.status];
+    var readiness = accessPlanReadiness(entry);
+    var lines = [
+      "Hello [Accessibility office or instructor " +
+        "name],",
+      "",
+      "I am writing about support I need: " +
+        support +
+        (entry.course ? " for " + entry.course
+          : " for [course or setting]") +
+        (entry.term ? " in " + entry.term : "") +
+        (kind ? " (" + kind.toLowerCase() + ")"
+          : "") +
+        (status ? ". My current status is " +
+          status.toLowerCase() : "") + ".",
+      "",
+      "[One or two sentences, in your own words, " +
+        "on what you read on the accessibility " +
+        "office page and what you are asking for.]",
+      entry.reviewDate
+        ? "The review or expiry date I have " +
+          "entered is " + entry.reviewDate + "."
+        : "I do not yet know whether this support " +
+          "has a review or expiry date. [Add the " +
+          "date only when you are given it.]",
+      readiness.ready.length
+        ? "So far I have marked done: " +
+          readiness.ready.map(function (check) {
+            return ACCESS_PLAN_CHECK_LABELS[check]
+              .toLowerCase();
+          }).join(", ") + "."
+        : "So far I have marked done: [list the " +
+          "checks you have actually done].",
+      "",
+      "I have not included any diagnosis or " +
+        "medical detail here. Please tell me what, " +
+        "if anything, you need from me through " +
+        "your own process, and what the next steps " +
+        "are.",
+      "",
+      "Thank you for your time.",
+      "",
+      "[Your full name]",
+      "[Student ID, only if the office asks for it]"
+    ];
+    return lines.join("\n");
+  }
+  function accessPlanNote() {
+    return "This is a thinking aid on this device " +
+      "only — nothing is sent or synced, checks " +
+      "are names only with no uploads, and every " +
+      "plan is editable and deletable. Enter only " +
+      "the support you need — never a diagnosis, " +
+      "medical record, or document contents. " +
+      "ClassCircle does not need them, and they " +
+      "do not belong in a browser note. " +
+      "ClassCircle does not know any office rule, " +
+      "deadline, or requirement and never invents " +
+      "them; dates here are only the ones you " +
+      "entered. The accessibility office decides, " +
+      "and no outcome is promised. Never type a " +
+      "password, SSN, or ID number here. Safety " +
+      "and belonging are never paywalled.";
+  }
+  function accessPlanSummary(state, today) {
+    var clean = accessPlanState(state);
+    var lines = ["Accessibility support plan"];
+    if (!clean.plans.length)
+      lines.push("", "- Nothing here yet. Add a " +
+        "support you need to start.");
+    clean.plans.forEach(function (entry) {
+      var readiness = accessPlanReadiness(entry);
+      var days = accessPlanDaysToReview(entry, today);
+      lines.push("", entry.support +
+        (entry.course ? " — " + entry.course : "") +
+        " (" + ACCESS_PLAN_KIND_LABELS[entry.kind] +
+        ", " +
+        ACCESS_PLAN_STATUS_LABELS[entry.status] +
+        ")");
+      if (entry.term)
+        lines.push("- Term you entered: " +
+          entry.term);
+      lines.push("- Checks marked done: " +
+        readiness.readyCount + " of " +
+        readiness.total + ".");
+      lines.push(entry.reviewDate
+        ? "- Review or expiry date you entered: " +
+          entry.reviewDate +
+          (days === null ? ""
+            : days < 0
+              ? " (passed " + (-days) + " days ago)"
+              : " (" + days + " days away)") + "."
+        : "- No review or expiry date entered. " +
+          "ClassCircle does not know your review " +
+          "date.");
+      if (entry.note)
+        lines.push("- Note: " + entry.note);
+      accessPlanFlags(entry, today).forEach(
+        function (flag) {
+          lines.push("- Flag: " + flag.label);
+        });
+    });
+    lines.push("", accessPlanNote());
+    return lines.join("\n");
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -19780,7 +20348,37 @@
     gradSchoolNextSteps: gradSchoolNextSteps,
     gradSchoolScript: gradSchoolScript,
     gradSchoolSummary: gradSchoolSummary,
-    gradSchoolNote: gradSchoolNote
+    gradSchoolNote: gradSchoolNote,
+    ACCESS_PLAN_KINDS: ACCESS_PLAN_KINDS,
+    ACCESS_PLAN_KIND_LABELS:
+      ACCESS_PLAN_KIND_LABELS,
+    ACCESS_PLAN_STATUSES: ACCESS_PLAN_STATUSES,
+    ACCESS_PLAN_STATUS_LABELS:
+      ACCESS_PLAN_STATUS_LABELS,
+    ACCESS_PLAN_CHECKS: ACCESS_PLAN_CHECKS,
+    ACCESS_PLAN_CHECK_LABELS:
+      ACCESS_PLAN_CHECK_LABELS,
+    ACCESS_PLAN_MAX_PLANS: ACCESS_PLAN_MAX_PLANS,
+    ACCESS_PLAN_MAX_SUPPORT:
+      ACCESS_PLAN_MAX_SUPPORT,
+    ACCESS_PLAN_MAX_COURSE: ACCESS_PLAN_MAX_COURSE,
+    ACCESS_PLAN_MAX_TERM: ACCESS_PLAN_MAX_TERM,
+    ACCESS_PLAN_MAX_NOTE: ACCESS_PLAN_MAX_NOTE,
+    accessPlanSecretRisk: accessPlanSecretRisk,
+    validateAccessPlanInput:
+      validateAccessPlanInput,
+    accessPlanState: accessPlanState,
+    accessPlanAdd: accessPlanAdd,
+    accessPlanEdit: accessPlanEdit,
+    accessPlanDelete: accessPlanDelete,
+    accessPlanToggleCheck: accessPlanToggleCheck,
+    accessPlanReadiness: accessPlanReadiness,
+    accessPlanDaysToReview: accessPlanDaysToReview,
+    accessPlanFlags: accessPlanFlags,
+    accessPlanNextSteps: accessPlanNextSteps,
+    accessPlanScript: accessPlanScript,
+    accessPlanSummary: accessPlanSummary,
+    accessPlanNote: accessPlanNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

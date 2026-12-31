@@ -20522,6 +20522,7 @@
     "study-abroad": ["Study Abroad Planner", "Compare programs from your own entered facts: deadline, estimated cost minus aid, course-approval checks, and an advisor script — a thinking aid, your college and program decide, nothing sent."],
     "research-opportunities": ["Research Opportunity Planner", "Track labs and programs from your own entered facts: deadline, hours per week, eligibility checks, and an introduction script — a thinking aid, the lab, program, and college decide, nothing sent."],
     "grad-school": ["Graduate School Application Planner", "Track graduate programs from your own entered facts: deadline, yearly cost minus funding, checks, and an advisor script — a thinking aid, the program decides, nothing sent."],
+    "access-plan": ["Accessibility Support Planner", "Plan support requests from your own entered facts: support needed, checks, and a review date — never a diagnosis, a thinking aid, the accessibility office decides, nothing sent."],
     registration: ["Registration Planner", "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
@@ -26065,12 +26066,367 @@
     render();
   }
 
+  /* v1.52.0 Accessibility Support Planner: plan
+     support requests from my own entered facts. Up
+     to 8 plans on this device (cc-access-plan);
+     checklist is names only, no uploads; add/edit
+     refuse password / API key / SSN shapes and never
+     store them. No diagnosis or medical detail is
+     ever asked for. A thinking aid — the
+     accessibility office decides, no outcome
+     promised, nothing sent. */
+  function vAccessPlan(params) {
+    params = params || {};
+    var plan = L.accessPlanState(
+      localGet("cc-access-plan", null));
+    var editingId = null;
+    function save() {
+      localSet("cc-access-plan", plan);
+    }
+    function planHtml(entry) {
+      var readiness = L.accessPlanReadiness(entry);
+      var days = L.accessPlanDaysToReview(entry);
+      var flags = L.accessPlanFlags(entry);
+      var steps = L.accessPlanNextSteps(entry);
+      var script = L.accessPlanScript(entry);
+      return '<section class="card"><h3>' +
+        esc(entry.support) + "</h3>" +
+        '<p class="small"><strong>' +
+        esc(L.ACCESS_PLAN_KIND_LABELS[entry.kind]) +
+        "</strong> · " +
+        esc(L.ACCESS_PLAN_STATUS_LABELS[entry.status]) +
+        (entry.course ? " · " + esc(entry.course)
+          : "") +
+        (entry.term ? " · " + esc(entry.term) : "") +
+        (entry.reviewDate
+          ? " · review or expiry date you entered: " +
+            esc(entry.reviewDate) + (days === null
+              ? ""
+              : days < 0
+                ? " (passed " + (-days) + " days ago)"
+                : " (" + days + " days away)")
+          : " · no review or expiry date entered") +
+        "</p>" +
+        (entry.note
+          ? '<p class="small">' + esc(entry.note) +
+            "</p>" : "") +
+        '<p class="small"><strong>Checks marked ' +
+        "done: " + readiness.readyCount + " of " +
+        readiness.total + "</strong> — " +
+        esc(readiness.label) + ". " +
+        '<span class="muted">' + esc(readiness.note) +
+        "</span></p>" +
+        L.ACCESS_PLAN_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" data-ap-check="' +
+            esc(check) + '" data-ap-id="' +
+            esc(entry.id) + '"' +
+            (entry.checks[check] ? " checked" : "") +
+            "> " +
+            esc(L.ACCESS_PLAN_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") +
+        (flags.length
+          ? flags.map(function (flag) {
+              return '<p class="small"><strong>' +
+                "Check:</strong> " + esc(flag.label) +
+                "</p>";
+            }).join("")
+          : "") +
+        "<h4>Next steps</h4><ol>" +
+        steps.map(function (step) {
+          return '<li class="small">' + esc(step) +
+            "</li>";
+        }).join("") + "</ol>" +
+        "<h4>Accessibility-office or instructor " +
+        "script</h4>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries, with bracketed placeholders for " +
+        "anything not entered. Copy it, make it " +
+        "yours, and ask through your own channel — " +
+        "ClassCircle does not send anything and does " +
+        "not contact anyone.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(script) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-ap-copy="' + esc(entry.id) +
+        '">Copy script</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-ap-action="edit" data-ap-id="' +
+        esc(entry.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-ap-action="delete" data-ap-id="' +
+        esc(entry.id) + '">Delete</button>' +
+        "</section>";
+    }
+    function render() {
+      var editing = editingId ? plan.plans
+        .filter(function (p) {
+          return p.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var summary = L.accessPlanSummary(plan);
+      view.innerHTML = '<div class="page">' +
+        pageHead("Explore",
+          "Accessibility Support Planner",
+          "Plan support requests from your own " +
+          "entered facts: the support you need, " +
+          "course or setting, checks done, and a " +
+          "review date if you were given one. A " +
+          "thinking aid on this device only — the " +
+          "accessibility office decides, no outcome " +
+          "is promised, and nothing is sent.") +
+        '<section class="card"><p><strong>' +
+        plan.plans.length + " of " +
+        L.ACCESS_PLAN_MAX_PLANS +
+        " plans kept on this device</strong>" +
+        "</p>" +
+        '<p class="small"><strong>Enter only the ' +
+        "support you need — never a diagnosis, medical record, or document contents." +
+        "</strong> ClassCircle does not need them, " +
+        "and they do not belong in a browser note." +
+        "</p>" +
+        '<form id="ap-form">' +
+        "<label>Support you need" +
+        '<input id="ap-support" type="text" ' +
+        'maxlength="' + L.ACCESS_PLAN_MAX_SUPPORT +
+        '" value="' +
+        (editing ? esc(editing.support) : "") +
+        '" placeholder="Only the support, in your ' +
+        'own words">' +
+        "</label>" +
+        "<label>Course or setting (optional)" +
+        '<input id="ap-course" type="text" ' +
+        'maxlength="' + L.ACCESS_PLAN_MAX_COURSE +
+        '" value="' +
+        (editing ? esc(editing.course) : "") +
+        '" placeholder="Course or setting, if known">' +
+        "</label>" +
+        "<label>Term (optional)" +
+        '<input id="ap-term" type="text" ' +
+        'maxlength="' + L.ACCESS_PLAN_MAX_TERM +
+        '" value="' +
+        (editing ? esc(editing.term) : "") +
+        '" placeholder="Term this is for">' +
+        "</label>" +
+        "<label>Kind" +
+        '<select id="ap-kind">' +
+        L.ACCESS_PLAN_KINDS.map(function (k) {
+          return '<option value="' + esc(k) + '"' +
+            (editing && editing.kind === k
+              ? " selected" : "") + ">" +
+            esc(L.ACCESS_PLAN_KIND_LABELS[k]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Status" +
+        '<select id="ap-status">' +
+        L.ACCESS_PLAN_STATUSES.map(function (st) {
+          return '<option value="' + esc(st) + '"' +
+            (editing && editing.status === st
+              ? " selected" : "") + ">" +
+            esc(L.ACCESS_PLAN_STATUS_LABELS[st]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Review or expiry date (optional, " +
+        "only the date you were given)" +
+        '<input id="ap-review-date" type="date" ' +
+        'value="' +
+        (editing ? esc(editing.reviewDate) : "") +
+        '"></label>' +
+        "<fieldset><legend>Checks done (names only " +
+        "— no uploads)</legend>" +
+        L.ACCESS_PLAN_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" ' +
+            'data-ap-form-check="' + esc(check) + '"' +
+            (editing && editing.checks[check]
+              ? " checked" : "") + "> " +
+            esc(L.ACCESS_PLAN_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") + "</fieldset>" +
+        "<label>Note (optional)" +
+        '<textarea id="ap-note" maxlength="' +
+        L.ACCESS_PLAN_MAX_NOTE + '" rows="3" ' +
+        'placeholder="Questions to ask. Never a ' +
+        'diagnosis, medical record, document ' +
+        'contents, password, SSN, or ID number.">' +
+        (editing ? esc(editing.note) : "") +
+        "</textarea></label>" +
+        '<p class="small" id="ap-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes" : "Add plan") +
+        "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-ap-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.accessPlanNote()) +
+        "</p></section>" +
+        (plan.plans.length
+          ? plan.plans.map(planHtml).join("")
+          : '<section class="card"><p class="small ' +
+            'muted">Nothing here yet. Add a support ' +
+            "you need — no office rule, deadline, or " +
+            "requirement will be invented for you." +
+            "</p></section>") +
+        '<section class="card"><h3>Accessibility ' +
+        "support summary</h3>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries. Copy it wherever you keep your " +
+        "plan.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-ap-copy-summary="1">Copy summary' +
+        "</button></section>" +
+        "</div>";
+      var form = document.getElementById("ap-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var checks = {};
+        $all("[data-ap-form-check]").forEach(
+          function (box) {
+            checks[box.dataset.apFormCheck] =
+              box.checked;
+          });
+        var input = {
+          support: document
+            .getElementById("ap-support").value,
+          course: document
+            .getElementById("ap-course").value,
+          term: document
+            .getElementById("ap-term").value,
+          kind: document
+            .getElementById("ap-kind").value,
+          status: document
+            .getElementById("ap-status").value,
+          reviewDate: document
+            .getElementById("ap-review-date").value,
+          checks: checks,
+          note: document
+            .getElementById("ap-note").value
+        };
+        var result = editingId
+          ? L.accessPlanEdit(plan, editingId, input)
+          : L.accessPlanAdd(plan, input, {
+              id: "ap-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36) });
+        if (!result.ok) {
+          document.getElementById("ap-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the fields, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1) {
+            document.getElementById("ap-support")
+              .value = "";
+            document.getElementById("ap-course")
+              .value = "";
+            document.getElementById("ap-term")
+              .value = "";
+            document.getElementById("ap-note")
+              .value = "";
+          }
+          return;
+        }
+        plan = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing
+          ? "Plan updated on this device."
+          : "Plan added to your planner.",
+          "success");
+      });
+      $all("[data-ap-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.apId;
+          if (b.dataset.apAction === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("ap-support");
+            if (field) field.focus();
+            return;
+          }
+          var result = L.accessPlanDelete(plan, id);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          plan = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+          toast("Plan deleted from this device.",
+            "success");
+        });
+      });
+      $all("[data-ap-check]").forEach(function (box) {
+        box.addEventListener("change", function () {
+          var result = L.accessPlanToggleCheck(
+            plan, box.dataset.apId, box.dataset.apCheck);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            render();
+            return;
+          }
+          plan = result.state;
+          save();
+          render();
+        });
+      });
+      $all("[data-ap-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      function copyText(text, done) {
+        if (navigator.clipboard)
+          navigator.clipboard.writeText(text)
+            .then(function () { toast(done, "success"); });
+        else
+          toast("Copy is not available here — " +
+            "select the text to copy it.", "info");
+      }
+      $all("[data-ap-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var entry = plan.plans.filter(
+            function (p) {
+              return p.id === b.dataset.apCopy;
+            })[0];
+          if (entry)
+            copyText(L.accessPlanScript(entry),
+              "Script copied. Nothing was " +
+              "sent — ask through your own channel " +
+              "yourself.");
+        });
+      });
+      $all("[data-ap-copy-summary]").forEach(
+        function (b) {
+          b.addEventListener("click", function () {
+            copyText(summary, "Summary copied.");
+          });
+        });
+    }
+    render();
+  }
+
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, "research-opportunities": vResearchOpportunities, "grad-school": vGradSchool, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, "research-opportunities": vResearchOpportunities, "grad-school": vGradSchool, "access-plan": vAccessPlan, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,
