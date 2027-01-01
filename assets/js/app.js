@@ -20523,6 +20523,7 @@
     "research-opportunities": ["Research Opportunity Planner", "Track labs and programs from your own entered facts: deadline, hours per week, eligibility checks, and an introduction script — a thinking aid, the lab, program, and college decide, nothing sent."],
     "grad-school": ["Graduate School Application Planner", "Track graduate programs from your own entered facts: deadline, yearly cost minus funding, checks, and an advisor script — a thinking aid, the program decides, nothing sent."],
     "access-plan": ["Accessibility Support Planner", "Plan support requests from your own entered facts: support needed, checks, and a review date — never a diagnosis, a thinking aid, the accessibility office decides, nothing sent."],
+    "commute-plan": ["Commuter Student Planner", "Plan your commute from your own entered facts: route, weekly minutes, monthly cost you enter, checks, and a review date — a thinking aid, no live transit data, nothing sent."],
     registration: ["Registration Planner", "Will my classes fit, and what is my backup if a section fills? Time conflicts, total credits, and a before-you-register checklist — on this device only, nothing sent."],
     dashboard: ["Your dashboard", "Deadlines, requests, earnings and progress in one calm view."]
   };
@@ -26421,12 +26422,410 @@
   }
 
 
+  /* v1.53.0 Commuter Student Planner: plan my
+     commute from my own entered facts. Up to 8
+     plans on this device (cc-commute-plan);
+     checklist is names only, no uploads; add/edit
+     refuse password / API key / SSN shapes and
+     never store them. No live transit data,
+     schedule, price, or pass rule is fetched or
+     invented. A thinking aid — nothing sent. */
+  function vCommutePlan(params) {
+    params = params || {};
+    var plan = L.commutePlanState(
+      localGet("cc-commute-plan", null));
+    var editingId = null;
+    function save() {
+      localSet("cc-commute-plan", plan);
+    }
+    function planHtml(entry) {
+      var readiness = L.commutePlanReadiness(entry);
+      var days = L.commutePlanDaysToReview(entry);
+      var flags = L.commutePlanFlags(entry);
+      var steps = L.commutePlanNextSteps(entry);
+      var script = L.commutePlanScript(entry);
+      var weekly = L.commutePlanWeeklyMinutes(entry);
+      return '<section class="card"><h3>' +
+        esc(entry.routeName) + "</h3>" +
+        '<p class="small"><strong>' +
+        esc(L.COMMUTE_PLAN_MODE_LABELS[entry.mode]) +
+        "</strong> · " +
+        esc(L.COMMUTE_PLAN_STATUS_LABELS[entry.status]) +
+        (entry.oneWayMinutes !== null
+          ? " · " + esc(entry.oneWayMinutes) +
+            " minutes one way (you entered)"
+          : " · one-way minutes unknown") +
+        (entry.daysPerWeek !== null
+          ? " · " + esc(entry.daysPerWeek) +
+            " days a week"
+          : " · days a week unknown") +
+        (weekly !== null
+          ? " · " + esc(weekly) +
+            " commute minutes a week (there and back)"
+          : "") +
+        (entry.monthlyCost !== null
+          ? " · monthly cost you entered: " +
+            esc(L.formatMoney(Math.round(
+              entry.monthlyCost * 100)))
+          : " · monthly cost unknown") +
+        (entry.reviewDate
+          ? " · review date you entered: " +
+            esc(entry.reviewDate) + (days === null
+              ? ""
+              : days < 0
+                ? " (passed " + (-days) + " days ago)"
+                : " (" + days + " days away)")
+          : " · no review date entered") +
+        "</p>" +
+        (entry.note
+          ? '<p class="small">' + esc(entry.note) +
+            "</p>" : "") +
+        '<p class="small"><strong>Checks marked ' +
+        "done: " + readiness.readyCount + " of " +
+        readiness.total + "</strong> — " +
+        esc(readiness.label) + ". " +
+        '<span class="muted">' + esc(readiness.note) +
+        "</span></p>" +
+        L.COMMUTE_PLAN_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" data-cp-check="' +
+            esc(check) + '" data-cp-id="' +
+            esc(entry.id) + '"' +
+            (entry.checks[check] ? " checked" : "") +
+            "> " +
+            esc(L.COMMUTE_PLAN_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") +
+        (flags.length
+          ? flags.map(function (flag) {
+              return '<p class="small"><strong>' +
+                "Check:</strong> " + esc(flag.label) +
+                "</p>";
+            }).join("")
+          : "") +
+        "<h4>Next steps</h4><ol>" +
+        steps.map(function (step) {
+          return '<li class="small">' + esc(step) +
+            "</li>";
+        }).join("") + "</ol>" +
+        "<h4>Transit or parking office script</h4>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries, with bracketed placeholders for " +
+        "anything not entered. Copy it, make it " +
+        "yours, and ask through your own channel — " +
+        "ClassCircle does not send anything and does " +
+        "not contact anyone.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(script) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-cp-copy="' + esc(entry.id) +
+        '">Copy script</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-cp-action="edit" data-cp-id="' +
+        esc(entry.id) + '">Edit</button> ' +
+        '<button class="btn btn--ghost" ' +
+        'data-cp-action="delete" data-cp-id="' +
+        esc(entry.id) + '">Delete</button>' +
+        "</section>";
+    }
+    function render() {
+      var editing = editingId ? plan.plans
+        .filter(function (p) {
+          return p.id === editingId; })[0]
+        : null;
+      if (editingId && !editing) editingId = null;
+      var summary = L.commutePlanSummary(plan);
+      var totals = L.commutePlanTotals(plan);
+      view.innerHTML = '<div class="page">' +
+        pageHead("Explore",
+          "Commuter Student Planner",
+          "Plan your commute from your own entered " +
+          "facts: route, minutes, days, the monthly " +
+          "cost you enter, checks done, and a review " +
+          "date. A thinking aid on this device only " +
+          "— no live transit data, no invented " +
+          "schedules or prices, and nothing is sent.") +
+        '<section class="card"><p><strong>' +
+        plan.plans.length + " of " +
+        L.COMMUTE_PLAN_MAX_PLANS +
+        " plans kept on this device</strong>" +
+        "</p>" +
+        (plan.plans.length
+          ? '<p class="small">' +
+            (totals.weeklyMinutes !== null
+              ? "Weekly commute minutes across " +
+                totals.weeklyMinutesKnown + " of " +
+                totals.planCount + " plans with " +
+                "minutes and days entered: <strong>" +
+                esc(totals.weeklyMinutes) +
+                "</strong> (there and back). "
+              : "Weekly commute minutes unknown — " +
+                "no plan has both minutes and days " +
+                "entered. ") +
+            (totals.monthlyCostTotal !== null
+              ? "Monthly cost total across " +
+                totals.monthlyCostKnown + " of " +
+                totals.planCount + " plans with a " +
+                "cost entered: <strong>" +
+                esc(L.formatMoney(Math.round(
+                  totals.monthlyCostTotal * 100))) +
+                "</strong>. A plan with no cost " +
+                "entered is unknown, not free."
+              : "Monthly cost total unknown — no " +
+                "plan has a cost entered.") +
+            "</p>"
+          : "") +
+        '<p class="small"><strong>Enter only your ' +
+        "own facts — ClassCircle has no live transit data and never invents schedules, prices, or pass rules." +
+        "</strong> Check the schedule yourself and " +
+        "type only what you know.</p>" +
+        '<form id="cp-form">' +
+        "<label>Route name" +
+        '<input id="cp-route-name" type="text" ' +
+        'maxlength="' + L.COMMUTE_PLAN_MAX_ROUTE_NAME +
+        '" value="' +
+        (editing ? esc(editing.routeName) : "") +
+        '" placeholder="Your route, in your own words">' +
+        "</label>" +
+        "<label>Mode" +
+        '<select id="cp-mode">' +
+        L.COMMUTE_PLAN_MODES.map(function (m) {
+          return '<option value="' + esc(m) + '"' +
+            (editing && editing.mode === m
+              ? " selected" : "") + ">" +
+            esc(L.COMMUTE_PLAN_MODE_LABELS[m]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>Status" +
+        '<select id="cp-status">' +
+        L.COMMUTE_PLAN_STATUSES.map(function (st) {
+          return '<option value="' + esc(st) + '"' +
+            (editing && editing.status === st
+              ? " selected" : "") + ">" +
+            esc(L.COMMUTE_PLAN_STATUS_LABELS[st]) +
+            "</option>";
+        }).join("") + "</select></label>" +
+        "<label>One-way minutes (optional, from " +
+        "your own trips)" +
+        '<input id="cp-one-way" type="number" ' +
+        'min="1" max="720" step="any" value="' +
+        (editing && editing.oneWayMinutes !== null
+          ? esc(editing.oneWayMinutes) : "") +
+        '" placeholder="Leave blank if unknown">' +
+        "</label>" +
+        "<label>Days per week (optional)" +
+        '<input id="cp-days" type="number" ' +
+        'min="1" max="7" step="1" value="' +
+        (editing && editing.daysPerWeek !== null
+          ? esc(editing.daysPerWeek) : "") +
+        '" placeholder="Leave blank if unknown">' +
+        "</label>" +
+        "<label>Monthly cost you pay (optional, " +
+        "your own amount)" +
+        '<input id="cp-monthly-cost" type="number" ' +
+        'min="0" step="any" value="' +
+        (editing && editing.monthlyCost !== null
+          ? esc(editing.monthlyCost) : "") +
+        '" placeholder="Leave blank if unknown">' +
+        "</label>" +
+        "<label>Review date (optional, a date you " +
+        "pick to look again)" +
+        '<input id="cp-review-date" type="date" ' +
+        'value="' +
+        (editing ? esc(editing.reviewDate) : "") +
+        '"></label>' +
+        "<fieldset><legend>Checks done (names only " +
+        "— no uploads)</legend>" +
+        L.COMMUTE_PLAN_CHECKS.map(function (check) {
+          return '<label class="check-row">' +
+            '<input type="checkbox" ' +
+            'data-cp-form-check="' + esc(check) + '"' +
+            (editing && editing.checks[check]
+              ? " checked" : "") + "> " +
+            esc(L.COMMUTE_PLAN_CHECK_LABELS[check]) +
+            "</label>";
+        }).join("") + "</fieldset>" +
+        "<label>Note (optional)" +
+        '<textarea id="cp-note" maxlength="' +
+        L.COMMUTE_PLAN_MAX_NOTE + '" rows="3" ' +
+        'placeholder="Questions to ask. Never a ' +
+        'password, SSN, or ID number.">' +
+        (editing ? esc(editing.note) : "") +
+        "</textarea></label>" +
+        '<p class="small" id="cp-error" ' +
+        'role="alert"></p>' +
+        '<button class="btn btn--primary" ' +
+        'type="submit">' +
+        (editing ? "Save changes" : "Add plan") +
+        "</button>" +
+        (editing
+          ? ' <button class="btn btn--ghost" ' +
+            'type="button" data-cp-cancel="1">' +
+            "Cancel edit</button>" : "") +
+        "</form>" +
+        '<p class="small muted">' +
+        esc(L.commutePlanNote()) +
+        "</p></section>" +
+        (plan.plans.length
+          ? plan.plans.map(planHtml).join("")
+          : '<section class="card"><p class="small ' +
+            'muted">Nothing here yet. Add a route ' +
+            "you use or are considering — no " +
+            "schedule, price, or pass rule will be " +
+            "invented for you." +
+            "</p></section>") +
+        '<section class="card"><h3>Commuter ' +
+        "student summary</h3>" +
+        '<p class="small muted">Built only from your ' +
+        "own entries. Copy it wherever you keep your " +
+        "plan.</p>" +
+        '<pre class="small" style="' +
+        'white-space:pre-wrap">' + esc(summary) +
+        "</pre>" +
+        '<button class="btn btn--ghost" ' +
+        'data-cp-copy-summary="1">Copy summary' +
+        "</button></section>" +
+        "</div>";
+      var form = document.getElementById("cp-form");
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var checks = {};
+        $all("[data-cp-form-check]").forEach(
+          function (box) {
+            checks[box.dataset.cpFormCheck] =
+              box.checked;
+          });
+        var input = {
+          routeName: document
+            .getElementById("cp-route-name").value,
+          mode: document
+            .getElementById("cp-mode").value,
+          status: document
+            .getElementById("cp-status").value,
+          oneWayMinutes: document
+            .getElementById("cp-one-way").value,
+          daysPerWeek: document
+            .getElementById("cp-days").value,
+          monthlyCost: document
+            .getElementById("cp-monthly-cost").value,
+          reviewDate: document
+            .getElementById("cp-review-date").value,
+          checks: checks,
+          note: document
+            .getElementById("cp-note").value
+        };
+        var result = editingId
+          ? L.commutePlanEdit(plan, editingId, input)
+          : L.commutePlanAdd(plan, input, {
+              id: "cp-" + Date.now().toString(36) +
+                "-" + Math.floor(Math.random() * 1e6)
+                  .toString(36) });
+        if (!result.ok) {
+          document.getElementById("cp-error")
+            .textContent = result.reason;
+          /* A refused secret is never stored and is
+             cleared from the fields, not echoed back. */
+          if (result.reason.indexOf(
+              "will not store it") !== -1) {
+            document.getElementById("cp-route-name")
+              .value = "";
+            document.getElementById("cp-note")
+              .value = "";
+          }
+          return;
+        }
+        plan = result.state;
+        editingId = null;
+        save();
+        render();
+        toast(editing
+          ? "Plan updated on this device."
+          : "Plan added to your planner.",
+          "success");
+      });
+      $all("[data-cp-action]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var id = b.dataset.cpId;
+          if (b.dataset.cpAction === "edit") {
+            editingId = id;
+            render();
+            var field = document
+              .getElementById("cp-route-name");
+            if (field) field.focus();
+            return;
+          }
+          var result = L.commutePlanDelete(plan, id);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            return;
+          }
+          plan = result.state;
+          if (editingId === id) editingId = null;
+          save();
+          render();
+          toast("Plan deleted from this device.",
+            "success");
+        });
+      });
+      $all("[data-cp-check]").forEach(function (box) {
+        box.addEventListener("change", function () {
+          var result = L.commutePlanToggleCheck(
+            plan, box.dataset.cpId, box.dataset.cpCheck);
+          if (!result.ok) {
+            toast(result.reason, "info");
+            render();
+            return;
+          }
+          plan = result.state;
+          save();
+          render();
+        });
+      });
+      $all("[data-cp-cancel]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+      });
+      function copyText(text, done) {
+        if (navigator.clipboard)
+          navigator.clipboard.writeText(text)
+            .then(function () { toast(done, "success"); });
+        else
+          toast("Copy is not available here — " +
+            "select the text to copy it.", "info");
+      }
+      $all("[data-cp-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var entry = plan.plans.filter(
+            function (p) {
+              return p.id === b.dataset.cpCopy;
+            })[0];
+          if (entry)
+            copyText(L.commutePlanScript(entry),
+              "Script copied. Nothing was " +
+              "sent — ask through your own channel " +
+              "yourself.");
+        });
+      });
+      $all("[data-cp-copy-summary]").forEach(
+        function (b) {
+          b.addEventListener("click", function () {
+            copyText(summary, "Summary copied.");
+          });
+        });
+    }
+    render();
+  }
+
+
   var ROUTES = {
     "": vHome, home: vHome, pilot: vPilot, colleges: vColleges,
     buddies: vBuddies, tutors: vTutors, lecturers: vLecturers,
     majors: vMajors, professions: vProfessions, careers: vProfessions,
     questions: vQuestions, semester: vSemester,
-    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, "research-opportunities": vResearchOpportunities, "grad-school": vGradSchool, "access-plan": vAccessPlan, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
+    exams: vExams, "office-hours": vOfficeHours, "grade-rescue": vGradeRescue, "summer-bridge": vSummerBridge, "major-fit": vMajorFit, "group-project": vGroupProject, "money-companion": vMoneyCompanion, "housing-safety": vHousingSafety, "campus-offices": vCampusOffices, "course-drop": vCourseDrop, "roommate-agreement": vRoommateAgreement, "textbook-saver": vTextbookSaver, "study-memory": vStudyMemory, registration: vRegistration, "aid-appeal": vAidAppeal, "transfer-credit": vTransferCredit, "degree-progress": vDegreeProgress, "study-abroad": vStudyAbroad, "research-opportunities": vResearchOpportunities, "grad-school": vGradSchool, "access-plan": vAccessPlan, "commute-plan": vCommutePlan, academic: vAcademic, study: vStudy, focus: vFocus, applications: vApplications, apply: vApplications, admissions: vAdmissions, discover: vDiscover, books: vBooks, career: vCareer, courses: vCourses,
     learn: function () { vDoor("learn"); }, explore: function () { vDoor("explore"); },
     mycircle: function () { vDoor("circle"); },
     dashboard: vDashboard, earn: vEarn, marketplace: vMarketplace, "marketplace-extras": vMarketplaceExtras, seller: vSeller,

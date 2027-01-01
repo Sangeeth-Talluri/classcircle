@@ -386,12 +386,12 @@ test("page wired: route, local state, guard, no sending",
     assert.ok(!app.includes("cc-grad-school-send"));
   });
 
-test("version 1.52.0 in meta and asset refs", () => {
+test("version 1.53.0 in meta and asset refs", () => {
   assert.ok(index.includes(
-    '<meta name="version" content="1.52.0">'));
+    '<meta name="version" content="1.53.0">'));
   const refs = index.match(/\?v=[0-9.]+/g) || [];
   assert.ok(refs.length >= 6 &&
-    refs.every((r) => r === "?v=1.52.0"),
+    refs.every((r) => r === "?v=1.53.0"),
     refs.join(","));
-  assert.ok(app.includes("v1.52.0"));
+  assert.ok(app.includes("v1.53.0"));
 });

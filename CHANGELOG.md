@@ -1,5 +1,72 @@
 # Changelog
 
+## 1.53.0 — 2027-01-01
+
+Commuter Student Planner — plan my commute from
+my own entered facts (Campus Offices can point to
+the transit or parking office, and Money Companion
+can budget around travel, but nothing held the
+actual route plan: which route, how long it takes,
+what it costs each month, what is checked, and
+when to review it). Hand-built release; spec in
+`specs/commuter-planner.md` (osf spec gate
+validated via `osf validate` + `osf add`, item
+registered; no model run). **One calm page**
+(`#/commute-plan`, Explore door behind the curated
+disclosure, guest, high-school, and college
+persona nav — commuting is for every student; Ask
+routes "commute / bus pass / parking pass /
+getting to campus" here, without stealing housing
+or campus-offices questions): the student keeps up
+to 8 plans (route name up to 80 characters and
+required, mode drive/bus/train/walk/bike/mixed/
+other, optional one-way minutes, optional days
+per week, optional monthly cost the student
+enters, status planning/testing/settled/
+needs-change, optional student-entered review
+date, checklist toggles by name only with no
+uploads, note up to 280 characters), every plan
+editable and deletable. **No live transit data,
+schedule, price, or pass rule is ever fetched or
+invented:** minutes, days, and costs are only what
+the student typed, and unknown stays unknown.
+**Weekly commute minutes** are one-way minutes x 2
+x days per week only when both are entered (the
+round-trip assumption is stated), the **monthly
+cost total** sums only costs the student entered
+and says how many plans it covers (a plan with no
+cost entered is unknown, not free), **readiness**
+is only the checklist count (checked the transit
+or parking schedule myself, backup route, parking
+or transit pass sorted by name only, leave-by time
+set, weather plan, tried the route once),
+**days-to-review** only from the student's own
+entered date, and plain **flags** cover no backup
+route checked while testing or settled, a one-way
+commute over the stated 60-minute threshold, an
+entered review date that has passed, and a settled
+plan without a leave-by time marked. **Ordered
+next steps** and a copyable **summary plus transit
+or parking office script** are built only from the
+student's own entries with bracketed placeholders;
+the page is labelled a thinking aid and no outcome
+is promised. **Secret/PII guard:** add and edit
+refuse route name or note text that looks like a
+password, API key, private key, bearer token, or
+SSN (reusing the study-memory guard) with a plain
+reason and never store it (the fields are cleared,
+not echoed); re-reading stored state re-runs the
+guard and drops risky items — labelled a safety
+net, not a promise. Nothing is sent or synced; no
+new contact surface, minors safety untouched,
+safety and belonging never paywalled. State stays
+on the device only (`cc-commute-plan`), bounded to
+8 plans. No backend — 100k test trivially passed.
+740 tests (703 Node + 37 Python); new tests in
+`tests/test_v153_commute_plan.mjs` and
+`tests/test_v153_commute_plan.py`. See
+docs/COMMUTE-PLAN.md.
+
 ## 1.52.0 — 2026-12-31
 
 Accessibility Support Planner — plan support

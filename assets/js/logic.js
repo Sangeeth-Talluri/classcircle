@@ -4232,14 +4232,14 @@
   var PERSONA_NAV = {
     guest: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "apply", "admissions", "exams", "majors", "discover", "lecturers", "office-hours", "grade-rescue", "questions", "books",
-      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school", "access-plan",
+      "professions", "career", "courses", "ai", "academic", "study", "focus", "semester", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school", "access-plan", "commute-plan",
       "dashboard", "pilot", "tour", "signup", "login", "invite", "ambassador", "class"],
     high_school: ["home", "learn", "mycircle", "explore", "profile", "journey", "colleges", "apply", "admissions", "circles", "help", "wellbeing",
       "buddies", "community", "tutors", "marketplace", "marketplace-extras", "questions", "books", "exams", "majors", "discover",
-      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "access-plan"],
+      "professions", "career", "ai", "academic", "study", "focus", "office-hours", "grade-rescue", "pricing", "dashboard", "pilot", "tour", "invite", "ambassador", "class", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "access-plan", "commute-plan"],
     college: ["home", "learn", "mycircle", "explore", "profile", "journey", "circles", "rooms", "help", "wellbeing", "buddies", "community", "tutors",
       "marketplace", "marketplace-extras", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue",
-      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school", "access-plan",
+      "exams", "majors", "discover", "professions", "career", "ai", "academic", "study", "focus", "earn", "pricing", "summer-bridge", "major-fit", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "roommate-agreement", "textbook-saver", "study-memory", "registration", "aid-appeal", "transfer-credit", "degree-progress", "study-abroad", "research-opportunities", "grad-school", "access-plan", "commute-plan",
       "dashboard", "pilot", "tour", "invite", "ambassador", "class"],
     tutor: ["home", "learn", "mycircle", "explore", "profile", "journey", "earn", "marketplace", "marketplace-extras", "circles", "rooms", "help", "wellbeing", "buddies",
       "community", "tutors", "semester", "questions", "books", "courses", "lecturers", "office-hours", "grade-rescue", "exams",
@@ -4447,7 +4447,7 @@
             "tutors", "lecturers", "office-hours", "grade-rescue", "group-project", "money-companion", "housing-safety", "campus-offices", "course-drop", "textbook-saver", "study-memory", "registration", "degree-progress"],
     circle: ["mycircle", "circles", "circle", "rooms", "buddies", "help", "community", "wellbeing", "invite", "class", "roommate-agreement"],
     explore: ["explore", "colleges", "apply", "applications", "admissions", "discover", "majors",
-              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad", "research-opportunities", "grad-school", "access-plan"],
+              "professions", "careers", "career", "marketplace", "marketplace-extras", "seller", "earn", "summer-bridge", "major-fit", "aid-appeal", "transfer-credit", "study-abroad", "research-opportunities", "grad-school", "access-plan", "commute-plan"],
     profile: ["profile", "journey", "pricing", "onboarding", "admin", "signup", "login", "ambassador"]
   };
   function doorForRoute(route) {
@@ -4559,6 +4559,8 @@
       body: "Track graduate programs from your own entered facts: deadline, yearly cost minus funding, checks, and an advisor script — the program decides, nothing sent." },
     { door: "explore", route: "access-plan", icon: "shield", title: "Accessibility Support Planner",
       body: "Plan support requests from your own entered facts: support needed, checks, and a review date — never a diagnosis, the accessibility office decides, nothing sent." },
+    { door: "explore", route: "commute-plan", icon: "map-pin", title: "Commuter Student Planner",
+      body: "Plan your commute from your own entered facts: route, weekly minutes, monthly cost you enter, checks, and a review date — no live transit data, nothing sent." },
     { door: "profile", route: "journey", icon: "compass", title: "My journey & consent",
       body: "Goals, struggles, interests, target colleges and careers — plus exactly what recommendations and AI may use." },
     { door: "profile", route: "profile", icon: "users", title: "Profile & settings",
@@ -4764,6 +4766,13 @@
              "testing accommodation"]))
       return { route: "access-plan", params: {},
                kind: "access-plan" };
+    if (has(["commute", "commuter", "commute-plan",
+             "bus pass", "parking pass",
+             "transit pass", "getting to campus",
+             "get to campus", "drive to campus",
+             "bus to campus", "train to campus"]))
+      return { route: "commute-plan", params: {},
+               kind: "commute-plan" };
     if (has(["roommate agreement", "roommate conflict",
              "roommate chores", "chores", "quiet hours",
              "split rent with roommates",
@@ -19542,6 +19551,636 @@
   }
 
 
+  /* v1.53.0 Commuter Student Planner: plan my
+     commute from my own entered facts. Up to 8
+     plans with a route name, mode, optional
+     one-way minutes, days per week, and monthly
+     cost the student enters, status, an optional
+     entered review date, checklist toggles by
+     name only, and a note. Weekly minutes and
+     monthly cost totals are computed only from
+     entered facts; unknown stays unknown. No
+     live transit data, schedule, price, or pass
+     rule is ever fetched or invented. A thinking
+     aid — nothing is sent. The secret/PII guard
+     reuses the study-memory guard and never
+     stores refused text. State stays on the
+     device (app.js). */
+  var COMMUTE_PLAN_MODES = ["drive", "bus", "train",
+    "walk", "bike", "mixed", "other"];
+  var COMMUTE_PLAN_MODE_LABELS = {
+    drive: "Drive", bus: "Bus", train: "Train",
+    walk: "Walk", bike: "Bike", mixed: "Mixed",
+    other: "Other"
+  };
+  var COMMUTE_PLAN_STATUSES = ["planning",
+    "testing", "settled", "needs-change"];
+  var COMMUTE_PLAN_STATUS_LABELS = {
+    planning: "Planning", testing: "Testing it",
+    settled: "Settled",
+    "needs-change": "Needs change"
+  };
+  var COMMUTE_PLAN_CHECKS = ["checked-schedule",
+    "backup-route", "pass-sorted", "leave-by-time",
+    "weather-plan", "tried-route"];
+  var COMMUTE_PLAN_CHECK_LABELS = {
+    "checked-schedule":
+      "Checked the transit or parking schedule myself",
+    "backup-route": "Backup route worked out",
+    "pass-sorted":
+      "Parking or transit pass sorted (name only)",
+    "leave-by-time": "Leave-by time set",
+    "weather-plan": "Weather plan worked out",
+    "tried-route": "Tried the route once"
+  };
+  var COMMUTE_PLAN_MAX_PLANS = 8;
+  var COMMUTE_PLAN_MAX_ROUTE_NAME = 80;
+  var COMMUTE_PLAN_MAX_NOTE = 280;
+  var COMMUTE_PLAN_LONG_ONE_WAY_MINUTES = 60;
+  function commutePlanSecretRisk(text) {
+    return studyMemorySecretRisk(text);
+  }
+  function commutePlanCleanChecks(checks) {
+    var out = {};
+    COMMUTE_PLAN_CHECKS.forEach(function (check) {
+      out[check] = Array.isArray(checks)
+        ? checks.indexOf(check) !== -1
+        : !!(checks && checks[check] === true);
+    });
+    return out;
+  }
+  function commutePlanText(input, key) {
+    return typeof input[key] === "string"
+      ? input[key].trim() : "";
+  }
+  function validateCommutePlanInput(input) {
+    input = input || {};
+    var errors = {};
+    var routeName = commutePlanText(input,
+      "routeName");
+    if (!routeName)
+      errors.routeName = "Name the route first — " +
+        "your own words for how you get to campus.";
+    else if (routeName.length >
+        COMMUTE_PLAN_MAX_ROUTE_NAME)
+      errors.routeName = "Keep the route name to " +
+        COMMUTE_PLAN_MAX_ROUTE_NAME +
+        " characters or less.";
+    if (COMMUTE_PLAN_MODES.indexOf(input.mode) === -1)
+      errors.mode = "Pick a mode: drive, bus, " +
+        "train, walk, bike, mixed, or other.";
+    if (COMMUTE_PLAN_STATUSES.indexOf(input.status) ===
+        -1)
+      errors.status = "Pick a status: planning, " +
+        "testing it, settled, or needs change.";
+    var oneWay =
+      aidAppealAmountValue(input.oneWayMinutes);
+    if (oneWay !== null &&
+        (!isFinite(oneWay) || oneWay <= 0 ||
+         oneWay > 720))
+      errors.oneWayMinutes = "One-way minutes are " +
+        "optional; if you add them, use a number " +
+        "over 0 and up to 720, or leave it blank " +
+        "for unknown. ClassCircle has no live " +
+        "transit data.";
+    var days =
+      aidAppealAmountValue(input.daysPerWeek);
+    if (days !== null &&
+        (!isFinite(days) || days < 1 || days > 7 ||
+         Math.round(days) !== days))
+      errors.daysPerWeek = "Days per week are " +
+        "optional; if you add them, use a whole " +
+        "number from 1 to 7, or leave it blank " +
+        "for unknown.";
+    var cost =
+      aidAppealAmountValue(input.monthlyCost);
+    if (cost !== null &&
+        (!isFinite(cost) || cost < 0 ||
+         cost > 100000))
+      errors.monthlyCost = "Monthly cost is " +
+        "optional; if you add it, use the amount " +
+        "you actually pay, 0 or more, or leave " +
+        "it blank for unknown. ClassCircle does " +
+        "not know pass prices.";
+    var reviewDate =
+      typeof input.reviewDate === "string"
+        ? input.reviewDate.trim() : "";
+    if (input.reviewDate !== undefined &&
+        input.reviewDate !== null &&
+        typeof input.reviewDate !== "string")
+      errors.reviewDate = "Review date is " +
+        "optional; use a date you pick to look " +
+        "again, or leave it blank.";
+    else if (reviewDate &&
+        aidAppealDateValue(reviewDate) === null)
+      errors.reviewDate = "Review date must be a " +
+        "real date like 2027-03-01, or left " +
+        "blank.";
+    if (input.checks !== undefined &&
+        input.checks !== null) {
+      var checksOk = Array.isArray(input.checks)
+        ? input.checks.every(function (check) {
+            return COMMUTE_PLAN_CHECKS
+              .indexOf(check) !== -1;
+          })
+        : typeof input.checks === "object" &&
+          Object.keys(input.checks).every(
+            function (check) {
+              return COMMUTE_PLAN_CHECKS
+                .indexOf(check) !== -1;
+            });
+      if (!checksOk)
+        errors.checks = "Checklist items are names " +
+          "only — pick from the listed checks. " +
+          "Nothing is uploaded.";
+    }
+    if (input.note !== undefined && input.note !== null &&
+        (typeof input.note !== "string" ||
+         input.note.trim().length >
+           COMMUTE_PLAN_MAX_NOTE))
+      errors.note = "Note is optional, up to " +
+        COMMUTE_PLAN_MAX_NOTE + " characters.";
+    if (!errors.routeName && !errors.note) {
+      var risk = commutePlanSecretRisk(routeName) ||
+        commutePlanSecretRisk(
+          String(input.note || ""));
+      if (risk) errors.routeName = risk.reason;
+    }
+    return errors;
+  }
+  function commutePlanFromInput(id, input) {
+    return { id: id,
+      routeName: commutePlanText(input, "routeName"),
+      mode: input.mode, status: input.status,
+      oneWayMinutes:
+        aidAppealAmountValue(input.oneWayMinutes),
+      daysPerWeek:
+        aidAppealAmountValue(input.daysPerWeek),
+      monthlyCost:
+        aidAppealAmountValue(input.monthlyCost),
+      reviewDate: String(input.reviewDate || "").trim(),
+      checks: commutePlanCleanChecks(input.checks),
+      note: String(input.note || "").trim() };
+  }
+  function commutePlanCleanPlan(entry) {
+    if (!entry || typeof entry !== "object")
+      return null;
+    var id = typeof entry.id === "string"
+      ? entry.id.trim() : "";
+    if (!id || id.length > 80) return null;
+    var input = { routeName: entry.routeName,
+      mode: entry.mode, status: entry.status,
+      oneWayMinutes: entry.oneWayMinutes,
+      daysPerWeek: entry.daysPerWeek,
+      monthlyCost: entry.monthlyCost,
+      reviewDate: entry.reviewDate || "",
+      checks: entry.checks,
+      note: entry.note || "" };
+    if (Object.keys(
+        validateCommutePlanInput(input))
+        .length) return null;
+    return commutePlanFromInput(id, input);
+  }
+  function commutePlanState(raw) {
+    var plans = [];
+    if (raw && Array.isArray(raw.plans)) {
+      var seen = {};
+      raw.plans.forEach(function (entry) {
+        var clean = commutePlanCleanPlan(entry);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = 1;
+          plans.push(clean);
+        }
+      });
+      plans = plans.slice(0, COMMUTE_PLAN_MAX_PLANS);
+    }
+    return { plans: plans };
+  }
+  function commutePlanAdd(state, input, meta) {
+    var clean = commutePlanState(state);
+    meta = meta || {};
+    var errors = validateCommutePlanInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    if (clean.plans.length >= COMMUTE_PLAN_MAX_PLANS)
+      return { ok: false, state: clean,
+        reason: "Your planner holds " +
+          COMMUTE_PLAN_MAX_PLANS +
+          " plans, the on-device limit. " +
+          "Delete one you no longer need, then add " +
+          "again." };
+    var id = typeof meta.id === "string" && meta.id
+      ? meta.id
+      : "cp-" + (clean.plans.length + 1);
+    var baseId = id, n = 2;
+    while (clean.plans.some(function (p) {
+        return p.id === id; }))
+      id = baseId + "-" + (n++);
+    var entry = commutePlanFromInput(id, input);
+    clean.plans = clean.plans.concat([entry]);
+    return { ok: true, state: clean, plan: entry };
+  }
+  function commutePlanEdit(state, id, input) {
+    var clean = commutePlanState(state);
+    var index = -1;
+    clean.plans.forEach(function (p, i) {
+      if (p.id === id) index = i;
+    });
+    if (index === -1)
+      return { ok: false, state: clean,
+        reason: "That plan is no longer here." };
+    var errors = validateCommutePlanInput(input);
+    if (Object.keys(errors).length)
+      return { ok: false, errors: errors,
+        reason: errors[Object.keys(errors)[0]],
+        state: clean };
+    clean.plans[index] =
+      commutePlanFromInput(id, input);
+    return { ok: true, state: clean,
+      plan: clean.plans[index] };
+  }
+  function commutePlanDelete(state, id) {
+    var clean = commutePlanState(state);
+    var entry = clean.plans.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That plan is no longer here." };
+    clean.plans = clean.plans.filter(
+      function (p) { return p.id !== id; });
+    return { ok: true, state: clean, plan: entry };
+  }
+  function commutePlanToggleCheck(state, id, check) {
+    var clean = commutePlanState(state);
+    if (COMMUTE_PLAN_CHECKS.indexOf(check) === -1)
+      return { ok: false, state: clean,
+        reason: "That check is not part of the " +
+          "checklist. Checks are names only — " +
+          "nothing is uploaded." };
+    var entry = clean.plans.filter(function (p) {
+      return p.id === id; })[0] || null;
+    if (!entry)
+      return { ok: false, state: clean,
+        reason: "That plan is no longer here." };
+    entry.checks[check] = !entry.checks[check];
+    return { ok: true, state: clean, plan: entry,
+      check: check, done: entry.checks[check] };
+  }
+  /* Weekly minutes only from entered facts:
+     one-way minutes x 2 (there and back) x days
+     per week. Either fact missing = unknown. */
+  function commutePlanWeeklyMinutes(entry) {
+    entry = entry || {};
+    var oneWay =
+      aidAppealAmountValue(entry.oneWayMinutes);
+    var days =
+      aidAppealAmountValue(entry.daysPerWeek);
+    if (oneWay === null || days === null ||
+        !isFinite(oneWay) || !isFinite(days))
+      return null;
+    return oneWay * 2 * days;
+  }
+  /* Totals across plans, entered facts only. A
+     plan with no cost entered is not free, and a
+     plan with no minutes or days adds no weekly
+     minutes — both are counted so the label can
+     say exactly what the total covers. */
+  function commutePlanTotals(state) {
+    var clean = commutePlanState(state);
+    var weekly = 0, weeklyKnown = 0;
+    var cost = 0, costKnown = 0;
+    clean.plans.forEach(function (entry) {
+      var minutes = commutePlanWeeklyMinutes(entry);
+      if (minutes !== null) {
+        weekly += minutes;
+        weeklyKnown++;
+      }
+      var entered =
+        aidAppealAmountValue(entry.monthlyCost);
+      if (entered !== null && isFinite(entered)) {
+        cost += entered;
+        costKnown++;
+      }
+    });
+    return { planCount: clean.plans.length,
+      weeklyMinutes: weeklyKnown ? weekly : null,
+      weeklyMinutesKnown: weeklyKnown,
+      monthlyCostTotal: costKnown
+        ? Math.round(cost * 100) / 100 : null,
+      monthlyCostKnown: costKnown };
+  }
+  function commutePlanReadiness(entry) {
+    var checks = commutePlanCleanChecks(
+      entry && entry.checks);
+    var ready = COMMUTE_PLAN_CHECKS.filter(
+      function (check) { return checks[check]; });
+    var missing = COMMUTE_PLAN_CHECKS.filter(
+      function (check) { return !checks[check]; });
+    var label = ready.length === 0
+      ? "No checks marked done yet"
+      : ready.length === COMMUTE_PLAN_CHECKS.length
+        ? "All listed checks marked done"
+        : "Some checks marked done";
+    return { readyCount: ready.length,
+      total: COMMUTE_PLAN_CHECKS.length, ready: ready,
+      missing: missing, label: label,
+      note: "Readiness is only your checklist count. " +
+        "It does not mean the transit or parking " +
+        "office requires every listed check — " +
+        "check the office's own page for what it " +
+        "asks for." };
+  }
+  function commutePlanDaysToReview(entry, today) {
+    var reviewDate = entry && entry.reviewDate;
+    if (!reviewDate) return null;
+    var target = aidAppealDateValue(reviewDate);
+    if (target === null) return null;
+    var base;
+    if (today instanceof Date)
+      base = Date.UTC(today.getFullYear(),
+        today.getMonth(), today.getDate());
+    else if (typeof today === "string" && today)
+      base = aidAppealDateValue(today);
+    else {
+      var now = new Date();
+      base = Date.UTC(now.getFullYear(), now.getMonth(),
+        now.getDate());
+    }
+    if (base === null || base === undefined)
+      return null;
+    return Math.round((target - base) / 86400000);
+  }
+  function commutePlanFlags(entry, today) {
+    entry = entry || {};
+    var flags = [];
+    var checks = commutePlanCleanChecks(entry.checks);
+    var days = commutePlanDaysToReview(entry, today);
+    var oneWay =
+      aidAppealAmountValue(entry.oneWayMinutes);
+    if (days !== null && days < 0)
+      flags.push({ id: "review-date-passed",
+        label: "The review date you entered (" +
+          entry.reviewDate + ") has passed. " +
+          "Look at this plan again and set a new " +
+          "date if it still fits." });
+    if ((entry.status === "testing" ||
+         entry.status === "settled") &&
+        !checks["backup-route"])
+      flags.push({ id: "no-backup-route",
+        label: "No backup route checked yet. " +
+          "Work out how you get to campus when " +
+          "this route fails, before you rely on " +
+          "it." });
+    if (oneWay !== null && isFinite(oneWay) &&
+        oneWay > COMMUTE_PLAN_LONG_ONE_WAY_MINUTES)
+      flags.push({ id: "long-commute",
+        label: "Long commute: the one-way time " +
+          "you entered (" + oneWay + " minutes) " +
+          "is over the " +
+          COMMUTE_PLAN_LONG_ONE_WAY_MINUTES +
+          "-minute mark. Protect study and sleep " +
+          "time around it, and keep a backup " +
+          "route." });
+    if (entry.status === "settled" &&
+        !checks["leave-by-time"])
+      flags.push({ id: "settled-no-leave-by",
+        label: "Marked settled without a " +
+          "leave-by time set. Set the time you " +
+          "must leave, from your own timetable, " +
+          "before you rely on this." });
+    return flags;
+  }
+  function commutePlanNextSteps(entry, today) {
+    entry = entry || {};
+    var steps = [];
+    var checks = commutePlanCleanChecks(entry.checks);
+    var readiness = commutePlanReadiness(entry);
+    var days = commutePlanDaysToReview(entry, today);
+    var route = entry.routeName || "this route";
+    if (days !== null && days < 0)
+      steps.push("The review date you entered " +
+        "has passed. Check whether " + route +
+        " still fits your timetable and costs, " +
+        "then set a new review date.");
+    else if (days !== null && days >= 0)
+      steps.push("Work backwards from the review " +
+        "date you entered (" + entry.reviewDate +
+        ", " + days +
+        (days === 1 ? " day" : " days") +
+        " away) and look at this plan again " +
+        "before it.");
+    if ((entry.status === "testing" ||
+         entry.status === "settled") &&
+        !checks["backup-route"])
+      steps.push("Work out a backup route for " +
+        "the day this one fails, and mark it " +
+        "only when you have actually worked it " +
+        "out.");
+    if (!checks["checked-schedule"])
+      steps.push("Check the transit or parking " +
+        "schedule yourself and note what it " +
+        "actually says, in your own words. " +
+        "ClassCircle has no live transit data.");
+    if (entry.status === "settled" &&
+        !checks["leave-by-time"])
+      steps.push("Set your leave-by time from " +
+        "your own timetable and mark it done.");
+    if (entry.status === "needs-change")
+      steps.push("Name what must change about " +
+        route + " in the note, then compare it " +
+        "with another plan here before you " +
+        "switch.");
+    if (entry.status === "planning" ||
+        entry.status === "testing") {
+      if (readiness.readyCount === 0)
+        steps.push("Start by checking the " +
+          "schedule yourself and trying the route " +
+          "once, and mark checks only as you " +
+          "actually do them.");
+      else if (readiness.missing.length)
+        steps.push("Decide which unmarked checks " +
+          "apply to " + route + " (" +
+          readiness.missing.map(function (check) {
+            return COMMUTE_PLAN_CHECK_LABELS[check]
+              .toLowerCase();
+          }).join(", ") + ") and do those next. " +
+          "Not every check applies to every plan.");
+    }
+    if (commutePlanWeeklyMinutes(entry) === null)
+      steps.push("Add your one-way minutes and " +
+        "days per week only when you know them " +
+        "from your own trips — ClassCircle does " +
+        "not know your commute time and will " +
+        "not invent one.");
+    if (!entry.reviewDate)
+      steps.push("Pick a review date to look at " +
+        "this plan again — for example when " +
+        "your timetable changes. ClassCircle " +
+        "does not know that date.");
+    steps.push("Use the transit or parking " +
+      "office script below, fill every bracketed " +
+      "placeholder with your own facts, and ask " +
+      "through your own channel. This is a " +
+      "thinking aid — no schedule, price, or " +
+      "outcome is promised.");
+    return steps;
+  }
+  /* Copyable script from the student's own entries
+     only. Anything not entered is a bracketed
+     placeholder, never an invented schedule,
+     price, or pass rule. */
+  function commutePlanScript(entry) {
+    entry = entry || {};
+    var route = entry.routeName ||
+      "[your route, in your own words]";
+    var mode = COMMUTE_PLAN_MODE_LABELS[entry.mode];
+    var status =
+      COMMUTE_PLAN_STATUS_LABELS[entry.status];
+    var readiness = commutePlanReadiness(entry);
+    var weekly = commutePlanWeeklyMinutes(entry);
+    var lines = [
+      "Hello [Transit or parking office name],",
+      "",
+      "I am a student planning my commute to " +
+        "campus: " + route +
+        (mode ? " (" + mode.toLowerCase() + ")"
+          : "") +
+        (status ? ". My current status is " +
+          status.toLowerCase() : "") + ".",
+      "",
+      "[One or two sentences, in your own words, " +
+        "on what you read on the office page and " +
+        "what you are asking about — for example " +
+        "a bus pass, a parking pass, or where to " +
+        "check the schedule.]",
+      weekly !== null
+        ? "From my own trips, this route takes " +
+          "about " + entry.oneWayMinutes +
+          " minutes one way, " +
+          entry.daysPerWeek + " days a week."
+        : "I do not yet know my exact one-way " +
+          "time or days per week. [Add them only " +
+          "when you know them from your own " +
+          "trips.]",
+      entry.monthlyCost !== null &&
+        entry.monthlyCost !== undefined
+        ? "The monthly cost I have entered for " +
+          "myself is " +
+          formatMoney(Math.round(
+            entry.monthlyCost * 100)) + "."
+        : "I do not yet know what this will cost " +
+          "me each month. [Add the amount only " +
+          "when you know what you actually pay.]",
+      readiness.ready.length
+        ? "So far I have marked done: " +
+          readiness.ready.map(function (check) {
+            return COMMUTE_PLAN_CHECK_LABELS[check]
+              .toLowerCase();
+          }).join(", ") + "."
+        : "So far I have marked done: [list the " +
+          "checks you have actually done].",
+      "",
+      "Please tell me what, if anything, you " +
+        "need from me through your own process, " +
+        "and where I should check for current " +
+        "schedules and pass rules.",
+      "",
+      "Thank you for your time.",
+      "",
+      "[Your full name]",
+      "[Student ID, only if the office asks for it]"
+    ];
+    return lines.join("\n");
+  }
+  function commutePlanNote() {
+    return "This is a thinking aid on this device " +
+      "only — nothing is sent or synced, checks " +
+      "are names only with no uploads, and every " +
+      "plan is editable and deletable. Minutes, " +
+      "days, and costs here are only the ones " +
+      "you entered; ClassCircle has no live " +
+      "transit data and never invents schedules, " +
+      "prices, or pass rules. Weekly minutes " +
+      "assume there and back on each day you " +
+      "entered. Never type a password, SSN, or " +
+      "ID number here. Safety and belonging are " +
+      "never paywalled.";
+  }
+  function commutePlanSummary(state, today) {
+    var clean = commutePlanState(state);
+    var totals = commutePlanTotals(clean);
+    var lines = ["Commuter student plan"];
+    if (!clean.plans.length)
+      lines.push("", "- Nothing here yet. Add a " +
+        "route to start.");
+    clean.plans.forEach(function (entry) {
+      var readiness = commutePlanReadiness(entry);
+      var days = commutePlanDaysToReview(entry, today);
+      var weekly = commutePlanWeeklyMinutes(entry);
+      lines.push("", entry.routeName + " (" +
+        COMMUTE_PLAN_MODE_LABELS[entry.mode] +
+        ", " +
+        COMMUTE_PLAN_STATUS_LABELS[entry.status] +
+        ")");
+      lines.push(weekly !== null
+        ? "- Weekly commute minutes from your " +
+          "entries: " + weekly + " (" +
+          entry.oneWayMinutes + " one way x 2 x " +
+          entry.daysPerWeek + " days)."
+        : "- Weekly commute minutes unknown — " +
+          "add one-way minutes and days per week " +
+          "only when you know them.");
+      lines.push(entry.monthlyCost !== null
+        ? "- Monthly cost you entered: " +
+          formatMoney(Math.round(
+            entry.monthlyCost * 100)) + "."
+        : "- No monthly cost entered. A plan " +
+          "with no cost entered is not free — " +
+          "it is unknown.");
+      lines.push("- Checks marked done: " +
+        readiness.readyCount + " of " +
+        readiness.total + ".");
+      lines.push(entry.reviewDate
+        ? "- Review date you entered: " +
+          entry.reviewDate +
+          (days === null ? ""
+            : days < 0
+              ? " (passed " + (-days) + " days ago)"
+              : " (" + days + " days away)") + "."
+        : "- No review date entered.");
+      if (entry.note)
+        lines.push("- Note: " + entry.note);
+      commutePlanFlags(entry, today).forEach(
+        function (flag) {
+          lines.push("- Flag: " + flag.label);
+        });
+    });
+    if (clean.plans.length) {
+      lines.push("", totals.weeklyMinutes !== null
+        ? "Weekly commute minutes across " +
+          totals.weeklyMinutesKnown + " of " +
+          totals.planCount + " plans with minutes " +
+          "and days entered: " +
+          totals.weeklyMinutes + "."
+        : "Weekly commute minutes unknown — no " +
+          "plan has both minutes and days entered.");
+      lines.push(totals.monthlyCostTotal !== null
+        ? "Monthly cost total across " +
+          totals.monthlyCostKnown + " of " +
+          totals.planCount + " plans with a cost " +
+          "entered: " +
+          formatMoney(Math.round(
+            totals.monthlyCostTotal * 100)) + "."
+        : "Monthly cost total unknown — no plan " +
+          "has a cost entered.");
+    }
+    lines.push("", commutePlanNote());
+    return lines.join("\n");
+  }
+
+
   var api = {
     filterColleges: filterColleges,
     matchScore: matchScore,
@@ -20378,7 +21017,42 @@
     accessPlanNextSteps: accessPlanNextSteps,
     accessPlanScript: accessPlanScript,
     accessPlanSummary: accessPlanSummary,
-    accessPlanNote: accessPlanNote
+    accessPlanNote: accessPlanNote,
+    COMMUTE_PLAN_MODES: COMMUTE_PLAN_MODES,
+    COMMUTE_PLAN_MODE_LABELS:
+      COMMUTE_PLAN_MODE_LABELS,
+    COMMUTE_PLAN_STATUSES: COMMUTE_PLAN_STATUSES,
+    COMMUTE_PLAN_STATUS_LABELS:
+      COMMUTE_PLAN_STATUS_LABELS,
+    COMMUTE_PLAN_CHECKS: COMMUTE_PLAN_CHECKS,
+    COMMUTE_PLAN_CHECK_LABELS:
+      COMMUTE_PLAN_CHECK_LABELS,
+    COMMUTE_PLAN_MAX_PLANS: COMMUTE_PLAN_MAX_PLANS,
+    COMMUTE_PLAN_MAX_ROUTE_NAME:
+      COMMUTE_PLAN_MAX_ROUTE_NAME,
+    COMMUTE_PLAN_MAX_NOTE: COMMUTE_PLAN_MAX_NOTE,
+    COMMUTE_PLAN_LONG_ONE_WAY_MINUTES:
+      COMMUTE_PLAN_LONG_ONE_WAY_MINUTES,
+    commutePlanSecretRisk: commutePlanSecretRisk,
+    validateCommutePlanInput:
+      validateCommutePlanInput,
+    commutePlanState: commutePlanState,
+    commutePlanAdd: commutePlanAdd,
+    commutePlanEdit: commutePlanEdit,
+    commutePlanDelete: commutePlanDelete,
+    commutePlanToggleCheck:
+      commutePlanToggleCheck,
+    commutePlanWeeklyMinutes:
+      commutePlanWeeklyMinutes,
+    commutePlanTotals: commutePlanTotals,
+    commutePlanReadiness: commutePlanReadiness,
+    commutePlanDaysToReview:
+      commutePlanDaysToReview,
+    commutePlanFlags: commutePlanFlags,
+    commutePlanNextSteps: commutePlanNextSteps,
+    commutePlanScript: commutePlanScript,
+    commutePlanSummary: commutePlanSummary,
+    commutePlanNote: commutePlanNote
   };
   global.CCLogic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
